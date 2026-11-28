@@ -8,9 +8,11 @@ turns, or a new link between parts appears, add a line to GROWTH.
 **Sessions (23.11).** Every Open Studio session is filed under the sidebar folder "Open studio". The owner's main
 session leads: it hands out the parallel work, checks what comes back, and reports to the owner. Any new Open Studio
 session goes into that folder.
-Fewer sessions (24.11): short work runs as a background subagent of the main session, not a new session. A separate
-session only for long work, at most 2-3 at once, and it archives itself (archive_session "self") once the lead has
-approved its result. A night-shift run archives itself when it ends.
+No separate sessions (29.11, the owner's choice to save tokens): all work goes through the owner's main session and its
+permanent agents in `.claude/agents/`: `museum-builder` and `bug-fixer` (Sonnet), `reviewer` (Sonnet, read-only, run
+before anything reaches the owner), and `researcher` (Haiku, read-only). The main session runs them in the background
+and gets back only their short reports. Start a separate session only when the owner asks for one in words.
+A night-shift run archives itself when it ends.
 The owner's own tasks live in Supabase `work_items` and `work_notes` (Desk tab עבודה, with the agent chat). The lead reads
 the new ones from the morning review, plans them, answers in `work_notes` (author 'lead'), sets `seen_by_lead_at` and the
 status, and hands the work out. Every session keeps its row in `studio/health/work.json` (the Desk's עבודה tab), in Hebrew: when it starts, finishes, or
