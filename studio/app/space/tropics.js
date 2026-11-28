@@ -27,10 +27,14 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
 #else
   vec3 ip = vec3(0.0);
 #endif
-  float gust = sin(uTime * 0.5 + ip.x * 0.05 + ip.z * 0.035) * 0.5 + 0.5, ph = ip.x * 0.31 + ip.z * 0.23;
-  float fl = sin(uTime * 1.7 + ph) * 0.7 + sin(uTime * 3.3 + ph * 1.9 + position.x * 3.0) * 0.3;
-  transformed.y += fl * aBend * (0.3 + 0.7 * gust);
-  transformed.z += sin(uTime * 2.1 + ph * 1.3) * aBend * 0.5 * (0.3 + 0.7 * gust);
+  // a light breeze (ROADMAP 19, owner 29.11: the plants moved far too much): tips move a few cm, slowly; a gentle gust only now and then;
+  // every plant has its own phase from its place (a hash of its position), so neighbours never move together
+  float hp = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
+  float gust = smoothstep(0.55, 1.0, sin(uTime * 0.19 + ip.x * 0.045 + ip.z * 0.03) * 0.5 + 0.5), ph = hp;
+  float fl = sin(uTime * 0.85 + ph) * 0.8 + sin(uTime * 1.5 + ph * 1.9 + position.x * 2.0) * 0.2;
+  float wk = (0.22 + 0.78 * gust) * 0.33;
+  transformed.y += fl * aBend * wk;
+  transformed.z += sin(uTime * 0.7 + ph * 1.3) * aBend * 0.5 * wk;
   float sc0 = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
   vAO = 0.50 + 0.62 * smoothstep(0.0, 2.6, max(transformed.y, 0.0) * sc0);
 `;
@@ -44,7 +48,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
         .replace('#include <begin_vertex>', '#include <begin_vertex>' + (opts.wind ? (opts.noAO ? WIND.replace(/vAO = .*;/, 'vAO = 1.0;') : WIND) : ''))
         .replace('#include <project_vertex>', '#include <project_vertex>' + (opts.lit ? '\n#ifdef USE_INSTANCING\n vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\n#else\n vN = normalize(mat3(modelMatrix) * normal);\n#endif' : '') + '\nvDist = length(mvPosition.xyz);\n#ifdef USE_INSTANCING\n vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#else\n vW = (modelMatrix * vec4(transformed, 1.0)).xz;\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDist;\nvarying vec2 vW;\nuniform vec3 uHaze; uniform float uNear; uniform float uFar;' + (opts.detail ? '\nuniform sampler2D uDetail;' : '') + (opts.wind ? '\nvarying float vAO;' : '') + (opts.lit ? '\nvarying vec3 vN; uniform vec3 uSun; uniform float uSunK;' : ''))
-        .replace('#include <map_fragment>', '#include <map_fragment>' + (opts.wind ? '\ndiffuseColor.rgb *= vAO;' : '') + (opts.lit ? '\n{ vec3 nn = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float d = dot(nn, uSun); diffuseColor.rgb *= 1.0 + uSunK * (0.62 * max(d, 0.0) - 0.28); diffuseColor.rgb += uSunK * max(-d, 0.0) * vec3(0.05, 0.10, 0.012) * (0.4 + diffuseColor.g); }' : '') + (opts.detail ? '\n{ float k = clamp(1.0 - vDist / 60.0, 0.0, 1.0); vec3 dd = texture2D(uDetail, vW / 2.4).rgb * 0.5 + texture2D(uDetail, vW / 0.7).rgb * 0.5; diffuseColor.rgb *= mix(vec3(1.0), dd * 1.9, 0.12 + 0.88 * k); }' : ''))
+        .replace('#include <map_fragment>', '#include <map_fragment>' + (opts.wind ? '\ndiffuseColor.rgb *= vAO;' + (opts.noAO ? '' : '\n{ float lu0 = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(lu0), diffuseColor.rgb, 0.80) * vec3(1.0, 0.985, 0.95); }') : '') + (opts.lit ? '\n{ vec3 nn = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float d = dot(nn, uSun); diffuseColor.rgb *= 1.0 + uSunK * (0.62 * max(d, 0.0) - 0.28); diffuseColor.rgb += uSunK * max(-d, 0.0) * vec3(0.05, 0.10, 0.012) * (0.4 + diffuseColor.g); }' : '') + (opts.detail ? '\n{ float k = clamp(1.0 - vDist / 60.0, 0.0, 1.0); vec3 dd = texture2D(uDetail, vW / 2.4).rgb * 0.5 + texture2D(uDetail, vW / 0.7).rgb * 0.5; diffuseColor.rgb *= mix(vec3(1.0), dd * 1.9, 0.12 + 0.88 * k); }' : ''))
         .replace('#include <dithering_fragment>', 'float hz = smoothstep(uNear, uFar, vDist) * 0.88;\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, hz);\n#include <dithering_fragment>');
     };
     mat.customProgramCacheKey = () => 'haze' + (opts.detail ? 'd' : '') + (opts.wind ? 'w' : '') + (opts.lit ? 'l' : '') + (opts.noAO ? 'n' : '');
@@ -102,28 +106,32 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
   // dark and clear when looked down into), the far tree line and the banks darkening the rim, lily pads and flowers on top, rings where something touched the water
   {
     const c = canvas(512, 512), y = c.getContext('2d'), r = rng(31);
-    for (let i = 0; i < 46; i++) { const a = r() * 6.28, rr = Math.sqrt(r()) * 215, px = 256 + Math.cos(a) * rr, py = 256 + Math.sin(a) * rr, s = 9 + r() * 15, rot = r() * 6.28;
-      y.fillStyle = `rgb(${50 + r() * 24},${96 + r() * 30},${46 + r() * 16})`; y.beginPath(); y.moveTo(px, py); y.arc(px, py, s, rot, rot + 5.5); y.closePath(); y.fill();
-      y.strokeStyle = 'rgba(20,40,20,0.5)'; y.lineWidth = 1; y.stroke(); if (r() < 0.2) { y.fillStyle = r() < 0.6 ? '#f1c7d6' : '#fff3e6'; y.beginPath(); y.arc(px + s * 0.2, py - s * 0.1, 2.6, 0, 6.3); y.fill(); } }
+    // a few lily pads, in loose groups near the banks (none in the open middle), each its own size, colour and notch: nothing repeats
+    const groups = [[0.62, 0.38, 80], [0.30, 0.66, 60], [0.74, 0.70, 46]];
+    for (const [gx, gy, gr] of groups) for (let i = 0, n = 5 + Math.floor(r() * 4); i < n; i++) { const a = r() * 6.28, rr = Math.sqrt(r()) * gr, px = gx * 512 + Math.cos(a) * rr, py = gy * 512 + Math.sin(a) * rr * 0.8, s = 7 + Math.pow(r(), 2) * 22, rot = r() * 6.28, k = r();
+      y.fillStyle = `rgb(${34 + k * 36 + r() * 10},${70 + k * 40 + r() * 14},${34 + k * 14})`; y.beginPath(); y.moveTo(px, py); y.arc(px, py, s, rot, rot + 5.2 + r() * 0.9); y.closePath(); y.fill();
+      y.strokeStyle = 'rgba(14,30,16,0.45)'; y.lineWidth = 1; y.stroke(); if (r() < 0.12) { y.fillStyle = r() < 0.6 ? '#ecc0cf' : '#f6ecdc'; y.beginPath(); y.arc(px + s * 0.2, py - s * 0.1, 2.4, 0, 6.3); y.fill(); } }
     const wt = new THREE.CanvasTexture(c); wt.colorSpace = THREE.SRGBColorSpace; wt.anisotropy = 4;
     const lin = (r, g, b) => new THREE.Color(r / 255, g / 255, b / 255).convertSRGBToLinear();
     const sky = scene.background && scene.background.isTexture ? scene.background : null;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: sky }, uPads: { value: wt }, uTime: uT, uHaze: { value: haze }, uTint: { value: tint.clone().convertSRGBToLinear() }, uDeep: { value: lin(16, 36, 32).multiply(tint) }, uFoliage: { value: lin(30, 52, 34).multiply(tint) } },
+      uniforms: { uSky: { value: sky }, uPads: { value: wt }, uTime: uT, uHaze: { value: haze }, uTint: { value: tint.clone().convertSRGBToLinear() }, uDeep: { value: lin(10, 24, 22).multiply(tint) }, uFoliage: { value: lin(30, 52, 34).multiply(tint) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vWp; varying float vDist;\nvoid main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWp = wp.xyz; vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }',
       fragmentShader: `uniform sampler2D uSky; uniform sampler2D uPads; uniform float uTime; uniform vec3 uHaze; uniform vec3 uTint; uniform vec3 uDeep; uniform vec3 uFoliage;
 varying vec2 vUv; varying vec3 vWp; varying float vDist;
 void main() {
   vec3 V = normalize(vWp - cameraPosition); vec2 p = vWp.xz; float t = uTime;
-  float dx = cos(p.x * 1.7 + p.y * 0.9 + t * 1.3) * 0.35 + cos(p.x * 3.9 - p.y * 2.3 + t * 2.1) * 0.18 + cos(p.x * 0.6 + p.y * 1.4 - t * 0.7) * 0.5 + cos(p.x * 9.0 + p.y * 7.0 + t * 3.0) * 0.06;
-  float dz = cos(p.y * 1.5 - p.x * 0.8 + t * 1.1) * 0.35 + cos(p.y * 4.3 + p.x * 1.9 - t * 1.9) * 0.18 + cos(p.x * 1.1 - p.y * 0.5 + t * 0.6) * 0.5 + cos(p.x * 8.0 - p.y * 8.5 - t * 2.6) * 0.06;
-  vec3 n = normalize(vec3(dx * 0.03, 1.0, dz * 0.03));
+  // still water: very low, long, slow ripples (a breath of wind), not a pattern
+  float dx = cos(p.x * 0.55 + p.y * 0.30 + t * 0.35) * 0.6 + cos(p.x * 0.23 - p.y * 0.47 - t * 0.22) * 0.8 + cos(p.x * 1.3 + p.y * 0.8 + t * 0.5) * 0.18;
+  float dz = cos(p.y * 0.50 - p.x * 0.26 + t * 0.30) * 0.6 + cos(p.x * 0.41 + p.y * 0.21 - t * 0.2) * 0.8 + cos(p.x * 0.9 - p.y * 1.2 - t * 0.45) * 0.18;
+  vec3 n = normalize(vec3(dx * 0.010, 1.0, dz * 0.010));
   vec3 R = reflect(V, n); R.y = abs(R.y);
   float cv = clamp(dot(-V, n), 0.0, 1.0), F = 0.03 + 0.97 * pow(1.0 - cv, 5.0);
   vec3 sk = texture2D(uSky, vec2(atan(R.z, R.x) / 6.2831853 + 0.5, asin(clamp(R.y, -1.0, 1.0)) / 3.14159265 + 0.5)).rgb;
-  sk = mix(sk, uFoliage * (0.8 + 0.4 * sin(atan(R.z, R.x) * 23.0)), smoothstep(0.26, 0.04, R.y) * 0.72);      // the far tree line lying in the water
+  sk = mix(sk, uFoliage * (0.85 + 0.12 * sin(atan(R.z, R.x) * 5.0 + 1.3) + 0.08 * sin(atan(R.z, R.x) * 13.0)), smoothstep(0.26, 0.04, R.y) * 0.72);      // the far tree line lying in the water
   float rr = length(vUv - 0.5) * 2.0; sk = mix(sk, uFoliage * 0.7, smoothstep(0.66, 1.0, rr) * 0.7);            // the banks
-  vec3 col = mix(uDeep, sk, clamp(F * 0.95 + 0.10, 0.0, 1.0));
+  float depth = smoothstep(0.95, 0.35, rr);                                                    // shallow along the banks, deep in the middle
+  vec3 col = mix(mix(uDeep * 2.2 + uFoliage * 0.5, uDeep * 0.6, depth), sk, clamp(F * 0.92 + 0.05, 0.0, 1.0));
   vec4 pad = texture2D(uPads, vUv); col = mix(col, pad.rgb * uTint, pad.a);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -179,7 +187,7 @@ void main() {
     if (K.flat) add(0, true); else for (let i = 0; i < K.planes; i++) add(i * Math.PI / K.planes, false);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('aBend', new THREE.Float32BufferAttribute(B, 1)); geo.setIndex(I); return geo;
   };
-  const leafMat = hazy(new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48 });
+  const leafMat = hazy(new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48 });
   // --- single leaves for the plants nearest the glass: one real leaf (blender/leaf_atlas.py: veins, holes, tears, leaflets) bent along a curve and instanced; they sway in the wind
   const lat = await loadTex(o.tropics.replace('tropics.webp', 'leaves.webp'));
   const LEAVES = {    // atlas rect [x, y, w, h] in px (2048 square), dir: 'h' leaf grows to the right, 'v' upward; blade L x Wd (m), petiole P, angles (rad) of the petiole a0 and the blade's start a1 (it droops by `droop` more),
@@ -267,7 +275,7 @@ void main() {
   const instanced = (geo, mat, rows, place) => { const im = new THREE.InstancedMesh(geo, mat, rows.length); rows.forEach((rw, i) => { place(dummy, rw); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setRGB(rw[5] ?? 1, rw[6] ?? 1, rw[7] ?? 1); im.setColorAt(i, col); }); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.userData.kind = 'outside'; scene.add(im); return im; };
   if (lat) {
     lat.anisotropy = phone ? 4 : 8; lat.generateMipmaps = true; lat.minFilter = THREE.LinearMipmapLinearFilter; lat.needsUpdate = true;
-    const lm = hazy(new THREE.MeshBasicMaterial({ map: lat, alphaTest: 0.4, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48, lit: true });
+    const lm = hazy(new THREE.MeshBasicMaterial({ map: lat, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48, lit: true });
     for (const k in LEAVES) { const rows = leafLists[k]; if (!rows.length) continue;
       const im = instanced(leafGeo(k), lm, rows, (dm, rw) => { dm.position.set(rw[0], rw[1], rw[2]); dm.rotation.order = 'YZX'; dm.rotation.set(rw[9], rw[4], rw[8]); dm.scale.setScalar(rw[3]); }); im.userData.leaves = rows.length; }
   }
@@ -288,11 +296,11 @@ void main() {
     const tt = await loadTex(o.tropics.replace('tropics.webp', 'trees.webp'));
     if (tt) {
       tt.anisotropy = 4; tt.generateMipmaps = true; tt.minFilter = THREE.LinearMipmapLinearFilter; tt.needsUpdate = true;
-      const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230 });
+      const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230 });
       const tgeo = k => {
         const u0 = (k % 2) * 0.5 + 0.002, u1 = u0 + 0.496, v1 = 1 - Math.floor(k / 2) * 0.5 - 0.002, v0 = v1 - 0.496, P = [], U = [], I = [], B = [];
         for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, c = Math.cos(a) / 2, s = Math.sin(a) / 2, n = P.length / 3;
-          P.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); U.push(u0, v0, u1, v0, u1, v1, u0, v1); B.push(0, 0, 0.5, 0.5); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+          P.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); U.push(u0, v0, u1, v0, u1, v1, u0, v1); B.push(0, 0, 0.012, 0.012); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(B, 1)); g.setIndex(I); return g;
       };
       const rowsT = [[], [], [], []], NT = Math.round(300 * (phone ? 0.7 : 1));

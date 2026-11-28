@@ -15,3 +15,4 @@ Prove by mechanism (pixel read, GPU upload hook, numbers), then one 390-wide sho
 
 Rules: nothing floats, no opening blocked; paintings never cropped; the Desk edits the museum's content, never the code.
 A `space.js` change triggers "Studio spaces": follow the run to the end.
+- Calm outdoors (29.11, owner: plants move a lot, pool strange): tropics.js tree cards had aBend 0.5 in card units x a 25-50 m scale = metres of crown sway; wind is now tips-only, ~0.15-0.3 Hz, phase from a position hash, 1/3 amplitude; pond ripples amp 0.01, deep colour, 3 pad groups. Measure with tests/outside_calm.cjs (a still room draws no frame: it keeps one running; p25 per-frame diff plants 8.3 -> 2.3, pond 6.8 -> 1.5).
