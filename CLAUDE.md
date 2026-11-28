@@ -9,13 +9,15 @@ turns, or a new link between parts appears, add a line to GROWTH.
 session leads: it hands out the parallel work, checks what comes back, and reports to the owner. Any new Open Studio
 session goes into that folder.
 No separate sessions (29.11, the owner's choice to save tokens): all work goes through the owner's main session and its
-permanent agents in `.claude/agents/`: `museum-builder` and `bug-fixer` (Sonnet), `reviewer` (Sonnet, read-only, run
-before anything reaches the owner), and `researcher` (Haiku, read-only). The main session runs them in the background
+permanent agents in `.claude/agents/`: builders `museum-builder`, `app-builder`, `bug-fixer` and `tester` (Sonnet),
+`reviewer` (Sonnet, read-only, before anything reaches the owner), `scout` and `researcher` (Haiku, read-only). Each gets
+its section's brief (`studio/briefs/`); `node studio/tools/brief.mjs [section]` prints the state in ~15 lines. The main session runs them in the background
 and gets back only their short reports. Start a separate session only when the owner asks for one in words.
 A night-shift run archives itself when it ends.
-The owner's own tasks live in Supabase `work_items` and `work_notes` (Desk tab עבודה, with the agent chat). The lead reads
+The owner's own tasks live in Supabase `work_items` and `work_notes`, filed by section in the Lab (`studio/desk/dev/`: the
+development platform, apart from the Desk; its chat reaches the live lead session, see studio/LEAD.md). The lead reads
 the new ones from the morning review, plans them, answers in `work_notes` (author 'lead'), sets `seen_by_lead_at` and the
-status, and hands the work out. Every session keeps its row in `studio/health/work.json` (the Desk's עבודה tab), in Hebrew: when it starts, finishes, or
+status, and hands the work out. Every session keeps its row in `studio/health/work.json` (the Lab's עבודה section), in Hebrew: when it starts, finishes, or
 needs the owner.
 
 - Reply and summarise to the owner in Hebrew. App content stays in English.

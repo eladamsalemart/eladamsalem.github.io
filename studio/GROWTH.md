@@ -82,6 +82,7 @@ the owner approves something, or a new link between parts appears.
   by `space/texopt.js`. A new kind of picture goes into `site_images`; a change is measured with `tests/tex_memory.cjs` (memory, px/m at
   1 m, colour, GL errors) and `tests/tex_speed.cjs` (4G: first frame, works sharp). Far works open in their plain tone and stream in.
 - A scheduled or by-hand workflow: change it on both `main` and `studio`.
+- The Lab (`studio/desk/dev/`) borrows the Desk's data.js, desk.css, nights.js, phones.js and work.js: a change to one of those shows in both pages. The publish workflow copies `desk/dev/` by name.
 - `app_hidden`: it changes what App health counts as broken.
 - An exhibition shown in one place (Home, the map, the artist page, the museum, Shows): check all the others.
 

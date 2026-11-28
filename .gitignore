@@ -12,3 +12,5 @@ studio/agent/.token
 studio/app/opt/
 studio/app/data/tex.json
 studio/app/data/tex.report.json
+
+studio/agent/lead/

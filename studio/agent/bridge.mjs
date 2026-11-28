@@ -3,6 +3,12 @@
 // Start it with studio/agent/start-agent.cmd. First run: it makes a token (studio/agent/.token) and prints it; paste it once
 // in the control room. Claude Code must be signed in on this computer (run `claude` once and /login).
 // Env: AGENT_PORT (8799), BRIDGE_MOCK=1 (answers without Claude, to test the plumbing).
+//
+// The lead channel (29.11): the development platform (studio/desk/dev) talks with the LIVE lead session, not a new Claude.
+// POST /lead {section, text, kind?, item?} appends the owner's line to studio/agent/lead/log.jsonl; GET /lead/log?since=<n>
+// returns the lines after line n (the owner's and the lead's). The lead session waits for new owner lines with
+// `node studio/agent/lead-wait.mjs` (in the background: it costs nothing while it waits, and its exit wakes the lead) and
+// answers with `node studio/agent/lead-say.mjs <section> "<text>"`. /status says whether the lead is listening now.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +18,12 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '..', '..');
 const PORT = +process.env.AGENT_PORT || 8799, MOCK = process.env.BRIDGE_MOCK === '1';
-const ORIGINS = new Set(['https://eladamsalem.com', 'https://www.eladamsalem.com', 'http://localhost:8197', 'http://127.0.0.1:8197']);
+const ORIGINS = new Set(['https://eladamsalem.com', 'https://www.eladamsalem.com', 'http://localhost:8197', 'http://127.0.0.1:8197', 'http://localhost:8088', 'http://127.0.0.1:8088']);
 const TOKEN_FILE = path.join(HERE, '.token');
+const LEAD = path.join(HERE, 'lead'), LOG = path.join(LEAD, 'log.jsonl'), EAR = path.join(LEAD, 'listening');
+fs.mkdirSync(LEAD, { recursive: true });
+const readLog = () => { try { return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
+const listening = () => { try { return Date.now() - fs.statSync(EAR).mtimeMs < 20000; } catch { return false; } };
 if (!fs.existsSync(TOKEN_FILE)) fs.writeFileSync(TOKEN_FILE, crypto.randomBytes(24).toString('hex'));
 const TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
 const CONTEXT = fs.readFileSync(path.join(HERE, 'CONTEXT.md'), 'utf8');
@@ -37,7 +47,23 @@ const line = (res, o) => res.write(JSON.stringify(o) + '\n');
 http.createServer(async (req, res) => {
   if (!cors(req, res)) { res.statusCode = 403; return res.end(); }
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
-  if (req.url === '/status') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, authed: authed(req), mock: MOCK })); }
+  if (req.url === '/status') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, authed: authed(req), mock: MOCK, lead: listening() })); }
+  if (req.url.startsWith('/lead')) {
+    if (!authed(req)) { res.statusCode = 401; return res.end('token'); }
+    res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store');
+    if (req.method === 'GET' && req.url.startsWith('/lead/log')) {
+      const since = +new URL(req.url, 'http://x').searchParams.get('since') || 0, all = readLog();
+      return res.end(JSON.stringify({ n: all.length, lines: all.slice(since), lead: listening() }));
+    }
+    if (req.method === 'POST' && req.url === '/lead') {
+      const { section, text, kind, item } = await body(req);
+      if (!text || typeof text !== 'string' || text.length > 8000) { res.statusCode = 400; return res.end('{}'); }
+      const row = { at: new Date().toISOString(), from: 'owner', section: /^[a-z]{2,12}$/.test(section || '') ? section : 'work', kind: kind === 'task' ? 'task' : 'msg', text, ...(item ? { item: String(item).slice(0, 64) } : {}) };
+      fs.appendFileSync(LOG, JSON.stringify(row) + '\n');
+      return res.end(JSON.stringify({ ok: true, lead: listening() }));
+    }
+    res.statusCode = 404; return res.end('{}');
+  }
   if (req.url === '/ask' && req.method === 'POST') {
     if (!authed(req)) { res.statusCode = 401; return res.end('token'); }
     const { message, session } = await body(req);

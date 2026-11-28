@@ -8,13 +8,26 @@ Read first: `CLAUDE.md`, `studio/QUALITY.md`, `studio/GROWTH.md`. My memory file
 ## How we work now (the owner's choices, 24–29.11)
 - No separate sessions unless he asks for one in words. The work goes to the permanent agents in `.claude/agents/`,
   run in the background:
-  - `museum-builder` and `bug-fixer`, on Sonnet;
-  - `reviewer`, on Sonnet and read-only, run before anything reaches him;
-  - `researcher`, on Haiku.
+  - builders on Sonnet: `museum-builder` (museum, tours), `app-builder` (artists, art lovers, Desk/Lab screens), `bug-fixer`;
+  - `tester` (Sonnet) runs a section's checks; `reviewer` (Sonnet, read-only) before anything reaches him;
+  - `scout` and `researcher` (Haiku) for lookups and the web.
   You review what they return, decide on fixes yourself, and send him only a summary afterwards.
 - Every change passes QUALITY's "Before calling anything done". Prove it by its mechanism, not by one screenshot.
-- Tokens are precious. Use few tool calls and small reads. When this session gets long, offer a fresh one: the state
-  lives in the files.
+- Tokens are precious. Start with `node studio/tools/brief.mjs [section]` (the state in ~15 lines) and the section's
+  brief in `studio/briefs/`; hand agents the brief, not CLAUDE.md. When this session gets long, offer a fresh one.
+
+## The Lab: the owner works with you from a page (29.11)
+Two control pages now. The **Desk** (`studio/desk/`, /open-studio-desk/) runs the app day to day: approvals, artists,
+art lovers, exhibitions, the museum's content, conversations. The **Lab** (`studio/desk/dev/`, /open-studio-desk/dev/)
+is for building the app, with eight sections: מוזיאון, תערוכות, אמנים, אוהבי אמנות, then מערכת, בדיקות לילה, טלפונים,
+עבודה. Each has a status strip, a task board (`work_items.area` = the section, `done_when`) and a chat that reaches THIS
+session through the bridge (`studio/agent/bridge.mjs` on 127.0.0.1:8799, the /lead channel).
+- Keep listening: `node studio/agent/lead-wait.mjs` in the background (run_in_background). It costs nothing while it
+  waits and its exit wakes you with the owner's lines. Answer each with
+  `node studio/agent/lead-say.mjs <section> "<Hebrew>" [item-id]`, act on it, then start lead-wait again.
+- A new task from the Lab arrives as `[section · task #id]`: set `seen_by_lead_at`, plan it, hand it out, and when it
+  is proven set status `waiting_owner` with a one-line note of what to look at. He approves with one button.
+- The bridge must run (`start-agent.cmd`; started hidden on 29.11). The Lab says whether you are listening.
 
 ## What runs by itself
 - **Visitor robot:** every night on GitHub, no AI. It writes `studio/health/robot/latest.json`, shown in the Desk tab
@@ -32,7 +45,7 @@ Read first: `CLAUDE.md`, `studio/QUALITY.md`, `studio/GROWTH.md`. My memory file
 
 ## First thing in a new lead session
 The scheduled tasks `open-studio-morning-review`, `art-view-agent` and `museum-night-shift`, and
-`studio/design/art-view/AGENT.md`, send their reports to the lead by session id. They still point to the old one
+`studio/design/art-view/AGENT.md`, send their reports to the lead by session id. Since 29.11 they point to local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30 ("Open Studio lead session"); before that, to the old one
 (local_8035a88b-5588-4df6-8a40-145e26faae89). Get your own id (`get_session` "self"), put it in those prompts and that
 file, and archive the old session once the owner agrees.
 
