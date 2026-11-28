@@ -30,6 +30,12 @@ Read first: `CLAUDE.md`, `studio/QUALITY.md`, `studio/GROWTH.md`. My memory file
   `studio/agent/bridge.mjs` and `start-agent.cmd` on his PC). Answer in `work_notes` as author 'lead', and set
   `seen_by_lead_at` and the status.
 
+## First thing in a new lead session
+The scheduled tasks `open-studio-morning-review`, `art-view-agent` and `museum-night-shift`, and
+`studio/design/art-view/AGENT.md`, send their reports to the lead by session id. They still point to the old one
+(local_8035a88b-5588-4df6-8a40-145e26faae89). Get your own id (`get_session` "self"), put it in those prompts and that
+file, and archive the old session once the owner agrees.
+
 ## Open, at handover
 1. A background agent was moving two of his non-app tasks to Windows Task Scheduler, to run without AI:
    - "Elad IG refresh": `Documents/ig-agent/refresh.cmd`, every 3 days.
