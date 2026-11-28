@@ -953,6 +953,13 @@
    "column_default": null
   },
   {
+   "table_name": "work_items",
+   "column_name": "done_when",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": "''::text"
+  },
+  {
    "table_name": "work_notes",
    "column_name": "id",
    "data_type": "uuid",
@@ -1321,7 +1328,7 @@
   {
    "table": "work_items",
    "conname": "work_items_area_check",
-   "def": "CHECK ((area = ANY (ARRAY['museum'::text, 'art'::text, 'tours'::text, 'app'::text, 'other'::text])))"
+   "def": "CHECK ((area = ANY (ARRAY['museum'::text, 'shows'::text, 'artists'::text, 'lovers'::text, 'system'::text, 'nights'::text, 'phones'::text, 'work'::text, 'art'::text, 'tours'::text, 'app'::text, 'other'::text])))"
   },
   {
    "table": "work_items",
