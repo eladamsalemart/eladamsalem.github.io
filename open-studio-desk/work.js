@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const STATE = { working: ['בעבודה', 'yellow'], waiting: ['מחכה', 'red'], paused: ['בהמתנה', 'grey'], done: ['הסתיים', 'green'] };
 const ORDER = t => t.needs_owner && t.state !== 'done' ? 0 : { working: 1, waiting: 2, paused: 3, done: 4 }[t.state] ?? 5;
 const ago = t => { if (!t) return ''; const h = (Date.now() - new Date(t)) / 36e5; return h < 1 ? 'לפני פחות משעה' : h < 24 ? `לפני ${Math.floor(h)} שעות` : `לפני ${Math.floor(h / 24)} ימים`; };
-const CSS = `.wk-l{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px}.wk-l.red{background:var(--bad)}.wk-l.yellow{background:#C99212}.wk-l.green{background:var(--ok)}.wk-l.grey{background:var(--line)}
+export const CSS = `.wk-l{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px}.wk-l.red{background:var(--bad)}.wk-l.yellow{background:#C99212}.wk-l.green{background:var(--ok)}.wk-l.grey{background:var(--line)}
 .wk-f{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}.wk-f:last-child{border-bottom:0}
 .wk-f .d{font-size:13px;color:var(--muted)}.wk-f .d bdi{direction:ltr}.wk-f b{font-weight:500}`;
 
@@ -18,7 +18,7 @@ export async function work(ctx) {
   if (!document.getElementById('wk-css')) { const st = document.createElement('style'); st.id = 'wk-css'; st.textContent = CSS + CSS2; document.head.append(st); }
   tasks(ctx); chat(ctx); agents();
 }
-async function agents() {
+export async function agents() {
   const el = document.getElementById('wk');
   let j;
   try { j = await fetch(SRC + (SRC.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
