@@ -122,7 +122,13 @@ async function status(k) {
     if (!$('#wk-css')) { const st = document.createElement('style'); st.id = 'wk-css'; st.textContent = w.CSS; document.head.append(st); }
     const open = ITEMS.filter(i => i.status !== 'done');
     sx.innerHTML = `<div class="strip">${stat(open.filter(i => i.status === 'waiting_owner').length, 'מחכים לך', 'no')}${stat(open.filter(i => i.status === 'in_progress').length, 'בעבודה')}${stat(open.filter(i => !i.seen_by_lead_at).length, 'השיחה הראשית עוד לא ראתה')}${stat(ITEMS.filter(i => i.status === 'done').length, 'הסתיימו', 'ok')}</div>
-      <details class="done"><summary>מה הסוכנים עושים עכשיו</summary><div id="wk"><p class="muted">טוען…</p></div></details>`;
+      <details class="done"><summary>מה הסוכנים עושים עכשיו</summary><div id="wk"><p class="muted">טוען…</p></div></details>
+      <details class="done" id="ship"><summary>מה עלה השבוע (יומן שינויים)</summary><div><p class="muted">טוען…</p></div></details>`;
+    $('#ship').addEventListener('toggle', async function once() { this.removeEventListener('toggle', once);       // the shipped log: the studio branch's commits of the last 7 days
+      const box = $('#ship > div'), since = new Date(Date.now() - 7 * 864e5).toISOString();
+      try { const c = await fetch(`https://api.github.com/repos/eladamsalemart/eladamsalem.github.io/commits?sha=studio&since=${since}&per_page=60`).then(r => r.json());
+        box.innerHTML = (Array.isArray(c) ? c : []).filter(x => !/^Merge /.test(x.commit.message)).map(x => `<a class="run" href="${esc(x.html_url)}" target="_blank" rel="noopener"><span dir="ltr" style="text-align:left">${esc(x.commit.message.split('\n')[0])}</span><span class="muted small">${when(x.commit.author.date)}</span></a>`).join('') || '<p class="muted">לא עלה כלום השבוע.</p>';
+      } catch { box.innerHTML = '<p class="muted">GitHub לא ענה.</p>'; } });
     $('#sx details').addEventListener('toggle', function once() { this.removeEventListener('toggle', once); w.agents(); });
   }
 }
