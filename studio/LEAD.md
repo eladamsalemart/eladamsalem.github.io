@@ -37,12 +37,12 @@ The scheduled tasks `open-studio-morning-review`, `art-view-agent` and `museum-n
 file, and archive the old session once the owner agrees.
 
 ## Open, at handover
-1. A background agent was moving two of his non-app tasks to Windows Task Scheduler, to run without AI:
-   - "Elad IG refresh": `Documents/ig-agent/refresh.cmd`, every 3 days.
-   - "Elad grant deadlines": `EladAmsalem-Studio/tools/deadline_alerts.py`, Mondays.
-   Check with `schtasks /Query /TN "Elad IG refresh"` and the logs. Once they work, disable the Claude tasks
-   `elad-ig-refresh` and `elad-grant-scan`, and make a monthly Claude task for the grant web search only. LinkedIn
-   outreach is now weekly (Sunday 10:00).
+1. Done 29.11: the scripts run in Windows Task Scheduler without AI.
+   - "Elad grant deadlines" works. It runs Mondays at 08:10 and writes the urgent ones to `OneDrive\Desktop\מלגות - דחוף.txt`.
+     The Claude task `elad-grant-scan` now runs monthly, for the web search only.
+   - "Elad IG refresh" (`Documents/ig-agent/refresh.cmd`, every 3 days) fails: the Instagram token expired on 18.11. The
+     owner has to make a new token (ig-agent README_he.md, step 4). The push into the iPad app "זרימה" still needs the
+     Claude task `elad-ig-refresh`. Once the token works, make that task push only, and less often.
 2. Nature of Man waits for the owner: a walk-through video, or photos and sizes (list in
    `studio/app/data/museum/drafts/nature-of-man/report.md`). Then run the importer.
 3. Not checked yet: anything on a real iPhone; the Desk's עבודה tab against the real database and a live agent.
