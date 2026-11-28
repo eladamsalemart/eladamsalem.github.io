@@ -56,7 +56,7 @@ export async function addOutdoors({ THREE, scene, spec, loadTex, mark, renderer 
   // --- the tropical garden (ROADMAP 19): terrace, lawn, beds, instanced palms/bananas/ferns/vines; haze in the sky's own horizon colour
   if (o.tropics) {
     const hor = mix([22, 30, 54], [206, 222, 224], env.day), hz = mix(hor, [250, 160, 104], env.warm * 0.85);
-    import('./tropics.js').then(m => m.addTropics({ THREE, scene, o, env, hazeRGB: hz.map(v => v * 0.97), loadTex, mark, phone: matchMedia('(pointer: coarse)').matches })).catch(e => console.warn('tropics', e));
+    import('./tropics.js').then(m => m.addTropics({ THREE, scene, o, env, hazeRGB: hz.map(v => v * 0.97), loadTex, mark, renderer, phone: matchMedia('(pointer: coarse)').matches })).catch(e => console.warn('tropics', e));
   }
   // --- the tree line: a great ring of the panorama's real foliage (the sky cut out of it), darker and bluer at night, warm at sunset
   if (o.treeline && !o.tropics) loadTex(o.treeline).then(tx => {

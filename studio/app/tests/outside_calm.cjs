@@ -20,7 +20,7 @@ function png(buf) {      // a PNG screenshot (8-bit RGB/RGBA, no interlace) to {
   return { w, h, lum };
 }
 
-const VIEWS = { plants: { at: [93, 1.6, 36], to: [123, 0.5, 27], box: [0, 250, 390, 760] }, pond: { at: [116, 3.5, 27], to: [126, 0, 27], box: [0, 440, 390, 760] } };   // (the pond view stands outside, higher than a visitor: the planting hides the water from inside)
+const VIEWS = { plants: { at: [93, 1.6, 36], to: [123, 0.5, 27], box: [0, 250, 390, 760] }, pond: { at: [116, 3.5, 27], to: [126, 0, 27], box: [0, 440, 390, 760] }, pondnear: { at: [104, 3, 27], to: [123, 0, 27], box: [0, 440, 390, 760] } };   // (the pond view stands outside, higher than a visitor: the planting hides the water from inside)
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -42,6 +42,6 @@ const VIEWS = { plants: { at: [93, 1.6, 36], to: [123, 0.5, 27], box: [0, 250, 3
   }
   await p.evaluate(() => clearInterval(window.__keep));
   console.log(tag, JSON.stringify(res), 'errors', errs.slice(0, 3));
-  console.log('stats', JSON.stringify(await p.evaluate(() => ({ s: window.__spaceView.inspect.stats(), m: window.__spaceView.inspect.memory() }))).slice(0, 400));
+  console.log('stats', JSON.stringify(await p.evaluate(() => ({ cube: window.__pondCube, s: window.__spaceView.inspect.stats(), m: window.__spaceView.inspect.memory() }))).slice(0, 400));
   await b.close();
 })();

@@ -11,7 +11,7 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
   return hash(ix, iy) * (1 - u) * (1 - v) + hash(ix + 1, iy) * u * (1 - v) + hash(ix, iy + 1) * (1 - u) * v + hash(ix + 1, iy + 1) * u * v; };
 const fbm = (x, y) => vnoise(x, y) * 0.6 + vnoise(x * 2.3 + 7, y * 2.3 - 3) * 0.3 + vnoise(x * 5.1 - 11, y * 5.1 + 5) * 0.1;
 
-export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark, phone }) {
+export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark, phone, renderer }) {
   const [CX, CZ] = o.centre, [HX, HZ] = o.hall, ent = o.entrance || [43, 53];
   const tint = new THREE.Color(...env.tint.map(v => Math.pow(v, 1.05)));
   const haze = new THREE.Vector3(...hazeRGB.map(v => v / 255));
@@ -102,6 +102,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
   { const pa = gg0.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, Hs(CX + pa.getX(i), CZ + pa.getZ(i))); pa.needsUpdate = true; }
   const ground = new THREE.Mesh(gg0, hazy(new THREE.MeshBasicMaterial({ map: macro, color: tint, toneMapped: false }), { detail }));
   ground.position.set(CX, -0.02, CZ); ground.renderOrder = -6; ground.userData.kind = 'outside'; scene.add(ground);
+  let pondRef = null;
   // the pond: real reflection of the hour's sky (the sky picture itself, looked up along the mirrored view ray through small moving ripples, mirror-like at a grazing angle and
   // dark and clear when looked down into), the far tree line and the banks darkening the rim, lily pads and flowers on top, rings where something touched the water
   {
@@ -109,15 +110,15 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
     // a few lily pads, in loose groups near the banks (none in the open middle), each its own size, colour and notch: nothing repeats
     const groups = [[0.62, 0.38, 80], [0.30, 0.66, 60], [0.74, 0.70, 46]];
     for (const [gx, gy, gr] of groups) for (let i = 0, n = 5 + Math.floor(r() * 4); i < n; i++) { const a = r() * 6.28, rr = Math.sqrt(r()) * gr, px = gx * 512 + Math.cos(a) * rr, py = gy * 512 + Math.sin(a) * rr * 0.8, s = 7 + Math.pow(r(), 2) * 22, rot = r() * 6.28, k = r();
-      y.fillStyle = `rgb(${34 + k * 36 + r() * 10},${70 + k * 40 + r() * 14},${34 + k * 14})`; y.beginPath(); y.moveTo(px, py); y.arc(px, py, s, rot, rot + 5.2 + r() * 0.9); y.closePath(); y.fill();
-      y.strokeStyle = 'rgba(14,30,16,0.45)'; y.lineWidth = 1; y.stroke(); if (r() < 0.12) { y.fillStyle = r() < 0.6 ? '#ecc0cf' : '#f6ecdc'; y.beginPath(); y.arc(px + s * 0.2, py - s * 0.1, 2.4, 0, 6.3); y.fill(); } }
+      y.shadowColor = 'rgba(4,10,6,0.7)'; y.shadowBlur = 5; y.shadowOffsetY = 1.5; y.fillStyle = `rgb(${34 + k * 36 + r() * 10},${70 + k * 40 + r() * 14},${34 + k * 14})`; y.beginPath(); y.moveTo(px, py); y.arc(px, py, s, rot, rot + 5.2 + r() * 0.9); y.closePath(); y.fill(); y.shadowColor = 'transparent'; y.shadowBlur = 0; y.shadowOffsetY = 0;
+      y.strokeStyle = 'rgba(10,26,12,0.7)'; y.lineWidth = 1.8; y.stroke(); if (r() < 0.12) { y.fillStyle = r() < 0.6 ? '#ecc0cf' : '#f6ecdc'; y.beginPath(); y.arc(px + s * 0.2, py - s * 0.1, 2.4, 0, 6.3); y.fill(); } }
     const wt = new THREE.CanvasTexture(c); wt.colorSpace = THREE.SRGBColorSpace; wt.anisotropy = 4;
     const lin = (r, g, b) => new THREE.Color(r / 255, g / 255, b / 255).convertSRGBToLinear();
     const sky = scene.background && scene.background.isTexture ? scene.background : null;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: sky }, uPads: { value: wt }, uTime: uT, uHaze: { value: haze }, uTint: { value: tint.clone().convertSRGBToLinear() }, uDeep: { value: lin(10, 24, 22).multiply(tint) }, uFoliage: { value: lin(30, 52, 34).multiply(tint) } },
+      uniforms: { uSky: { value: sky }, uEnv: { value: null }, uHave: { value: 0 }, uPads: { value: wt }, uTime: uT, uHaze: { value: haze }, uTint: { value: tint.clone().convertSRGBToLinear() }, uDeep: { value: lin(8, 14, 9).multiply(tint) }, uFoliage: { value: lin(30, 52, 34).multiply(tint) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vWp; varying float vDist;\nvoid main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWp = wp.xyz; vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `uniform sampler2D uSky; uniform sampler2D uPads; uniform float uTime; uniform vec3 uHaze; uniform vec3 uTint; uniform vec3 uDeep; uniform vec3 uFoliage;
+      fragmentShader: `uniform samplerCube uEnv; uniform float uHave; uniform sampler2D uSky; uniform sampler2D uPads; uniform float uTime; uniform vec3 uHaze; uniform vec3 uTint; uniform vec3 uDeep; uniform vec3 uFoliage;
 varying vec2 vUv; varying vec3 vWp; varying float vDist;
 void main() {
   vec3 V = normalize(vWp - cameraPosition); vec2 p = vWp.xz; float t = uTime;
@@ -126,20 +127,22 @@ void main() {
   float dz = cos(p.y * 0.50 - p.x * 0.26 + t * 0.30) * 0.6 + cos(p.x * 0.41 + p.y * 0.21 - t * 0.2) * 0.8 + cos(p.x * 0.9 - p.y * 1.2 - t * 0.45) * 0.18;
   vec3 n = normalize(vec3(dx * 0.010, 1.0, dz * 0.010));
   vec3 R = reflect(V, n); R.y = abs(R.y);
-  float cv = clamp(dot(-V, n), 0.0, 1.0), F = 0.03 + 0.97 * pow(1.0 - cv, 5.0);
-  vec3 sk = texture2D(uSky, vec2(atan(R.z, R.x) / 6.2831853 + 0.5, asin(clamp(R.y, -1.0, 1.0)) / 3.14159265 + 0.5)).rgb;
-  sk = mix(sk, uFoliage * (0.85 + 0.12 * sin(atan(R.z, R.x) * 5.0 + 1.3) + 0.08 * sin(atan(R.z, R.x) * 13.0)), smoothstep(0.26, 0.04, R.y) * 0.72);      // the far tree line lying in the water
-  float rr = length(vUv - 0.5) * 2.0; sk = mix(sk, uFoliage * 0.7, smoothstep(0.66, 1.0, rr) * 0.7);            // the banks
-  float depth = smoothstep(0.95, 0.35, rr);                                                    // shallow along the banks, deep in the middle
-  vec3 col = mix(mix(uDeep * 2.2 + uFoliage * 0.5, uDeep * 0.6, depth), sk, clamp(F * 0.92 + 0.05, 0.0, 1.0));
-  vec4 pad = texture2D(uPads, vUv); col = mix(col, pad.rgb * uTint, pad.a);
+  float cv = clamp(dot(-V, n), 0.0, 1.0), F = clamp(0.06 + 0.04 + 0.94 * pow(1.0 - cv, 3.2), 0.0, 1.0);
+  vec3 sk;
+  if (uHave > 0.5) sk = textureCube(uEnv, R).rgb;                      // the real garden and sky, drawn once from just above the pond
+  else { sk = texture2D(uSky, vec2(atan(R.z, R.x) / 6.2831853 + 0.5, asin(clamp(R.y, -1.0, 1.0)) / 3.14159265 + 0.5)).rgb; sk = mix(sk, uFoliage, smoothstep(0.26, 0.04, R.y) * 0.72); }
+  float rr = length(vUv - 0.5) * 2.0; sk = mix(sk, uFoliage * 0.5, smoothstep(0.80, 1.0, rr) * 0.5);                 // the very rim under the banks
+  float depth = smoothstep(0.98, 0.45, rr);                                                    // shallow brown-green along the banks, deep and dark in the middle
+  vec3 base = mix(uDeep * 2.6 + vec3(0.012, 0.011, 0.004), uDeep, depth);
+  vec3 col = mix(base, sk, F * 0.96);
+  vec4 pad = texture2D(uPads, vUv); col = mix(col, pad.rgb * uTint * 0.9 + sk * (0.05 + 0.3 * F), pad.a);   // pads sit on the water: a dark contact rim, a sheen of sky
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, smoothstep(28.0, 190.0, vDist) * 0.88);
 }`,
     });
     const wm = new THREE.Mesh(new THREE.CircleGeometry(1, 56), mat);
-    wm.rotation.x = -Math.PI / 2; wm.scale.set(POND.rx * 1.12, POND.rz * 1.12, 1); wm.position.set(POND.x, 0, POND.z); wm.renderOrder = -5; wm.userData.kind = 'outside'; scene.add(wm);
+    wm.rotation.x = -Math.PI / 2; wm.scale.set(POND.rx * 1.12, POND.rz * 1.12, 1); wm.position.set(POND.x, 0, POND.z); wm.renderOrder = -5; wm.userData.kind = 'outside'; scene.add(wm); pondRef = { wm, mat };
   }
 
   // --- the terrace: wet stone slabs all round the glass, 4.2 m wide (dark and glossy, with the sky lying in the shallow puddles), a lip of darker stone at its edge
@@ -187,20 +190,20 @@ void main() {
     if (K.flat) add(0, true); else for (let i = 0; i < K.planes; i++) add(i * Math.PI / K.planes, false);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('aBend', new THREE.Float32BufferAttribute(B, 1)); geo.setIndex(I); return geo;
   };
-  const leafMat = hazy(new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48 });
+  const leafMat = hazy(new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48 });
   // --- single leaves for the plants nearest the glass: one real leaf (blender/leaf_atlas.py: veins, holes, tears, leaflets) bent along a curve and instanced; they sway in the wind
   const lat = await loadTex(o.tropics.replace('tropics.webp', 'leaves.webp'));
   const LEAVES = {    // atlas rect [x, y, w, h] in px (2048 square), dir: 'h' leaf grows to the right, 'v' upward; blade L x Wd (m), petiole P, angles (rad) of the petiole a0 and the blade's start a1 (it droops by `droop` more),
     // fold: sign + edges up (a trough), sign - edges down (hanging leaflets); nl segments; sway: metres at the tip; tex: a pale opaque texel for the petiole
-    monstera: { r: [0, 0, 1024, 1024], dir: 'v', L: 1.1, Wd: 1.05, P: 0.9, a0: 1.2, a1: 0.35, droop: 0.7, fold: 0.1, nl: 7, sway: 0.10, tex: [1524, 704] },
-    elephant: { r: [1024, 0, 512, 512], dir: 'v', L: 0.95, Wd: 0.95, P: 1.1, a0: 1.25, a1: 0.25, droop: 0.8, fold: 0.08, nl: 5, sway: 0.12, tex: [1524, 704] },
-    banana: { r: [1024, 512, 1024, 384], dir: 'h', L: 2.6, Wd: 0.95, P: 1.0, a0: 1.25, a1: 0.5, droop: 1.0, fold: 0.12, nl: 9, sway: 0.22, tex: [1524, 704] },
-    banana2: { r: [1024, 896, 1024, 384], dir: 'h', L: 2.4, Wd: 0.9, P: 1.1, a0: 1.3, a1: 0.45, droop: 1.1, fold: 0.12, nl: 9, sway: 0.22, tex: [1524, 704] },
+    monstera: { r: [0, 0, 1024, 1024], dir: 'v', L: 1.1, Wd: 1.05, P: 0.9, a0: 1.2, a1: 0.35, droop: 0.7, fold: 0.26, nl: 7, sway: 0.10, tex: [1524, 704] },
+    elephant: { r: [1024, 0, 512, 512], dir: 'v', L: 0.95, Wd: 0.95, P: 1.1, a0: 1.25, a1: 0.25, droop: 0.8, fold: 0.24, nl: 5, sway: 0.12, tex: [1524, 704] },
+    banana: { r: [1024, 512, 1024, 384], dir: 'h', L: 2.6, Wd: 0.95, P: 1.0, a0: 1.25, a1: 0.5, droop: 1.0, fold: 0.3, nl: 9, sway: 0.22, tex: [1524, 704] },
+    banana2: { r: [1024, 896, 1024, 384], dir: 'h', L: 2.4, Wd: 0.9, P: 1.1, a0: 1.3, a1: 0.45, droop: 1.1, fold: 0.3, nl: 9, sway: 0.22, tex: [1524, 704] },
     palmA: { r: [0, 1024, 1024, 512], dir: 'h', L: 3.4, Wd: 1.7, P: 0, a0: 0.5, a1: 0.5, droop: 1.3, fold: -0.22, nl: 9, sway: 0.30 },
     palmB: { r: [1024, 1280, 1024, 512], dir: 'h', L: 2.9, Wd: 1.45, P: 0, a0: 0.8, a1: 0.8, droop: 1.0, fold: -0.16, nl: 9, sway: 0.26 },
-    philo: { r: [1536, 0, 512, 512], dir: 'v', L: 0.55, Wd: 0.5, P: 0.35, a0: 1.1, a1: 0.5, droop: 0.6, fold: 0.1, nl: 3, sway: 0.08, tex: [1524, 704] },
-    heli: { r: [1024, 1792, 1024, 256], dir: 'h', L: 1.9, Wd: 0.5, P: 0.7, a0: 1.3, a1: 0.7, droop: 0.9, fold: 0.1, nl: 6, sway: 0.14, tex: [1524, 704] },
-    fern: { r: [0, 1536, 1024, 512], dir: 'h', L: 1.7, Wd: 0.85, P: 0, a0: 0.9, a1: 0.9, droop: 1.4, fold: 0.12, nl: 7, sway: 0.10 },
+    philo: { r: [1536, 0, 512, 512], dir: 'v', L: 0.55, Wd: 0.5, P: 0.35, a0: 1.1, a1: 0.5, droop: 0.6, fold: 0.3, nl: 3, sway: 0.08, tex: [1524, 704] },
+    heli: { r: [1024, 1792, 1024, 256], dir: 'h', L: 1.9, Wd: 0.5, P: 0.7, a0: 1.3, a1: 0.7, droop: 0.9, fold: 0.26, nl: 6, sway: 0.14, tex: [1524, 704] },
+    fern: { r: [0, 1536, 1024, 512], dir: 'h', L: 1.7, Wd: 0.85, P: 0, a0: 1.3, a1: 1.3, droop: 1.8, fold: 0.34, nl: 7, sway: 0.10 },
   };
   const leafGeo = k => {
     const K = LEAVES[k], [rx, ry, rw, rh] = K.r, A = 2048, P = [], U = [], I = [], B = [];
@@ -275,7 +278,7 @@ void main() {
   const instanced = (geo, mat, rows, place) => { const im = new THREE.InstancedMesh(geo, mat, rows.length); rows.forEach((rw, i) => { place(dummy, rw); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setRGB(rw[5] ?? 1, rw[6] ?? 1, rw[7] ?? 1); im.setColorAt(i, col); }); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.userData.kind = 'outside'; scene.add(im); return im; };
   if (lat) {
     lat.anisotropy = phone ? 4 : 8; lat.generateMipmaps = true; lat.minFilter = THREE.LinearMipmapLinearFilter; lat.needsUpdate = true;
-    const lm = hazy(new THREE.MeshBasicMaterial({ map: lat, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48, lit: true });
+    const lm = hazy(new THREE.MeshBasicMaterial({ map: lat, alphaTest: 0.4, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48, lit: true });
     for (const k in LEAVES) { const rows = leafLists[k]; if (!rows.length) continue;
       const im = instanced(leafGeo(k), lm, rows, (dm, rw) => { dm.position.set(rw[0], rw[1], rw[2]); dm.rotation.order = 'YZX'; dm.rotation.set(rw[9], rw[4], rw[8]); dm.scale.setScalar(rw[3]); }); im.userData.leaves = rows.length; }
   }
@@ -296,7 +299,7 @@ void main() {
     const tt = await loadTex(o.tropics.replace('tropics.webp', 'trees.webp'));
     if (tt) {
       tt.anisotropy = 4; tt.generateMipmaps = true; tt.minFilter = THREE.LinearMipmapLinearFilter; tt.needsUpdate = true;
-      const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230 });
+      const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230 });
       const tgeo = k => {
         const u0 = (k % 2) * 0.5 + 0.002, u1 = u0 + 0.496, v1 = 1 - Math.floor(k / 2) * 0.5 - 0.002, v0 = v1 - 0.496, P = [], U = [], I = [], B = [];
         for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, c = Math.cos(a) / 2, s = Math.sin(a) / 2, n = P.length / 3;
@@ -325,5 +328,16 @@ void main() {
     im.frustumCulled = false; im.renderOrder = 3; im.userData.kind = 'outside'; scene.add(im);
   }
   { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const tick = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); tick.frustumCulled = false; tick.onBeforeRender = () => { uT.value = performance.now() / 1000; }; scene.add(tick); }   // the wind's clock
+  // the pond's mirror: ONE cube map drawn from just above the water at load (the hour is fixed for a visit), the pond itself left out; the shader only samples it
+  if (pondRef && renderer) {
+    const t0 = performance.now(), size = phone ? 256 : 512;
+    const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cc = new THREE.CubeCamera(0.3, 700, rt); cc.position.set(POND.x, 1.2, POND.z);
+    // only the outdoors and the sky go in (drawing the rooms too would upload every picture of every room to the GPU: 58 -> 166 textures)
+    const hid = scene.children.filter(c => c.visible && c.userData.kind !== 'outside' && !c.isLight && !c.isCamera); hid.forEach(c => { c.visible = false; });
+    pondRef.wm.visible = false; cc.update(renderer, scene); pondRef.wm.visible = true; hid.forEach(c => { c.visible = true; });
+    pondRef.mat.uniforms.uEnv.value = rt.texture; pondRef.mat.uniforms.uHave.value = 1;
+    window.__pondCube = { ms: +(performance.now() - t0).toFixed(1), size };
+  }
   mark();
 }
