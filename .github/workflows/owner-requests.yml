@@ -3,8 +3,8 @@
 name: "Owner requests"
 
 on:
-  schedule:
-    - cron: "17 * * * *"
+  # schedule: off since 29.11 (security audit): it copied the owner's requests into PUBLIC issues; requests now live in the Lab (work_items)
+  #   - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
