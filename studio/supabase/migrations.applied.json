@@ -11,5 +11,6 @@
  "2026-11-24_works_bucket_ktx2.sql",
  "2026-11-24_work_items.sql",
  "2026-11-29_work_sections.sql",
- "2026-11-29_revoke_trigger_rpc.sql"
+ "2026-11-29_revoke_trigger_rpc.sql",
+ "2026-11-29_feedback.sql"
 ]

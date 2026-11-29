@@ -253,6 +253,83 @@
    "column_default": "now()"
   },
   {
+   "table_name": "feedback",
+   "column_name": "id",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "column_default": "now()"
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "user_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "column_default": "auth.uid()"
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "kind",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "screen",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "window_name",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "role",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "viewport",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "user_agent",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "app_version",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
    "table_name": "instagram_links",
    "column_name": "user_id",
    "data_type": "uuid",
@@ -1151,6 +1228,46 @@
    "def": "CHECK ((status = ANY (ARRAY['open'::text, 'answered'::text, 'closed'::text])))"
   },
   {
+   "table": "feedback",
+   "conname": "feedback_app_version_check",
+   "def": "CHECK ((char_length(app_version) <= 60))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_body_check",
+   "def": "CHECK (((char_length(btrim(body)) >= 1) AND (char_length(btrim(body)) <= 2000)))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_kind_check",
+   "def": "CHECK ((kind = ANY (ARRAY['improve'::text, 'keep'::text])))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_role_check",
+   "def": "CHECK ((role = ANY (ARRAY['artist'::text, 'lover'::text])))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_screen_check",
+   "def": "CHECK (((char_length(screen) >= 1) AND (char_length(screen) <= 300)))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_user_agent_check",
+   "def": "CHECK ((char_length(user_agent) <= 400))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_viewport_check",
+   "def": "CHECK ((char_length(viewport) <= 40))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_window_name_check",
+   "def": "CHECK ((char_length(window_name) <= 120))"
+  },
+  {
    "table": "messages",
    "conname": "messages_body_check",
    "def": "CHECK (((length(body) >= 1) AND (length(body) <= 5000)))"
@@ -1382,6 +1499,13 @@
    "action_statement": "EXECUTE FUNCTION artists_guard()"
   },
   {
+   "table": "feedback",
+   "trigger_name": "feedback_fill",
+   "action_timing": "BEFORE",
+   "event_manipulation": "INSERT",
+   "action_statement": "EXECUTE FUNCTION feedback_fill()"
+  },
+  {
    "table": "profiles",
    "trigger_name": "profiles_touch",
    "action_timing": "BEFORE",
@@ -1513,6 +1637,30 @@
    "roles": "{authenticated}",
    "qual": "( SELECT is_admin() AS is_admin)",
    "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+   "tablename": "feedback",
+   "policyname": "feedback_admin_read",
+   "cmd": "SELECT",
+   "roles": "{authenticated}",
+   "qual": "( SELECT is_admin() AS is_admin)",
+   "with_check": null
+  },
+  {
+   "tablename": "feedback",
+   "policyname": "feedback_admin_update",
+   "cmd": "UPDATE",
+   "roles": "{authenticated}",
+   "qual": "( SELECT is_admin() AS is_admin)",
+   "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+   "tablename": "feedback",
+   "policyname": "feedback_insert_own",
+   "cmd": "INSERT",
+   "roles": "{authenticated}",
+   "qual": null,
+   "with_check": "(user_id = ( SELECT auth.uid() AS uid))"
   },
   {
    "tablename": "messages",
@@ -1743,6 +1891,10 @@
   {
    "proname": "artists_guard",
    "def": "CREATE OR REPLACE FUNCTION public.artists_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  if not public.is_admin() then\n    if tg_op = 'INSERT' then new.status := 'draft'; new.note := null; new.sent_at := null;\n    else\n      new.note := old.note;\n      if (old.status in ('draft', 'changes') and new.status = 'pending') then new.sent_at := now();\n      elsif (old.status = 'pending' and new.status = 'draft') then new.sent_at := old.sent_at;\n      else new.status := old.status; new.sent_at := old.sent_at; end if;\n    end if;\n  end if;\n  new.updated_at := now();\n  return new;\nend $function$\n"
+  },
+  {
+   "proname": "feedback_fill",
+   "def": "CREATE OR REPLACE FUNCTION public.feedback_fill()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  new.role := (select p.role from public.profiles p where p.id = new.user_id and p.role in ('artist', 'lover'));\n  return new;\nend $function$\n"
   },
   {
    "proname": "handle_new_user",
