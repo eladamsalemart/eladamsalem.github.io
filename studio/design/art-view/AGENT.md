@@ -44,7 +44,7 @@ Stop early, without starting new work, if the weekly usage is above 85%. Write w
    blocks the first frame (scripts, geometry, the first textures, fonts, the sky), and show a real first view fast,
    then stream the rest. Target: under 5 s on 4G, with nothing visibly worse. Measure it the same way (texopt's 4G
    setup) before and after, and check the Desk's טלפונים tab for real visits.
-1. [ ] **Hall art at pavilion quality.** Make sure works hung or standing in the museum's own halls and spaces get
+1. [x] (29.11: measured, no gap; see LEARNINGS) **Hall art at pavilion quality.** Make sure works hung or standing in the museum's own halls and spaces get
    the same near-first full resolution as inside pavilions. Measure px/m at 1 m for 5 hall works against a pavilion
    work. Fix any gap.
 2. [ ] **Oblique sharpness.** Anisotropic filtering at the GPU's maximum on works, walls and floors, plus correct
@@ -59,6 +59,10 @@ Stop early, without starting new work, if the weekly usage is above 85%. Write w
    request, the transitions between exhibitions. Only after 1–5.
 
 ## LEARNINGS (newest first; keep short, prune what no longer helps)
+- 29.11 item 1 measured live as a phone (`studio/app/tests/hall_sharp.cjs`, needs NODE_PATH=$(npm root -g), ~2 min): 6 hall works at 1 m,
+  all held what the screen needs (needLong 211-1334 px at 702 px/m) except where the SOURCE is small: "Lamentation (Mourning of Christ)"
+  has only 1000 px for a 1405 px need (top=true, nothing larger to fetch): the fix there is a bigger scan, not code. Hall and pavilion share one tier
+  system (pendingFull), so no code change was made. Trap: the first pick can be 20 m away if the place() hasn't taken; ignore d>2. Next: item 2 (oblique/aniso).
 - 24.11 runs stopped before work: weekly usage 95%, then 100% (>85%). Nothing measured or changed; queue item 0 (4G first frame) is still next. Resumes after the weekly reset (28.11 ~19:00).
 - 24.11 (from the work so far): memory is saved where the visitor isn't looking. Far works are held small and get
   full size on approach, at most 2 at a time. Measure as a real phone: `?inspect` without `&phone=1` turns phone mode
