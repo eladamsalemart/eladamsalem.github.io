@@ -167,7 +167,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   };
   // track-light pools on a gallery wall: brighter around each work, falling off above and (faster) below, the rest of the wall a little dimmer.
   // From the works' own places (no texture, no draw call): up to 12 per wall, summed in the wall's shader (gap 4, realism pass 2).
-  const POOL_FRAG = `uniform vec4 hqPA[12]; uniform vec4 hqPB[12]; uniform int hqPN;
+  const POOL_FRAG = `uniform vec4 hqPA[12]; uniform vec4 hqPB[12]; uniform int hqPN; uniform vec2 hqPR[8]; uniform int hqPRN; uniform float hqSk;
     float hqPool(vec3 p) { float s = 0.0; for (int i = 0; i < 12; i++) { if (i >= hqPN) break; vec4 a = hqPA[i];
       float dx = length(p.xz - a.xz) / (a.w + 1.3), dy = p.y - (a.y + 0.25), b = dy / (hqPB[i].x + (dy > 0.0 ? 1.0 : 0.7)); s += exp(-(dx * dx + b * b) * 1.5); } return min(s, 1.0); }
     `;
@@ -178,7 +178,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       .slice(0, 12).map(q => ({ a: [q.h.centre[0], q.h.centre[1], q.h.centre[2], q.h.measured[0] / 200], hh: q.h.measured[1] / 200 })); };
   // the corners of a wall plane (realism pass 3): piers and freestanding walls get a ~5 mm arris that catches light (mode 2), the other walls a soft crease where they meet (mode 1): from the world position, no geometry
   const edgeOf = s => { if (s.kind !== 'wall' || !BK || s.glass) return null; return { o: V(s.origin), u: V(s.u), len: s.size[0], mode: /^pier/.test(s.name || '') || s.stand ? 2 : 1 }; };
-  function enhance(mat, tex, kind, size, masks = [], key = '', soft = 1, own = null, pools = [], edge = null) {      // soft: a freshly painted board (a standing wall) carries less of the old plaster's mottle
+  // the pier feet (contact shade on the hall floor) and the skirting top of a painted wall, both from the world position in the wall shader (realism pass 4): no texture, no draw call
+  const extraOf = s => { if (!BK) return null; const piers = spec.mirrorSurface && s.name === spec.mirrorSurface.name ? [...new Map(surfaces.map(q => /^pier(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)-/.exec(q.name || '')).filter(Boolean).map(m => [m[1] + ',' + m[2], [+m[1], +m[2]]])).values()] : [];
+    const skirt = s.kind === 'wall' && s.skirt ? s.size[1] * 12.5 / 256 : 0; return piers.length || skirt ? { piers, skirt } : null; };
+  function enhance(mat, tex, kind, size, masks = [], key = '', soft = 1, own = null, pools = [], edge = null, extra = null) {      // soft: a freshly painted board (a standing wall) carries less of the old plaster's mottle
     if (!BK || !tex || !tex.image) return mat;
     const amp = 1.6 * soft * (DETAIL[BK.kind] || [0.03, 0.03, 0.02])[kind];
     const prev = mat.onBeforeCompile;
@@ -191,7 +194,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       sh.uniforms.hqAmp = { value: amp };
       sh.uniforms.hqMask = { value: mk }; sh.uniforms.hqSoft = { value: soft };
       sh.uniforms.hqEO = { value: edge ? edge.o : new THREE.Vector3() }; sh.uniforms.hqEU = { value: edge ? edge.u : new THREE.Vector3() }; sh.uniforms.hqEL = { value: new THREE.Vector2(edge ? edge.len : 0, edge ? edge.mode : 0) };
-      sh.uniforms.hqPA = { value: pa }; sh.uniforms.hqPB = { value: pb }; sh.uniforms.hqPN = { value: pools.length };
+      sh.uniforms.hqPR = { value: Array.from({ length: 8 }, (_, i) => extra && extra.piers[i] ? new THREE.Vector2(...extra.piers[i]) : new THREE.Vector2(-99, -99)) }; sh.uniforms.hqPRN = { value: extra ? Math.min(8, extra.piers.length) : 0 }; sh.uniforms.hqSk = { value: extra ? extra.skirt : 0 };  sh.uniforms.hqPA = { value: pa }; sh.uniforms.hqPB = { value: pb }; sh.uniforms.hqPN = { value: pools.length };
       sh.uniforms.hqDetail = own ? { value: own.tex } : detU; sh.uniforms.hqDetM = { value: own ? own.m : det ? det[1] : 2 };
       sh.uniforms.hqDetK = own ? { value: own.k } : kind === 1 ? { value: 0 } : detK;                         // (walls and ceiling; the floor's boards are in its photograph)
       // a wall meets its floor in shade (ambient occlusion, 5 cm to 1 m): a wall-foot gradient from the world height, no draw call, no texture (walls only)
@@ -200,7 +203,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float hqY;\nvarying vec3 hqWP;\n' + POOL_FRAG + HQ_FRAG + '\nvoid main() {');
       } else sh.fragmentShader = sh.fragmentShader.replace('void main() {', HQ_FRAG + '\nvoid main() {');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = hqRead(map, vMapUv);\n diffuseColor *= sampledDiffuseColor;\n diffuseColor.rgb *= hqGrain(vMapUv);\n#endif' + (kind === 0 ? '\n { float hy = max(hqY, 0.0); diffuseColor.rgb *= 1.0 - 0.26 * exp(-hy / 0.09) - 0.11 * exp(-hy / 0.55); if (hqPN > 0 && hqY < 8.0) diffuseColor.rgb *= 0.82 + 0.26 * hqPool(hqWP); }\n if (hqEL.y > 0.5) { float eu = dot(hqWP - hqEO, hqEU), ed = max(min(eu, hqEL.x - eu), 0.0);\n if (hqEL.y > 1.5) diffuseColor.rgb *= 1.0 + 0.26 * exp(-ed / 0.011) - 0.05 * exp(-ed / 0.05); else diffuseColor.rgb *= 1.0 - 0.07 * exp(-ed / 0.04); }' : ''));
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = hqRead(map, vMapUv);\n diffuseColor *= sampledDiffuseColor;\n diffuseColor.rgb *= hqGrain(vMapUv);\n#endif' + (kind === 0 ? '\n { float hy = max(hqY, 0.0); diffuseColor.rgb *= 1.0 - 0.26 * exp(-hy / 0.09) - 0.11 * exp(-hy / 0.55); if (hqPN > 0 && hqY < 8.0) diffuseColor.rgb *= 0.82 + 0.26 * hqPool(hqWP); }\n if (hqPRN > 0 && hqY > 8.0) { float md = 9.0; for (int i = 0; i < 8; i++) { if (i >= hqPRN) break; vec2 q = abs(hqWP.xz - hqPR[i]) - vec2(0.7); md = min(md, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)); } md = max(md, 0.0); diffuseColor.rgb *= 1.0 - 0.2 * exp(-md / 0.06) - 0.06 * exp(-md / 0.22); }\n if (hqSk > 0.0 && hqY < 8.0) { float k = hqWP.y - hqSk; float lip = smoothstep(-0.007, -0.002, k) * (1.0 - smoothstep(-0.002, 0.0, k)); float under = (1.0 - smoothstep(-0.032, -0.007, k)) * step(k, -0.007) * smoothstep(-0.07, -0.032, k); diffuseColor.rgb *= 1.0 + 0.14 * lip - 0.09 * under; if (k > 0.0) diffuseColor.rgb *= (1.0 + 0.16 * (1.0 - smoothstep(0.0, 0.03, k))) * (1.0 - 0.05 * exp(-k / 0.05)); }\n if (hqEL.y > 0.5) { float eu = dot(hqWP - hqEO, hqEU), ed = max(min(eu, hqEL.x - eu), 0.0);\n if (hqEL.y > 1.5) diffuseColor.rgb *= 1.0 + 0.26 * exp(-ed / 0.011) - 0.05 * exp(-ed / 0.05); else diffuseColor.rgb *= 1.0 - 0.07 * exp(-ed / 0.04); }' : ''));
     };
     mat.customProgramCacheKey = () => 'hq' + kind + key + (soft < 1 ? 's' : '') + (kind === 0 ? 'p' + (edge ? edge.mode : '') : '');
     return mat;
@@ -267,7 +270,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
          #include <dithering_fragment>`);
     };
     setTimeout(() => {
-      const res = Math.min(2048, Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio, 2) * 0.4));
+      const res = Math.min(2048, Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio, 2) * (COARSE ? 0.25 : 0.4)));      // (a phone: the reflection is blurred anyway, and it is the dominant cost of a frame)
       const mirror = new Reflector(new THREE.PlaneGeometry(R.x1 - R.x0, R.z1 - R.z0), { textureWidth: res, textureHeight: res, color: 0xffffff, clipBias: 0.003 });
       mirror.material.fragmentShader = mirror.material.fragmentShader.replace('blendOverlay( base.rgb, color )', 'base.rgb * color');
       // a polished floor's reflection is soft, and softer the farther away: 8 taps on a disc whose radius grows with the distance from the eye (the camera's own
@@ -282,9 +285,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
              base /= 8.0;`);
         } }
       mirror.userData.kind = 'mirror'; mirror.rotation.x = -Math.PI / 2; mirror.position.set((R.x0 + R.x1) / 2, my, (R.z0 + R.z1) / 2); scene.add(mirror);
-      const draw = mirror.onBeforeRender; let lastKey = '', frame = 0;
+      const draw = mirror.onBeforeRender, every = COARSE ? 6 : 3; let lastKey = '', frame = 0, stale = false;
       mirror.onBeforeRender = (...a) => {
-        const cam = a[2], key = cam.matrixWorld.elements.join(',') + cam.fov; if (key === lastKey && frame > 0) return; lastKey = key; if (++frame % 3 !== 1 && frame > 3) return;
+        // moving: every 3rd frame (every 6th on a phone); a still camera draws once more if frames were skipped, so the held picture is a fresh reflection (before the still-frame boost)
+        const cam = a[2], key = cam.matrixWorld.elements.join(',') + cam.fov; if (key === lastKey && frame > 0) { if (!stale) return; } else { lastKey = key; if (++frame % every !== 1 && frame > 3) { stale = true; return; } } stale = false;
         fm.visible = false; draw.apply(mirror, a); fm.visible = true; };
       alphaOn(true);
       hallMirrorCtl = { isOn: true, tint(rgb) { mirror.material.uniforms.color.value.setRGB(...rgb); dirty = true; }, set(v) { this.isOn = v; mirror.visible = v; alphaOn(v); dirty = true; } };
@@ -339,7 +343,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (s.glass) { const gm = planeMesh(s, new THREE.MeshBasicMaterial({ map: texs[i], transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), s.openings || [], 0); gm.renderOrder = 4; gm.userData.kind = 'glass'; if (s.batch) { (batches[s.batch] = batches[s.batch] || { mat: gm.material, geos: [] }).geos.push(gm.geometry); return; } scene.add(gm); return; }      // (a glass wall: its mullions and a faint sheen, you see through the rest)
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
-      const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s)), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
+      const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
       m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m);
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }
@@ -1524,6 +1528,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     dirty = false;
     // a phone that can't keep up draws at a lower resolution rather than stutter
     frameTimes.push(dt); if (frameTimes.length > 40) frameTimes.shift();
+    // a phone reacts faster for the reflection (the dominant cost): 8 frames averaging over 40 ms drop it, instead of 40 frames over 28 ms
+    if (COARSE && frameTimes.length >= 8 && now > nextAdapt && !boostOn && hallMirrorCtl && hallMirrorCtl.isOn && frameTimes.slice(-8).reduce((a, b) => a + b) / 8 > 0.04) { hallMirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }
     if (frameTimes.length === 40 && now > nextAdapt) {
       const avg = frameTimes.reduce((a, b) => a + b) / 40, pr = renderer.getPixelRatio();
       if (boostOn) { /* held still frame: no adaptation */ } else if (avg > 0.028 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); nextAdapt = now + 1500; frameTimes.length = 0; }
