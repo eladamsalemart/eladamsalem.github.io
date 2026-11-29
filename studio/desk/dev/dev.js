@@ -1,4 +1,4 @@
-// Open Studio Lab: the development platform, apart from the Desk (which runs the app day to day: artists, people,
+// Open Studio Lab (published by "Open Studio app" from BOTH branches' copy of the workflow: keep desk/dev in both): the development platform, apart from the Desk (which runs the app day to day: artists, people,
 // exhibitions, the museum's content, conversations). Here the owner works with the LIVE lead session on building the app.
 // Eight sections; each has an inline status line, a board of tasks (Supabase work_items, filed by `area`) and a side panel
 // (a task "peek" tab and the chat) that reaches the lead session through the local bridge (studio/agent/bridge.mjs, the /lead

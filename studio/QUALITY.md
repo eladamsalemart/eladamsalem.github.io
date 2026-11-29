@@ -111,6 +111,9 @@ Show works at their real size, lit as in a gallery.
   precise, efficient, advanced". Before showing any page of his own (Desk, Lab, reports): run an `impeccable`
   critique for its kind of surface (a desktop Operate tool is dense: 13-14 px, 32 px controls, rows not cards,
   keyboard), fix, then show.
+- **A change to a workflow goes to `main` the same minute (29.11).** The Lab's copy step was added on `studio` only; at
+  dawn "Open Studio app" ran from `main`'s copy (after "Art map: exhibitions") and deleted `open-studio-desk/dev`: he
+  opened the Lab to a 404. GROWTH already said it. After any workflow edit: `git show origin/main:<file>` must show it.
 - **Never hand him a link before it is live (29.11).** He opened the Lab shortcut while "Open Studio app" was still
   publishing and got GitHub's 404. A link goes to him only after the run is completed AND the URL answers 200.
 - **A page that borrows another's stylesheet prefixes its own classes (29.11).** The Lab loads desk.css; its `.n`
