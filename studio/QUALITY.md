@@ -106,6 +106,16 @@ Show works at their real size, lit as in a gallery.
 - One main session leads (the "Open studio" folder). Sub-sessions take parallel parts, never the same files, and
   their results are checked before they reach him.
 - Approval gates before anything goes live.
+- **A tool for him is judged like the app (29.11, the Lab).** The first Lab was right in function but read as a touch
+  page blown up on a desktop (18 px type, 46 px controls, stat cards, a big H1); he asked for "more professional,
+  precise, efficient, advanced". Before showing any page of his own (Desk, Lab, reports): run an `impeccable`
+  critique for its kind of surface (a desktop Operate tool is dense: 13-14 px, 32 px controls, rows not cards,
+  keyboard), fix, then show.
+- **Never hand him a link before it is live (29.11).** He opened the Lab shortcut while "Open Studio app" was still
+  publishing and got GitHub's 404. A link goes to him only after the run is completed AND the URL answers 200.
+- **A page that borrows another's stylesheet prefixes its own classes (29.11).** The Lab loads desk.css; its `.n`
+  (a count) and `.q` (a lane) took the Desk's absolute badge and 2-column grid. Use a page prefix, or check
+  `getComputedStyle` on each new class.
 
 ## Before calling anything done
 
