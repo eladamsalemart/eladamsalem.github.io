@@ -1744,10 +1744,19 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         for (let k = 1; k < nb - 1; k++) { let a = k * L / nb + PO, b = (k + 1) * L / nb - PO;
           for (const [f, t, dh2] of cuts) if (t > a && f < b) { if (f > a + 0.3) panes.push([a, f, 0, gh]); panes.push([Math.max(a, f), Math.min(b, t), dh2, gh]); a = Math.min(b, t); }
           if (b > a + 0.3) panes.push([a, b, 0, gh]); }
-        glazed = { panes, h: gh }; gw = w; if (!dws) dws = { s: w, ops: w.openings };
+        glazed = { panes, h: gh, door: cuts.length ? [cuts[0][0], cuts[0][1]] : null }; gw = w; if (!dws) dws = { s: w, ops: w.openings };
         const cv = canvas(L * 100, w.size[1] * 100), x = cv.getContext('2d'); x.fillStyle = '#1c1e20'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#e9e6df';
         x.fillRect(0, 0, L / nb * 100, cv.height); x.fillRect((nb - 1) * L / nb * 100, 0, L / nb * 100, cv.height); w.texture = jpg(cv, 0.9); delete w.maxPx;
         (w.openings = w.openings || []).push(...panes.map(([f, t, sl, hh]) => ({ from: f, to: t, height: hh, sill: sl, arch: false, depth: 0.1, through: true, bare: true }))); } }
+    // the artist's own stand that stands in the way in (in the tour the door was only a picture of glass; here it is the way in): slid sideways, with its works, to clear the door
+    if (glazed) for (const st of sp.stands || []) { const hl = st.len / 2, d0 = (glazed.door || [0, 0]);
+      if (st.rot % 180 !== 0 || st.z > 3.6 || !glazed.door || st.x + hl < glazed.door[0] - 0.3 || st.x - hl > glazed.door[1] + 0.3) continue;
+      const room1 = rm.x1 - 0.6, room0 = rm.x0 + 0.6, right = room1 - (glazed.door[1] + 0.4) - hl * 2 >= (glazed.door[0] - 0.4) - room0 - hl * 2;
+      const nx = right ? Math.min(room1 - hl, glazed.door[1] + 0.4 + hl) : Math.max(room0 + hl, glazed.door[0] - 0.4 - hl), dx = nx - st.x; if (Math.abs(dx) < 0.01) continue;
+      const ox = st.x; st.x = +nx.toFixed(3);
+      for (const q of sp.surfaces) if (q.stand === st.id || q.name.startsWith(st.id + '-')) q.origin = [q.origin[0] + dx, q.origin[1], q.origin[2]];
+      sp.solids = (sp.solids || []).map(l => Math.abs(l[1] - st.z) < 0.01 && Math.abs(l[3] - st.z) < 0.01 && Math.min(l[0], l[2]) >= ox - hl - 0.01 && Math.max(l[0], l[2]) <= ox + hl + 0.01 ? [l[0] + dx, l[1], l[2] + dx, l[3]] : l);
+      for (const w of sp.works || []) if (Math.abs(w.centre[2] - st.z) < 0.35 && Math.abs(w.centre[0] - ox) <= hl + 0.05) w.centre = [w.centre[0] + dx, w.centre[1], w.centre[2]]; }
     const tt = [-n[1], n[0]], Dp = [c[0] + o[0] * 0.25, c[1] + o[1] * 0.25];                 // (the door wall of the room stands 0.25 m behind the door line; the skin is in front of it)
     const W = (x, z) => { const px = x - dc[0], pz = z - dc[1], a = px * n[0] + pz * n[1], b = px * tt[0] + pz * tt[1]; return [Dp[0] + o[0] * a + R[0] * b, Dp[1] + o[1] * a + R[1] * b]; };
     const V = v => { const a = v[0] * n[0] + v[2] * n[1], b = v[0] * tt[0] + v[2] * tt[1]; return [o[0] * a + R[0] * b, v[1], o[1] * a + R[1] * b]; };
