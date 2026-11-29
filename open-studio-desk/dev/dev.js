@@ -169,7 +169,12 @@ async function status(k) {
     const w = await import('../work.js');
     if (!$('#wk-css')) { const st = document.createElement('style'); st.id = 'wk-css'; st.textContent = w.CSS; document.head.append(st); }
     sx.innerHTML = `<div id="wsl"></div>
-      <details class="dd"><summary>מה הסוכנים עושים עכשיו</summary><div id="wk"><p class="muted small">טוען…</p></div></details>
+      <details class="dd"><summary>מי עובד אוטומטית</summary><div class="muted small" style="padding:6px 0 10px;line-height:1.7">
+        משמרת לילה: פעמיים בלילה (22:11, 01:11), עובדת על מפת הדרכים של המוזיאון.<br>
+        סוכן חוויית האמנות: 11:40 ו-16:40, שיפור מדוד אחד בכל ריצה.<br>
+        סקירת בוקר: 08:20, כותבת לשיחה הראשית רק כשיש דגל אדום.<br>
+        רובוט מבקר: כל לילה ב-GitHub, בלי AI (סקשן בדיקות לילה).<br>
+        כל עבודה של השיחה הראשית ושל הסוכנים שלה נרשמת כמשימה בלוח הזה.</div></details>
       <details class="dd" id="ship"><summary>מה עלה השבוע (יומן שינויים)</summary><div><p class="muted small">טוען…</p></div></details>`;
     workSL();
     $('#ship').addEventListener('toggle', async function once() { this.removeEventListener('toggle', once);       // the shipped log: the studio branch's commits of the last 7 days
@@ -177,7 +182,6 @@ async function status(k) {
       try { const c = await fetch(`https://api.github.com/repos/eladamsalemart/eladamsalem.github.io/commits?sha=studio&since=${since}&per_page=60`).then(r => r.json());
         box.innerHTML = (Array.isArray(c) ? c : []).filter(x => !/^Merge /.test(x.commit.message)).map(x => `<a class="rt" style="grid-template-columns:minmax(0,1fr) 90px" href="${esc(x.html_url)}" target="_blank" rel="noopener"><span class="nm" dir="ltr" style="text-align:left">${esc(x.commit.message.split('\n')[0])}</span><span class="ag">${when(x.commit.author.date)}</span></a>`).join('') || '<p class="qe">לא עלה כלום השבוע.</p>';
       } catch { box.innerHTML = '<p class="qe">GitHub לא ענה.</p>'; } });
-    $('#sx details').addEventListener('toggle', function once() { this.removeEventListener('toggle', once); w.agents(); });
   }
 }
 
