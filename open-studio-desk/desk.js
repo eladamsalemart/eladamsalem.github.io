@@ -33,7 +33,7 @@ function viewerCss() {
     const el = document.createElement('style'); el.textContent = out.join(' ') + ' .sv{left:0!important;transform:none!important;width:100%!important}'; document.head.append(el);
   }).catch(e => console.warn('viewer styles', e)));
 }
-const NAV = [['artists', 'אמנים'], ['lovers', 'חובבי אמנות'], ['exhibitions', 'תערוכות'], ['museum', 'מוזיאון'], ['approvals', 'אישורים'], ['system', 'מערכת'], ['nights', 'בדיקות לילה'], ['phones', 'טלפונים'], ['work', 'עבודה'], ['talk', 'שיחות']];
+const NAV = [['artists', 'אמנים'], ['lovers', 'חובבי אמנות'], ['exhibitions', 'תערוכות'], ['museum', 'מוזיאון'], ['approvals', 'אישורים'], ['talk', 'שיחות']];   // building the app (system, nights, phones, work...) moved to the Lab, dev/ (29.11)
 const TITLES = { approvals: 'אישורים', artists: 'אמנים', lovers: 'חובבי אמנות', exhibitions: 'תערוכות', museum: 'מוזיאון', system: 'מערכת', nights: 'בדיקות לילה', phones: 'טלפונים', work: 'עבודה', talk: 'שיחות' };
 let me = null, QN = 0, KEYS = null;
 
@@ -85,15 +85,14 @@ function gate(notAdmin) {
 function shell(tab, title, sub, body) {
   return `${guest ? '<div class="demo">מצב הדגמה: אמנים ויצירות לדוגמה, שום דבר לא נשמר ולא נשלח.</div>' : ''}
   <div class="shell"><aside class="rail"><div class="brand">Open Studio<small>Desk · חדר בקרה</small></div>
-    <nav aria-label="ראשי">${NAV.map(([k, t]) => `<a class="nv" href="#/${k}" ${k === tab ? 'aria-current="page"' : ''}><span>${t}</span>${k === 'approvals' ? `<i class="badge" data-q>${QN || ''}</i>` : k === 'system' ? '<i class="dot" data-h hidden></i>' : ''}</a>`).join('')}</nav>
-    <div class="who"><span dir="ltr">${esc(me.email)}</span><a href="${APP}" target="_blank" rel="noopener">האפליקציה בטלפון ↗</a><button type="button" id="out">יציאה</button></div></aside>
+    <nav aria-label="ראשי">${NAV.map(([k, t]) => `<a class="nv" href="#/${k}" ${k === tab ? 'aria-current="page"' : ''}><span>${t}</span>${k === 'approvals' ? `<i class="badge" data-q>${QN || ''}</i>` : ''}</a>`).join('')}</nav>
+    <div class="who"><span dir="ltr">${esc(me.email)}</span><a href="dev/${guest ? '?guest' : ''}">פלטפורמת הפיתוח (Lab)</a><a href="${APP}" target="_blank" rel="noopener">האפליקציה בטלפון ↗</a><button type="button" id="out">יציאה</button></div></aside>
     <main><div class="top"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></div>${body}</main></div>`;
 }
 function page(tab, title, sub, body) {
   KEYS && document.removeEventListener('keydown', KEYS); KEYS = null;
   root.innerHTML = shell(tab, title, sub, body);
   $('#out').onclick = async () => { await api.signOut(); location.reload(); };
-  api.health().then(h => $$('[data-h]').forEach(d => { d.hidden = !(h.issues && h.issues.length); })).catch(() => {});
 }
 
 async function route() {
@@ -103,10 +102,7 @@ async function route() {
     if (tab === 'artists') await artistsView(id);
     else if (tab === 'lovers' || tab === 'people') await peopleView();
     else if (tab === 'museum') { const m = await import('./museum.js'); if (id === 'ex') { const x = await import('./exedit.js'); KEYS && document.removeEventListener('keydown', KEYS); KEYS = null; root.innerHTML = ''; await x.editor(mctx(), location.hash.split('/')[3]); } else await m.home(mctx()); }
-    else if (tab === 'system') await systemView();
-    else if (tab === 'nights') await (await import('./nights.js')).nights(mctx());       // the visitor robot's last night (studio/robot)
-    else if (tab === 'phones') await (await import('./phones.js')).phones(mctx());       // real-phone data from visitors' devices (public.phone_vitals)
-    else if (tab === 'work') await (await import('./work.js')).work(mctx());             // what each session is doing (studio/health/work.json)
+    else if (['system', 'nights', 'phones', 'work'].includes(tab)) location.replace('dev/' + location.search + '#/' + tab);   // moved to the Lab
     else if (tab === 'exhibitions') await exhibitionsView();
     else if (tab === 'talk') await talkView(id);
     else await queueView();
@@ -235,24 +231,6 @@ async function peopleView() {
   page('lovers', 'חובבי אמנות', 'מי הצטרף ומאיפה', `<div class="sum"><div><b>${today}</b><span>היום</span></div><div><b>${week}</b><span>השבוע</span></div><div><b>${rows.length}</b><span>בסך הכל</span></div></div>
     <div class="cols">${kv('נרשמו בתור', count(r => roleName(r.role)))}${kv('נכנסו עם', count(r => r.provider === 'google' ? 'Google' : 'מייל'))}${kv('מאיפה', count(r => r.country).slice(0, 6))}</div>
     <section class="sec" style="margin-top:28px"><h2>האחרונים</h2><div class="tbl">${rows.slice(0, 40).map(r => `<div><b>${esc(who(r))}</b><span>${r.role ? roleName(r.role) : '—'}</span><span>${esc(r.country || '')}</span><span class="muted">${ago(r.created_at)}</span></div>`).join('')}</div></section>`);
-}
-
-// --- system: health and requests ----------------------------------------------------------------------------------------------
-async function systemView() {
-  page('system', 'מערכת', 'איך האפליקציה מרגישה, ומה ביקשת', `<div class="two"><div><section class="sec"><h2>תקינות</h2><div id="hl"><p class="muted">בודק…</p></div></section></div>
-    <div><section class="sec"><h2>בקשת שינוי</h2><form id="rq" class="sec" style="margin:0"><label class="field">כתוב מה לשנות או להוסיף, בכל שפה. זה הופך למשימה לסשן הלילי.<textarea name="body" dir="auto" rows="4" required minlength="3"></textarea></label><div class="acts"><button class="btn p" type="submit">שלח</button></div></form><div id="rl"></div></section></div></div>`);
-  const hl = $('#hl'), rl = $('#rl');
-  api.health().then(({ issues, runs }) => {
-    const latest = new Map(); for (const r of runs || []) if (!latest.has(r.name) && !/pages build/.test(r.name)) latest.set(r.name, r);
-    const mark = r => r.status !== 'completed' ? ['', 'רץ'] : r.conclusion === 'success' ? ['ok', 'תקין'] : ['no', r.conclusion === 'failure' ? 'נכשל' : r.conclusion];
-    const all = [...latest.values()], bad = all.filter(r => mark(r)[0] === 'no');
-    const row = r => `<a class="run" href="${esc(r.html_url)}" target="_blank" rel="noopener"><span><b>${esc(r.name)}</b> <span class="muted small">${ago(r.created_at)}</span></span><span class="chip ${mark(r)[0]}">${esc(mark(r)[1])}</span></a>`;
-    hl.innerHTML = `${issues && issues.length ? `<p class="status no">משהו שבור: <a target="_blank" rel="noopener" dir="ltr" href="${esc(issues[0].html_url)}">${esc(issues[0].title)}</a>. הסשן הלילי מטפל בזה.</p>` : issues ? `<p class="status">הכל תקין${all.length ? `: ${all.length - bad.length} מתוך ${all.length} הבדיקות עוברות` : ''}.</p>` : '<p class="muted">GitHub לא ענה כרגע.</p>'}
-      ${bad.length ? bad.map(row).join('') : ''}${all.length ? `<details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500">כל הריצות האחרונות (${all.length})</summary>${all.map(row).join('')}</details>` : ''}`;
-  });
-  const reqs = () => api.requests().then(rows => { rl.innerHTML = rows.length ? `<details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500">הבקשות שלי (${rows.length})</summary>${rows.map(r => `<div class="run"><span dir="auto">${esc(r.body.slice(0, 200))}<br><span class="muted small">${ago(r.created_at)} · ${r.status === 'open' ? 'מחכה' : r.status === 'filed' ? 'בטיפול' : 'בוצע'}</span></span></div>`).join('')}</details>` : ''; }).catch(() => {});
-  reqs();
-  $('#rq').onsubmit = async e => { e.preventDefault(); const f = e.target; try { await api.addRequest(f.body.value.trim()); f.reset(); toast('הבקשה נשלחה'); reqs(); } catch (x) { fail(x); } };
 }
 
 // --- exhibitions: the approved ones, by artists, by galleries and institutions (the art map), and the app's own --------------------------
