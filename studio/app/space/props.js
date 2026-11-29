@@ -4,7 +4,7 @@
 // Loaded by space.js only when a spec has props. Lit by a soft light of their own (the room's surfaces are unlit pictures and ignore it).
 // Walking limits for each plinth are in the spec's `solids` (the builder adds them), so a visitor does not walk through one.
 
-export async function addProps({ THREE, scene, spec, mark, renderer }) {
+export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
   const list = spec.props || []; if (!list.length) return;
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a8478, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(6, 12, 5); scene.add(sun);
@@ -92,7 +92,8 @@ export async function addProps({ THREE, scene, spec, mark, renderer }) {
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(pl.w + 0.05, 0.07, pl.d + 0.05), plinthMat); skirt.position.y = 0.035; root.add(skirt);
     if (p.label) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), new THREE.MeshBasicMaterial({ map: plateTex(p.label), toneMapped: false })); pt.position.set(pl.w / 2 - 0.2, pl.h * 0.78, pl.d / 2 + 0.004); root.add(pt); }
     const holder = new THREE.Group(); holder.position.y = pl.h; root.add(holder);
-    if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); holder.add(m); }
+    if (p.kind === 'fountain') { import('./fountain.js').then(m => { m.buildFountain({ THREE, root, grain, p, water }); mark(); }).catch(e => console.warn('fountain', e)); }
+    else if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); holder.add(m); }
     else if (p.kind === 'glb' && p.url && loader) {
       // a sculpture in distance levels (12k, 40k, 100k faces: blender/sculpture_lod.py): the small one at once, the finer ones as they arrive;
       // a phone keeps to 12k + 40k. All levels share one fit, so they swap in place; the marble is shaded per vertex (veins, a darker underside).
