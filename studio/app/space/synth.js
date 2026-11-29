@@ -703,6 +703,8 @@ export const streetFit = (w, h) => { const k = Math.min(1, 260 / Math.max(w, h))
 const SH = { H: 5.0, RH: 3.8, W: 7, RD: 6, RW: 8, VD: 1.8, PITCH: 10, MOUTH: 3.2, DOOR_H: 3.3, RIM: 0.22 };
 const shade = (hex, k) => '#' + [1, 3, 5].map(i => hex2(parseInt(hex.slice(i, i + 2), 16) * k)).join('');
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+// the hall's floor and roof, drawn at 16 px a metre (12 on a phone: 5 MB less each, both seen from over 2 m and lit softly; the roof's openings stay crisp at its 5 px edge)
+const HALL_PX = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 12 : 16;
 const jpg = (c, q = 0.92) => c.toDataURL('image/jpeg', q);
 // terrazzo up close, as a grey tile that repeats without a seam (mean 128: it only lightens and darkens the floor's own colour):
 // marble chips of 2-14 mm in white, grey and near-black set in a fine cement, a soft cloud of polishing, a few pores.
@@ -1541,7 +1543,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     surfaces.push({ name: 'floor', kind: 'floor', texture: jpg(g, 0.9), tileXY: [4, 4], origin: [CX - TOT / 2, -0.05, CZ - TOT / 2], u: [1, 0, 0], v: [0, 0, 1], size: [TOT, TOT], normal: [0, 1, 0], openings: [] });
   }
   {
-    const FP = 16, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d');
+    const FP = HALL_PX, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d');
     y.fillStyle = '#a9a8a2'; y.fillRect(0, 0, fw, fh);        // (the floor away from the sun is the sky-lit grey of the path-traced reference, studio/design/museum-sky/blender/)
     for (let i = 0; i < 42000; i++) { const t = Math.random(); y.fillStyle = t < 0.4 ? 'rgba(255,255,255,0.16)' : t < 0.8 ? 'rgba(80,70,60,0.16)' : 'rgba(190,160,130,0.22)'; y.fillRect(Math.random() * fw, Math.random() * fh, 1 + Math.random() * 2, 1 + Math.random() * 2); }
     y.strokeStyle = 'rgba(80,70,60,0.15)'; y.lineWidth = 2; for (let k = 0; k <= HX; k += 4) { y.beginPath(); y.moveTo(k * FP, 0); y.lineTo(k * FP, fh); y.stroke(); } for (let k = 0; k <= HZ; k += 4) { y.beginPath(); y.moveTo(0, k * FP); y.lineTo(fw, k * FP); y.stroke(); }
@@ -1613,7 +1615,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     rect('pool-water', 'wall', [xi0, zi0], [xi1, zi1], WY, true, jpg(c, 0.9));
   }
   {
-    const FP = 16, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d'), night = env.day < 0.3;
+    const FP = HALL_PX, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d'), night = env.day < 0.3;
     y.fillStyle = night ? '#4a4846' : '#cdc6b6'; y.fillRect(0, 0, fw, fh); noise(y, fw, fh, 9000, 0.07);
     for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {
       const r = ((i + j) % 2 === 0 ? 1.05 : 0.6) * 1.35 * FP, cx = (2 + i * 4) * FP, cz = (2 + j * 4) * FP, gr = y.createRadialGradient(cx, cz, 0, cx, cz, r);
