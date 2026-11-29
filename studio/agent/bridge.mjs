@@ -46,14 +46,14 @@ const line = (res, o) => res.write(JSON.stringify(o) + '\n');
 
 // The Lab is served from here too (29.11): Chrome's Local Network Access blocks a public page (eladamsalem.com) from
 // calling 127.0.0.1, so the Lab opens at http://127.0.0.1:<port>/studio/desk/dev/ and talks to the bridge as its own
-// origin. Read-only: only GET of files under studio/desk and studio/app (the Lab borrows the Desk's and the app's files).
+// origin. Read-only: only GET of files under studio/desk, studio/app and studio/health (the Lab borrows the Desk's and the app's files).
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.ktx2': 'image/ktx2', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 const SELF = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
 function serveFile(req, res) {
   const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (!/^\/studio\/(desk|app)\//.test(u) || u.includes('..')) return false;
+  if (!/^\/studio\/(desk|app|health)\//.test(u) || u.includes('..')) return false;   // health: work.json and the robot's files
   let f = path.join(REPO, u); if (u.endsWith('/')) f = path.join(f, 'index.html');
   if (!f.startsWith(path.join(REPO, 'studio')) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.statusCode = 404; res.end(); return true; }
   res.setHeader('content-type', MIME[path.extname(f).toLowerCase()] || 'application/octet-stream'); res.setHeader('cache-control', 'no-cache');

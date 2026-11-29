@@ -13,3 +13,4 @@ and the done_when line -> `tester` runs the section's checks -> `reviewer` -> st
 note of what to look at -> the owner presses "מאשר" (done) or writes a change.
 
 Also: `studio/health/work.json` (what each session/agent is doing, Hebrew, one row each). Backlog: `studio/BACKLOG.md`.
+- Every piece of work the lead or an agent does gets a work_items row (area = section, status, done_when) as it starts and as it ends: the owner reads the Lab's board, not the chat (29.11: a whole night was missing from it).
