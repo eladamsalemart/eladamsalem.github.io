@@ -1,20 +1,21 @@
 {
- "updated": "2026-11-28",
+ "updated": "2026-11-29",
  "sources": [
   {
    "source": "haifa-museum",
    "place": "haifa-museum-of-art",
    "url": "https://www.hma.org.il/",
    "status": "ok",
-   "shows": 6,
+   "shows": 5,
    "events": 1
   },
   {
    "source": "tikotin",
    "place": "tikotin-museum-of-japanese-art",
    "url": "https://www.tmja.org.il/",
-   "status": "ok",
-   "shows": 1,
+   "read": "browser",
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -38,9 +39,9 @@
    "source": "artists-house-tlv",
    "place": "tel-aviv-artists-house",
    "url": "https://www.artistshouse.org.il/",
-   "read": "browser",
-   "status": "nothing found",
-   "shows": 0,
+   "via": "wordpress",
+   "status": "ok",
+   "shows": 13,
    "events": 0
   },
   {
@@ -112,7 +113,7 @@
    "url": "https://www.tamuseum.org.il/he/exhibitions/",
    "read": "browser",
    "status": "ok",
-   "shows": 13,
+   "shows": 12,
    "events": 0
   },
   {
@@ -165,8 +166,8 @@
    "place": "art-shelter-gallery",
    "url": "https://asg.org.il/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -210,8 +211,8 @@
    "place": "barbur-gallery",
    "url": "https://barburgallery.org/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 3,
    "events": 0
   },
   {
@@ -228,8 +229,8 @@
    "place": "beeri-gallery",
    "url": "https://gallerybeeri.co.il/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 2,
    "events": 0
   },
   {
@@ -246,9 +247,9 @@
    "place": "beit-benyamini",
    "url": "http://www.benyaminiceramics.org/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
-   "events": 0
+   "status": "ok",
+   "shows": 2,
+   "events": 1
   },
   {
    "source": "site:beit-castel",
@@ -282,9 +283,9 @@
    "place": "benyamini-contemporary-ceramics-center",
    "url": "http://www.benyaminiceramics.org/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
-   "events": 0
+   "status": "ok",
+   "shows": 2,
+   "events": 1
   },
   {
    "source": "site:bet-ot-ha-motsar-ha-yerushalmi",
@@ -399,8 +400,8 @@
    "place": "hansen-house",
    "url": "https://hansen.co.il/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 3,
    "events": 0
   },
   {
@@ -435,8 +436,8 @@
    "place": "hezi-cohen-gallery",
    "url": "https://hezicohengallery.co.il/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -723,7 +724,7 @@
    "place": "wikidata-Q115089736",
    "url": "https://www.kehilatayim.org.il/%D7%94%D7%92%D7%9C%D7%A8%D7%99%D7%94-%D7%94%D7%A2%D7%99%D7%A8%D7%95%D7%A0%D7%99%D7%AA-%D7%9E%D7%9B%D7%95%D7%9F-%D7%94%D7%9E%D7%99%D7%9D/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: TimeoutError",
    "shows": 0,
    "events": 0
   },
@@ -786,8 +787,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 18,
-   "seconds": 858,
+   "calls": 14,
+   "seconds": 1187,
    "status": "ok"
   },
   {

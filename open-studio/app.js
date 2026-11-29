@@ -1457,13 +1457,18 @@ async function loadSections() {
   } catch (e) { return []; }
 }
 async function enterStreet() {
+  const get = t => fetch(DB + t, { headers: { apikey: DB_KEY }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined }).then(r => r.ok ? r.json() : []);
+  const qs = new URLSearchParams(location.search);
+  // every request the museum needs before its first frame starts now, together (a cold 4G phone paid a round trip for each, one after another): the Desk's slots (asked for afresh: the database lets through only live ones inside their dates), colours, the plan (asked ONCE) and the history sections
+  const pSlots = liveSlots(), pColours = get('museum_colours?select=slug,colour').catch(() => []),
+    pPlan = get('museum_plan?select=plan&key=eq.main').then(r => (r[0] && r[0].plan) || null).catch(() => null),
+    pSections = qs.has('street') || qs.has('hall') ? Promise.resolve([]) : loadSections();
   const synth = await import('./space/synth.js');
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
   const shows = synth.streetShows(M), thumb = w => w.thumb || M.thumbs[w.image] || w.image;
   const set = (M.virtualColours || {}), over = {};
-  const get = t => fetch(DB + t, { headers: { apikey: DB_KEY }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined }).then(r => r.ok ? r.json() : []);
-  const slots = await liveSlots();                                 // the Desk's slots, asked for afresh (the database lets through only live ones inside their dates)
-  try { for (const r of await get('museum_colours?select=slug,colour')) over[r.slug] = r.colour; } catch {}
+  const slots = await pSlots;
+  for (const r of await pColours) over[r.slug] = r.colour;
   let rooms;
   if (slots.length) {
     rooms = (await Promise.all(slots.map(async s => {
@@ -1480,14 +1485,14 @@ async function enterStreet() {
   })));
   // (a trial of the museum as a hall with rooms off its four sides, not a street: only with ?hall in the address, until the owner chooses)
   // an artist's own exhibition added to the museum with its original space (a house of the plan with `tour`): its works and text are copied here, a tap on the arch walks into the photographed space
-  const planNow = await get('museum_plan?select=plan&key=eq.main').then(r => (r[0] && r[0].plan) || null).catch(() => null);
-  for (const sp of synth.planOf(planNow).spaces) {
+  const plan = await pPlan;
+  for (const sp of synth.planOf(plan).spaces) {
     const e = sp.type === 'house' && sp.tour && M.exhibitions.find(x => x.slug === sp.tour && x.space);
     if (!e || rooms.some(r => r.slot === sp.slot)) continue;
     rooms.push({ slug: e.slug, slot: sp.slot, title: e.title, works: e.works, text: e.text, sub: [e.venue, e.dates || e.year].filter(Boolean).join(' · '), colour: await synth.suggestColour(e.works.map(thumb), src, synth.slugHue(e.slug)),
       original: originalOf(e) });
   }
-  const qs = new URLSearchParams(location.search), sections = qs.has('street') || qs.has('hall') ? [] : await loadSections(), plan = await get('museum_plan?select=plan&key=eq.main').then(r => (r[0] && r[0].plan) || null).catch(() => null), made = await (qs.has('street') ? synth.buildStreet : qs.has('hall') ? synth.buildHall : qs.has('cluster') ? synth.buildCluster : synth.buildSky)(rooms, src, thumb, { sections, plan });   // (the open museum of houses is the museum, 16.11; ?street and ?hall keep the older plans)
+  const sections = await pSections, made = await (qs.has('street') ? synth.buildStreet : qs.has('hall') ? synth.buildHall : qs.has('cluster') ? synth.buildCluster : synth.buildSky)(rooms, src, thumb, { sections, plan });   // (the open museum of houses is the museum, 16.11; ?street and ?hall keep the older plans)
   if (location.hash !== '#/museum') return;                       // (left while it was being built)
   openSpaceView = await openSpace({
     spec: made.spec, works: M.works, src,
@@ -1615,6 +1620,9 @@ document.addEventListener('click', async ev => {
 const returning = /[?&](code|token_hash|error_description)=/.test(location.search) ? import('./auth.js').then(m => m.finishReturn()).catch(() => {}) : Promise.resolve();
 Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); window.addEventListener('studio-saved', () => freshCommunity(d)); })
   .then(() => {
+    // the Improve / Keep note control (auth.js), for a signed-in person; never in an inspection
+    const fb = () => { if (signedIn() && !/[?&]inspect(=|&|$)/.test(location.search)) import('./auth.js').then(m => m.mountFeedback()).catch(() => {}); };
+    fb(); window.addEventListener('hashchange', fb);
     if (!signedIn() || /[?&](inspect|guest)(=|&|$)/.test(location.search)) return;
     import('./auth.js').then(m => m.refresh()).then(next => {
       if (next && next !== '#/' && !location.hash.startsWith('#/welcome') && !/^#\/(exhibition|artist|work|map\/place|place|object|studio)\b/.test(location.hash)) location.replace(next);
