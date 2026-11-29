@@ -43,10 +43,29 @@ export async function addProps({ THREE, scene, spec, mark, renderer }) {
       const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 18, r * 0.018, 5), stone); q.add(tube); q.position.y = y0; g.add(q); rb.geometry.dispose(); }
     return d;
   };
+  // the bench's shared parts (built once, on the first bench)
+  let _bk = null;
+  const benchKit = () => { if (_bk) return _bk;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    const sh = new THREE.CanvasTexture(c); sh.colorSpace = THREE.SRGBColorSpace;
+    const rr = (w, d, r) => { const s = new THREE.Shape(), a = w / 2, b = d / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -Math.PI / 2, 0); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, Math.PI / 2);
+      s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5); return s; };
+    const slab = (w, d, h, r, bev) => { const geo = new THREE.ExtrudeGeometry(rr(w - 2 * bev, d - 2 * bev, r), { depth: h - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 1, curveSegments: 3 });
+      geo.rotateX(-Math.PI / 2); geo.computeBoundingBox(); geo.translate(0, -geo.boundingBox.min.y - h / 2, 0); return geo; };
+    const plane = (w, d) => new THREE.PlaneGeometry(w, d);
+    return _bk = { cushion: slab(2.2, 0.46, 0.075, 0.07, 0.025), frame: new THREE.BoxGeometry(2.1, 0.05, 0.38), leg: new THREE.CylinderGeometry(0.017, 0.014, 0.34, 8), rail: new THREE.BoxGeometry(0.025, 0.025, 0.36),
+      dot: plane(0.2, 0.2), pool: plane(2.3, 0.62),
+      leather: new THREE.MeshLambertMaterial({ color: 0x3b2a22 }), oak: new THREE.MeshLambertMaterial({ color: 0xa9774a }), steel: new THREE.MeshLambertMaterial({ color: 0x6b6e72 }),
+      shade: new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }) }; };
   const MODELS = {
-    // a museum bench: an oak seat on two cast-concrete slabs (0.45 m high, 2.2 m long)
-    bench(g) { const wood = new THREE.MeshLambertMaterial({ color: 0xb48a5c }), conc = new THREE.MeshLambertMaterial({ color: 0xb9b5ac });
-      add(g, box(2.2, 0.06, 0.46, wood), 0, 0.42, 0); for (const sx of [-0.85, 0.85]) add(g, box(0.1, 0.39, 0.4, conc), sx, 0.195, 0); },
+    // a museum bench (2.2 m long, 0.45 m high): a dark leather cushion with rounded, bevelled edges on an oiled-oak frame, slim steel legs,
+    // and a soft baked contact shadow under each leg and the seat. One geometry set, three materials and one 64 px shadow, shared by every bench.
+    bench(g) { const k = benchKit(); const L = (geo, mat, x, y, z) => add(g, new THREE.Mesh(geo, mat), x, y, z);
+      L(k.cushion, k.leather, 0, 0.375, 0); L(k.frame, k.oak, 0, 0.35, 0);
+      for (const sx of [-0.9, 0.9]) for (const sz of [-0.15, 0.15]) { L(k.leg, k.steel, sx, 0.17, sz); const sh = L(k.dot, k.shade, sx, 0.004, sz); sh.rotation.x = -Math.PI / 2; sh.userData.kind = 'benchshade'; }
+      for (const sx of [-0.9, 0.9]) L(k.rail, k.steel, sx, 0.31, 0);
+      const long = L(k.pool, k.shade, 0, 0.003, 0); long.rotation.x = -Math.PI / 2; long.userData.kind = 'benchshade'; },
     // Bramante's Tempietto (Rome, 1502): a drum ringed by 16 columns on three steps, a dome and a lantern
     tempietto(g) { for (let i = 0; i < 3; i++) add(g, cyl(0.62 - i * 0.07, 0.66 - i * 0.07, 0.035, 36, stone), 0, 0.0175 + i * 0.035);
       add(g, cyl(0.36, 0.36, 0.34, 32), 0, 0.105 + 0.17); ring(g, 16, 0.5, 0.34, 0.022, 0.105); add(g, cyl(0.54, 0.54, 0.03, 36), 0, 0.46); add(g, cyl(0.38, 0.38, 0.12, 32), 0, 0.535);
