@@ -14,6 +14,7 @@ const LOCAL = /^http:\/\/(localhost|127\.)/.test(base);
 const PAGES = [
   ['Home', '#/'], ['Artists', '#/artists'], ['Shows', '#/shows'], ['Map', '#/map'], ['Search', '#/search'],
   ['Artist (demo)', '#/artist/vincent-van-gogh'], ['Artist (Elad)', '#/artist/elad-amsalem'], ['Show on now', '#/exhibition/orchards-in-bloom'],
+  ['Home, signed in (note control)', '#/', 'note'], ['Artist, signed in (note control)', '#/artist/elad-amsalem', 'note'],
   ['Show with a 3D room', '#/exhibition/ritual'], ['Work', '#/work/together-2026'], ['Works', '#/works'],
   ['A place on the map', '#/map/place/tel-aviv-museum-of-art'], ['About', '#/about'],
   ['Virtual show', '#/exhibition/celebration-virtual'], ['Curated show', '#/exhibition/green-hour'],
@@ -60,6 +61,8 @@ const benign = (url, err) => /ERR_ABORTED/.test(err || '') && (/\.(mp4|webm)(\?|
     await ctx.addInitScript(() => { try { localStorage.setItem('os-install-dismissed', '1'); } catch {} });
     // to prove the check: HEALTH_FAKE=<status>:<regex> answers the first matching request with that status (the
     // browser's only; the retry asks the real site)
+    // 'note': a signed-in person (a made-up one on this phone only), so the Improve / Keep control shows and its 44x44 touch area is tapped like any other
+    if (as === 'note') await ctx.addInitScript(() => { try { localStorage.setItem('os-user', JSON.stringify({ id: '00000000-0000-0000-0000-000000000000', email: '', provider: 'email', role: 'lover', name: 'Check', details: true })); } catch {} });
     if (process.env.HEALTH_FAKE) { const [st, re] = process.env.HEALTH_FAKE.split(/:(.*)/s); let once = false;
       await ctx.route(new RegExp(re), r => { if (once) return r.continue(); once = true; r.fulfill({ status: +st, body: 'fake' }); }); }
     p.on('pageerror', e => errs.push(e.message));
@@ -74,6 +77,7 @@ const benign = (url, err) => /ERR_ABORTED/.test(err || '') && (/\.(mp4|webm)(\?|
     const t0 = Date.now();
     await p.goto(`${base}?guest${hash}`, { waitUntil: 'load', timeout: 60000 }).catch(e => errs.push('did not load: ' + e.message));
     await p.waitForFunction(() => { const a = document.getElementById('app'); return a && a.innerText.trim().length > 30 && !/^Loading/.test(a.innerText.trim()); }, null, { timeout: 30000 }).catch(() => {});
+    if (as === 'note') { const has = await p.waitForSelector('.fb-btn:not([hidden])', { timeout: 15000 }).then(() => true).catch(() => false); if (!has) fail(name, 'the Improve / Keep note control did not show for a signed-in person'); }
     const ready = Date.now() - t0;
     await p.waitForTimeout(name === 'Map' || name.startsWith('A place') ? 9000 : 3000);
     // scroll through it, as a visitor would, so lazy images load (and can be found broken)

@@ -942,9 +942,9 @@ body[data-look="night"]{--lh-ink:#D8D3FF}
    how it looks: a transparent area round its centre takes the touch. The gaps to the next control leave room for it
    (measured). health.cjs taps each control at 21 px from its centre, on every page, and fails a miss. */
 :is(.hs-more, .seg button, .am-mark, .am-x, .am-kinds button, .am-follow, .am-go, .am-links a, .am-links button, .am-dlinks a,
-  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a){position:relative}
+  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .hs-top .me){position:relative}
 :is(.hs-more, .seg button, .am-mark, .am-x, .am-kinds button, .am-follow, .am-go, .am-links a, .am-links button, .am-dlinks a,
-  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .maplibregl-ctrl-attrib-button)::after{
+  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .hs-top .me, .maplibregl-ctrl-attrib-button)::after{
   content:"";position:absolute;left:calc(50% - max(50%,22px));top:calc(50% - max(50%,22px));width:max(100%,44px);height:max(100%,44px);z-index:1;
   background:none!important;border:0!important;box-shadow:none!important;pointer-events:auto}
 .seg button{min-width:46px}                    /* (side by side, no room round them: the one that changes how it looks, by a few px) */
@@ -1207,6 +1207,38 @@ body.previewing{padding-top:calc(56px + env(safe-area-inset-top,0px))}
 .st-how{margin:10px 0;padding-left:22px;display:grid;gap:8px;font-size:15px}.st-how li::marker{font-weight:700}.st-after{padding:14px;border:1.5px dashed var(--edge,var(--line));border-radius:12px}
 .st-step h2{font-size:20px}
 .lite .adm{font-size:17px;line-height:1.55}.lite .ax-meta,.lite .ax-sum span,.lite .ax-keys,.lite .adm .m,.lite .adm small{font-size:15px!important;color:var(--muted)}.lite .ax-l,.lite .ax-tabs a{font-size:15px;font-weight:600}.lite .ax-badge{font-size:13px;background:#1B5E3F}.lite .ax-card h3,.lite .ax-row b{font-weight:700}
+/* Notes: "Improve / Keep" on every screen (auth.js mountFeedback, 29.11). The button is itself 44x44 (the touch area); only a 30px
+   quiet circle shows. Sits just above the tab bar on the right, never over the 3D viewer's own controls (there: right edge, mid-height). */
+.fb-btn{position:fixed;z-index:150;right:calc(max(0px,(100vw - 430px)/2) + 2px);bottom:calc(58px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.fb-btn[hidden]{display:none}
+.fb-btn span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--paper) 88%,transparent);border:1px solid var(--line);opacity:.78;transition:opacity .15s,transform .15s}
+.fb-btn.fb-home span{opacity:.45}
+.fb-btn:active span{transform:scale(.94);opacity:1}
+body:has(.sv) .fb-btn{bottom:auto;top:calc(50% + 40px)}
+.fb-open .fb-btn{visibility:hidden}
+.fb-wrap{position:fixed;inset:0;z-index:400}
+.fb-back{position:absolute;inset:0;background:rgba(20,19,16,.38);animation:fbIn .2s ease-out both}
+.fb-sheet{position:absolute;left:50%;bottom:0;width:min(100%,430px);box-sizing:border-box;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:16px 16px 0 0;border-top:1px solid var(--line);padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;box-shadow:0 -10px 40px rgba(0,0,0,.18);animation:fbUp .26s cubic-bezier(.32,.72,0,1) both;max-height:92dvh;overflow:auto}
+.fb-wrap.out .fb-sheet{animation:fbDn .18s ease-in both}.fb-wrap.out .fb-back{animation:fbOut .18s ease-in both}
+@keyframes fbUp{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
+@keyframes fbDn{to{transform:translate(-50%,100%)}}
+@keyframes fbIn{from{opacity:0}}@keyframes fbOut{to{opacity:0}}
+.fb-h{display:flex;justify-content:space-between;align-items:center;gap:12px}.fb-h b{font:500 20px/1.2 var(--serif)}
+.fb-x{width:44px;height:44px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--muted);font:300 28px/1 var(--sans);cursor:pointer}
+.fb-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fb-kinds button{min-height:56px;padding:8px 12px;text-align:left;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);display:grid;gap:1px;font:inherit;cursor:pointer;transition:background .12s,border-color .12s}
+.fb-kinds button b{font-size:15px;font-weight:600}.fb-kinds button span{font-size:12.5px;color:var(--muted)}
+.fb-kinds button[aria-checked=true]{border-color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--ink)}
+.fb-l{font-size:12.5px;color:var(--muted)}
+.fb-sheet textarea{width:100%;box-sizing:border-box;min-height:110px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--wall);color:var(--ink);font:16px/1.45 var(--sans);resize:vertical}
+.fb-sheet textarea:focus-visible,.fb-kinds button:focus-visible,.fb-x:focus-visible,.fb-send:focus-visible,.fb-btn:focus-visible span{outline:2px solid var(--ink);outline-offset:2px}
+.fb-err{margin:0;font-size:13px;color:#9A3B2E}.fb-err[hidden]{display:none}
+.fb-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fb-where{font:12px var(--mono);color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-send{flex:none;min-height:44px;padding:0 24px;border:0;border-radius:99px;background:var(--ink);color:var(--wall);font:600 15px var(--sans);cursor:pointer}
+.fb-send:disabled{opacity:.35;cursor:default}
+.fb-ok{margin:18px 0;text-align:center;font-size:16px}
+@media (prefers-reduced-motion:reduce){.fb-sheet,.fb-back,.fb-wrap.out .fb-sheet,.fb-wrap.out .fb-back{animation-duration:.01s}.fb-btn span{transition:none}}
 </style>
 
 <!-- app:head-end -->
