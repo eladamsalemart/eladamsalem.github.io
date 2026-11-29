@@ -36,7 +36,7 @@ jobs:
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
-          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
+          token: ${{ secrets.SOURCE_TOKEN }}
       - uses: actions/setup-node@v4
         with:
           node-version: '20'

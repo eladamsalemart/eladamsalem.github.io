@@ -2,7 +2,7 @@
 
 Workflows and secrets stay in the PUBLIC repo (must be on `main` for schedules, and on `studio`). Each job checks the
 source out of the private repo (`repository: eladamsalemart/open-studio`, `ref: studio`).
-Tokens: `SOURCE_TOKEN` = read-only on the private repo. `SOURCE_PUSH_TOKEN` = NEW name, needs contents:write on the
+Tokens: `SOURCE_TOKEN` = read-only on the private repo. `SOURCE_TOKEN` = NEW name, needs contents:write on the
 private repo, only for jobs that commit results back to `studio` (a read-only token cannot). The owner must add it,
 or those jobs fail at checkout. Public pushes (`open-studio-app`) still use the public GITHUB_TOKEN.
 

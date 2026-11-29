@@ -61,7 +61,7 @@ jobs:
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
-          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
+          token: ${{ secrets.SOURCE_TOKEN }}
           sparse-checkout: |
             studio/app/space/rooms
             studio/app/data/demo
@@ -109,7 +109,7 @@ jobs:
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
-          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
+          token: ${{ secrets.SOURCE_TOKEN }}
       - uses: actions/download-artifact@v4
         with:
           pattern: room-*

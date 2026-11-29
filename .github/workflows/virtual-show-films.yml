@@ -28,7 +28,7 @@ jobs:
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
-          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
+          token: ${{ secrets.SOURCE_TOKEN }}
       - name: Which exhibitions need a film
         id: todo
         run: |

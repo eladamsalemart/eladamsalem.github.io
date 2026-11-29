@@ -26,7 +26,7 @@ jobs:
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
-          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
+          token: ${{ secrets.SOURCE_TOKEN }}
       - name: Run the new migrations, then read the schema
         id: run
         continue-on-error: true

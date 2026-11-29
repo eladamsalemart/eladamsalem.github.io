@@ -24,7 +24,7 @@ jobs:
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
-          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
+          token: ${{ secrets.SOURCE_TOKEN }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
