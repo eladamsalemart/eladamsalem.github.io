@@ -1345,6 +1345,12 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const lastPos = new THREE.Vector3(1e9, 0, 0), lastLook = new THREE.Vector3(), frameTimes = [];
   const maxRatio = Math.min(devicePixelRatio, 2);
   THREE.DefaultLoadingManager.onLoad = () => { dirty = true; };      // a texture arrived: show it
+  // the sharper pictures that arrived (title, px, metres away, and whether the graphics memory has it after the next frames): ?tierlog prints them
+  const tierLog = [], LOGT = /[?&]tierlog/.test(location.search);
+  function logTier(f, t) {
+    const e = { title: f.title, px: Math.max(t.image.width, t.image.height), d: +f.d.toFixed(1), focus: !!f.focus, ms: Math.round(performance.now() - opened) };
+    requestAnimationFrame(() => requestAnimationFrame(() => { e.gpu = !!(renderer.properties.get(t) || {}).__webglTexture; tierLog.push(e); if (tierLog.length > 300) tierLog.shift(); if (LOGT) console.info('[tier] ' + JSON.stringify(e)); }));
+  }
   function serveTiers(now) {
   // the sharpness of every work follows what the eye needs: from its real size, its distance and the screen's pixels, the picture it should
   // hold (640 / 1024 / 1536 / 2048 px across); a better one comes in (one download at a time) for the work the visitor looks at, a worse one
@@ -1353,22 +1359,26 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     nextFull = now + 300;
     const dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = renderer.domElement.width;
     let used = 0;
+    // the work the visitor faces: the tapped one (close view), or the one in the middle of the screen; it is served first, past the load limit, and never freed while looked at
+    const faced = mode === 'works' ? pieces[idx] : focused;
     for (const f of pendingFull) {
       const v = new THREE.Vector3().subVectors(f.centre, pos), d = Math.max(0.5, v.length()), seen = d < 3 || v.dot(dir) / d > 0.25;
-      const need = f.span * pxW / (2 * d * tanH) * 1.15;
+      f.focus = !!faced && faced.centre.distanceToSquared(f.centre) < 1e-6;
+      const need = f.span * pxW / (2 * Math.max(0.5, d * 0.8) * tanH) * 1.15;      // (sized for a step ahead: the picture is in by the time the visitor has come that close)
       f.d = d; f.want = !seen ? 0 : d > TIER_FAR ? 0 : TIERS.find(t => t >= need) || TIERS[TIERS.length - 1];
       used += opt.bytes(f.fullTex || f.small) / 1048576;      // (what it really holds: a compressed picture a quarter or less)
     }
     // over the budget, or no longer looked at: the farthest sharp work goes back to its light image
-    const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2).sort((a, z) => z.d - a.d);
-    for (const f of back.slice(0, used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); }
-    const f = loading < LOADS && pendingFull.filter(x => x.full && !x.tries && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => a.d - z.d)[0];
+    const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && !f.focus && now - (f.at || 0) > 6000 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2).sort((a, z) => z.d - a.d);
+    for (const f of back.slice(0, used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
+    const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * 5.36 / 1048576 <= TIER_MB) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
+    const f = ready[0] && (loading < LOADS || ready[0].focus) ? ready[0] : null;      // (the faced work does not wait for the others' downloads)
     if (f) {
       loading++; f.busy = true;
       const srcU = f.mid && !f.usedMid && f.want <= 1280 ? f.mid : f.full;      // (the 1200 px picture serves the middle tiers; the large scan only the sharpest)
       (f.reach >= 1e8 ? loadRetry([f.first || f.full]) : Promise.race([loadTex(srcU), new Promise(r => setTimeout(() => r(null), 9000))])).then(t => {      // (a sharper picture is optional: one try and a time limit, so a missing or slow file never holds the line)
         loading--; f.busy = false;
-        if (!t) { if (srcU === f.full && f.mid) { f.full = f.mid; f.mid = null; } else f.tries = 1; return; }      // (no large scan: the 1200 px picture becomes the best there is)
+        if (!t) { if (srcU === f.full && f.mid) { f.full = f.mid; f.mid = null; } else { f.tries = (f.tries || 0) + 1; f.retryAt = performance.now() + 6000 * f.tries; } return; }      // (a slow or failed download is tried again, up to three times, a little later)      // (no large scan: the 1200 px picture becomes the best there is)
         if (!t.isCompressedTexture) t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
         if (f.defer) { const u = f.defer; f.defer = null; f.first = null; if (t.isCompressedTexture) opt.relief(u, r => { f.front.normalMap = r; f.front.needsUpdate = true; dirty = true; }); else { f.front.normalMap = reliefFrom(t.image); f.front.needsUpdate = true; } f.front.normalScale.set(0.2, 0.2); }      // (a work that waited for the first frame: its relief too)
         if (f.reach >= 1e8) { f.small = t; f.reach = 0; f.cur = Math.max(t.image.width, t.image.height); f.ar = t.image.height / t.image.width; setFront(f, t); return; }     // a work that had only its plain tone
@@ -1376,7 +1386,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         if (srcU === f.mid) f.usedMid = true; else if (nat <= f.want * 1.05) f.top = true;      // (the largest picture there is: no further upgrade to try)
         const tex = shrinkTo(t, f.want >= 1536 ? TIERS[TIERS.length - 1] : Math.max(f.want, 1024));      // (up close, the sharpest tier: the original at its own size, up to 2048 px)
         if (f.fullTex) f.fullTex.dispose();
-        f.fullTex = tex; f.cur = Math.max(tex.image.width, tex.image.height); setFront(f, tex); dirty = true;
+        f.fullTex = tex; f.at = performance.now(); f.cur = Math.max(tex.image.width, tex.image.height); setFront(f, tex); dirty = true; logTier(f, tex);
       });
     }
   }
@@ -1489,7 +1499,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     failed,                                                  // works whose image never arrived
     ready: () => ibrReady(),                                 // the photos all in place on the room
     // each work as drawn now: its image's size (0: none), and whether it is in the scene and visible
-    works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && f.emissiveMap; let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent }; }); },
+    works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && f.emissiveMap; let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], tex: t ? { aniso: t.anisotropy, min: t.minFilter, mips: !!(t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1)), srgb: t.colorSpace === THREE.SRGBColorSpace, ktx: !!t.isCompressedTexture } : null, visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent }; }); },
     // stand somewhere and look at something, as a visitor walking would (the room keeps running: for testing
     // what a phone does as one walks, unlike shot() below)
     hot: () => HOT.map(h => [h.spec.id, String(h.spec.title || '').slice(0, 40), h.spec.kind || '', (h.spec.text || []).length, (h.spec.origin || []).map(v => +(+v).toFixed(1)), h.spec.u, h.spec.v, h.spec.size, h.spec.normal]),
@@ -1502,6 +1512,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
     place(at, to) { setMode('walk'); goFree(); walkTo = null; pos.set(...at); tPos.set(...at); aimFrom(pos, V(to)); dirty = true; },
+    // (the sharpness check) the work as the screen draws it: its long side in canvas pixels, and the pixel ratio held (pinRatio stops the frame-time adaptation); tapWork(i) is the tap on a work (the close view)
+    screenPx(i) { const p = pieces[i], W = renderer.domElement.width, H = renderer.domElement.height; camera.updateMatrixWorld(); const dz = Math.max(0.05, -p.centre.clone().applyMatrix4(camera.matrixWorldInverse).z), ppm = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / dz, L = Math.max(p.size.w, p.size.h) / 100; return { ppm, long: L * ppm, canvas: [W, H], ratio: renderer.getPixelRatio(), dz }; },
+    tierLog,
+    tapWork(i) { setMode('works'); idx = i; show(); },
+    pinRatio(r) { nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory() {
       const seen = new Set(); let b = 0;
