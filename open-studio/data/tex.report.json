@@ -1,12 +1,16 @@
 {
- "images": 361,
- "listed": 357,
+ "images": 380,
+ "listed": 372,
  "made_now": 0,
  "fails": [
+  "data/museum/renaissance/works/botticelli-birth-of-venus-xl.jpg: 768px uastc: psnr 37.4 dE 0.668 shift 0.162",
+  "data/museum/renaissance/works/botticelli-primavera-xl.jpg: 768px uastc: psnr 37.8 dE 0.721 shift 0.198",
   "data/museum/renaissance/works/giotto-lamentation-s.jpg: 480px uastc: psnr 37.65 dE 0.828 shift 0.105",
+  "data/museum/renaissance/works/giotto-lamentation-xl.jpg: 768px uastc: psnr 37.48 dE 0.834 shift 0.089",
   "data/museum/renaissance/works/giotto-lamentation.jpg: 768px uastc: psnr 37.75 dE 0.817 shift 0.088",
+  "data/museum/renaissance/works/raphael-school-of-athens-xl.jpg: 768px uastc: psnr 37.72 dE 0.649 shift 0.147",
   "media/works/img-5877-1780926453069.jpg: 768px uastc: psnr 37.81 dE 0.636 shift 0.089",
   "media/works/nature-of-man-1780926065258.jpg: 768px uastc: psnr 36.76 dE 0.756 shift 0.206"
  ],
- "seconds": 0
+ "seconds": 1
 }
