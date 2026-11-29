@@ -89,6 +89,10 @@ The owner asked for a fresh lead to save tokens. The live list is the Lab's boar
 - Lessons of 29.11 are in QUALITY ("A tool for him is judged like the app", "Never hand him a link before it is live",
   "A workflow edit goes to main the same minute", class prefixes) and in briefs/museum.md and briefs/work.md.
 
+## Private repo (29.11 afternoon)
+- Step 1 done: `eladamsalemart/open-studio` (private) created with git's saved login (owner's OK), every branch copied (remote `private`). Actions are OFF there until step 3 (else the schedules run twice).
+- Step 2 waits on the owner: copy 7 secrets to the private repo (ART_MAIL_PASSWORD, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, SUPABASE_ACCESS_TOKEN, SUPABASE_SECRET_KEY) and make SITE_DEPLOY_TOKEN. Until the cutover, `private` is re-synced from `origin` before step 3.
+
 ## Older, at the 29.11 night handover
 1. Done 29.11: the scripts run in Windows Task Scheduler without AI.
    - "Elad grant deadlines" works. It runs Mondays at 08:10 and writes the urgent ones to `OneDrive\Desktop\מלגות - דחוף.txt`.
