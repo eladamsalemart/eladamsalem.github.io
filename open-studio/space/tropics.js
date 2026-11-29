@@ -192,7 +192,15 @@ void main() {
   };
   const leafMat = hazy(new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 48 });
   // --- single leaves for the plants nearest the glass: one real leaf (blender/leaf_atlas.py: veins, holes, tears, leaflets) bent along a curve and instanced; they sway in the wind
-  const lat = await loadTex(o.tropics.replace('tropics.webp', 'leaves.webp'));
+  // a phone holds the leaf and tree atlases at half the edge (a quarter of the memory: leaves 21 MB -> 5, trees 5 -> 1.3): a near leaf fills at most ~200 px of a phone's screen,
+  // far less than its 512 px cell, and the mip chain showed this size anyway; uvs are normalised, so nothing else changes
+  const halve = t => {
+    const im = t && t.image, w = im && (im.naturalWidth || im.width);
+    if (!phone || !w || w <= 512) return t;
+    const c = canvas(w >> 1, (im.naturalHeight || im.height) >> 1), cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, c.width, c.height);
+    const n = new THREE.CanvasTexture(c); n.colorSpace = t.colorSpace; t.dispose(); return n;
+  };
+  const lat = halve(await loadTex(o.tropics.replace('tropics.webp', 'leaves.webp')));
   const LEAVES = {    // atlas rect [x, y, w, h] in px (2048 square), dir: 'h' leaf grows to the right, 'v' upward; blade L x Wd (m), petiole P, angles (rad) of the petiole a0 and the blade's start a1 (it droops by `droop` more),
     // fold: sign + edges up (a trough), sign - edges down (hanging leaflets); nl segments; sway: metres at the tip; tex: a pale opaque texel for the petiole
     monstera: { r: [0, 0, 1024, 1024], dir: 'v', L: 1.1, Wd: 1.05, P: 0.9, a0: 1.2, a1: 0.35, droop: 0.7, fold: 0.26, nl: 7, sway: 0.10, tex: [1524, 704] },
@@ -296,7 +304,7 @@ void main() {
   }
   // --- the forest beyond the garden: canopy trees (blender/tree_atlas.py) as crossed alpha cards in rings 45-150 m out; the haze takes them back layer by layer (the photo ring behind is only the far backdrop)
   {
-    const tt = await loadTex(o.tropics.replace('tropics.webp', 'trees.webp'));
+    const tt = halve(await loadTex(o.tropics.replace('tropics.webp', 'trees.webp')));
     if (tt) {
       tt.anisotropy = 4; tt.generateMipmaps = true; tt.minFilter = THREE.LinearMipmapLinearFilter; tt.needsUpdate = true;
       const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230 });
