@@ -160,10 +160,22 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (!ownDetail.has(d.texture)) { const t = new THREE.TextureLoader().load(d.texture, () => { dirty = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = aniso; ownDetail.set(d.texture, t); }
     return { tex: ownDetail.get(d.texture), m: d.m || 1, k: d.k || 1 };
   };
-  function enhance(mat, tex, kind, size, masks = [], key = '', soft = 1, own = null) {      // soft: a freshly painted board (a standing wall) carries less of the old plaster's mottle
+  // track-light pools on a gallery wall: brighter around each work, falling off above and (faster) below, the rest of the wall a little dimmer.
+  // From the works' own places (no texture, no draw call): up to 12 per wall, summed in the wall's shader (gap 4, realism pass 2).
+  const POOL_FRAG = `uniform vec4 hqPA[12]; uniform vec4 hqPB[12]; uniform int hqPN;
+    float hqPool(vec3 p) { float s = 0.0; for (int i = 0; i < 12; i++) { if (i >= hqPN) break; vec4 a = hqPA[i];
+      float dx = length(p.xz - a.xz) / (a.w + 1.3), dy = p.y - (a.y + 0.25), b = dy / (hqPB[i].x + (dy > 0.0 ? 1.0 : 0.7)); s += exp(-(dx * dx + b * b) * 1.5); } return min(s, 1.0); }
+    `;
+  // the works hung on one wall, as pools for its shader: [x, y, z, half width] and half height
+  const poolsOf = s => { if (s.kind !== 'wall') return []; const N = V(s.normal), O = V(s.origin), U = V(s.u), Vd = V(s.v); if (Math.abs(N.y) > 0.5) return [];
+    return (spec.works || []).filter(h => !h.flat && h.centre && h.measured).map(h => { const d = V(h.centre).sub(O); return { h, n: d.dot(N), a: d.dot(U), b: d.dot(Vd) }; })
+      .filter(q => Math.abs(q.n) < 0.15 && q.a > -0.1 && q.a < s.size[0] + 0.1 && q.b > -0.1 && q.b < s.size[1] + 0.1)
+      .slice(0, 12).map(q => ({ a: [q.h.centre[0], q.h.centre[1], q.h.centre[2], q.h.measured[0] / 200], hh: q.h.measured[1] / 200 })); };
+  function enhance(mat, tex, kind, size, masks = [], key = '', soft = 1, own = null, pools = []) {      // soft: a freshly painted board (a standing wall) carries less of the old plaster's mottle
     if (!BK || !tex || !tex.image) return mat;
     const amp = 1.6 * soft * (DETAIL[BK.kind] || [0.03, 0.03, 0.02])[kind];
     const prev = mat.onBeforeCompile;
+    const pa = Array.from({ length: 12 }, (_, i) => pools[i] ? new THREE.Vector4(...pools[i].a) : new THREE.Vector4()), pb = Array.from({ length: 12 }, (_, i) => pools[i] ? new THREE.Vector4(pools[i].hh, 0, 0, 0) : new THREE.Vector4());
     const mk = [0, 1, 2, 3].map(i => masks[i] ? new THREE.Vector2(masks[i][0], masks[i][1]) : new THREE.Vector2(-9, -9));
     mat.onBeforeCompile = sh => {
       if (prev) prev(sh);
@@ -171,17 +183,18 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       sh.uniforms.hqSize = { value: new THREE.Vector2(size[0] / (tex.repeat ? tex.repeat.x : 1), size[1] / (tex.repeat ? tex.repeat.y : 1)) };
       sh.uniforms.hqAmp = { value: amp };
       sh.uniforms.hqMask = { value: mk }; sh.uniforms.hqSoft = { value: soft };
+      sh.uniforms.hqPA = { value: pa }; sh.uniforms.hqPB = { value: pb }; sh.uniforms.hqPN = { value: pools.length };
       sh.uniforms.hqDetail = own ? { value: own.tex } : detU; sh.uniforms.hqDetM = { value: own ? own.m : det ? det[1] : 2 };
       sh.uniforms.hqDetK = own ? { value: own.k } : kind === 1 ? { value: 0 } : detK;                         // (walls and ceiling; the floor's boards are in its photograph)
       // a wall meets its floor in shade (ambient occlusion, 5 cm to 1 m): a wall-foot gradient from the world height, no draw call, no texture (walls only)
       if (kind === 0) {
-        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float hqY;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n hqY = abs(normalize(mat3(modelMatrix) * normal).y) < 0.5 ? (modelMatrix * vec4(position, 1.0)).y : 9.0;');
-        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float hqY;\n' + HQ_FRAG + '\nvoid main() {');
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float hqY;\nvarying vec3 hqWP;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n hqWP = (modelMatrix * vec4(position, 1.0)).xyz; hqY = abs(normalize(mat3(modelMatrix) * normal).y) < 0.5 ? hqWP.y : 9.0;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float hqY;\nvarying vec3 hqWP;\n' + POOL_FRAG + HQ_FRAG + '\nvoid main() {');
       } else sh.fragmentShader = sh.fragmentShader.replace('void main() {', HQ_FRAG + '\nvoid main() {');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = hqRead(map, vMapUv);\n diffuseColor *= sampledDiffuseColor;\n diffuseColor.rgb *= hqGrain(vMapUv);\n#endif' + (kind === 0 ? '\n { float hy = max(hqY, 0.0); diffuseColor.rgb *= 1.0 - 0.26 * exp(-hy / 0.09) - 0.11 * exp(-hy / 0.55); }' : ''));
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = hqRead(map, vMapUv);\n diffuseColor *= sampledDiffuseColor;\n diffuseColor.rgb *= hqGrain(vMapUv);\n#endif' + (kind === 0 ? '\n { float hy = max(hqY, 0.0); diffuseColor.rgb *= 1.0 - 0.26 * exp(-hy / 0.09) - 0.11 * exp(-hy / 0.55); if (hqPN > 0 && hqY < 8.0) diffuseColor.rgb *= 0.82 + 0.26 * hqPool(hqWP); }' : ''));
     };
-    mat.customProgramCacheKey = () => 'hq' + kind + key + (soft < 1 ? 's' : '');
+    mat.customProgramCacheKey = () => 'hq' + kind + key + (soft < 1 ? 's' : '') + (kind === 0 ? 'p' : '');
     return mat;
   }
 
@@ -229,26 +242,44 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   function hallMirror(fm, s) {
     const [rNear, rLow] = spec.mirrorSurface.reflect || [0.15, 0.5], my = spec.mirrorSurface.y ?? 0.01, prev = fm.material.onBeforeCompile;
     const mU = { value: 0 }, alphaOn = v => { mU.value = v ? 1 : 0; fm.material.transparent = v; };       // (an opaque pass must write alpha 1: a smaller alpha would show through the canvas as white)
-    fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror' : 'mirror') + rNear + '_' + rLow;
+    fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow;
     fm.material.onBeforeCompile = sh => {
       if (prev) prev(sh); sh.uniforms.mirrorOn = mU;
       sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('void main() {', 'varying vec3 vWorldP;\nvoid main() {');
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float mirrorOn;\nvarying vec3 vWorldP;\nvoid main() {').replace('#include <dithering_fragment>',
-        `float facing = clamp(normalize(cameraPosition - vWorldP).y, 0.0, 1.0);
-         gl_FragColor.a = mix(1.0, 1.0 - mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, pow(1.0 - facing, 3.0)), mirrorOn);
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float mirrorOn;\nvarying vec3 vWorldP;\nfloat mNz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }\nvoid main() {').replace('#include <dithering_fragment>',
+        `vec3 vv = cameraPosition - vWorldP; float facing = clamp(vv.y / length(vv), 0.0, 1.0);
+         float fres = clamp(pow(1.0 - facing, 5.0) / 0.328, 0.0, 1.35);                 // Schlick, scaled so that 0.2 (11.5 degrees above the floor) is 1: (1 - 0.2)^5 = 0.328
+         float gloss = 0.6 + 0.55 * mNz(vWorldP.xz * 0.5) + 0.25 * (mNz(vWorldP.xz * 17.0) - 0.5);      // the polish wears unevenly (patches of ~2 m) and the chips are rougher than the matrix
+         #ifdef USE_MAP
+         { float hp = dot(texture2D(map, vMapUv).rgb - texture2D(map, vMapUv, 4.0).rgb, vec3(0.3, 0.59, 0.11)); gloss *= clamp(1.0 - 2.4 * hp, 0.45, 1.5); }      // the floor's own grain (its chips) breaks the reflection up
+         #endif
+         float edge = min(min(vWorldP.x - ${R.x0.toFixed(2)}, ${R.x1.toFixed(2)} - vWorldP.x), min(vWorldP.z - ${R.z0.toFixed(2)}, ${R.z1.toFixed(2)} - vWorldP.z));
+         float str = clamp(mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, fres) * gloss * smoothstep(0.0, 0.4, edge), 0.0, 0.75);
+         gl_FragColor.a = mix(1.0, 1.0 - str, mirrorOn);
          #include <dithering_fragment>`);
     };
     setTimeout(() => {
       const res = Math.min(2048, Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio, 2) * 0.4));
       const mirror = new Reflector(new THREE.PlaneGeometry(R.x1 - R.x0, R.z1 - R.z0), { textureWidth: res, textureHeight: res, color: 0xffffff, clipBias: 0.003 });
       mirror.material.fragmentShader = mirror.material.fragmentShader.replace('blendOverlay( base.rgb, color )', 'base.rgb * color');
+      // a polished floor's reflection is soft, and softer the farther away: 8 taps on a disc whose radius grows with the distance from the eye (the camera's own
+      // 0.4-scale picture is the base), turned at random per pixel so the taps do not show (gap 3, realism pass 2)
+      { const vs = mirror.material.vertexShader, fs = mirror.material.fragmentShader, tap = 'vec4 base = texture2DProj( tDiffuse, vUv );';
+        if (vs.includes('varying vec4 vUv;') && vs.includes('vUv = textureMatrix * vec4( position, 1.0 );') && fs.includes(tap) && fs.includes('varying vec4 vUv;')) {
+          mirror.material.vertexShader = vs.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vMW;').replace('vUv = textureMatrix * vec4( position, 1.0 );', 'vUv = textureMatrix * vec4( position, 1.0 );\n vMW = (modelMatrix * vec4( position, 1.0 )).xyz;');
+          mirror.material.fragmentShader = fs.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vMW;').replace(tap,
+            `vec2 q = vUv.xy / vUv.w; float rad = 0.0025 + 0.032 * (1.0 - exp(-length(vMW - cameraPosition) / 16.0));
+             float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; vec4 base = vec4(0.0);
+             for (int i = 0; i < 8; i++) { float t = a0 + float(i) * 2.399963, r = sqrt((float(i) + 0.5) / 8.0) * rad; base += texture2D(tDiffuse, q + vec2(cos(t), sin(t)) * r * vec2(1.0, 0.75)); }
+             base /= 8.0;`);
+        } }
       mirror.userData.kind = 'mirror'; mirror.rotation.x = -Math.PI / 2; mirror.position.set((R.x0 + R.x1) / 2, my, (R.z0 + R.z1) / 2); scene.add(mirror);
       const draw = mirror.onBeforeRender; let lastKey = '', frame = 0;
       mirror.onBeforeRender = (...a) => {
         const cam = a[2], key = cam.matrixWorld.elements.join(',') + cam.fov; if (key === lastKey && frame > 0) return; lastKey = key; if (++frame % 3 !== 1 && frame > 3) return;
         fm.visible = false; draw.apply(mirror, a); fm.visible = true; };
       alphaOn(true);
-      hallMirrorCtl = { isOn: true, set(v) { this.isOn = v; mirror.visible = v; alphaOn(v); dirty = true; } };
+      hallMirrorCtl = { isOn: true, tint(rgb) { mirror.material.uniforms.color.value.setRGB(...rgb); dirty = true; }, set(v) { this.isOn = v; mirror.visible = v; alphaOn(v); dirty = true; } };
       dirty = true;
     }, 3500);
   }
@@ -300,7 +331,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (s.glass) { const gm = planeMesh(s, new THREE.MeshBasicMaterial({ map: texs[i], transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), s.openings || [], 0); gm.renderOrder = 4; gm.userData.kind = 'glass'; if (s.batch) { (batches[s.batch] = batches[s.batch] || { mat: gm.material, geos: [] }).geos.push(gm.geometry); return; } scene.add(gm); return; }      // (a glass wall: its mullions and a faint sheen, you see through the rest)
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
-      const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail)), s.openings || [], s.kind === 'wall' && !s.stand ? 0.03 : 0);
+      const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s)), s.openings || [], s.kind === 'wall' && !s.stand ? 0.03 : 0);
       m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m);
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }
@@ -682,6 +713,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // on a phone the room opens on the works near where the visitor starts: one farther than the sharpness tiers serve (TIER_FAR) waits in
   // its plain tone and streams in after the first frame, nearest first (serveTiers), so a slow connection never holds the room back
   const startAt = spec.start ? V([spec.start.pos[0], 0, spec.start.pos[1]]) : null;
+  const shadowOf = [];
   await Promise.all((spec.works || []).map(async (h, order) => {
     const w = works.find(x => x.title.toLowerCase() === h.work.toLowerCase()) || { title: h.work, image: h.image, artist: { name: '' }, year: '', medium: '' };
     // a light image first, so the room opens quickly on a phone (the inspection sees the full one at once)
@@ -766,7 +798,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw + Math.min(0.08, 0.15 * Math.min(bw, bh)), bh + Math.min(0.1, 0.18 * Math.min(bw, bh))), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sh.position.set(bx + Math.min(0.012, 0.03 * bw), by - Math.min(0.03, 0.06 * bh), -dM / 2 - 0.002);   // just off the wall, never in it
-    sh.userData.kind = 'shadow'; if (!h.flat) g.add(sh); scene.add(g); g.updateMatrixWorld(true);
+    sh.userData.kind = 'shadow'; scene.add(g); g.updateMatrixWorld(true);
+    if (!h.flat) { if (editor) g.add(sh); else shadowOf.push({ m: g.matrixWorld.clone(), bx, by, bw, bh, z: -dM / 2 - 0.003 }); }      // (the hang editor moves works: their shadows travel with them; everywhere else all shadows are one mesh)
     // a spot above and in front of the work: it only makes the sheen (the light itself is measured)
     const centre = V(h.centre);
     const spot = new THREE.SpotLight(0xffffff, 3.2, 0, 0.6, 1, 2);
@@ -777,6 +810,22 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const stand = clampStand(centre.clone().addScaledVector(facing, dist).setY(EYE), centre.clone().addScaledVector(facing, 0.5));
     pieces.push({ w, h, mesh: box, g, spot, centre, stand, facing, order, size: { w: h.measured[0], h: h.measured[1] } });
   }));
+  // the works' shadows on the wall: ONE mesh for the whole room (a draw call each was the old way). Each work casts a tight contact shadow and a wider soft one,
+  // down and a little to the right (the track lights are above and to the left); linear alpha ramps in the vertices, no texture (gap 4, realism pass 2)
+  if (shadowOf.length) {
+    const pos = [], col = [], idx = [], P = new THREE.Vector3();
+    const layer = (q, ox, oy, m, A) => {                     // a rectangle as wide as the work, shifted (ox, oy), alpha A inside, ramping to 0 over m metres outside
+      const x0 = q.bx + ox - q.bw / 2, x1 = q.bx + ox + q.bw / 2, y0 = q.by + oy - q.bh / 2, y1 = q.by + oy + q.bh / 2;
+      const xs = [x0 - m, x0 - 0.6 * m, x0 - 0.25 * m, x0, x1, x1 + 0.25 * m, x1 + 0.6 * m, x1 + m], ys = [y0 - m, y0 - 0.6 * m, y0 - 0.25 * m, y0, y1, y1 + 0.25 * m, y1 + 0.6 * m, y1 + m];
+      const al = [0, 0.1, 0.4, 1, 1, 0.4, 0.1, 0], base = pos.length / 3;
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { P.set(xs[c], ys[r], q.z).applyMatrix4(q.m); pos.push(P.x, P.y, P.z); col.push(0.03, 0.025, 0.02, A * al[c] * al[r]); }
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) { const a = base + r * 8 + c; idx.push(a, a + 1, a + 8, a + 1, a + 9, a + 8); }
+    };
+    for (const q of shadowOf) { const k = Math.min(q.bw, q.bh); layer(q, Math.min(0.02, 0.05 * q.bw), -Math.min(0.05, 0.1 * q.bh), Math.min(0.09, 0.2 * k), 0.2); layer(q, Math.min(0.006, 0.01 * q.bw), -Math.min(0.012, 0.02 * q.bh), 0.014, 0.34); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); sg.setIndex(idx);
+    const sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    sm.userData.kind = 'shadow'; sm.renderOrder = 1; scene.add(sm);
+  }
   // in the order the show was hung (a designed show: as its artist or curator set it), else along the room
   const plinths = addPlinths(THREE, scene, spec.plinths, loadTex, spec.plinthRoom || {});
   plinthList.push(...plinths);
@@ -1539,7 +1588,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     setVisible: (kind, v) => { scene.traverse(m => { if (m.userData && m.userData.kind === kind) m.visible = !!v; }); dirty = true; },
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, programs: (renderer.info.programs || []).length }),
     heavy: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; if (n > 2000) o.push([m.userData.kind || m.name || m.type, Math.round(n), m.visible]); } }); return o.sort((a, b) => b[1] - a[1]).slice(0, 12); },
-    pads: () => padList,
+    pads: () => padList, hallMirror: () => hallMirrorCtl,
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
