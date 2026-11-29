@@ -109,3 +109,5 @@ The owner asked for a fresh lead to save tokens. The live list is the Lab's boar
    `studio/app/data/museum/drafts/nature-of-man/report.md`). Then run the importer.
 3. Not checked yet: anything on a real iPhone; the Desk's עבודה tab against the real database and a live agent.
 4. Open threads of the museum are in `studio/design/museum-sky/ROADMAP.md` (item 23). The backlog is `studio/BACKLOG.md`.
+
+**29.11 night, Actions minutes:** GitHub mailed 1,821/2,000 private minutes used. Cause: the first push to the private repo `open-studio` started "Studio rooms" there (11 jobs, 1,764 min) before Actions was turned off. Actions is off there now (checked). Rule: when creating any private repo, turn Actions off BEFORE the first push; workflows run only in the public repo (free minutes). Owner asked to set a $0 Actions budget (billing, his login). Resets 1.12.
