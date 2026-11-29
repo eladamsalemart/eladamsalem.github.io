@@ -1,6 +1,6 @@
 {
- "images": 373,
- "listed": 369,
+ "images": 361,
+ "listed": 357,
  "made_now": 0,
  "fails": [
   "data/museum/renaissance/works/giotto-lamentation-s.jpg: 480px uastc: psnr 37.65 dE 0.828 shift 0.105",

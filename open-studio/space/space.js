@@ -1441,6 +1441,15 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const e = { title: f.title, px: Math.max(t.image.width, t.image.height), d: +f.d.toFixed(1), focus: !!f.focus, ms: Math.round(performance.now() - opened) };
     requestAnimationFrame(() => requestAnimationFrame(() => { e.gpu = !!(renderer.properties.get(t) || {}).__webglTexture; tierLog.push(e); if (tierLog.length > 300) tierLog.shift(); if (LOGT) console.info('[tier] ' + JSON.stringify(e)); }));
   }
+  // zones (the owner, 29.11): an exhibition (a house, a history bay) is a zone. Standing in it, its works in view load at their highest sharpness (a larger budget);
+  // in the hall and the corridors the works of every other zone go back to their light picture and the big textures are disposed. ?nozone: the old rule, for comparing.
+  const ZONE_ON = !/[?&]nozone/.test(location.search), ZONE_MIN = PHONE ? 1024 : 2048, ZONE_MB = PHONE ? 200 : 420;
+  let zones = null, curZone = -1;
+  function zoneInit() {
+    zones = (spec.directory || []).filter(d => d.kind === 'room' || d.kind === 'history').map(d => ({ title: d.title, x: d.look[0], z: d.look[1], r: 0 }));
+    if (!zones.length) { zones = false; return; }
+    for (const f of pendingFull) { let bj = -1, bd = 1e9; zones.forEach((z, j) => { const dd = Math.hypot(f.centre.x - z.x, f.centre.z - z.z); if (dd < bd) { bd = dd; bj = j; } }); f.zone = bj; zones[bj].r = Math.min(14, Math.max(zones[bj].r, bd + 2)); }
+  }
   function serveTiers(now) {
   // the sharpness of every work follows what the eye needs: from its real size, its distance and the screen's pixels, the picture it should
   // hold (640 / 1024 / 1536 / 2048 px across); a better one comes in (one download at a time) for the work the visitor looks at, a worse one
@@ -1449,6 +1458,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     nextFull = now + 300;
     const dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = Math.round(renderer.domElement.width * (boostOn ? boostBase / renderer.getPixelRatio() : 1));
     let used = 0;
+    if (zones === null && pendingFull.length) zoneInit();
+    const zon = ZONE_ON && zones ? zones : null; let vz = -1;
+    if (zon) { let bd = 1e9; zon.forEach((z, j) => { const dd = Math.hypot(pos.x - z.x, pos.z - z.z); if (dd <= z.r && dd < bd) { bd = dd; vz = j; } }); curZone = vz; }
     // the work the visitor faces: the tapped one (close view), or the one in the middle of the screen; it is served first, past the load limit, and never freed while looked at
     const faced = mode === 'works' ? pieces[idx] : focused;
     for (const f of pendingFull) {
@@ -1456,12 +1468,13 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       f.focus = !!faced && faced.centre.distanceToSquared(f.centre) < 1e-6;
       const need = f.span * pxW / (2 * Math.max(0.5, d * 0.8) * tanH) * 1.15;      // (sized for a step ahead: the picture is in by the time the visitor has come that close)
       f.d = d; f.want = !seen ? 0 : d > TIER_FAR ? 0 : TIERS.find(t => t >= need) || TIERS[TIERS.length - 1];
+      if (zon) { if (f.zone === vz) { if (f.want) f.want = Math.max(f.want, ZONE_MIN); } else if (!f.focus) f.want = 0; }      // (inside: the highest tier; outside: only the light picture)
       used += opt.bytes(f.fullTex || f.small) / 1048576;      // (what it really holds: a compressed picture a quarter or less)
     }
     // over the budget, or no longer looked at: the farthest sharp work goes back to its light image
     const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && !f.focus && now - (f.at || 0) > 6000 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2).sort((a, z) => z.d - a.d);
-    for (const f of back.slice(0, used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
-    const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * 5.36 / 1048576 <= TIER_MB) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
+    for (const f of back.slice(0, zon ? 4 : used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6 || (zon && f.zone !== vz)) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
+    const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * 5.36 / 1048576 <= (zon && x.zone === vz ? ZONE_MB : TIER_MB)) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
     const f = ready[0] && (loading < LOADS || ready[0].focus) ? ready[0] : null;      // (the faced work does not wait for the others' downloads)
     if (f) {
       loading++; f.busy = true;
@@ -1603,6 +1616,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, programs: (renderer.info.programs || []).length }),
     heavy: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; if (n > 2000) o.push([m.userData.kind || m.name || m.type, Math.round(n), m.visible]); } }); return o.sort((a, b) => b[1] - a[1]).slice(0, 12); },
     pads: () => padList, hallMirror: () => hallMirrorCtl,
+    zones: () => ({ on: ZONE_ON, list: zones || [], visitor: curZone, of: pendingFull.map(f => f.zone) }),
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
