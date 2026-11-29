@@ -14,4 +14,4 @@ One builder agent at a time (Sonnet). Tick items here as they finish, with the c
 4. [x] Museum: pond mirrors trees + sky via a once-baked cube (4b03205); dark deep water, pad contact; fern stands up. Pond not visible from inside the glass.
 5. [x] Museum: works sharp when faced or tapped (9c9f90b, Studio spaces passed): Venus 0.84 -> 2.03 texels/px at DPR 3 (tier flags never reset). Next: canvas ratio cap 2 on DPR-3 phones (still-frame boost), Venus 2400 px source.
 6. [x] Museum realism: pass 1 (53d97faa: roof openings, wall-foot shade), pass 2 (65146198: soft floor reflection, light pools + shadows under works), pass 3 (6da1ea0c: wall de-tiling, lit pier edges). Checks pass on HEAD; two transient failures were the machine. Open: pier-base contact shade, skirting line.
-7. [ ] Morning summary in Hebrew to the owner (in this session), plus the answer about Claude Design.
+7. [x] Morning summary given in the lead session (29.11 morning). Reflection made lighter on phones + pass 4 (eee06c49), Studio spaces checked.
