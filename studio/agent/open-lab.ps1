@@ -9,4 +9,4 @@ if (-not $up) {
   Start-Process -FilePath $node -ArgumentList 'bridge.mjs' -WorkingDirectory $here -WindowStyle Hidden
 }
 $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-Start-Process -FilePath $chrome -ArgumentList '--app=https://eladamsalem.com/open-studio-desk/dev/'
+Start-Process -FilePath $chrome -ArgumentList '--app=http://127.0.0.1:8799/studio/desk/dev/'

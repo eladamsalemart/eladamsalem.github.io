@@ -52,6 +52,11 @@ const dwOf = it => it.done_when || (/גמור כש:\s*(.+)/.exec(it.details || '
 const BRIDGE = 'http://127.0.0.1:8799';
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, lsPut = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 let TOKEN = lsGet('os-agent-token'), LOG = [], LEAD_ON = null, BRIDGE_ON = null;
+// Served by the bridge itself (the desktop shortcut opens http://127.0.0.1:8799/studio/desk/dev/): Chrome lets a page
+// talk to its own origin, and the bridge hands its token to its own pages, so nothing needs pasting.
+if (location.origin === BRIDGE || location.origin === 'http://localhost:8799') {
+  try { const j = await (await fetch('/local-token')).json(); if (j.token) { TOKEN = j.token; lsPut('os-agent-token', TOKEN); } } catch {}
+}
 const head = () => ({ authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' });
 async function tell(section, text, kind = 'msg', item) {         // a line for the lead session; quietly kept back if the bridge is off
   if (guest) { LOG.push({ at: new Date().toISOString(), from: 'owner', section, kind, text, item }); return true; }

@@ -44,8 +44,31 @@ const authed = req => (req.headers.authorization || '') === `Bearer ${TOKEN}`;
 const body = req => new Promise(r => { let b = ''; req.on('data', d => { b += d; if (b.length > 2e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const line = (res, o) => res.write(JSON.stringify(o) + '\n');
 
+// The Lab is served from here too (29.11): Chrome's Local Network Access blocks a public page (eladamsalem.com) from
+// calling 127.0.0.1, so the Lab opens at http://127.0.0.1:<port>/studio/desk/dev/ and talks to the bridge as its own
+// origin. Read-only: only GET of files under studio/desk and studio/app (the Lab borrows the Desk's and the app's files).
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.ktx2': 'image/ktx2', '.mp4': 'video/mp4', '.webm': 'video/webm' };
+const SELF = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
+function serveFile(req, res) {
+  const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (!/^\/studio\/(desk|app)\//.test(u) || u.includes('..')) return false;
+  let f = path.join(REPO, u); if (u.endsWith('/')) f = path.join(f, 'index.html');
+  if (!f.startsWith(path.join(REPO, 'studio')) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.statusCode = 404; res.end(); return true; }
+  res.setHeader('content-type', MIME[path.extname(f).toLowerCase()] || 'application/octet-stream'); res.setHeader('cache-control', 'no-cache');
+  fs.createReadStream(f).pipe(res); return true;
+}
+
 http.createServer(async (req, res) => {
-  if (!cors(req, res)) { res.statusCode = 403; return res.end(); }
+  const local = SELF.has('http://' + (req.headers.host || ''));         // only when addressed as 127.0.0.1/localhost (no DNS rebinding)
+  if (local && req.method === 'GET' && req.url.startsWith('/studio/') && serveFile(req, res)) return;
+  if (local && req.method === 'GET' && req.url === '/local-token') {          // the Lab served from here gets the token without pasting it; another site's page can't read it (no CORS header)
+    const o = req.headers.origin; if (o && !SELF.has(o)) { res.statusCode = 403; return res.end(); }
+    res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ token: TOKEN }));
+  }
+  if (req.headers.origin && SELF.has(req.headers.origin)) { /* same origin: no CORS needed */ }
+  else if (!cors(req, res)) { res.statusCode = 403; return res.end(); }
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.url === '/status') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, authed: authed(req), mock: MOCK, lead: listening() })); }
   if (req.url.startsWith('/lead')) {
