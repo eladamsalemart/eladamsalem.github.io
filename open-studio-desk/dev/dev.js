@@ -26,6 +26,7 @@ const SECTIONS = [
   ['system', 'מערכת', 'תקינות, ריצות, פרסום וספריות', ['system', 'app', 'other'], 'Y'],
   ['nights', 'בדיקות לילה', 'רובוט שמבקר באפליקציה כל לילה כמו טלפון', ['nights'], 'N'],
   ['phones', 'טלפונים', 'איך החללים רצים בטלפונים של מבקרים אמיתיים', ['phones'], 'P'],
+  ['notes', 'הערות', 'מה אמנים ואוהבי אמנות כתבו במסכים: לשפר ולשמר', ['notes'], 'F'],
   ['work', 'עבודה', 'כל המשימות מכל הסקשנים, ומה הסוכנים עושים עכשיו', null, 'W'],
 ];
 const SEC = Object.fromEntries(SECTIONS.map(s => [s[0], s]));
@@ -110,7 +111,7 @@ function shell(k) {
       <button class="tbtn" id="k-open" type="button">חיפוש ופקודות <kbd>Ctrl K</kbd></button>
       <div class="mn"><button class="tbtn" id="mn-b" type="button" aria-haspopup="true" aria-expanded="false" aria-label="תפריט">⋯</button>
         <div class="menu" id="mn" hidden><span class="em" dir="ltr">${esc(me.email)}</span><a href="../">לוח הבקרה (ניהול שוטף) ↗</a><a href="${APP}" target="_blank" rel="noopener">האפליקציה ↗</a><button type="button" id="mn-k">קיצורי מקלדת</button></div></div></header>
-      <div class="wrap"><div class="col" id="col">${k === 'nights' || k === 'phones' ? '<div id="bd"></div><div id="sx"></div>' : '<div id="sx"></div><div id="bd"></div>'}</div>
+      <div class="wrap"><div class="col" id="col">${k === 'nights' || k === 'phones' || k === 'notes' ? '<div id="bd"></div><div id="sx"></div>' : '<div id="sx"></div><div id="bd"></div>'}</div>
         <aside class="ch" id="ch" aria-label="שיחה ומשימה"></aside></div>
       <footer class="kh" aria-label="קיצורי מקלדת"><span><kbd>J</kbd><kbd>K</kbd> ניווט</span><span><kbd>Enter</kbd> פתיחה</span><span><kbd>X</kbd> בוצע</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> עדיפות</span><span><kbd>C</kbd> חדש</span><span><kbd>/</kbd> חיפוש</span><span><kbd>G</kbd> ואות: מעבר</span><span><kbd>Ctrl K</kbd> פקודות</span><span><kbd>?</kbd> עזרה</span></footer></main></div>`;
   $('#k-open').onclick = () => palette();
@@ -174,6 +175,7 @@ async function status(k) {
       <div class="rtb"><div class="rth"><span></span><span>ריצה</span><span style="text-align:end">גיל</span><span>תוצאה</span></div>${[...bad, ...all.filter(r => !isBad(r))].map(row).join('') || '<p class="qe">אין ריצות.</p>'}</div>`;
   } else if (k === 'nights') await (await import('../nights.js')).nights(into(sx));
   else if (k === 'phones') await (await import('../phones.js')).phones(into(sx));
+  else if (k === 'notes') await (await import('../feedback.js')).notes(into(sx));
   else if (k === 'work') {
     const w = await import('../work.js');
     if (!$('#wk-css')) { const st = document.createElement('style'); st.id = 'wk-css'; st.textContent = w.CSS; document.head.append(st); }

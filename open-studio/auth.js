@@ -420,3 +420,66 @@ function wire(app, go) {
     go('#/welcome');
   });
 }
+
+// --- notes: "Improve / Keep" on every screen (29.11) ---------------------------------------------------------------------
+// A small control for the first groups of real artists and art lovers: what to fix, or what to keep, on the screen they are on.
+// Only for a signed-in person, never in an inspection (?inspect) and never inside the control room's preview. A note goes to
+// public.feedback (insert only, for yourself; the Lab reads them). The role is filled in by the database from the profile.
+let fbBtn = null;
+const fbOn = () => !!account() && !previewing() && !/[?&]inspect(=|&|$)/.test(location.search);
+function fbWindow() {          // the name of the topmost open window, sheet or viewer, if any
+  const seen = [...document.querySelectorAll('[role=dialog]:not([hidden]),.sh,.zoom,.log-view,.he-pop,.am-sheet,.sv')].filter(e => !e.closest('.fb-sheet') && e.checkVisibility && e.checkVisibility());
+  const top = seen.pop(); if (!top) return '';
+  const name = top.getAttribute('aria-label') || (top.querySelector('h1,h2,h3,b,.sv-t') || {}).textContent || (top.classList.contains('sv') ? '3D viewer' : top.className);
+  return String(name).replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+async function fbVersion() {
+  try { const t = await (await fetch('sw.js')).text(); return (/VERSION = '([^']+)'/.exec(t) || [])[1] || 'unknown'; } catch { return 'unknown'; }
+}
+function fbSheet(opener) {
+  const screen = (location.hash || '#/').slice(0, 300), win = fbWindow(), role = (account() || {}).role;
+  const wrap = document.createElement('div'); wrap.className = 'fb-wrap';
+  wrap.innerHTML = `<div class="fb-back"></div><form class="fb-sheet" role="dialog" aria-modal="true" aria-labelledby="fbT">
+    <div class="fb-h"><b id="fbT">A note on this screen</b><button type="button" class="fb-x" aria-label="Close"><span aria-hidden="true">×</span></button></div>
+    <div class="fb-kinds" role="radiogroup" aria-label="What kind of note">
+      <button type="button" role="radio" aria-checked="false" data-kind="improve"><b>Improve</b><span>Something to fix</span></button>
+      <button type="button" role="radio" aria-checked="false" data-kind="keep"><b>Keep</b><span>Something to preserve</span></button></div>
+    <label class="fb-l" for="fbBody">Your note</label>
+    <textarea id="fbBody" rows="4" maxlength="2000" placeholder="What did you notice?"></textarea>
+    <p class="fb-err" role="alert" hidden></p>
+    <div class="fb-row"><span class="fb-where">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>Send</button></div></form>`;
+  document.body.appendChild(wrap); document.documentElement.classList.add('fb-open');
+  const form = wrap.querySelector('form'), ta = wrap.querySelector('textarea'), send = wrap.querySelector('.fb-send'), err = wrap.querySelector('.fb-err');
+  let kind = '';
+  const sync = () => { send.disabled = !kind || !ta.value.trim(); };
+  const close = () => { wrap.classList.add('out'); document.documentElement.classList.remove('fb-open'); document.removeEventListener('keydown', key); setTimeout(() => { wrap.remove(); opener.focus(); }, 180); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  wrap.querySelector('.fb-back').onclick = close; wrap.querySelector('.fb-x').onclick = close;
+  wrap.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { kind = b.dataset.kind; wrap.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-checked', String(x === b))); sync(); });
+  ta.oninput = sync;
+  form.onsubmit = async e => {
+    e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = 'Sending…'; err.hidden = true;
+    try {
+      const c = await client();
+      const { error } = await c.from('feedback').insert({ kind, body: ta.value.trim(), screen, window_name: win || null,
+        viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio || 1}`, user_agent: navigator.userAgent.slice(0, 400), app_version: await fbVersion() });
+      if (error) throw error;
+      form.innerHTML = '<p class="fb-ok" role="status"><b>Thank you.</b> Noted.</p>'; setTimeout(close, 1200);
+    } catch (x) {
+      err.textContent = 'Couldn’t send. Check the connection, or sign in again, and try once more.'; err.hidden = false; send.textContent = 'Send'; sync(); console.warn(x);
+    }
+  };
+  setTimeout(() => wrap.querySelector('[data-kind]').focus(), 30);
+}
+export function mountFeedback() {
+  if (!fbBtn) {
+    fbBtn = document.createElement('button'); fbBtn.type = 'button'; fbBtn.className = 'fb-btn'; fbBtn.setAttribute('aria-label', 'Send a note about this screen');
+    fbBtn.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v8.5H9l-3.5 3v-3h-2z"/></svg></span>';
+    fbBtn.onclick = () => fbSheet(fbBtn);
+    document.body.appendChild(fbBtn);
+    addEventListener('hashchange', () => mountFeedback());
+  }
+  fbBtn.hidden = !fbOn();
+  const h = location.hash || '#/'; fbBtn.classList.toggle('fb-home', h === '#/' || h === '#');
+}
