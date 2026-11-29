@@ -2,6 +2,14 @@
 
 Each run of the scheduled session adds an entry (newest first). See PLAYBOOK.md.
 
+## 2026-11-29: maplibre-gl 6.20.0; the robot's old red flag is already fixed
+
+- Four nights queued (26-29.11), one run covers them. Read QUALITY.md and GROWTH.md first, as CLAUDE.md now asks. No owner requests. Pages, Home's check, check_app and deps pass on the live site (Home 17 ms frames).
+- The Visitor robot's last report in the repo (24.11) has `request failed: 404 space/tropics.js` (red): live now answers 200 and the publish copies every `space/*.js`, so it is the fixed one. Its other red, "text not flush, 40 mm off the wall" in the museum, belongs to the museum work (not touched). The robot's later nightly runs succeed but the repo's `latest.json` still says 24.11.
+- Still the owner's, unchanged: 4 of the Desk's 6 live museum slots name exhibitions the app no longer has (Home shows 2).
+- Improvement (last one 11-22): maplibre-gl 6.19.0 -> 6.20.0, vendored (module and worker; CSS identical). Local: map pages, tiles, Latin and Hebrew letters pass. Live check after publish: see the next entry if it fails.
+- Still available: three 0.187, supabase-js 2.119.2, playwright 1.65.1.
+
 ## 2026-11-24: nothing new
 
 - No owner requests; the pages, Home's check, check_app and deps pass on the live site. The one open item is the same as 11-22/23, the owner's: 4 of the Desk's 6 live museum slots name exhibitions the app no longer has (Home shows 2). The last improvement was 11-22: none tonight. Still available: three 0.187, supabase-js 2.119.2, playwright 1.65.1.
