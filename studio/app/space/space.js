@@ -47,6 +47,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   if (matchMedia('(pointer: fine)').matches) $('.sv-hint').innerHTML = 'Drag to look around<br>W A S D or arrows to walk · Click the floor to go there';
 
   let dirty = true;                                               // something changed: draw the next frame
+  // the fountain's water (fountain.js registers `ctl`): drawn every frame while the visitor moves, at WATER_FPS while the camera stands still with it in view (a phone
+  // keeps cool), never while it is out of view or under reduced motion
+  const water = { ctl: null, inView: false, draws: 0, ticks: 0, lastAt: 0 }, WATER_FPS = +(/[?&]waterfps=(\d+)/.exec(location.search) || [0, 10])[1] || 10, waterSphere = new THREE.Sphere(), waterFr = new THREE.Frustum(), waterM = new THREE.Matrix4();
   let ibrReady = () => true;                                   // (every photo in place: for the inspection)
   let ibrChoose = null, ibrNear = null, ibrLeaveOut = null;                           // with many photos (a video's frames): pick the nearest
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -479,7 +482,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     }
   }
   addOutside();
-  if (spec.props) import('./props.js').then(m => m.addProps({ THREE, scene, spec, renderer, mark: () => { dirty = true; } })).catch(e => console.warn('props', e));      // (sculpture and maquettes on plinths)
+  if (spec.props) import('./props.js').then(m => m.addProps({ THREE, scene, spec, renderer, water, mark: () => { dirty = true; } })).catch(e => console.warn('props', e));      // (sculpture and maquettes on plinths)
   if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; } })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
 
   // through an opening: the wall's thickness, and a plain room beyond with the same floor
@@ -1544,6 +1547,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   }
   function frame(now) {
     if (!running) return;
+    water.ticks++;
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
     if (free) {
       const turn = (keys.has('arrowleft') || keys.has('q') ? 1 : 0) - (keys.has('arrowright') || keys.has('e') ? 1 : 0);
@@ -1582,13 +1586,17 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     serveTiers(now);        // (before the still-frame return: a visitor standing in front of a work is exactly when its sharp picture must come in)
     if (!still && boostOn) unboost();
     if (still) { if (!stillSince) stillSince = now; } else stillSince = 0;
-    if (still && !dirty && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { renderer.render(scene, camera); dirty = false; return; }
-    if (still && !dirty) return;
+    water.inView = false;
+    if (water.ctl && !reduce) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); waterSphere.center.set(water.ctl.x, water.ctl.y, water.ctl.z); waterSphere.radius = water.ctl.r; water.inView = waterFr.intersectsSphere(waterSphere); }
+    if (still && !dirty && !water.inView && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { renderer.render(scene, camera); dirty = false; return; }
+    const waterOnly = still && !dirty;
+    if (waterOnly && (!water.inView || now - water.lastAt < 1000 / WATER_FPS - 4)) return;
+    if (water.inView) { water.ctl.update(now / 1000); water.lastAt = now; }
     // the hang editor's plan covers the room: nothing to draw behind it (it is drawn again the moment the plan closes)
     if (root.classList.contains('planning')) { dirty = true; return; }
     dirty = false;
     // a phone that can't keep up draws at a lower resolution rather than stutter
-    frameTimes.push(dt); if (frameTimes.length > 40) frameTimes.shift();
+    if (!waterOnly) { frameTimes.push(dt); if (frameTimes.length > 40) frameTimes.shift(); }      // (a water-only frame is slow on purpose: it must not trip the resolution adaptation)
     // a phone reacts faster for the reflection (the dominant cost): 8 frames averaging over 40 ms drop it, instead of 40 frames over 28 ms
     if (COARSE && frameTimes.length >= 8 && now > nextAdapt && !boostOn && hallMirrorCtl && hallMirrorCtl.isOn && frameTimes.slice(-8).reduce((a, b) => a + b) / 8 > 0.04) { hallMirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }
     if (frameTimes.length === 40 && now > nextAdapt) {
@@ -1603,7 +1611,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (mode === 'walk' && now > nextFocus) { focus(); nextFocus = now + 200; }
     if (ibrChoose && now > nextChoose) { ibrChoose(pos, new THREE.Vector3().subVectors(look, pos).normalize()); nextChoose = now + 700; }
     if (ibrNear) ibrNear(pos, new THREE.Vector3().subVectors(look, pos).normalize());
-    if (!root.classList.contains('planning')) renderer.render(scene, camera);   // the plan covers the room: do not draw it (battery)
+    if (!root.classList.contains('planning')) { renderer.render(scene, camera); water.draws++; }   // the plan covers the room: do not draw it (battery)
     globalThis.osVitals?.frame(renderer);      // real-phone data (app.js): the first frame drawn, and the canvas to watch for a lost context
   }
   renderer.setAnimationLoop(frame);
@@ -1677,6 +1685,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory: texMB,
+    water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),
     stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },
     boostInfo: () => ({ boosted: boostOn, base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip }),
 

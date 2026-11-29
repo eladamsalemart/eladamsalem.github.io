@@ -1594,13 +1594,13 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   if (PLAN.pool) {
     const [px0, pz0, px1, pz1] = PLAN.pool, RWD = 0.45, RHT = 0.42, WY = 0.3, xi0 = px0 + RWD, zi0 = pz0 + RWD, xi1 = px1 - RWD, zi1 = pz1 - RWD, mxp = (px0 + px1) / 2, mzp = (pz0 + pz1) / 2;
     const stone = (hex, w, h, grain) => { const c = canvas(w, h), x = c.getContext('2d'); x.fillStyle = tintHex(hex, { tint: tIn.map(v => Math.pow(v, 0.7)) }); x.fillRect(0, 0, w, h); noise(x, w, h, grain, 0.12); return jpg(c, 0.9); };
-    const rimT = stone('#4a4f4c', 256, 64, 900), outT = stone('#3b403d', 256, 64, 700), inT = stone('#242a28', 256, 64, 500);
+    const rimT = stone('#d8ccb2', 256, 64, 900), outT = stone('#c9bc9f', 256, 64, 700), inT = stone('#a99c82', 256, 64, 500);      // (travertine: the pool became the fountain's basin, 29.11)
     rect('pool-rim-n', 'wall', [px0, pz0], [px1, zi0], RHT, true, rimT); rect('pool-rim-s', 'wall', [px0, zi1], [px1, pz1], RHT, true, rimT);
     rect('pool-rim-w', 'wall', [px0, zi0], [xi0, zi1], RHT, true, rimT); rect('pool-rim-e', 'wall', [xi1, zi0], [px1, zi1], RHT, true, rimT);
     for (const [nm, cx, cz, nx, nz, len] of [['n', mxp, pz0, 0, -1, px1 - px0], ['s', mxp, pz1, 0, 1, px1 - px0], ['w', px0, mzp, -1, 0, pz1 - pz0], ['e', px1, mzp, 1, 0, pz1 - pz0]]) wall(`pool-out-${nm}`, cx, cz, nx, nz, len, { h: RHT, tex: outT, noSolid: true });
     for (const [nm, cx, cz, nx, nz, len] of [['n', mxp, zi0, 0, 1, xi1 - xi0], ['s', mxp, zi1, 0, -1, xi1 - xi0], ['w', xi0, mzp, 1, 0, zi1 - zi0], ['e', xi1, mzp, -1, 0, zi1 - zi0]]) wall(`pool-in-${nm}`, cx, cz, nx, nz, len, { h: RHT, tex: inT, noSolid: true });
     const W = xi1 - xi0, D = zi1 - zi0, PPM = 54, c = canvas(Math.round(W * PPM), Math.round(D * PPM)), y = c.getContext('2d'), day = env.day;
-    const g = y.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, '#16231f'); g.addColorStop(0.55, '#101b19'); g.addColorStop(1, '#1b2b26'); y.fillStyle = g; y.fillRect(0, 0, c.width, c.height);
+    const g = y.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, '#2f5552'); g.addColorStop(0.55, '#3d6c68'); g.addColorStop(1, '#335c58'); y.fillStyle = g; y.fillRect(0, 0, c.width, c.height);
     y.globalCompositeOperation = 'lighter';
     for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {          // the roof's openings (the same grid as the pools of sun on the floor), as they lie in dark water
       const big = (i + j) % 2 === 0, r = (big ? 1.05 : 0.6) * 1.5, cx = (2 + i * 4 - xi0) * PPM, cz = (2 + j * 4 - zi0) * PPM, rr = r * PPM;
@@ -1953,6 +1953,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const [x, z, rot] of [[mx, bz1 + 2.2, 0], [mx, bz0 - 2.2, 0], [bx0 - 2.2, mz, Math.PI / 2], [bx1 + 2.2, mz, Math.PI / 2]]) {
       props.push({ kind: 'bench', x, z, rot, h: 0.45, plinth: { w: 0.001, d: 0.001, h: 0 } });
       const lx = rot ? 0.3 : 1.15, lz = rot ? 1.15 : 0.3; solids.push([x - lx, z - lz, x + lx, z - lz], [x + lx, z - lz, x + lx, z + lz], [x + lx, z + lz, x - lx, z + lz], [x - lx, z + lz, x - lx, z - lz]); } }
+  if (PLAN.pool) { const [bx0, bz0, bx1, bz1] = PLAN.pool; props.push({ kind: 'fountain', x: (bx0 + bx1) / 2, z: (bz0 + bz1) / 2, rot: 0, h: 3.6, pool: [bx0, bz0, bx1, bz1], plinth: { w: 0.001, d: 0.001, h: 0 } }); }      // the fountain in the middle of the basin (fountain.js; the basin's solids already keep the walk out)
   let endZ = 0;
   const placed = (opts.sections || []).map(sec => { const sp = PLAN.spaces.find(q => q.type === 'section' && q.section === sec.id); return sp ? { ...sec, door: { x: sp.door[0], z: sp.door[1], o: sp.dir } } : null; }).filter(Boolean);
   for (const sec of placed) {
