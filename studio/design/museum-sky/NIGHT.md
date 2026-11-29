@@ -30,6 +30,11 @@ Run by the scheduled task `museum-night-shift` (local time every hour at :11 fro
    project hlpzqeosdavfuzjgpwhy; the Desk's tab "טלפונים"). Rows with crashes, a lost context, a slow load or a slow frame
    are bugs that real visitors met. Reproduce each one as that device would (390×844, 4G throttled), fix it with proof,
    and log it. If it can't be reproduced, write down what was tried.
+0. **Elad's museum list in the Lab (29.11), in its order: this comes before everything below.** Supabase
+   `work_items` where `area = 'museum'` and `status in ('planned','in_progress')`, ordered by priority then created_at
+   (titles "מוזיאון 1/6 ..." to "6/6"). Take ONE per run: set it `in_progress` when you start, and when it is proven,
+   `waiting_owner` with a one-line Hebrew note in `work_notes` (author 'lead') saying what to look at. One builder at a
+   time; a run takes at most ~2.5% of the weekly budget.
 1. The QUEUE below (Elad's own additions), oldest first.
 2. The next unchecked item of `ROADMAP.md`.
 3. If both are empty: audit once, cheaply: render the reference (`blender/hall_reference.py`, ~50 s) and the app from the same view (`blender/` README line in the script header; the app shot via `inspect.shot`), look at the difference, write the 3 biggest gaps as new ROADMAP items, start the first. Also allowed: a recurring job Elad named (adding an artist's original exhibition: ROADMAP "Adding an artist's original exhibition").
