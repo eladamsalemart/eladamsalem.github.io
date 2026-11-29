@@ -26,7 +26,7 @@ The routine from now on:
 - **No timers at night in the lead.** Nights belong to the scheduled night shift (Sonnet, fresh, short). The lead only
   reacts to the owner, to the Lab (lead-wait costs nothing) and to an agent's final report.
 - **Cadence (owner, 29.11: "medium").** Night shift 2 runs (22:11, 01:11), art-view agent 2 a day, morning review daily: ~8-12% a week.
-- **Budget gates.** Weekly use: a night may take at most ~5%; above 60% weekly, only fixes the owner asked for; check
+- **Budget gates.** (Owner, 29.11: cheaper models for the work; at 45% weekly STOP handing out work until the weekly reset.) Weekly use: a night may take at most ~5%; above 60% weekly, only fixes the owner asked for; check
   `get_usage` before handing out work.
 - **Agents.** Haiku for every lookup; Sonnet builders with a time limit (45 min) and a ≤8-line report; at most one
   builder at a time; the tester re-runs a failing check twice, never five times.
@@ -65,6 +65,8 @@ The scheduled tasks `open-studio-morning-review`, `art-view-agent` and `museum-n
 `studio/design/art-view/AGENT.md`, send their reports to the lead by session id. Since 29.11 (morning) they point to local_ca34c18f-aec4-4b3a-93c2-d3599c03843c ("Open Studio lead (fresh, 29.11)"); before that, to local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30 and earlier
 (local_8035a88b-5588-4df6-8a40-145e26faae89). Get your own id (`get_session` "self"), put it in those prompts and that
 file, and archive the old session once the owner agrees.
+
+- **29.11: night shift paused for tonight by the owner** (museum-night-shift disabled). Re-enable it on 30.11 morning if weekly use is under 45%.
 
 ## Open, at handover (29.11 morning, from lead session local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30)
 The owner asked for a fresh lead to save tokens. The live list is the Lab's board (Supabase `work_items`): read it first
