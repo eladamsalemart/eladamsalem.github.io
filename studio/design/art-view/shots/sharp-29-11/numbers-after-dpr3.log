@@ -1,0 +1,53 @@
+  LOG [tier] {"title":"Gathering","px":2000,"d":1.7,"focus":false,"ms":111658,"gpu":false}
+  LOG [tier] {"title":"Woman","px":1024,"d":2.8,"focus":false,"ms":125568,"gpu":false}
+  LOG [tier] {"title":"Adam, Adam and a Lamp","px":1024,"d":3.6,"focus":false,"ms":128208,"gpu":false}
+  LOG [tier] {"title":"Sistine Madonna","px":1024,"d":6.4,"focus":false,"ms":144987,"gpu":false}
+{"label":"after","dpr":3,"cond":"walk@1.8m","i":1,"title":"Flowers 1","cm":[30,30],"ratio":2,"onPx":232,"held":768,"tpp_canvas":3.3,"tpp_device":2.2,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":true},"tier":[768,640,1.8,false,0,false,false],"mem":212}
+  LOG [tier] {"title":"Flowers 1","px":1024,"d":1,"focus":true,"ms":229972,"gpu":true}
+  LOG [tier] {"title":"Flowers 3","px":1024,"d":1,"focus":false,"ms":236032,"gpu":true}
+{"label":"after","dpr":3,"cond":"tapped","i":1,"title":"Flowers 1","cm":[30,30],"ratio":2,"onPx":527,"held":1024,"tpp_canvas":1.94,"tpp_device":1.29,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1024,1024,0.9,true,0,false,false],"mem":228}
+  LOG [tier] {"title":"Adam, Adam and a Lamp","px":2000,"d":1.8,"focus":true,"ms":313103,"gpu":false}
+  LOG [tier] {"title":"Sistine Madonna","px":1024,"d":9.4,"focus":false,"ms":316466,"gpu":true}
+{"label":"after","dpr":3,"cond":"tapped-again","i":1,"title":"Flowers 1","cm":[30,30],"ratio":2,"onPx":463,"held":1024,"tpp_canvas":2.21,"tpp_device":1.47,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1024,1024,1.1,true,0,false,false],"mem":244}
+  LOG [tier] {"title":"Flowers 2","px":1024,"d":1.1,"focus":false,"ms":387874,"gpu":true}
+  LOG [tier] {"title":"Sistine Madonna","px":1024,"d":9.4,"focus":false,"ms":404572,"gpu":true}
+{"label":"after","dpr":3,"cond":"tapped-again","i":1,"title":"Flowers 1","cm":[30,30],"ratio":2,"onPx":463,"held":1024,"tpp_canvas":2.21,"tpp_device":1.47,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1024,1024,1.1,true,0,false,false],"mem":244}
+  LOG [tier] {"title":"Woman","px":2000,"d":1.8,"focus":false,"ms":492031,"gpu":false}
+{"label":"after","dpr":3,"cond":"walk@1.8m","i":8,"title":"Woman","cm":[90,110],"ratio":2,"onPx":860,"held":2000,"tpp_canvas":2.33,"tpp_device":1.55,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[2000,1536,1.8,true,0,false,false],"mem":253}
+  LOG [tier] {"title":"Ritual","px":1024,"d":4.4,"focus":false,"ms":550524,"gpu":false}
+{"label":"after","dpr":3,"cond":"tapped","i":8,"title":"Woman","cm":[90,110],"ratio":2,"onPx":711,"held":2000,"tpp_canvas":2.81,"tpp_device":1.88,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[2000,1024,2.5,true,0,false,false],"mem":257}
+{"label":"after","dpr":3,"cond":"tapped-again","i":8,"title":"Woman","cm":[90,110],"ratio":2,"onPx":711,"held":2000,"tpp_canvas":2.81,"tpp_device":1.88,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[2000,1024,2.5,true,0,false,false],"mem":257}
+{"label":"after","dpr":3,"cond":"tapped-again","i":8,"title":"Woman","cm":[90,110],"ratio":2,"onPx":711,"held":2000,"tpp_canvas":2.81,"tpp_device":1.88,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[2000,1024,2.5,true,0,false,false],"mem":257}
+  LOG [tier] {"title":"The Birth of Venus","px":1920,"d":1.8,"focus":false,"ms":745082,"gpu":true}
+{"label":"after","dpr":3,"cond":"walk@1.8m","i":22,"title":"The Birth of Venus","cm":[279,175],"ratio":2,"onPx":2203,"held":1920,"tpp_canvas":0.87,"tpp_device":0.58,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1920,2048,1.8,true,0,true,false],"mem":205}
+  LOG [tier] {"title":"The Holy Trinity","px":1024,"d":7.5,"focus":false,"ms":797478,"gpu":false}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":10,"focus":false,"ms":799392,"gpu":false}
+{"label":"after","dpr":3,"cond":"tapped","i":22,"title":"The Birth of Venus","cm":[279,175],"ratio":2,"onPx":630,"held":1920,"tpp_canvas":3.05,"tpp_device":2.03,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1920,1024,7.1,true,0,true,false],"mem":212}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":11.1,"focus":false,"ms":815375,"gpu":false}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":11.4,"focus":false,"ms":829613,"gpu":false}
+  LOG [tier] {"title":"Adam, Adam and a Lamp","px":2000,"d":1.8,"focus":false,"ms":849202,"gpu":false}
+  LOG [tier] {"title":"Gathering","px":1024,"d":4.8,"focus":false,"ms":853349,"gpu":false}
+  LOG [tier] {"title":"Woman","px":1024,"d":2.7,"focus":false,"ms":857575,"gpu":false}
+  LOG [tier] {"title":"Sistine Madonna","px":1024,"d":9.4,"focus":false,"ms":862063,"gpu":true}
+  LOG [tier] {"title":"Venus of Urbino","px":1920,"d":2.4,"focus":false,"ms":915432,"gpu":false}
+  LOG [tier] {"title":"Primavera","px":1200,"d":4.9,"focus":false,"ms":919757,"gpu":true}
+  LOG [tier] {"title":"Primavera","px":1200,"d":1.5,"focus":false,"ms":927674,"gpu":true}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":15.7,"focus":false,"ms":929726,"gpu":false}
+  LOG [tier] {"title":"The Birth of Venus","px":1024,"d":9.5,"focus":true,"ms":935972,"gpu":true}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":12.6,"focus":false,"ms":944547,"gpu":false}
+{"label":"after","dpr":3,"cond":"tapped-again","i":22,"title":"The Birth of Venus","cm":[279,175],"ratio":2,"onPx":574,"held":1024,"tpp_canvas":1.78,"tpp_device":1.19,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1024,1024,7.9,true,0,false,false],"mem":204}
+  LOG [tier] {"title":"The Holy Trinity","px":1024,"d":10,"focus":false,"ms":955463,"gpu":false}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":11.8,"focus":false,"ms":959851,"gpu":true}
+  LOG [tier] {"title":"Adam, Adam and a Lamp","px":2000,"d":1.8,"focus":false,"ms":970334,"gpu":false}
+  LOG [tier] {"title":"Gathering","px":1024,"d":4.8,"focus":false,"ms":974321,"gpu":false}
+  LOG [tier] {"title":"Woman","px":1024,"d":2.7,"focus":false,"ms":978392,"gpu":false}
+  LOG [tier] {"title":"Sistine Madonna","px":1024,"d":9.4,"focus":false,"ms":982662,"gpu":true}
+  LOG [tier] {"title":"Venus of Urbino","px":1920,"d":2.4,"focus":false,"ms":1035444,"gpu":false}
+  LOG [tier] {"title":"The Tempest","px":1024,"d":1.9,"focus":false,"ms":1037382,"gpu":false}
+  LOG [tier] {"title":"Primavera","px":1024,"d":6.8,"focus":false,"ms":1037398,"gpu":false}
+  LOG [tier] {"title":"Primavera","px":1200,"d":4.9,"focus":false,"ms":1039966,"gpu":true}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":15,"focus":false,"ms":1051739,"gpu":false}
+  LOG [tier] {"title":"The Birth of Venus","px":1024,"d":9.5,"focus":true,"ms":1056043,"gpu":true}
+  LOG [tier] {"title":"Lamentation (The Mourning of Christ)","px":1000,"d":12.4,"focus":false,"ms":1066739,"gpu":false}
+{"label":"after","dpr":3,"cond":"tapped-again","i":22,"title":"The Birth of Venus","cm":[279,175],"ratio":2,"onPx":574,"held":1024,"tpp_canvas":1.78,"tpp_device":1.19,"tex":{"aniso":16,"min":1008,"mips":true,"srgb":true,"ktx":false},"tier":[1024,1024,7.9,true,0,false,false],"mem":204}
+  LOG [tier] {"title":"The Holy Trinity","px":1024,"d":10,"focus":false,"ms":1075034,"gpu":false}
