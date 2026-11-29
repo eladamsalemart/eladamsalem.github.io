@@ -37,6 +37,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
   transformed.z += sin(uTime * 0.7 + ph * 1.3) * aBend * 0.5 * wk;
   float sc0 = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
   vAO = 0.50 + 0.62 * smoothstep(0.0, 2.6, max(transformed.y, 0.0) * sc0);
+  vHue = sin(hp);
 `;
   // --- the haze: every outdoor material mixes toward the sky's horizon colour with distance (and is lifted a little low down)
   const hazy = (mat, opts = {}) => {
@@ -44,14 +45,15 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
       sh.uniforms.uHaze = { value: haze }; sh.uniforms.uNear = { value: opts.near || 28 }; sh.uniforms.uFar = { value: opts.far || 190 };
       if (opts.detail) sh.uniforms.uDetail = { value: opts.detail };
       sh.uniforms.uTime = uT; sh.uniforms.uSun = { value: SUN }; sh.uniforms.uSunK = { value: env.day };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDist;\nvarying vec2 vW;' + (opts.wind ? '\nuniform float uTime; attribute float aBend; varying float vAO;' : '') + (opts.lit ? '\nvarying vec3 vN;' : ''))
-        .replace('#include <begin_vertex>', '#include <begin_vertex>' + (opts.wind ? (opts.noAO ? WIND.replace(/vAO = .*;/, 'vAO = 1.0;') : WIND) : ''))
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDist;\nvarying vec2 vW;' + (opts.wind ? '\nuniform float uTime; attribute float aBend; varying float vAO; varying float vHue;' : '') + (opts.lit ? '\nvarying vec3 vN;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>' + (opts.wind ? (opts.noAO ? WIND.replace(/vAO = .*;/, 'vAO = 1.0;') : opts.tree ? WIND.replace(/vAO = .*;/, 'vAO = (0.42 + 0.62 * smoothstep(0.08, 0.95, position.y)) * (0.80 + 0.26 * smoothstep(0.0, 0.5, length(position.xz) * 2.0));') : WIND) : ''))
         .replace('#include <project_vertex>', '#include <project_vertex>' + (opts.lit ? '\n#ifdef USE_INSTANCING\n vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\n#else\n vN = normalize(mat3(modelMatrix) * normal);\n#endif' : '') + '\nvDist = length(mvPosition.xyz);\n#ifdef USE_INSTANCING\n vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#else\n vW = (modelMatrix * vec4(transformed, 1.0)).xz;\n#endif');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDist;\nvarying vec2 vW;\nuniform vec3 uHaze; uniform float uNear; uniform float uFar;' + (opts.detail ? '\nuniform sampler2D uDetail;' : '') + (opts.wind ? '\nvarying float vAO;' : '') + (opts.lit ? '\nvarying vec3 vN; uniform vec3 uSun; uniform float uSunK;' : ''))
-        .replace('#include <map_fragment>', '#include <map_fragment>' + (opts.wind ? '\ndiffuseColor.rgb *= vAO;' + (opts.noAO ? '' : '\n{ float lu0 = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(lu0), diffuseColor.rgb, 0.80) * vec3(1.0, 0.985, 0.95); }') : '') + (opts.lit ? '\n{ vec3 nn = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float d = dot(nn, uSun); diffuseColor.rgb *= 1.0 + uSunK * (0.62 * max(d, 0.0) - 0.28); diffuseColor.rgb += uSunK * max(-d, 0.0) * vec3(0.05, 0.10, 0.012) * (0.4 + diffuseColor.g); }' : '') + (opts.detail ? '\n{ float k = clamp(1.0 - vDist / 60.0, 0.0, 1.0); vec3 dd = texture2D(uDetail, vW / 2.4).rgb * 0.5 + texture2D(uDetail, vW / 0.7).rgb * 0.5; diffuseColor.rgb *= mix(vec3(1.0), dd * 1.9, 0.12 + 0.88 * k); }' : ''))
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDist;\nvarying vec2 vW;\nuniform vec3 uHaze; uniform float uNear; uniform float uFar;' + (opts.detail ? '\nuniform sampler2D uDetail;' : '') + (opts.wind ? '\nvarying float vAO; varying float vHue;' : '') + (opts.lit ? '\nvarying vec3 vN; uniform vec3 uSun; uniform float uSunK;' : opts.tree ? '\nuniform float uSunK;' : ''))
+        .replace('#include <map_fragment>', '#include <map_fragment>' + (opts.wind ? '\ndiffuseColor.rgb *= vAO;' + (opts.noAO ? '' : '\n{ float lu0 = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(lu0), diffuseColor.rgb, 0.80) * vec3(1.0, 0.985, 0.95); }') : '') + '' + (opts.lit ? '\n{ vec3 nn = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float d = dot(nn, uSun); diffuseColor.rgb *= 1.0 + uSunK * (0.62 * max(d, 0.0) - 0.28); diffuseColor.rgb += uSunK * max(-d, 0.0) * vec3(0.05, 0.10, 0.012) * (0.4 + diffuseColor.g); }' : '') + (opts.detail ? '\n{ float k = clamp(1.0 - vDist / 60.0, 0.0, 1.0); vec3 dd = texture2D(uDetail, vW / 2.4).rgb * 0.5 + texture2D(uDetail, vW / 0.7).rgb * 0.5; diffuseColor.rgb *= mix(vec3(1.0), dd * 1.9, 0.12 + 0.88 * k); }' : ''))
+        .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>' + (opts.tree ? '\ndiffuseColor.rgb *= vec3(1.0 + 0.06 * vHue, 1.0 + 0.02 * vHue, 1.0 - 0.08 * vHue); diffuseColor.rgb += uSunK * 0.12 * smoothstep(0.7, 1.1, vAO) * vec3(0.55, 0.50, 0.20);' : ''))
         .replace('#include <dithering_fragment>', 'float hz = smoothstep(uNear, uFar, vDist) * 0.88;\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, hz);\n#include <dithering_fragment>');
     };
-    mat.customProgramCacheKey = () => 'haze' + (opts.detail ? 'd' : '') + (opts.wind ? 'w' : '') + (opts.lit ? 'l' : '') + (opts.noAO ? 'n' : '');
+    mat.customProgramCacheKey = () => 'haze' + (opts.detail ? 'd' : '') + (opts.wind ? 'w' : '') + (opts.lit ? 'l' : '') + (opts.noAO ? 'n' : '') + (opts.tree ? 't' : '');
     return mat;
   };
 
@@ -297,9 +299,10 @@ void main() {
     for (let i = 0; i < 70; i++) { const py = i * 7.3, v = 70 + rr() * 50; y.fillStyle = `rgba(${v},${v - 12},${v - 28},0.55)`; y.fillRect(0, py, 128, 2 + rr() * 2); y.fillStyle = 'rgba(255,240,210,0.12)'; y.fillRect(0, py + 3, 128, 1.5); }
     for (let i = 0; i < 420; i++) { const v = 60 + rr() * 90; y.fillStyle = `rgba(${v},${v - 10},${v - 24},0.25)`; y.fillRect(rr() * 128, rr() * 512, 1 + rr() * 3, 3 + rr() * 22); }
     for (let i = 0; i < 90; i++) { y.fillStyle = `rgba(70,96,50,${0.1 + rr() * 0.2})`; y.fillRect(rr() * 128, rr() * 512, 2 + rr() * 6, 2 + rr() * 8); }
+    { const fg = y.createLinearGradient(0, 512, 0, 400); fg.addColorStop(0, 'rgba(14,20,8,0.75)'); fg.addColorStop(1, 'rgba(14,20,8,0)'); y.fillStyle = fg; y.fillRect(0, 400, 128, 112); }   // a dark mossy foot where the trunk meets the earth
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const geo = new THREE.CylinderGeometry(0.62, 1, 1, 8, 1, true); geo.translate(0, 0.5, 0);
-    const mat = hazy(new THREE.MeshBasicMaterial({ map: t, color: tint, toneMapped: false }));
+    const mat = hazy(new THREE.MeshBasicMaterial({ map: t, color: tint, toneMapped: false }), { lit: true });
     instanced(geo, mat, barkL.map(b => [b[0], b[1], b[2], b[3], b[4], 1, 1, 1, b[5]]), (dm, b) => { dm.position.set(b[0], Hs(b[0], b[1]) - 0.15, b[1]); dm.rotation.set(b[8], 0, -b[4]); dm.scale.set(b[3], b[2], b[3]); });
   }
   // --- the forest beyond the garden: canopy trees (blender/tree_atlas.py) as crossed alpha cards in rings 45-150 m out; the haze takes them back layer by layer (the photo ring behind is only the far backdrop)
@@ -307,7 +310,7 @@ void main() {
     const tt = halve(await loadTex(o.tropics.replace('tropics.webp', 'trees.webp')));
     if (tt) {
       tt.anisotropy = 4; tt.generateMipmaps = true; tt.minFilter = THREE.LinearMipmapLinearFilter; tt.needsUpdate = true;
-      const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230 });
+      const fm = hazy(new THREE.MeshBasicMaterial({ map: tt, alphaTest: 0.42, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, near: 36, far: 230, tree: true });
       const tgeo = k => {
         const u0 = (k % 2) * 0.5 + 0.002, u1 = u0 + 0.496, v1 = 1 - Math.floor(k / 2) * 0.5 - 0.002, v0 = v1 - 0.496, P = [], U = [], I = [], B = [];
         for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, c = Math.cos(a) / 2, s = Math.sin(a) / 2, n = P.length / 3;
@@ -321,6 +324,13 @@ void main() {
         const k = r() < 0.07 ? 3 : Math.floor(r() * 3), S = 1.6 * (17 + r() * 15 + rr * 0.05), g = 0.82 + r() * 0.28;
         rowsT[k].push([px, Hs(px, pz) - 0.3, pz, S * (r() < 0.5 ? -1 : 1), r() * 6.28, k === 3 ? 1 : g, k === 3 ? 1 : g * (0.96 + r() * 0.08), k === 3 ? 1 : g * 0.92]); n++;
       }
+      // the crowns' shadows lie on the lawn (painted once into the ground: no new texture, no per-frame work): thrown away from the sun by the hour's elevation, broken into
+      // a few overlapping soft patches so the light comes through between the trees; palms throw a small one
+      if (env.day > 0.05) { const gx = g.getContext('2d'), k0 = env.day, sx = -SUN.x / Math.max(SUN.y, 0.25), sz = -SUN.z / Math.max(SUN.y, 0.25), patch = (wx, wz, rad, a) => { const px = (wx - (CX - SPAN / 2)) / SPAN * MP, py = (wz - (CZ - SPAN / 2)) / SPAN * MP, rp = rad / SPAN * MP;
+          if (px < -rp || py < -rp || px > MP + rp || py > MP + rp) return; const gr = gx.createRadialGradient(px, py, 0, px, py, rp); gr.addColorStop(0, `rgba(10,24,10,${a})`); gr.addColorStop(0.6, `rgba(10,24,10,${a * 0.55})`); gr.addColorStop(1, 'rgba(10,24,10,0)'); gx.fillStyle = gr; gx.fillRect(px - rp, py - rp, 2 * rp, 2 * rp); };
+        rowsT.forEach((rows, k) => { if (k === 3) return; for (const rw of rows) { const S = Math.abs(rw[3]), hc = S * 0.55, cx = rw[0] + sx * hc, cz = rw[2] + sz * hc; for (let i = 0; i < 4; i++) patch(cx + (r() - 0.5) * S * 0.35, cz + (r() - 0.5) * S * 0.35, S * (0.16 + r() * 0.1), 0.26 * k0); } });
+        for (const [px, pz, h] of palms) for (let i = 0; i < 2; i++) patch(px + sx * h + (r() - 0.5) * 2.5, pz + sz * h + (r() - 0.5) * 2.5, 3.2 + r() * 2, 0.34 * k0);
+        macro.needsUpdate = true; }
       rowsT.forEach((rows, k) => { if (rows.length) instanced(tgeo(k), fm, rows, (dm, rw) => { dm.position.set(rw[0], rw[1], rw[2]); dm.rotation.set(0, rw[4], 0); dm.scale.set(rw[3], Math.abs(rw[3]), Math.abs(rw[3])); }); });
     }
   }

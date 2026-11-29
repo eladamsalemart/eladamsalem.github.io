@@ -87,7 +87,22 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const n = new THREE.CanvasTexture(c); n.colorSpace = t.colorSpace; n.anisotropy = t.anisotropy; t.dispose(); return n;
   };
   const surfTex = s => { if (!held.has(s.texture)) held.set(s.texture, loadTex(s.texture, true, COARSE ? (s.maxPx || (s.kind === 'wall' ? 2048 : 1536)) : 0).then(t => fit(t, s.maxPx || (s.kind === 'wall' ? 2048 : 1536)))); return held.get(s.texture); };
-  const texs = await Promise.all(surfaces.map(async s => {
+  // lazy interiors (museum 1/6 part 3, 29.11): a house's floor, ceiling, wall texts and the history wing's texts are canvases (~25 MB at the hall's start view on a
+  // phone) that nobody sees from the plaza except as a blur through a doorway. Each is built as a small blurred copy of itself (1/8 across) and its real picture is
+  // loaded when the visitor is within LAZY_LOAD m of the surface and disposed when they are beyond LAZY_FREE m (after LAZY_HOLD ms). ?nolazy: the old rule, for comparing.
+  const LAZY_ON = !!spec.lazyWalls && !/[?&]nolazy/.test(location.search), LAZY_LOAD = 13, LAZY_FREE = 22, LAZY_HOLD = 4000;
+  const lazyList = [], lazyBy = new Map();
+  const lazyMax = s => s.maxPx || (s.kind === 'wall' ? 2048 : 1536);
+  const isLazy = s => LAZY_ON && (s.kind === 'wall' || s.kind === 'ceiling') && !s.glass && !s.repeat && /-(text|intro|next|floor|ceil|title)$/.test(s.name || '') && !/^hall/.test(s.name || '') && !/^data:image\/png/.test(s.texture || '');
+  const lazyHolder = async s => {
+    const im = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = s.texture; });
+    if (!im) return null;
+    const w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, Math.max(16, Math.round(w / 8)) / w), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t;
+  };
+  const texs = await Promise.all(surfaces.map(async (s, i) => {
+    if (isLazy(s)) { const ph = await lazyHolder(s); if (ph) { const L = { i, s, ph, real: null, busy: false, at: 0, mesh: null }; lazyList.push(L); lazyBy.set(i, L); return ph; } }
     const t = await surfTex(s);
     if (!t || !s.repeat) return t;
     const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(s.repeat[0], s.repeat[1]); c.needsUpdate = true; return c;     // (several rooms in a row: one photograph, again)
@@ -189,7 +204,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const mk = [0, 1, 2, 3].map(i => masks[i] ? new THREE.Vector2(masks[i][0], masks[i][1]) : new THREE.Vector2(-9, -9));
     mat.onBeforeCompile = sh => {
       if (prev) prev(sh);
-      sh.uniforms.hqTex = { value: new THREE.Vector2(tex.image.width, tex.image.height) };
+      { const mi = (mat.map && mat.map.image) || tex.image; sh.uniforms.hqTex = mat.userData.hqU = { value: new THREE.Vector2(mi.width, mi.height) }; }      // (the picture held now: a lazy interior swaps its map after this)
       sh.uniforms.hqSize = { value: new THREE.Vector2(size[0] / (tex.repeat ? tex.repeat.x : 1), size[1] / (tex.repeat ? tex.repeat.y : 1)) };
       sh.uniforms.hqAmp = { value: amp };
       sh.uniforms.hqMask = { value: mk }; sh.uniforms.hqSoft = { value: soft };
@@ -228,7 +243,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     }
     g.setAttribute('uv1', uv.clone());
     g.computeVertexNormals();
-    return new THREE.Mesh(g, material);
+    const pm = new THREE.Mesh(g, material); pm.userData.sname = s.name; return pm;
   }
   // lo: where its foot is (an opening's inside starts under the floor, or its bottom lies on the floor as a band)
   function openingPath(o, path, lo = 0) {
@@ -344,7 +359,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
       const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
-      m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m);
+      m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m); if (lazyBy.has(i)) lazyBy.get(i).mesh = m;
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }
       for (const o of s.openings || []) addOpening(s, o);
@@ -364,6 +379,29 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   if (Object.keys(batches).length) {
     const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
     for (const b of Object.values(batches)) { const g = mergeGeometries(b.geos, false); if (!g) continue; const bm = new THREE.Mesh(g, b.mat); bm.renderOrder = 4; bm.userData.kind = 'glass'; scene.add(bm); b.geos.forEach(x => x.dispose()); }
+  }
+
+  let lazyForce = false;
+  const lazyTick = () => {
+    try { pos; } catch { return; }                 // (the visitor is placed a little later than the room is built)
+    const now = performance.now();
+    for (const L of lazyList) {
+      if (!L.mesh) continue;
+      const d = Math.max(0, Math.hypot(pos.x - L.c.x, pos.z - L.c.z) - L.hx);
+      if ((d < LAZY_LOAD || lazyForce) && !L.real && !L.busy) {
+        L.busy = true; const mx = lazyMax(L.s);
+        loadTex(L.s.texture, true, COARSE ? mx : 0).then(t => t && fit(t, mx)).then(t => {
+          L.busy = false; if (!t) return;
+          L.real = t; L.at = performance.now(); L.mesh.material.map = t; const u = L.mesh.material.userData.hqU; if (u) u.value.set(t.image.width, t.image.height); dirty = true;
+        });
+      } else if (d > LAZY_FREE && !lazyForce && L.real && now - L.at > LAZY_HOLD) {
+        const t = L.real; L.real = null; L.mesh.material.map = L.ph; const u = L.mesh.material.userData.hqU; if (u) u.value.set(L.ph.image.width, L.ph.image.height); t.dispose(); dirty = true;
+      }
+    }
+  };
+  if (lazyList.length) {
+    for (const L of lazyList) { const s = L.s, U = V(s.u), Vd = V(s.v); L.c = V(s.origin).addScaledVector(U, s.size[0] / 2).addScaledVector(Vd, s.size[1] / 2); L.hx = Math.hypot(U.x, U.z) * s.size[0] / 2 + Math.hypot(Vd.x, Vd.z) * s.size[1] / 2; }
+    const lt = setInterval(() => { if (!root.isConnected) { clearInterval(lt); return; } lazyTick(); }, 300);
   }
 
   // window plates: each window (or glass wall) of a baked room photographed again, alone, at several times the wall's
@@ -1626,6 +1664,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, programs: (renderer.info.programs || []).length }),
     heavy: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; if (n > 2000) o.push([m.userData.kind || m.name || m.type, Math.round(n), m.visible]); } }); return o.sort((a, b) => b[1] - a[1]).slice(0, 12); },
     pads: () => padList, hallMirror: () => hallMirrorCtl,
+    lazy: (force) => { if (force !== undefined) { lazyForce = !!force; lazyTick(); } return lazyList.map(L => ({ name: L.s.name, held: !!L.real, loading: L.busy, mb: L.real ? +(opt.bytes(L.real) / 1048576).toFixed(2) : 0 })); },      // (the interiors built on demand: which are held; lazy(true) loads every one, for a shot of the whole building)
     zones: () => ({ on: ZONE_ON, list: zones || [], visitor: curZone, of: pendingFull.map(f => f.zone) }),
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
@@ -1644,7 +1683,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     textures(top = 25) {      // the texture memory by picture, biggest first: [mesh name, kind, w, h, MB] (what memory() adds up)
       const seen = new Set(), rows = [];
       scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) { const t = m[k]; if (!t || seen.has(t) || !t.image) continue; seen.add(t);
-        const w = t.image.width || 0, h = t.image.height || 0; rows.push([o.name || o.userData.name || o.userData.kind || '?', k, w, h, +(opt.bytes(t) / 1048576).toFixed(1), t.isCompressedTexture ? 'ktx2' : 'rgba', String(t.userData.src || (t.image.currentSrc || t.image.src || '')).split('/').slice(-3).join('/').slice(0, 70)]); } });
+        const w = t.image.width || 0, h = t.image.height || 0; rows.push([o.userData.sname || o.name || o.userData.name || o.userData.kind || '?', k, w, h, +(opt.bytes(t) / 1048576).toFixed(1), t.isCompressedTexture ? 'ktx2' : 'rgba', String(t.userData.src || (t.image.currentSrc || t.image.src || '')).split('/').slice(-3).join('/').slice(0, 70)]); } });
       return rows.sort((a, b) => b[4] - a[4]).slice(0, top);
     },
     // lens: a photo's own camera (view.project); leaveOut: { photo, cover } to check the room against it
