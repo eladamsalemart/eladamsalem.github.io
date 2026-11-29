@@ -4,9 +4,8 @@
 name: "Studio rooms"
 
 on:
-  push:                        # a change to the rooms renders them again (the three kept kinds, default quality, surfaces too)
-    branches: [studio]
-    paths: ['studio/app/space/rooms/**']
+  repository_dispatch:
+    types: [source-push]      # sent by the private repo when the source changes (client_payload.paths = changed files, one per line)
   workflow_dispatch:
     inputs:
       types:
@@ -34,6 +33,7 @@ env:
 
 jobs:
   plan:
+    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/app/space/rooms/')
     runs-on: ubuntu-24.04
     outputs:
       types: ${{ steps.p.outputs.types }}
@@ -59,7 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
           sparse-checkout: |
             studio/app/space/rooms
             studio/app/data/demo
@@ -100,12 +102,14 @@ jobs:
 
   collect:
     needs: render
-    if: always()
+    if: always() && needs.render.result != 'skipped'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
       - uses: actions/download-artifact@v4
         with:
           pattern: room-*

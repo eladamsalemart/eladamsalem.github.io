@@ -3,9 +3,8 @@
 name: "Supabase functions"
 
 on:
-  push:
-    branches: [studio]
-    paths: ['studio/supabase/functions/**']
+  repository_dispatch:
+    types: [source-push]      # sent by the private repo when the source changes (client_payload.paths = changed files, one per line)
   workflow_dispatch:
 
 permissions:
@@ -13,12 +12,15 @@ permissions:
 
 jobs:
   deploy:
+    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/supabase/functions/')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_TOKEN }}
       - uses: supabase/setup-cli@v1
         with:
           version: latest

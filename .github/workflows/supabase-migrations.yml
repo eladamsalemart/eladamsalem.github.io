@@ -6,11 +6,8 @@ name: "Supabase migrations"
 
 on:
   workflow_dispatch:
-  push:
-    branches: [studio]
-    paths:
-      - "studio/supabase/migrations/**"
-      - "studio/supabase/migrate.py"
+  repository_dispatch:
+    types: [source-push]      # sent by the private repo when the source changes (client_payload.paths = changed files, one per line)
 
 permissions:
   contents: write
@@ -21,12 +18,15 @@ concurrency:
 
 jobs:
   migrate:
+    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/supabase/migrat')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
       - name: Run the new migrations, then read the schema
         id: run
         continue-on-error: true

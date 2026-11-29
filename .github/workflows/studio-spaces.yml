@@ -7,18 +7,16 @@ name: Studio spaces
 
 on:
   push:
-    branches: [main, studio]
+    branches: [main]          # the site's content is still edited on the public main; the private repo's source pushes arrive as source-push
     paths:
       - 'content/works.json'
       - 'content/exhibitions.json'
       - 'media/works/**'
-      - 'studio/app/data/studio.json'
-      - 'studio/app/data/virtual.json'
-      - 'studio/app/data/spaces/*.overrides.json'
-      - 'studio/app/space/pipeline/**'
-      - 'studio/app/space/inspect/**'
-      - 'studio/app/space/space.js'
   workflow_dispatch:
+  repository_dispatch:
+    types: [source-push]      # sent by the private repo when the source changes (client_payload.paths = changed files, one per line)
+  schedule:
+    - cron: '37 3 * * *'     # fallback: a source push can no longer start this by itself
 
 permissions:
   contents: write
@@ -29,23 +27,26 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/app/space/pipeline/') || contains(github.event.client_payload.paths, 'studio/app/space/inspect/') || contains(github.event.client_payload.paths, 'studio/app/space/space.js') || contains(github.event.client_payload.paths, 'studio/app/data/studio.json') || contains(github.event.client_payload.paths, 'studio/app/data/virtual.json') || contains(github.event.client_payload.paths, '.overrides.json')
     runs-on: ubuntu-24.04            # the OS playwright 1.56.1 (the version checked locally) installs on; 26.04 it cannot
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_PUSH_TOKEN }}
           fetch-depth: 0
       - name: Bring in main's content
         run: |
           git config user.name "studio-spaces"
           git config user.email "studio-spaces@users.noreply.github.com"
-          git fetch origin main
+          git fetch https://github.com/${{ github.repository }}.git main:refs/remotes/site/main     # the site's content is edited on the PUBLIC main (the private copy of main is a snapshot)
           # main is where content is edited, so on any clash its version wins; the merge is committed by hand
           # so that, in one commit: media and content are exactly main's (studio never keeps its own copies),
           # and the workflows stay as they are on studio (this job may not change workflow files)
-          git merge --no-commit --no-ff -X theirs origin/main || true
-          git checkout origin/main -- media content
+          git merge --no-commit --no-ff -X theirs site/main || true
+          git checkout site/main -- media content
           git checkout HEAD -- .github
           if [ -f .git/MERGE_HEAD ] || ! git diff --cached --quiet; then
             git commit --no-edit -m "Studio: bring in the site's latest content"
