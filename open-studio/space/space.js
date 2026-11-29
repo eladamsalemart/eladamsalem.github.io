@@ -173,8 +173,13 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       sh.uniforms.hqMask = { value: mk }; sh.uniforms.hqSoft = { value: soft };
       sh.uniforms.hqDetail = own ? { value: own.tex } : detU; sh.uniforms.hqDetM = { value: own ? own.m : det ? det[1] : 2 };
       sh.uniforms.hqDetK = own ? { value: own.k } : kind === 1 ? { value: 0 } : detK;                         // (walls and ceiling; the floor's boards are in its photograph)
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', HQ_FRAG + '\nvoid main() {')
-        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = hqRead(map, vMapUv);\n diffuseColor *= sampledDiffuseColor;\n diffuseColor.rgb *= hqGrain(vMapUv);\n#endif');
+      // a wall meets its floor in shade (ambient occlusion, 5 cm to 1 m): a wall-foot gradient from the world height, no draw call, no texture (walls only)
+      if (kind === 0) {
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float hqY;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n hqY = abs(normalize(mat3(modelMatrix) * normal).y) < 0.5 ? (modelMatrix * vec4(position, 1.0)).y : 9.0;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float hqY;\n' + HQ_FRAG + '\nvoid main() {');
+      } else sh.fragmentShader = sh.fragmentShader.replace('void main() {', HQ_FRAG + '\nvoid main() {');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = hqRead(map, vMapUv);\n diffuseColor *= sampledDiffuseColor;\n diffuseColor.rgb *= hqGrain(vMapUv);\n#endif' + (kind === 0 ? '\n { float hy = max(hqY, 0.0); diffuseColor.rgb *= 1.0 - 0.26 * exp(-hy / 0.09) - 0.11 * exp(-hy / 0.55); }' : ''));
     };
     mat.customProgramCacheKey = () => 'hq' + kind + key + (soft < 1 ? 's' : '');
     return mat;
