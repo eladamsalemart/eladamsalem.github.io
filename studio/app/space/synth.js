@@ -1612,11 +1612,16 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     rect('pool-water', 'wall', [xi0, zi0], [xi1, zi1], WY, true, jpg(c, 0.9));
   }
   {
-    const FP = 12, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d'), night = env.day < 0.3;
+    const FP = 16, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d'), night = env.day < 0.3;
     y.fillStyle = night ? '#4a4846' : '#cdc6b6'; y.fillRect(0, 0, fw, fh); noise(y, fw, fh, 9000, 0.07);
     for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {
       const r = ((i + j) % 2 === 0 ? 1.05 : 0.6) * 1.35 * FP, cx = (2 + i * 4) * FP, cz = (2 + j * 4) * FP, gr = y.createRadialGradient(cx, cz, 0, cx, cz, r);
-      gr.addColorStop(0, night ? 'rgba(74,90,126,1)' : 'rgba(168,204,240,1)'); gr.addColorStop(0.5, night ? 'rgba(70,84,118,0.9)' : 'rgba(170,205,240,0.92)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = gr; y.fillRect(cx - r, cz - r, 2 * r, 2 * r);
+      if (night) { gr.addColorStop(0, 'rgba(74,90,126,1)'); gr.addColorStop(0.5, 'rgba(70,84,118,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = gr; y.fillRect(cx - r, cz - r, 2 * r, 2 * r); }
+      else {      // (by day, a real opening seen from below: sky blown out to near white with only a trace of blue at the rim, a crisp edge, a thin shade line where the roof's thickness meets it, and the soffit round it lit by the bounce)
+        const g2 = y.createRadialGradient(cx, cz, r * 0.9, cx, cz, r * 2.2); g2.addColorStop(0, 'rgba(255,250,238,0.5)'); g2.addColorStop(0.35, 'rgba(255,248,235,0.16)'); g2.addColorStop(1, 'rgba(255,248,235,0)'); y.fillStyle = g2; y.fillRect(cx - r * 2.2, cz - r * 2.2, r * 4.4, r * 4.4);
+        y.strokeStyle = 'rgba(96,88,78,0.30)'; y.lineWidth = Math.max(1.5, r * 0.07); y.beginPath(); y.arc(cx, cz, r * 1.01, 0, Math.PI * 2); y.stroke();
+        const g3 = y.createRadialGradient(cx, cz, 0, cx, cz, r); g3.addColorStop(0, 'rgba(253,254,255,1)'); g3.addColorStop(0.6, 'rgba(240,247,255,1)'); g3.addColorStop(0.9, 'rgba(208,228,249,1)'); g3.addColorStop(0.965, 'rgba(196,219,245,1)'); g3.addColorStop(1, 'rgba(196,219,245,0)'); y.fillStyle = g3; y.fillRect(cx - r, cz - r, 2 * r, 2 * r);
+      }
     }
     rect('hall-roof', 'ceiling', [0, 0], [HX, HZ], HH, false, jpg(c, 0.9));
     // light shafts: a few of the roof's round openings let down a faint beam of dusty light along the sun's slant (two crossed soft planes each, one shared small texture); only by day
