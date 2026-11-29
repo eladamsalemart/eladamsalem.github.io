@@ -16,6 +16,23 @@ Read first: `CLAUDE.md`, `studio/QUALITY.md`, `studio/GROWTH.md`. My memory file
 - Tokens are precious. Start with `node studio/tools/brief.mjs [section]` (the state in ~15 lines) and the section's
   brief in `studio/briefs/`; hand agents the brief, not CLAUDE.md. When this session gets long, offer a fresh one.
 
+## Token budget (owner, 29.11: one night took the week from 5% to 22%)
+Where it went: this lead session stayed open all night on Opus with ~380k tokens of history, and every wake-up
+(30-min timers, agents' stale notices, CI watchers) re-read all of it; 12 Sonnet builders at 85-250k each; checks run
+3-5 times on a slow software GPU.
+The routine from now on:
+- **The lead is short-lived.** A fresh lead session each working day (or when its context passes ~150k): the state
+  lives in LEAD.md, NIGHT-LEAD.md, the briefs and the Lab. Never keep the lead awake on timers.
+- **No timers at night in the lead.** Nights belong to the scheduled night shift (Sonnet, fresh, short). The lead only
+  reacts to the owner, to the Lab (lead-wait costs nothing) and to an agent's final report.
+- **Cadence (owner, 29.11: "medium").** Night shift 2 runs (22:11, 01:11), art-view agent 2 a day, morning review daily: ~8-12% a week.
+- **Budget gates.** Weekly use: a night may take at most ~5%; above 60% weekly, only fixes the owner asked for; check
+  `get_usage` before handing out work.
+- **Agents.** Haiku for every lookup; Sonnet builders with a time limit (45 min) and a ≤8-line report; at most one
+  builder at a time; the tester re-runs a failing check twice, never five times.
+- **Checks.** Run the section's checks once per change, not per sub-step; the server's "Studio spaces" run is followed
+  by one background loop, not by polling turns.
+
 ## The Lab: the owner works with you from a page (29.11)
 Two control pages now. The **Desk** (`studio/desk/`, /open-studio-desk/) runs the app day to day: approvals, artists,
 art lovers, exhibitions, the museum's content, conversations. The **Lab** (`studio/desk/dev/`, /open-studio-desk/dev/)
@@ -49,7 +66,28 @@ The scheduled tasks `open-studio-morning-review`, `art-view-agent` and `museum-n
 (local_8035a88b-5588-4df6-8a40-145e26faae89). Get your own id (`get_session` "self"), put it in those prompts and that
 file, and archive the old session once the owner agrees.
 
-## Open, at handover
+## Open, at handover (29.11 morning, from lead session local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30)
+The owner asked for a fresh lead to save tokens. The live list is the Lab's board (Supabase `work_items`): read it first
+(`select title,status,priority,area from work_items where status<>'done' order by priority,created_at`).
+- **First:** the "First thing" above (your session id into the 3 scheduled tasks and art-view AGENT.md; they now point
+  to local_d200fc0d...), start `node studio/agent/lead-wait.mjs` in the background, and tell the owner in the Lab
+  that you are the new lead. Ask him (popup) before archiving the old lead session.
+- **Next, the owner's choice:** make the source private: `studio/PRIVATE-REPO-PLAN.md` (step 1 needs him to create the
+  private repo; step 5 is destructive and needs his yes after a day of the new setup working).
+- **4G first frame:** measured live 34-36 s (4x CPU, SwiftShader); 6 costs ranked in the board task and in the
+  morning measurement (scratchpad, gone with the old session: re-measure if needed). Fix 1 (modulepreload of the 3D
+  modules, 604516a0) is live; its live re-measure was still running at handover. Next fix: one static JSON for the
+  museum's plan/colours/sections + Promise.all, drop the duplicate museum_plan request (app.js ~1471/1485).
+- **Museum list:** "מוזיאון 1/6" .. "6/6" on the board; the night shift (22:11, 01:11) takes one a run (NIGHT.md step 0).
+- **Waiting on the owner:** restrict the Google API key (board task, Google Cloud console); patent attorney meeting
+  (a one-page summary of the technical ideas is promised to him).
+- Security audit 29.11: no secrets in code or history; RLS on all 17 tables; fixed: LICENSE, trigger RPC revoked,
+  owner-requests workflow off (both branches). Low, open: /local-token readable by local processes; phone_vitals
+  accepts unlimited anonymous inserts.
+- Lessons of 29.11 are in QUALITY ("A tool for him is judged like the app", "Never hand him a link before it is live",
+  "A workflow edit goes to main the same minute", class prefixes) and in briefs/museum.md and briefs/work.md.
+
+## Older, at the 29.11 night handover
 1. Done 29.11: the scripts run in Windows Task Scheduler without AI.
    - "Elad grant deadlines" works. It runs Mondays at 08:10 and writes the urgent ones to `OneDrive\Desktop\מלגות - דחוף.txt`.
      The Claude task `elad-grant-scan` now runs monthly, for the web search only.
