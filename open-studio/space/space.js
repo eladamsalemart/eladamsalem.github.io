@@ -1344,6 +1344,30 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   let last = performance.now(), running = true, nextFocus = 0, nextChoose = 0, lastFov = 0, nextAdapt = 0;
   const lastPos = new THREE.Vector3(1e9, 0, 0), lastLook = new THREE.Vector3(), frameTimes = [];
   const maxRatio = Math.min(devicePixelRatio, 2);
+  function texMB() {
+      const seen = new Set(); let b = 0;
+      const add = t => { if (!t || seen.has(t) || !t.image) return; seen.add(t); b += opt.bytes(t); };
+      scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) add(m[k]); if (m.uniforms) for (const u of Object.values(m.uniforms)) [].concat(u.value).forEach(v => v && v.isTexture && add(v)); } });
+      renderer.info && scene.traverse(o => { if (o.isReflector && o.getRenderTarget) { const rt = o.getRenderTarget(); b += rt.width * rt.height * 4; } });
+      return Math.round(b / 1048576);
+  }
+  // still-frame boost: the camera has stood still ~250 ms (walk stopped, or the tapped close view) -> ONE frame at the screen's real pixels (ratio up to 3).
+  // The room draws nothing while still, so it costs nothing after; the first move drops back to the adaptive ratio (same camera and aspect: the pixels line up).
+  // The browser's own MSAA buffer comes with the canvas (about 36 B/px: 4 resolve + 4x4 colour + 4x4 depth/stencil): 1179x2556 = 3.01 M px ~ 103 MB against 46 MB at ratio 2
+  // (+57 MB); skipped when the textures plus that buffer would pass the 460 MB budget.
+  const FB_BYTES = 36, BUDGET_MB = 460, BOOST_MAX = 3;
+  let boostOn = false, boostBase = 1, boostOff = /[?&]noboost/.test(location.search), boostSkip = '', stillSince = 0;
+  const fbMB = (w, h) => w * h * FB_BYTES / 1048576;
+  function unboost() { boostOn = false; frameTimes.length = 0; renderer.setPixelRatio(boostBase); resize(); }
+  function tryBoost(now) {
+    const cur = renderer.getPixelRatio(), tgt = Math.min(devicePixelRatio, BOOST_MAX);
+    if (tgt <= cur + 0.01) return false;
+    const r = root.getBoundingClientRect(), w = Math.round(r.width * tgt), h = Math.round(r.height * tgt), cw = renderer.domElement.width, ch = renderer.domElement.height;
+    if (w * h > Math.max(3.2e6, cw * ch)) { boostSkip = 'big'; return false; }
+    const extra = fbMB(w, h) - fbMB(cw, ch);
+    if (texMB() + fbMB(w, h) > BUDGET_MB) { boostSkip = 'memory +' + Math.round(extra) + ' MB'; return false; }
+    boostSkip = ''; boostBase = cur; boostOn = true; renderer.setPixelRatio(tgt); resize(); return true;
+  }
   THREE.DefaultLoadingManager.onLoad = () => { dirty = true; };      // a texture arrived: show it
   // the sharper pictures that arrived (title, px, metres away, and whether the graphics memory has it after the next frames): ?tierlog prints them
   const tierLog = [], LOGT = /[?&]tierlog/.test(location.search);
@@ -1357,7 +1381,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // is kept where nobody looks, inside a budget of picture memory (the paintings are the museum's point: memory is spent on them, where the visitor is)
   if (pendingFull.length && now > nextFull) {
     nextFull = now + 300;
-    const dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = renderer.domElement.width;
+    const dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = Math.round(renderer.domElement.width * (boostOn ? boostBase / renderer.getPixelRatio() : 1));
     let used = 0;
     // the work the visitor faces: the tapped one (close view), or the one in the middle of the screen; it is served first, past the load limit, and never freed while looked at
     const faced = mode === 'works' ? pieces[idx] : focused;
@@ -1429,6 +1453,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const still = !renderer.xr.isPresenting && pos.distanceToSquared(lastPos) < 1e-10 && look.distanceToSquared(lastLook) < 1e-10 && Math.abs(camera.fov - lastFov) < 1e-4;
     lastPos.copy(pos); lastLook.copy(look); lastFov = camera.fov;
     serveTiers(now);        // (before the still-frame return: a visitor standing in front of a work is exactly when its sharp picture must come in)
+    if (!still && boostOn) unboost();
+    if (still) { if (!stillSince) stillSince = now; } else stillSince = 0;
+    if (still && !dirty && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { renderer.render(scene, camera); dirty = false; return; }
     if (still && !dirty) return;
     // the hang editor's plan covers the room: nothing to draw behind it (it is drawn again the moment the plan closes)
     if (root.classList.contains('planning')) { dirty = true; return; }
@@ -1437,7 +1464,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     frameTimes.push(dt); if (frameTimes.length > 40) frameTimes.shift();
     if (frameTimes.length === 40 && now > nextAdapt) {
       const avg = frameTimes.reduce((a, b) => a + b) / 40, pr = renderer.getPixelRatio();
-      if (avg > 0.028 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); nextAdapt = now + 1500; frameTimes.length = 0; }
+      if (boostOn) { /* held still frame: no adaptation */ } else if (avg > 0.028 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); nextAdapt = now + 1500; frameTimes.length = 0; }
       else if (avg > 0.028 && pr <= 1 && hallMirrorCtl && hallMirrorCtl.isOn) { hallMirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }
       else if (avg > 0.028 && pr <= 1 && mirrorCtl && mirrorCtl.isOn) { mirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }      // (already at the lowest resolution: the reflection goes next)
       else if (avg < 0.014 && pr < maxRatio) { renderer.setPixelRatio(Math.min(maxRatio, pr + 0.25)); resize(); nextAdapt = now + 4000; frameTimes.length = 0; }
@@ -1516,15 +1543,12 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     screenPx(i) { const p = pieces[i], W = renderer.domElement.width, H = renderer.domElement.height; camera.updateMatrixWorld(); const dz = Math.max(0.05, -p.centre.clone().applyMatrix4(camera.matrixWorldInverse).z), ppm = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / dz, L = Math.max(p.size.w, p.size.h) / 100; return { ppm, long: L * ppm, canvas: [W, H], ratio: renderer.getPixelRatio(), dz }; },
     tierLog,
     tapWork(i) { setMode('works'); idx = i; show(); },
-    pinRatio(r) { nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
+    pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
-    memory() {
-      const seen = new Set(); let b = 0;
-      const add = t => { if (!t || seen.has(t) || !t.image) return; seen.add(t); b += opt.bytes(t); };
-      scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) add(m[k]); if (m.uniforms) for (const u of Object.values(m.uniforms)) [].concat(u.value).forEach(v => v && v.isTexture && add(v)); } });
-      renderer.info && scene.traverse(o => { if (o.isReflector && o.getRenderTarget) { const rt = o.getRenderTarget(); b += rt.width * rt.height * 4; } });
-      return Math.round(b / 1048576);
-    },
+    memory: texMB,
+    stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },
+    boostInfo: () => ({ boosted: boostOn, base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip }),
+
     textures(top = 25) {      // the texture memory by picture, biggest first: [mesh name, kind, w, h, MB] (what memory() adds up)
       const seen = new Set(), rows = [];
       scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) { const t = m[k]; if (!t || seen.has(t) || !t.image) continue; seen.add(t);
