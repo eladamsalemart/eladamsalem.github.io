@@ -1634,7 +1634,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     textures(top = 25) {      // the texture memory by picture, biggest first: [mesh name, kind, w, h, MB] (what memory() adds up)
       const seen = new Set(), rows = [];
       scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) { const t = m[k]; if (!t || seen.has(t) || !t.image) continue; seen.add(t);
-        const w = t.image.width || 0, h = t.image.height || 0; rows.push([o.name || o.userData.name || o.userData.kind || '?', k, w, h, +(opt.bytes(t) / 1048576).toFixed(1), t.isCompressedTexture ? 'ktx2' : 'rgba']); } });
+        const w = t.image.width || 0, h = t.image.height || 0; rows.push([o.name || o.userData.name || o.userData.kind || '?', k, w, h, +(opt.bytes(t) / 1048576).toFixed(1), t.isCompressedTexture ? 'ktx2' : 'rgba', String(t.userData.src || (t.image.currentSrc || t.image.src || '')).split('/').slice(-3).join('/').slice(0, 70)]); } });
       return rows.sort((a, b) => b[4] - a[4]).slice(0, top);
     },
     // lens: a photo's own camera (view.project); leaveOut: { photo, cover } to check the room against it
