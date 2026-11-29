@@ -32,7 +32,7 @@ after every run it writes what it learned below, and the next run starts from th
    A `space.js` change triggers "Studio spaces". Follow it to the end in the next run.
 6. Update this file: tick the queue, and add 1–3 lines to LEARNINGS (what worked, what didn't, numbers, traps).
    Add a QUALITY rule if a check should have caught something.
-7. Report in one short line to the main Open Studio session (SendMessage to `local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30`, titled "Open Studio lead session", the lead; if it is gone, find the lead with ListAgents
+7. Report in one short line to the main Open Studio session (SendMessage to `local_ca34c18f-aec4-4b3a-93c2-d3599c03843c`, titled "Open Studio lead session", the lead; if it is gone, find the lead with ListAgents
    ). Never write to the owner directly. Then archive this run's session
    (`archive_session` with "self").
 

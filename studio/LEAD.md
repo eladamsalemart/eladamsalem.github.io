@@ -62,7 +62,7 @@ session through the bridge (`studio/agent/bridge.mjs` on 127.0.0.1:8799, the /le
 
 ## First thing in a new lead session
 The scheduled tasks `open-studio-morning-review`, `art-view-agent` and `museum-night-shift`, and
-`studio/design/art-view/AGENT.md`, send their reports to the lead by session id. Since 29.11 they point to local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30 ("Open Studio lead session"); before that, to the old one
+`studio/design/art-view/AGENT.md`, send their reports to the lead by session id. Since 29.11 (morning) they point to local_ca34c18f-aec4-4b3a-93c2-d3599c03843c ("Open Studio lead (fresh, 29.11)"); before that, to local_d200fc0d-f21f-4bc2-af85-fc9e91a86b30 and earlier
 (local_8035a88b-5588-4df6-8a40-145e26faae89). Get your own id (`get_session` "self"), put it in those prompts and that
 file, and archive the old session once the owner agrees.
 
