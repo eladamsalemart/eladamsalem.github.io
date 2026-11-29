@@ -82,6 +82,15 @@ async function boot() {
   me = s; await load(); window.addEventListener('hashchange', route); document.addEventListener('keydown', onKey); document.addEventListener('click', onDocClick); route(); poll();
 }
 async function load() { [ITEMS, NOTES] = await Promise.all([api.workItems(), api.workNotes()]); }
+// The board refreshes itself every 20 s (the lead and the agents change it while he looks): redrawn only when something
+// changed, and never while he is typing in a field (his text would be lost).
+const sig = () => ITEMS.map(i => i.id + i.updated_at + i.status + i.priority).join() + NOTES.length;
+setInterval(async () => {
+  if (document.hidden || !me || guest) return;
+  const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  const before = sig(); try { await load(); } catch { return; }
+  if (sig() !== before) { board(); if (typeof PEEK !== 'undefined' && PEEK) peek(); }
+}, 20000);
 const inSec = (it, k) => k === 'work' || areaSec(it.area) === k;
 
 // --- the frame: rail, 40px toolbar, work area (list + side panel), key footer -------------------------------------------------

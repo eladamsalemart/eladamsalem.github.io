@@ -14,3 +14,4 @@ note of what to look at -> the owner presses "מאשר" (done) or writes a chang
 
 Also: `studio/health/work.json` (what each session/agent is doing, Hebrew, one row each). Backlog: `studio/BACKLOG.md`.
 - Every piece of work the lead or an agent does gets a work_items row (area = section, status, done_when) as it starts and as it ends: the owner reads the Lab's board, not the chat (29.11: a whole night was missing from it).
+- Owner lines tagged with an item (#<id>) are answered INSIDE that task: insert a work_notes row (item_id, author 'lead', Hebrew body) via the Supabase connector, plus a short lead-say pointer only if needed. Each task holds its own conversation (owner, 29.11).
