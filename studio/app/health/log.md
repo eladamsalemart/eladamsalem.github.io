@@ -2,6 +2,12 @@
 
 Each run of the scheduled session adds an entry (newest first). See PLAYBOOK.md.
 
+## 2026-11-30: Map "workers were terminated" was maplibre's own teardown notice
+
+- Issue #8 (standing report) / my run: Map: "script errors: The workers were terminated while a message was in flight". It came on about half of the runs, so I measured instead of guessing: live with 6.20.0, 4 of 8 pages; the same live site with 6.19.0 swapped in through the browser, 4 of 8. Not the update. The stack is `handleWorkersTerminated`: maplibre announces it when the map is taken down (the visitor leaves the Map page) while a tile is still being read. Nothing for a visitor to see.
+- Fix, narrow, in health.cjs only: that exact message with that exact stack is not counted as a script error (`mapTeardown`). The same text from any other place, and every other error, still fails (three cases proved in a small test; 0 of 6 live Map runs flag it now, 4 of 8 did).
+- Not changed: the museum, still the owner's: 4 of the Desk's live slots name exhibitions the app no longer has (Home shows 1 of 5 now). No improvement tonight (maplibre 6.20 was yesterday). Still available: three 0.187, supabase-js 2.119.2, playwright 1.65.1.
+
 ## 2026-11-29: maplibre-gl 6.20.0; the robot's old red flag is already fixed
 
 - Four nights queued (26-29.11), one run covers them. Read QUALITY.md and GROWTH.md first, as CLAUDE.md now asks. No owner requests. Pages, Home's check, check_app and deps pass on the live site (Home 17 ms frames).
