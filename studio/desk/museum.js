@@ -29,8 +29,14 @@ export function stateOf(row) {
   const t = todayIL();
   if (row.from_date && row.from_date > t) return { k: 'soon', t: `מתוזמן · ${dshort(row.from_date)}` };
   if (row.to_date && row.to_date < t) return { k: 'over', t: 'הסתיים' };
-  return { k: 'live', t: row.to_date ? `מוצג · עד ${dshort(row.to_date)}` : 'מוצג' };
+  const bad = TRUTH && TRUTH.why(row);                                       // "live" in the table is not "shown": the app decides what hangs in a house (see museumRooms / enterStreet in app.js)
+  if (bad) return { k: 'gone', t: bad };
+  const dup = TRUTH && TRUTH.dupOf(row), end = row.to_date ? ` · עד ${dshort(row.to_date)}` : '';
+  return { k: 'live', t: `מוצג${end}${dup ? ` · כפולה (גם בביתן ${dup})` : ''}` };
 }
+// what the museum really does with a slot: set by home() once it knows the app's exhibitions and the building's plan
+let TRUTH = null;
+export const setTruth = t => { TRUTH = t; };
 
 let APPSH = null;                                                          // the exhibitions the app brings with it (read-only here), with their works: the Desk shows the street as visitors walk it
 const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-') || 'untitled';      // (as the app names a work)
@@ -39,13 +45,13 @@ const getj = (u, d) => fetch(u).then(r => r.ok ? r.json() : d).catch(() => d);
 const REAL = ['ritual', 'nature-of-man', 'bfa-graduate-exhibition'];
 export const realShows = () => getj(APP + 'data/spaces/index.json', {}).then(idx => Promise.all(REAL.map(async slug => { const j = await getj(APP + `data/spaces/${slug}.json`, null); return j ? { slug, title: j.title || slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), cover: idx[slug] ? abs(`data/spaces/${slug}/preview.jpg`) : '', n: (j.works || []).length || 0, kind: 'real', original: { tour: APP + `data/spaces/${slug}.json`, base: APP }, works: (j.works || []).filter(w => w.imageSmall || w.image).map(w => ({ id: slugify(w.work || 'work'), title: w.work || '', image: abs(w.imageSmall || w.image), thumb: abs(w.imageSmall || w.image), width: w.size ? w.size[1] : null, height: w.size ? w.size[0] : null, artist: { name: '' } })) } : null; }))).then(l => l.filter(Boolean));
 const vw = x => (x.works || []).filter(y => y && (y.thumb || y.image)).map(y => ({ ...y, id: y.id, title: y.title || '', image: abs(y.image || y.thumb), thumb: abs(y.thumb || y.image), artist: { name: y.artist || '' } }));
-export const virtShows = rows => (rows || []).filter(x => x.status === 'published').map(x => { const w = (x.works || []).find(y => y && (y.thumb || y.image)); return { slug: 'show-' + String(x.id).slice(0, 8), title: x.title || 'Untitled', cover: w ? abs(w.thumb || w.image) : '', n: (x.works || []).length, kind: 'virt', works: vw(x), original: x.room ? { design: { title: x.title || 'Untitled', room: x.room, paint: x.paint, centre: x.centre, plinths: x.plinths || [], text: Array.isArray(x.text) ? x.text.join(' ') : (x.text || ''), placements: Object.fromEntries((x.works || []).filter(w => w && w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])), works: vw(x) }, base: APP } : undefined }; });
+export const virtShows = rows => (rows || []).filter(x => x.status === 'published').map(x => { const w = (x.works || []).find(y => y && (y.thumb || y.image)); return { slug: 'show-' + String(x.id).slice(0, 8), title: x.title || 'Untitled', cover: w ? abs(w.thumb || w.image) : '', n: (x.works || []).length, kind: 'virt', text: Array.isArray(x.text) ? x.text.join('\n\n') : (x.text || ''), by: (vw(x)[0] && vw(x)[0].artist.name) || '', works: vw(x), original: x.room ? { design: { title: x.title || 'Untitled', room: x.room, paint: x.paint, centre: x.centre, plinths: x.plinths || [], text: Array.isArray(x.text) ? x.text.join(' ') : (x.text || ''), placements: Object.fromEntries((x.works || []).filter(w => w && w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])), works: vw(x) }, base: APP } : undefined }; });
 export const appShows = () => APPSH || (APPSH = Promise.all([getj(APP + 'data/virtual.json', {}), getj(APP + 'data/demo/world.json', {}), getj('/content/works.json', [])]).then(([v, w, site]) => {
   const cols = v.streetColours || {}, W = new Map(), A = new Map((w.artists || []).map(a => [a.slug, a.name]));
   for (const x of site || []) { const k = slugify(`${x.title}-${x.year}`); if (!W.has(k)) W.set(k, { id: k, title: (x.title || 'Untitled').trim(), year: String(x.year || ''), medium: x.tech || '', image: x.image, thumb: x.image, artist: { name: 'Elad Amsalem' } }); }
   for (const x of w.works || []) W.set(x.slug, { id: x.slug, title: x.title, year: x.year, medium: x.medium, image: abs(x.image), thumb: abs(x.image), pairs: x.size ? [[x.size[1], x.size[0]]] : [], artist: { name: A.get(x.artist) || '' } });
-  const mk = (x, cover) => ({ slug: x.slug, title: x.title, n: (x.works || []).length, cover, colour: cols[x.slug] || null, works: (x.works || []).map(s => W.get(s)).filter(Boolean) });
-  return [...(v.shows || []).map(x => mk(x, x.cover ? abs(x.cover) : '')), ...(w.shows || []).filter(x => x.kind === 'online' && (x.works || []).length >= 3).map(x => mk(x, (x.images || [])[0] ? abs(x.images[0]) : ''))];
+  const mk = (x, cover, src) => ({ src, kind: x.kind || 'online', text: [].concat(x.text || []).join('\n\n'), by: '', slug: x.slug, title: x.title, n: (x.works || []).length, cover, colour: cols[x.slug] || null, works: (x.works || []).map(s => W.get(s)).filter(Boolean) });
+  return [...(v.shows || []).map(x => mk(x, x.cover ? abs(x.cover) : '', 'virtual')), ...(w.shows || []).filter(x => x.kind === 'online' && (x.works || []).length >= 3).map(x => mk(x, (x.images || [])[0] ? abs(x.images[0]) : '', 'world'))];
 }).catch(() => []));
 
 // one small dialog for the keyboard: the shortcuts live here, not in a row under the work
@@ -76,7 +82,7 @@ export async function home(ctx) {
   const extras = [...real, ...virt];
   if (guest) for (const r of rows) { const e = r.exhibition_id && EX.find(x => x.id === r.exhibition_id); if (e && r.content) r.content = snapshot(e); }      // (the demo's copies are made the way a publish makes them)
   const SL = new Map(rows.map(s => [s.slot, s]));
-  let sel = +sessionStorage.getItem('mu-sel') || (rows[0] ? rows[0].slot : 1);
+  let sel = +sessionStorage.getItem('mu-sel') || (rows[0] ? rows[0].slot : 1), pk = null;      // pk: the pavilion whose exhibition is open in the side panel of the curator wall
   const undo = [], redo = [], AUTO = {};
   const exOf = id => EX.find(x => x.id === id), appOf = slug => apps.find(x => x.slug === slug) || extras.find(x => x.slug === slug);
   const title = r => r ? (r.exhibition_id ? (exOf(r.exhibition_id) || { title: '—' }).title : appOf(r.app_slug) ? appOf(r.app_slug).title : r.app_slug) : '';
@@ -87,6 +93,14 @@ export async function home(ctx) {
   const SYm = await ctx.synth().catch(() => null);
   // ---- the building's plan (stage 2): spaces are added, removed and placed here; the description is written to the table museum_plan and the app builds whatever is valid ----
   let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, selIt = null, bigBoard = false;      // selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
+  // the app hangs a slot only when it has a copy (content) or its slug is an exhibition the app knows (the Desk's demo shows from world.json are NOT made by the app), and only when the building has a house with that number
+  const known = slug => !!slug && (apps.some(x => x.slug === slug && x.src === 'virtual') || extras.some(x => x.slug === slug));
+  const houseNos = () => SYm && SYm.planOf ? new Set(SYm.planOf(PLAN).spaces.filter(sp => sp.type === 'house').map(sp => sp.slot)) : null;
+  const shownRows = () => [...SL.values()].filter(r => r.live && (r.content || known(r.app_slug)));
+  setTruth({
+    why: r => { if (!r.content && !known(r.app_slug)) return r.app_slug ? 'לא נמצאה תערוכה' : 'אין עותק מפורסם'; const h = houseNos(); return h && !h.has(r.slot) ? 'אין ביתן כזה בבניין' : ''; },
+    dupOf: r => { if (!r.app_slug || r.content) return 0; const h = houseNos(), e = shownRows().filter(q => q.slot < r.slot && !q.content && q.app_slug === r.app_slug && (!h || h.has(q.slot))).sort((a, b) => a.slot - b.slot)[0]; return e ? e.slot : 0; },
+  });
   const SECS = await getj(APP + 'data/museum/sections.json', {}).then(j => (j.sections || []).filter(x => !x.hidden)).catch(() => []);       // the museum's own themed sections (History: Renaissance, ...), built by the curator agent
   const pHist = [], pFut = [];                                                    // the plan's own undo / redo (descriptions)
   const secOf = sp => sp && sp.type === 'section' ? SECS.find(x => x.id === sp.section) : null;
@@ -230,15 +244,87 @@ export async function home(ctx) {
         ${on ? `<button type="button" class="btn sm" data-sw="${esc(x.id)}">היכנס ↗</button><button type="button" class="btn sm" data-sp="${esc(x.id)}">בתוכנית</button>` : ''}</div></div>`; };
   const tourCard = sp => { const a = appOf(sp.tour) || { title: sp.tour };
     return `<div class="rt${sp.id === selSp ? ' sel' : ''}" data-tour="${esc(sp.id)}" tabindex="0" role="button" aria-label="חלל מקורי: ${esc(a.title)}"><div class="rm-im" style="${a.cover ? `background-image:url('${esc(a.cover)}')` : ''}"><span class="rm-n">↗</span><span class="rm-st live">חלל מקורי</span></div><div class="rm-tx"><b dir="auto">${esc(a.title)}</b><span>ביתן ${sp.slot} · קשת אל החלל</span></div></div>`; };
-  const TF = [['all', 'הכל'], ['mine', 'שלי'], ['real', 'אמיתיות'], ['virt', 'של אמנים'], ['demo', 'דמו']];
-  let trayF = sessionStorage.getItem('mu-tray') || 'all';
-  const trayCards = () => {
-    const xc = a => `<div class="tc app" draggable="true" data-drag="app:${esc(a.slug)}" title="גרור אל ביתן"><div class="tc-im" style="${a.cover ? `background-image:url('${esc(a.cover)}')` : ''}"><span class="tc-k ${a.kind}">${a.kind === 'real' ? 'אמיתית' : 'של אמן'}</span></div><b dir="auto">${esc(a.title)}</b><span>${a.n ? a.n + ' עבודות' : ''}</span></div>`;
-    const dc = a => `<div class="tc app" draggable="true" data-drag="app:${esc(a.slug)}" title="תערוכת דמו (בדויה): אפשר לשבץ, לא לערוך כאן"><div class="tc-im" style="${a.cover ? `background-image:url('${esc(a.cover)}')` : ''}"><span class="tc-k demo">דמו</span></div><b dir="auto">${esc(a.title)}</b><span>${a.n} עבודות</span></div>`;
-    const L = { mine: EX.map(exCard), real: real.map(xc), virt: virt.map(xc), demo: apps.map(dc) };
-    const out = trayF === 'all' ? [...L.mine, ...L.real, ...L.virt, ...L.demo] : L[trayF] || [];
-    return out.join('') || '<p class="muted">אין כאן תערוכות.</p>';
+  // ---- the tray: a catalogue of EVERY exhibition the app knows, to browse and to hang (kinds: artists' virtual, real, invented demo, themed wings, the owner's drafts) ----
+  const TF = [['all', 'הכל'], ['artist', 'וירטואליות של אמנים'], ['real', 'אמיתיות'], ['demo', 'דמו (בדויות)'], ['wing', 'אגפי נושא'], ['mine', 'שלי']];
+  const KN = { artist: 'וירטואלית של אמן', real: 'אמיתית', demo: 'דמו', wing: 'אגף נושא', mine: 'טיוטה שלי' };
+  let trayF = sessionStorage.getItem('mu-tray2') || 'all', trayQ = '', trayMore = 48, ART = [];
+  if (!TF.some(([k]) => k === trayF)) trayF = 'all';
+  const appUrl = hash => location.origin + APP + hash;
+  const tourUrl = slug => appUrl(`#/exhibition/${slug}/space`);
+  // the art map's shows that are on or coming (real exhibitions at real places; they have no 3D room, so they can be browsed but not hung)
+  Promise.all([getj(APP + 'data/art/exhibitions.json', {}), getj(APP + 'data/art/places.json', {})]).then(([x, p]) => {
+    const PL = new Map(((p && p.places) || []).map(q => [q.id, q])), t = todayIL();
+    ART = ((x && x.shows) || []).filter(q => !q.end || q.end >= t).map(q => ({ kind: 'real', key: 'art:' + q.id, title: q.title || '', by: (PL.get(q.place) || {}).name || '', n: 0, cover: '', when: [q.start, q.end].filter(Boolean).map(dshort).join(' – '), url: appUrl('#/map/place/' + encodeURIComponent(q.place)), why: 'תערוכה ממפת האמנות: אין לה חלל תלת־ממדי, אפשר לעיין בה בלבד' }));
+    const g = $('#tray-g'); if (g) paintTray();
+  });
+  const catalogue = () => {
+    const first = a => (a.works || []).find(x => x.thumb || x.image), out = [];
+    for (const e of EX) { const w = first(e); out.push({ kind: 'mine', key: 'ex:' + e.id, id: e.id, title: e.title, by: e.curator || '', n: (e.works || []).length, cover: w ? abs(w.thumb || w.image) : '', edit: '#/museum/ex/' + e.id, ok: true }); }
+    for (const a of virt) out.push({ kind: 'artist', key: 'app:' + a.slug, slug: a.slug, title: a.title, by: a.by, n: a.n, cover: a.cover, url: tourUrl(a.slug), ok: true });
+    for (const a of real) out.push({ kind: 'real', key: 'app:' + a.slug, slug: a.slug, title: a.title, by: a.by || '', n: a.n, cover: a.cover, url: tourUrl(a.slug), ok: true });
+    for (const a of apps) out.push({ kind: 'demo', key: 'app:' + a.slug, slug: a.slug, title: a.title, by: a.by || '', n: a.n, cover: a.cover, ok: a.src === 'virtual', url: a.src === 'virtual' ? tourUrl(a.slug) : '', why: 'תערוכת דמו בדויה: האפליקציה לא בונה אותה, אי אפשר לתלות או לפתוח אותה' });
+    for (const x of SECS) out.push({ kind: 'wing', key: 'wing:' + x.id, id: x.id, title: x.title, by: x.years || '', n: (x.bays || []).length, cover: '', ok: true });
+    return [...out, ...ART];
   };
+  const hungAt = c => c.kind === 'wing' ? [] : [...SL.values()].filter(r => (c.slug && r.app_slug === c.slug) || (c.id && c.kind === 'mine' && r.exhibition_id === c.id)).map(r => r.slot).sort((a, b) => a - b);
+  const trayCards = () => {
+    const q = trayQ.trim().toLowerCase(), all = catalogue(), list = all.filter(c => (trayF === 'all' || c.kind === trayF) && (!q || `${c.title} ${c.by}`.toLowerCase().includes(q)));
+    const card = c => {
+      const at = hungAt(c), inB = c.kind === 'wing' && inPlan(SECS.find(x => x.id === c.id)), drag = c.ok && /^(app|ex):/.test(c.key);
+      const prev = c.kind === 'mine' ? `<a class="btn sm" href="${esc(c.edit)}">פתח לעריכה</a>` : c.kind === 'wing' ? `<button type="button" class="btn sm" data-cprev="${esc(c.key)}"${inB ? '' : ' disabled title="הכנס את האגף לבניין כדי לראות אותו"'}>תצוגה מקדימה</button>` : c.url ? `<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">תצוגה מקדימה ↗</a>` : `<button type="button" class="btn sm" disabled title="${esc(c.why || '')}">תצוגה מקדימה</button>`;
+      const add = c.kind === 'wing' ? `<button type="button" class="btn sm p" data-cadd="${esc(c.key)}">${inB ? 'הוצא מהבניין' : 'הוסף לבניין'}</button>` : c.ok ? `<button type="button" class="btn sm p" data-cadd="${esc(c.key)}">הוסף למוזיאון</button>` : `<button type="button" class="btn sm p" disabled title="${esc(c.why || '')}">הוסף למוזיאון</button>`;
+      return `<div class="tc cat" ${drag ? `draggable="true" data-drag="${esc(c.key)}"` : ''}><div class="tc-im" style="${c.cover ? `background-image:url('${esc(c.cover)}')` : ''}"><span class="tc-k ${c.kind}">${KN[c.kind]}</span>${at.length ? `<span class="tc-at">ביתן ${at.join(', ')}</span>` : inB ? '<span class="tc-at">בבניין</span>' : ''}</div>
+        <b dir="auto" title="${esc(c.title)}">${esc(c.title)}</b><span dir="auto">${esc([c.by, c.when, c.n ? c.n + (c.kind === 'wing' ? ' חללים' : ' עבודות') : ''].filter(Boolean).join(' · '))}</span><div class="tc-b">${prev}${add}</div></div>`;
+    };
+    const shown = list.slice(0, trayMore);
+    return (shown.map(card).join('') || '<p class="muted">אין כאן תערוכות.</p>') + (list.length > shown.length ? `<button type="button" class="btn tc-more" id="tray-more">הצג עוד ${Math.min(48, list.length - shown.length)} מתוך ${list.length - shown.length}</button>` : '');
+  };
+  const trayCount = () => { const q = catalogue(), n = k => q.filter(c => k === 'all' || c.kind === k).length; return n; };
+  function paintTray() { const g = $('#tray-g'); if (!g) return; g.innerHTML = trayCards(); wireTray(); $$('[data-tf]').forEach(b => { const n = trayCount()(b.dataset.tf); b.querySelector('i').textContent = n; }); }
+  // "add to the museum": the owner picks a free pavilion, or one to replace
+  function addDlg(c) {
+    const P = planNow(), slots = [...new Set([1, 2, 3, 4, 5, 6, 7, 8, ...extraSlots()])];
+    let d = $('#addd'); if (!d) { d = document.createElement('dialog'); d.id = 'addd'; d.className = 'dlg'; document.body.append(d); }
+    d.innerHTML = `<form method="dialog"><h2>הוסף למוזיאון</h2><p class="muted" style="margin:0 0 14px"><b dir="auto">${esc(c.title)}</b> · בחר ביתן פנוי, או ביתן שהתערוכה שבו תוחלף. התערוכה לא תוצג למבקרים עד שתפעיל את המתג בקיר האוצר.</p>
+      <div class="add-g">${slots.map(k => { const r = SL.get(k), has = r && (r.exhibition_id || r.app_slug), hasHouse = !P || housesOfPlan().some(sp => sp.slot === k && !sp.tour);
+        return `<button type="button" class="add-b${has ? ' full' : ''}" data-k="${k}"><b>ביתן ${k}</b><span dir="auto">${has ? 'תוחלף: ' + esc(title(r)) : 'פנוי'}${hasHouse ? '' : ' · אין ביתן כזה בבניין'}</span></button>`; }).join('')}</div>
+      <div class="dlg-b" style="margin-top:16px"><span class="grow"></span><button class="btn">ביטול <kbd>Esc</kbd></button></div></form>`;
+    $$('.add-b', d).forEach(b => { b.onclick = ev => { ev.preventDefault(); d.close(); place(+b.dataset.k, c.key); }; });
+    d.showModal();
+  }
+  function wireTray() {
+    const cat = new Map(catalogue().map(c => [c.key, c]));
+    $$('#tray-g [data-drag]').forEach(e => { e.ondragstart = ev => { ev.dataTransfer.setData('text/plain', e.dataset.drag); ev.dataTransfer.effectAllowed = 'copy'; }; });
+    $$('[data-cadd]').forEach(b => { b.onclick = () => { const c = cat.get(b.dataset.cadd); if (!c) return; if (c.kind === 'wing') return inPlan(SECS.find(x => x.id === c.id)) ? wingOut(c.id) : wingIn(c.id); addDlg(c); }; });
+    $$('[data-cprev]').forEach(b => { b.onclick = () => { const c = cat.get(b.dataset.cprev); walkWing(planNow().spaces.find(s => s.type === 'section' && s.section === (c && c.id))); }; });
+    const m = $('#tray-more'); if (m) m.onclick = () => { trayMore += 48; paintTray(); };
+  }
+  // ---- the side panel of the curator wall: one pavilion's exhibition, to read and to switch ----
+  const textOf = r => { if (!r) return ''; if (r.content && r.content.text) return r.content.text; const e = r.exhibition_id && exOf(r.exhibition_id); if (e && e.text) return e.text; const a = r.app_slug && appOf(r.app_slug); return (a && a.text) || ''; };
+  const byOfRow = r => { const e = r.exhibition_id && exOf(r.exhibition_id), a = r.app_slug && appOf(r.app_slug); return e ? e.curator || '' : a ? a.by || ((a.works || []).find(w => w.artist && w.artist.name) || { artist: {} }).artist.name || '' : ''; };
+  const exPanel = () => {
+    const r = pk != null && SL.get(pk), has = r && (r.exhibition_id || r.app_slug);
+    if (pk == null) return '<aside class="wp" id="wp" hidden></aside>';
+    if (!has) return `<aside class="wp open" id="wp" aria-label="ביתן ${pk}"><div class="wp-h"><span class="kind">ביתן ${pk}</span><button type="button" class="wp-x" id="wp-x" aria-label="סגור">×</button></div><h2>ביתן ריק</h2><p class="muted">גרור לכאן תערוכה מהמגש, או הוסף אותה משם עם הכפתור "הוסף למוזיאון".</p></aside>`;
+    const st = stateOf(r), img = cover(r), text = textOf(r), by = byOfRow(r), a = r.app_slug && appOf(r.app_slug);
+    const when = r.from_date || r.to_date ? `${dshort(r.from_date) || '…'} – ${dshort(r.to_date) || '…'}` : 'ללא תאריכים';
+    const url = r.app_slug && known(r.app_slug) ? tourUrl(r.app_slug) : appUrl('#/museum');
+    return `<aside class="wp open" id="wp" aria-label="התערוכה בביתן ${pk}"><div class="wp-h"><span class="kind">ביתן ${pk}</span><span class="chip ${st.k === 'live' ? 'ok' : st.k === 'draft' ? '' : 'warn'}">${esc(st.t)}</span><span class="grow"></span><button type="button" class="wp-x" id="wp-x" aria-label="סגור">×</button></div>
+      <div class="wp-im" style="${img ? `background-image:url('${esc(img)}')` : ''}"></div>
+      <h2 dir="auto">${esc(title(r))}</h2>${by ? `<p class="wp-by" dir="auto">${esc(by)}</p>` : ''}
+      <div class="wp-row"><span>תאריכים</span><b>${when}</b></div>
+      <div class="wp-row"><span>מוצגת למבקרים</span><button type="button" class="sw" id="wp-live" role="switch" aria-checked="${!!r.live}" aria-label="מוצגת למבקרים"><i></i></button></div>
+      ${st.k !== 'live' && st.k !== 'draft' && st.k !== 'empty' ? `<p class="wp-why">למה לא מוצגת: ${esc(st.t)}</p>` : ''}
+      <h3>טקסט הקיר</h3><div class="wp-text" dir="auto">${text ? esc(text).replace(/\n/g, '<br>') : '<span class="muted">אין טקסט קיר לתערוכה הזאת.</span>'}</div>
+      <div class="wp-acts"><a class="btn p wide" id="wp-go" href="${esc(url)}" target="_blank" rel="noopener">היכנס לתערוכה ↗</a><button type="button" class="btn q d wide" id="wp-clear">פנה את הביתן</button></div>
+      ${r.exhibition_id ? `<p class="muted small" style="margin:0">טיוטה של הדסק: למבקרים היא נראית בתוך המוזיאון.</p>` : ''}</aside>`;
+  };
+  function openPanel(k) { pk = pk === k ? null : k; const w = $("#wp"); if (w) w.outerHTML = exPanel(); $$('.rm').forEach(e => e.setAttribute('aria-pressed', +e.dataset.k === pk)); wirePanel(); }
+  function wirePanel() {
+    const x = $('#wp-x'); if (x) x.onclick = () => openPanel(pk);
+    const r = pk != null && SL.get(pk), l = $('#wp-live'); if (l && r) l.onclick = () => { if (r.live) act(`${title(r)} הוסתרה`, [[pk, { live: false }]]); else publish(pk); };
+    const c = $('#wp-clear'); if (c && r) c.onclick = () => { const k = pk; pk = null; act(`ביתן ${k} פונה`, [[k, null]]); };
+  }
   const wall = () => {
     const live = [...SL.values()].filter(s => s.live).length, P = planNow(), slots = [...new Set([1, 2, 3, 4, 5, 6, 7, 8, ...extraSlots()])], empty = slots.filter(k => { const r = SL.get(k); return !r || !(r.exhibition_id || r.app_slug); }).length;
     const tours = P ? P.spaces.filter(isTour) : [], nW = P ? P.spaces.filter(s => s.type === 'section').length : 0;
@@ -248,8 +334,10 @@ export async function home(ctx) {
         <div class="wall-g">${slots.map(room).join('')}${tours.map(tourCard).join('')}</div></div>
       <div class="wall-s"><h3>אגפי נושא <small>אגפי המוזיאון עצמו (היסטוריה: רנסנס, בארוק…), נבנים על ידי סוכן האוצר · מתג מכניס או מוציא מהבניין</small></h3>
         <div class="wing-g">${SECS.map(wingCard).join('') || '<p class="muted">עוד אין אגפי נושא.</p>'}</div></div>
-      <section class="tray"><div class="tray-h"><h3>מגש התערוכות</h3><div class="chips" role="tablist" aria-label="סינון">${TF.map(([k, t]) => `<button type="button" class="chip-f" role="tab" aria-selected="${trayF === k}" data-tf="${k}">${t}</button>`).join('')}</div><span class="grow"></span><a class="btn p" href="#/museum/ex/new">תערוכה חדשה <kbd>N</kbd></a></div>
-        <div class="tray-g" id="tray-g">${trayCards()}</div></section></section>`;
+      <section class="tray"><div class="tray-h"><h3>מגש התערוכות <small>כל התערוכות של האפליקציה: עיין, ראה בתצוגה מקדימה, והחלט מה נכנס למוזיאון</small></h3><span class="grow"></span><input type="search" id="tray-q" class="tray-q" placeholder="חיפוש לפי שם או אמן" aria-label="חיפוש" value="${esc(trayQ)}"><a class="btn p" href="#/museum/ex/new">תערוכה חדשה <kbd>N</kbd></a></div>
+        <div class="chips" role="tablist" aria-label="סינון לפי סוג">${TF.map(([k, t]) => `<button type="button" class="chip-f" role="tab" aria-selected="${trayF === k}" data-tf="${k}">${t} <i>${trayCount()(k)}</i></button>`).join('')}</div>
+        <div class="tray-g" id="tray-g">${trayCards()}</div></section>
+      ${exPanel()}</section>`;
   };
   // a themed wing in or out of the building: in at its own place when it is free, else the owner picks a place on the plan
   const wingIn = id => { const sec = SECS.find(x => x.id === id), B = SYm.planOf(null).spaces.find(x => x.section === id), d0 = sec && sec.door ? { door: [sec.door.x, sec.door.z], dir: sec.door.o } : null;
@@ -386,7 +474,7 @@ export async function home(ctx) {
   // ---- drawing ---------------------------------------------------------------------------------------------------------
   const room = k => {
     const r = SL.get(k), st = stateOf(r), img = cover(r), c = colourOf(r);
-    return `<div class="rm ${r && (r.exhibition_id || r.app_slug) ? '' : 'empty'} s-${st.k}" data-k="${k}" tabindex="0" role="button" aria-pressed="${k === sel && (!selSp || (spOfSlot(k) || {}).id === selSp)}" draggable="true" aria-label="ביתן ${k}: ${esc(title(r) || 'ריק')}" style="--door:${c || '#cfc8b8'}">
+    return `<div class="rm ${r && (r.exhibition_id || r.app_slug) ? '' : 'empty'} s-${st.k}" data-k="${k}" tabindex="0" role="button" aria-pressed="${k === pk}" draggable="true" aria-label="ביתן ${k}: ${esc(title(r) || 'ריק')}" style="--door:${c || '#cfc8b8'}">
       <span class="rm-n">${k}</span>${st.k !== 'empty' ? `<span class="rm-st ${st.k}">${esc(st.t)}</span>` : ''}
       ${r && (r.exhibition_id || r.app_slug) ? `<div class="rm-im" style="${img ? `background-image:url('${esc(img)}')` : ''}"></div><div class="rm-tx"><b dir="auto">${esc(title(r))}</b>${r.from_date || r.to_date ? `<span>${dshort(r.from_date) || '…'} – ${dshort(r.to_date) || '…'}</span>` : ''}${dirtyOf(r) ? '<em>יש שינויים שלא פורסמו</em>' : ''}</div>`
         : '<div class="rm-em"><b>+</b><span>ביתן ריק</span><span class="small">גרור לכאן תערוכה</span></div>'}
@@ -467,8 +555,8 @@ export async function home(ctx) {
   function wire() {
     wireIp(); wireBase();
     $$('.rm').forEach(e => {
-      e.onclick = () => select(+e.dataset.k); e.ondblclick = () => { const r = SL.get(+e.dataset.k); if (r && r.exhibition_id) location.hash = '#/museum/ex/' + r.exhibition_id; };
-      e.onkeydown = ev => { if (ev.key === 'Enter' && ev.target === e) { ev.stopPropagation(); select(+e.dataset.k); } };
+      e.onclick = () => openPanel(+e.dataset.k); e.ondblclick = () => { const r = SL.get(+e.dataset.k); if (r && r.exhibition_id) location.hash = '#/museum/ex/' + r.exhibition_id; };
+      e.onkeydown = ev => { if (ev.key === 'Enter' && ev.target === e) { ev.stopPropagation(); openPanel(+e.dataset.k); } };
       e.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'room:' + e.dataset.k); ev.dataTransfer.effectAllowed = 'move'; };
       e.ondragover = ev => { ev.preventDefault(); e.classList.add('over'); }; e.ondragleave = () => e.classList.remove('over');
       e.ondrop = ev => { ev.preventDefault(); e.classList.remove('over'); const [t, id] = ev.dataTransfer.getData('text/plain').split(/:(.*)/s), k = +e.dataset.k; sel = k;
@@ -476,11 +564,12 @@ export async function home(ctx) {
     });
     $$('.rt').forEach(e => { e.onclick = () => pickSp(e.dataset.tour); e.onkeydown = ev => { if (ev.key === 'Enter') pickSp(e.dataset.tour); }; });
     const dragWire = e => { e.ondragstart = ev => { ev.dataTransfer.setData('text/plain', e.dataset.drag); ev.dataTransfer.effectAllowed = 'copy'; }; };
-    $$('[data-drag]').forEach(dragWire);
     $$('[data-wing]').forEach(b => { b.onclick = () => b.getAttribute('aria-checked') === 'true' ? wingOut(b.dataset.wing) : wingIn(b.dataset.wing); });
     $$('[data-sw]').forEach(b => { b.onclick = () => walkWing(planNow().spaces.find(s => s.type === 'section' && s.section === b.dataset.sw)); });
     $$('[data-sp]').forEach(b => { b.onclick = () => { const sp = planNow().spaces.find(s => s.type === 'section' && s.section === b.dataset.sp); if (!sp) return; selSp = sp.id; draw(true); $('#mx-canvas').scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });
-    $$('[data-tf]').forEach(b => { b.onclick = () => { trayF = b.dataset.tf; sessionStorage.setItem('mu-tray', trayF); $$('[data-tf]').forEach(x => x.setAttribute('aria-selected', x === b)); $('#tray-g').innerHTML = trayCards(); $$('#tray-g [data-drag]').forEach(dragWire); }; });
+    $$('[data-tf]').forEach(b => { b.onclick = () => { trayF = b.dataset.tf; trayMore = 48; sessionStorage.setItem('mu-tray2', trayF); $$('[data-tf]').forEach(x => x.setAttribute('aria-selected', x === b)); paintTray(); }; });
+    { const q = $('#tray-q'); if (q) q.oninput = () => { trayQ = q.value; trayMore = 48; const g = $('#tray-g'); if (g) { g.innerHTML = trayCards(); wireTray(); } }; }
+    wireTray(); wirePanel();
     const ad = $('#adopt'); if (ad) ad.onclick = async () => {                      // start from what the museum shows now: the app's rooms, as they are
       const L = apps.slice(0, SLOTS); try { await commit('המצב הנוכחי', L.map((a, i) => [i + 1, { ...blank, app_slug: a.slug, live: true }])); draw(); toast('המצב הנוכחי הועתק לביתנים', () => restore(undo, redo)); } catch (e) { fail(e); } };
     $('#walk-all').onclick = () => walk(true); $('#mu-help').onclick = help;
@@ -488,6 +577,7 @@ export async function home(ctx) {
   const help = () => helpDlg('קיצורי מקשים · המוזיאון', [['← → ↑ ↓', 'מעבר בין חדרים'], ['1 – 8', 'בחירת חדר'], ['Enter', 'עריכת התערוכה שבחדר'], ['P', 'הצג או הסתר למבקרים'], ['W', 'צפייה בחדר בתלת־ממד'], ['Shift + W', 'צפייה ברחוב כולו'], ['Del', 'פינוי החדר'], ['Ctrl + Z', 'ביטול'], ['Ctrl + Shift + Z', 'שחזור'], ['N', 'תערוכה חדשה']]);
   keys(e => {
     const el = e.target; if (el && el.closest && el.closest('input,textarea,select,dialog') || e.metaKey && e.key !== 'z') return;
+    if (e.key === 'Escape' && pk != null && !placing && !selIt) { openPanel(pk); return; }
     if (e.key === 'Escape' && placing) { placing = null; return draw(true); }
     if (e.key === 'Escape' && selIt) { selIt = null; return draw(true); }
     if (e.key === 'Escape' && selSp) { selSp = null; return draw(true); }
