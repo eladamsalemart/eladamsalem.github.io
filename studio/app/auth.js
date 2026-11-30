@@ -43,7 +43,7 @@ async function nextStep(c, user) {
   let p = null;
   try { const { data } = await c.from('profiles').select('*').eq('id', user.id).maybeSingle(); p = data; } catch (e) { console.warn(e); }
   const provider = (user.app_metadata || {}).provider || 'email';
-  const details = provider !== 'email' || !!(p && p.first_name && p.last_name && p.age && p.country && p.gender);
+  const details = provider !== 'email' || !!(p && p.first_name && p.last_name);
   const role = (p && p.role) || (user.user_metadata || {}).role || '';
   keep(user, { details, role, name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
   profile = p;
@@ -163,7 +163,7 @@ function sent(email, err) {
     <p class="wl-lede">We sent a link to <b>${esc(email)}</b>. Open it on this phone, or type the code from the email here.</p>
     <form class="wl-form" id="wlCode" novalidate>
       <label for="wl-code">Code from the email</label>
-      <input id="wl-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" placeholder="12345678">
+      <input id="wl-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456">
       ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
       <button type="submit" class="wl-go">Continue</button>
     </form>
