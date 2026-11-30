@@ -1,0 +1,37 @@
+# Open Studio review emails: a page or virtual exhibition sent for review -> the app's mailbox (never the owner's private
+# address); approved / changes asked -> the artist. Every 10 minutes, each mail once (table review_mail).
+# The script is studio/launch/review_mail.py on the studio branch; this file lives on studio AND main (schedules read main).
+name: "Review mail"
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the mails instead of sending them"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-mail
+  cancel-in-progress: false
+
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: studio
+          sparse-checkout: studio/launch/review_mail.py
+          sparse-checkout-cone-mode: false
+      - name: Send what is waiting
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ART_MAIL_PASSWORD: ${{ secrets.ART_MAIL_PASSWORD }}
+        run: python3 studio/launch/review_mail.py ${{ inputs.dry_run && '--dry-run' || '' }}
