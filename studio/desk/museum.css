@@ -17,7 +17,7 @@ main.wide{max-width:none}
 .rm-door{position:absolute;inset-inline:28%;height:11px;background:var(--door,#cfc8b8);border-radius:3px;box-shadow:0 0 0 1px #0002}
 .mp-row:first-of-type .rm-door{bottom:-13px}.mp-row:last-of-type .rm-door{top:-13px}
 .tray{margin-top:26px}.tray-h{display:flex;align-items:center;gap:12px;padding-bottom:12px}.tray-h h2{font:500 1.3rem var(--serif)}
-.tray-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.tray-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .tc{display:grid;gap:3px;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 8px 11px;cursor:grab}.tc:hover{border-color:var(--ink)}
 .tc-im{aspect-ratio:4/3;background:var(--soft) center/cover;border-radius:9px}.tc b{font-weight:600;padding:5px 4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tc span{font-size:.78rem;color:var(--muted);padding:0 4px}.tc.app{background:#f4f0e6;border-style:dashed}
 .tray-a{margin-top:20px}.tray-a summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:500}.tray-a .tray-g{padding-top:6px}
@@ -163,3 +163,30 @@ body.mx-big{overflow:hidden}
 .mx-studio.full .mx-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 340px}
 .mx-studio.full .mx-canvas,.mx-studio.full .ip{height:100%;min-height:0}
 @media (max-width:900px){.mx-studio.full .mx-grid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 40%}}
+
+/* the curator wall's side panel, and the tray as a catalogue of every exhibition */
+.wp{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(440px,100vw);z-index:40;background:var(--w-card);color:var(--w-ink);border-inline-start:1px solid var(--w-line);box-shadow:-18px 0 50px #0007;padding:22px 24px 28px;overflow:auto;display:grid;gap:12px;align-content:start}
+.wp[hidden]{display:none}.wp-h{display:flex;align-items:center;gap:10px}.wp-h .kind{font-weight:600;color:var(--w-mute)}
+.wp-x{width:44px;height:44px;border-radius:99px;border:1px solid var(--w-line);background:transparent;color:var(--w-ink);font-size:1.5rem;line-height:1;cursor:pointer}.wp-x:hover{border-color:#6b655a}
+.wp-im{aspect-ratio:16/10;background:#2c2a25 center/cover no-repeat;border-radius:14px}
+.wp h2{font:500 1.7rem/1.2 var(--serif);margin:4px 0 0}.wp h3{font:600 .95rem var(--sans);color:var(--w-mute);margin:6px 0 0}.wp-by{margin:0;color:var(--w-mute)}
+.wp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-top:1px solid var(--w-line)}.wp-row span{color:var(--w-mute)}
+.wp-why{margin:0;padding:10px 12px;border-radius:10px;background:#3a2c1a;color:#f2c27a;font-size:.92rem}
+.wp-text{font-size:1.02rem;line-height:1.75;max-height:260px;overflow:auto;padding-inline-end:6px}
+.wp-acts{display:grid;gap:10px;margin-top:6px}.wp .btn.p{display:flex;align-items:center;justify-content:center;text-decoration:none}.wp .btn.q.d{background:transparent;border-color:#6a3a30;color:#f0a090}
+.wp .muted{color:var(--w-mute)}
+.mx-wall .rm[aria-pressed=true]{border-color:#e3a857;box-shadow:0 0 0 3px #e3a85740}
+.mx-wall .tray-h{align-items:flex-start}.mx-wall .tray-h h3 small{display:block;font:400 .85rem var(--sans);color:var(--w-mute);margin-top:4px}
+.tray-q{min-height:44px;width:min(260px,100%);border-radius:12px;border:1px solid var(--w-line);background:#12110f;color:var(--w-ink);padding:0 14px;font:inherit}
+.mx-wall .chips{padding:2px 0 14px}.mx-wall .chip-f i{font-style:normal;opacity:.65;margin-inline-start:4px}
+.mx-wall .tc.cat{cursor:default;grid-template-rows:auto auto auto 1fr}.mx-wall .tc.cat[draggable=true]{cursor:grab}
+.tc-at{position:absolute;bottom:6px;inset-inline-start:6px;font-size:.78rem;font-weight:700;border-radius:6px;padding:2px 8px;background:#e3a857;color:#1b1a17}
+.tc-k.artist{color:#b9c2ff}.tc-k.wing{color:#e6c1ff}.tc-k.mine{color:#ffd9a0}
+.tc-b{display:flex;gap:6px;flex-wrap:wrap;padding:8px 4px 0;align-self:end}.mx-wall .tc-b .btn{min-height:44px;font-size:.84rem;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none}
+.mx-wall .tc-b .btn.p{background:#e3a857;border-color:#e3a857;color:#1b1a17}.mx-wall .tc-b .btn[disabled]{opacity:.4;cursor:not-allowed}
+.mx-wall .tc.cat span[dir]{white-space:normal;min-height:2.4em}
+.tc-more{grid-column:1/-1;justify-self:center;min-height:44px}
+.add-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.add-b{display:grid;gap:2px;text-align:start;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font:inherit;color:var(--ink)}.add-b:hover{border-color:var(--ink)}.add-b span{font-size:.82rem;color:var(--muted)}.add-b.full{background:var(--soft)}
+.mx-wall .chips button.chip-f{background:transparent;color:var(--w-ink);border:1px solid var(--w-line);min-height:44px}.mx-wall .chips button.chip-f:hover{border-color:#6b655a}.mx-wall .chips button.chip-f[aria-selected=true]{background:var(--w-ink);color:var(--w-bg);border-color:var(--w-ink)}
+.wp .btn{display:flex;align-items:center;justify-content:center;min-height:48px}
