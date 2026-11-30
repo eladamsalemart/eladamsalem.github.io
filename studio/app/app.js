@@ -336,7 +336,7 @@ const place = e => [e.city, e.dates || e.year].filter(Boolean).join(' · ');
 function workRow(w) {
   return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b>${esc(w.title)}</b></div><div class="m">${esc(metaLine(w))}</div></div><span></span></a>`;
 }
-const cover = (e, badge) => `<a href="#/exhibition/${e.slug}"><span class="cv-im">${im(e.images[0], '')}${badge || e.kind === 'online' ? `<i class="badge">${esc(badge || 'Online')}</i>` : ''}</span><div><b>${esc(e.title)}</b><div class="m">${status(e) !== 'past' ? lh(when(e)) : esc(e.space ? when(e) : [e.year, e.city].filter(Boolean).join(' · '))}</div><div class="m">${esc(byOf(e))}</div></div></a>`;
+const cover = (e, badge) => `<a href="${exHref(e)}"><span class="cv-im">${im(e.images[0], '')}${badge || e.kind === 'online' ? `<i class="badge">${esc(badge || 'Online')}</i>` : ''}</span><div><b>${esc(e.title)}</b><div class="m">${status(e) !== 'past' ? lh(when(e)) : esc(e.space ? when(e) : [e.year, e.city].filter(Boolean).join(' · '))}</div><div class="m">${esc(byOf(e))}</div></div></a>`;
 const workCover = w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div><b>${esc(w.title)}</b><div class="m">${esc(w.artist.name)} · ${esc(w.year)}</div></div></a>`;
 // fresh: something new from the studio in the last two days (a ring round the picture)
 const person = (a, fresh) => `<a class="person${fresh ? ' fresh' : ''}" href="#/artist/${a.slug}">${im(a.portrait, a.name)}<div><b>${esc(a.name)}</b><div class="m">${esc(a.discipline)}</div></div></a>`;
@@ -382,7 +382,7 @@ function skyOf() {
   };
   const off = (a, dx, dy) => a ? [a.x + dx, a.y + dy, a.z + 10] : null;
   const artist = (a, ring, note) => put('a:' + a.slug, { kind: 'artist', ring, name: a.name, sub: [a.discipline, a.city].filter(Boolean).join(' · '), note, img: pic(a.portrait), href: `#/artist/${a.slug}`, go: 'Open', slug: a.slug, tags: [a.city, a.discipline].filter(Boolean) });
-  const show = (e, ring, note, at) => put('e:' + e.slug, { kind: 'show', ring, at, name: e.title, sub: [byOf(e), e.kind === 'online' ? 'Online' : (e.venue || '').split(' — ')[0]].filter(Boolean).join(' · '), note, img: pic(e.images[0]), href: `#/exhibition/${e.slug}`, go: 'Open', e, tags: [e.city].filter(Boolean) });
+  const show = (e, ring, note, at) => put('e:' + e.slug, { kind: 'show', ring, at, name: e.title, sub: [byOf(e), e.kind === 'online' ? 'Online' : (e.venue || '').split(' — ')[0]].filter(Boolean).join(' · '), note, img: pic(e.images[0]), href: `${exHref(e)}`, go: 'Open', e, tags: [e.city].filter(Boolean) });
   const room = (e, ring, note, at) => put('t:' + e.slug, { kind: 'tour', ring, at, name: e.title, sub: `${byOf(e)} · in 3D`, note, img: pic(e.images[0]), href: `#/exhibition/${e.slug}/space`, go: 'Walk in', e, tags: [e.city].filter(Boolean) });
   const piece = (w, ring, note, at) => put('w:' + w.slug, { kind: 'work', ring, at, name: w.title, sub: [w.artist.name, w.year].filter(Boolean).join(', '), note, img: pic(w.image), href: `#/work/${w.slug}`, go: 'Open', w, tags: [w.artist.city].filter(Boolean) });
   // where you were, newest first
@@ -435,7 +435,7 @@ function walkRow(list, label) {
     return `<li><div class="wc${e.space ? ' has-room' : ''}" data-slug="${esc(e.slug)}" data-space="${esc(sk)}">
       <div class="wc-arch">${first ? `<img class="wc-poster" src="${esc(first)}" data-alt="${esc(alt)}" alt="" loading="lazy" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.closest('.wc').classList.add('nofilm')}">` : alt ? `<img class="wc-poster" src="${esc(alt)}" alt="" loading="lazy">` : ''}
         ${pill}
-        <div class="wc-cap"><a class="wc-t" href="#/exhibition/${esc(e.slug)}"><b${heb(e.title)}>${esc(e.title)}</b></a><span>${esc([byOf(e), e.city].filter(Boolean).join(' · '))}</span>${e.kind !== 'online' && e.venue ? `<span class="wc-venue">${esc(String(e.venue).split(' — ')[0])}</span>` : ''}</div>
+        <div class="wc-cap"><a class="wc-t" href="${exHref(e)}"><b${heb(e.title)}>${esc(e.title)}</b></a><span>${esc([byOf(e), e.city].filter(Boolean).join(' · '))}</span>${e.kind !== 'online' && e.venue ? `<span class="wc-venue">${esc(String(e.venue).split(' — ')[0])}</span>` : ''}</div>
       </div>
       ${e.space ? `<a class="step" href="#/exhibition/${esc(e.slug)}/space">Step inside</a>` : ''}</div></li>`;
   };
@@ -533,7 +533,7 @@ function home() {
     </section>` : ''}
     ${theirs.length ? `<section class="hs-sec" aria-labelledby="hsTheirs">
       <div class="hs-h"><h2 id="hsTheirs">Their shows, on now</h2></div>
-      <ul class="shows">${theirs.map(e => `<li><a href="#/exhibition/${e.slug}">${im(e.images[0], '', '', '72vw')}<span class="when hand">${esc(when(e))}</span><b>${esc(e.title)}</b><span>${esc(byOf(e))}</span><span class="m">${esc([e.kind === 'online' ? 'Online' : (e.venue || '').split(' — ')[0], e.city].filter(Boolean).join(', '))}</span></a></li>`).join('')}</ul>
+      <ul class="shows">${theirs.map(e => `<li><a href="${exHref(e)}">${im(e.images[0], '', '', '72vw')}<span class="when hand">${esc(when(e))}</span><b>${esc(e.title)}</b><span>${esc(byOf(e))}</span><span class="m">${esc([e.kind === 'online' ? 'Online' : (e.venue || '').split(' — ')[0], e.city].filter(Boolean).join(', '))}</span></a></li>`).join('')}</ul>
     </section>` : ''}
     <section class="hs-sec" id="hsNear" aria-labelledby="hsNearH" hidden></section>
     <p class="hs-end hand">that’s your sky for today</p>
@@ -760,7 +760,7 @@ function fillNew(box) {
     if (mine.has(a.slug)) continue;
     const w = worksOf(a).find(x => x.image), e = showsOf(a).find(x => status(x) !== 'past') || showsOf(a)[0];
     items.push({ k: 'Artist', n: a.name, s: [a.discipline, a.city].filter(Boolean).join(' · '), img: a.portrait || (w && w.image), href: `#/artist/${a.slug}`, round: 1 });
-    if (e && e.images[0]) items.push({ k: 'Show', n: e.title, s: byOf(e), img: e.images[0], href: `#/exhibition/${e.slug}` });
+    if (e && e.images[0]) items.push({ k: 'Show', n: e.title, s: byOf(e), img: e.images[0], href: `${exHref(e)}` });
     if (w) items.push({ k: 'Work', n: w.title, s: [a.name, w.year].filter(Boolean).join(', '), img: w.image, href: `#/work/${w.slug}` });
   }
   const list = items.filter(i => i.img).slice(0, 18);
@@ -833,7 +833,7 @@ function showOrder(shows) {
 function showsByYear(shows) {
   const yr = e => String(e.year || (e.end && new Date(e.end).getFullYear()) || '').slice(0, 4);
   const ys = [...new Set(shows.map(yr))].sort((a, b) => (+b || 0) - (+a || 0));
-  const row = e => `<a class="row" href="#/exhibition/${e.slug}">${e.images[0] ? im(e.images[0], '') : '<span class="ex-noim"></span>'}<div class="t"><div><b${heb(e.title)}>${esc(e.title)}</b></div><div class="m">${esc([e.venue, e.city].filter(Boolean).join(' · ') || (e.kind === 'online' ? 'Online exhibition' : 'Exhibition'))}</div></div><span></span></a>`;
+  const row = e => `<a class="row" href="${exHref(e)}">${e.images[0] ? im(e.images[0], '') : '<span class="ex-noim"></span>'}<div class="t"><div><b${heb(e.title)}>${esc(e.title)}</b></div><div class="m">${esc([e.venue, e.city].filter(Boolean).join(' · ') || (e.kind === 'online' ? 'Online exhibition' : 'Exhibition'))}</div></div><span></span></a>`;
   return `<div class="ex-years">${ys.map(y => `<div class="wk-y"><h4>${esc(y || 'Undated')}</h4><div class="list">${shows.filter(e => yr(e) === y).map(row).join('')}</div></div>`).join('')}</div>`;
 }
 function artistPage(slug) {
@@ -861,7 +861,7 @@ function artistPage(slug) {
         <span class="lt lh">${esc(p.text)}</span>
         ${p.work ? `<span class="lw">${im(p.work.image, '', '', '10vw')}${esc(p.work.title)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
     ${live ? `<section class="sec"><h2 class="live-h"><span class="dot" aria-hidden="true"></span>${lh(when(live))}</h2>
-      <a class="onview" href="#/exhibition/${live.slug}">${im(live.images[0], '')}<div><h3>${esc(live.title)}</h3>
+      <a class="onview" href="${exHref(live)}">${im(live.images[0], '')}<div><h3>${esc(live.title)}</h3>
       <div class="m">${esc(live.kind === 'online' ? 'Online exhibition' : [live.venue, live.city].filter(Boolean).join(' · '))}</div></div></a></section>` : ''}
     <section class="sec" id="works"><div class="sec-h"><h2>Recent works</h2><span class="more">${works.length}</span></div>
       <div class="list">${works.slice(0, 5).map(workRow).join('')}</div>
@@ -884,7 +884,7 @@ function onViewBlock(e) {
     <a class="ov-wall" href="#/exhibition/${e.slug}/space" ${wall ? `style="background-image:url('${wall}')"` : ''}>${w ? im(w.image, w.title, 'loading="eager"', '60vw') : ''}</a>
     <div class="wrap gut"><div class="k"><span class="dot" aria-hidden="true"></span>&nbsp; On view · ${esc(roomTitle(r))}</div><h2>${esc(e.title)}</h2>
       ${e.text && e.text[0] ? `<p class="m">${esc(e.text[0])}</p>` : ''}
-      <div class="btns"><a class="btn f" href="#/exhibition/${e.slug}/space">Walk in</a><a class="btn g" href="#/exhibition/${e.slug}">About the exhibition</a></div></div>
+      <div class="btns"><a class="btn f" href="#/exhibition/${e.slug}/space">Walk in</a>${tourOnly(e) ? '' : `<a class="btn g" href="${exHref(e)}">About the exhibition</a>`}</div></div>
   </section>`;
 }
 const ago = t => { const h = Math.round((Date.now() - t) / 3600000); return h < 1 ? 'just now' : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
@@ -901,6 +901,9 @@ function archive(year, a = M.artist) {
 }
 
 // an exhibition by its own name, or by its tour's (an artist's tour is named a-<artist>-<title>, its show otherwise)
+// an artist's own virtual exhibition has no page: opening it walks straight into its tour (a real exhibition keeps its page)
+const tourOnly = e => !!(e && e.virtual && e.virtual.kind === 'artist');
+const exHref = e => `#/exhibition/${e.slug}${tourOnly(e) ? '/space' : ''}`;
 const exhibitionOf = slug => M.exhibitions.find(x => x.slug === slug) || (M.spaces && M.spaces[slug] && M.exhibitions.find(x => x.space === M.spaces[slug]));
 
 function exhibition(slug) {
@@ -939,7 +942,7 @@ function work(slug) {
       <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(w.medium)}</span>${w.size ? `<span class="s">${esc(w.size)}</span>` : ''}</div>
       <div class="btns"><button type="button" class="btn f" data-zoom="${esc(src(w.image))}">Zoom</button>${w.pairs.length ? '<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">At scale</button>' : ''}</div>
       <div class="scale" id="scale" hidden></div>
-      ${ex ? `<a class="onview" href="#/exhibition/${ex.slug}">${im(ex.images[0], '')}<div><h3>${esc(ex.title)}</h3><div class="m">From the exhibition · ${esc(place(ex))}</div></div></a>` : ''}
+      ${ex ? `<a class="onview" href="${exHref(ex)}">${im(ex.images[0], '')}<div><h3>${esc(ex.title)}</h3><div class="m">From the exhibition · ${esc(place(ex))}</div></div></a>` : ''}
     </div>
     <nav class="pn" aria-label="More works">${prev ? `<a href="#/work/${prev.slug}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#/work/${next.slug}">${esc(next.title)} →</a>` : '<span></span>'}</nav>
   </div>`;
@@ -1166,11 +1169,11 @@ function showsPage() {
   const closing = on.filter(e => e.kind !== 'online' && e.end - Date.now() < 7 * DAY && e !== hero);
   const rooms = on.filter(e => e.kind !== 'online' && e !== hero && !closing.includes(e)), online = on.filter(e => e.kind === 'online' && e !== hero);
   const walk = M.exhibitions.filter(e => e.space && pick(e));
-  const card = e => `<a class="nx-show" href="#/exhibition/${e.slug}">${im(e.images[0], '', '', '45vw')}<i class="badge ${e.kind === 'online' ? 'virt' : 'real'}">${e.kind === 'online' ? 'Virtual' : 'Real'}</i>
+  const card = e => `<a class="nx-show" href="${exHref(e)}">${im(e.images[0], '', '', '45vw')}<i class="badge ${e.kind === 'online' ? 'virt' : 'real'}">${e.kind === 'online' ? 'Virtual' : 'Real'}</i>
     <b>${esc(e.title)}</b><span>${esc(byOf(e))}</span><span class="nx-when">${status(e) !== 'past' ? lh(when(e)) : esc(when(e))}${e.city ? ` · ${esc(e.city)}` : ''}</span></a>`;
   return `<div class="wrap gut nx">
     <div class="nx-h"><h1>Shows</h1></div>
-    ${hero ? `<a class="nx-hero" href="#/exhibition/${hero.slug}">${im(hero.images[0], `${hero.title}`, 'loading="eager"', '100vw')}
+    ${hero ? `<a class="nx-hero" href="${exHref(hero)}">${im(hero.images[0], `${hero.title}`, 'loading="eager"', '100vw')}
       <span class="nx-live"><i></i>${lh(tonight && tonight.show === hero ? `${tonight.what} ${dayName(tonight.at) === 'Tonight' ? 'tonight' : dayName(tonight.at).toLowerCase()} · ${hm(tonight.at)}` : when(hero))}</span>
       <span class="nx-ov"><b>${esc(hero.title)}</b><span class="k">${esc(byOf(hero))}${hero.venue && hero.kind !== 'online' ? ` · ${esc(hero.venue)}` : ''}</span>
       <span class="m">${hero.works.length} works · ${esc(hero.kind === 'online' ? 'online' : hero.city)}</span>
@@ -1178,7 +1181,7 @@ function showsPage() {
     ${evs.length ? `<section class="nx-sec"><div class="nx-sh"><h2>This week</h2></div>
       <div class="nx-days" role="group" aria-label="Day">${days.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="${i === showsDay}"><span>${i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b>${d.getDate()}</b>${evs.some(v => Math.floor((new Date(v.at).setHours(0, 0, 0, 0) - today()) / DAY) === i) ? '<i></i>' : ''}</button>`).join('')}</div>
       <div class="nx-evs">${dayEvs.length ? dayEvs.map(v => v.show
-        ? `<a class="nx-ev" href="#/exhibition/${v.show.slug}">${im(v.show.images[0], '', '', '25vw')}<span><span class="nx-when">${lh(hm(v.at))} · ${esc(v.show.kind === 'online' ? 'Online' : v.show.city)}</span><b>${esc(v.show.title)}</b><span class="m">${esc(byOf(v.show))} · ${esc(v.what)}</span></span></a>`
+        ? `<a class="nx-ev" href="${exHref(v.show)}">${im(v.show.images[0], '', '', '25vw')}<span><span class="nx-when">${lh(hm(v.at))} · ${esc(v.show.kind === 'online' ? 'Online' : v.show.city)}</span><b>${esc(v.show.title)}</b><span class="m">${esc(byOf(v.show))} · ${esc(v.what)}</span></span></a>`
         : `<a class="nx-ev info" href="#/map">${'<span class="ph" aria-hidden="true"></span>'}<span><span class="nx-when">${esc(hm(v.at))} · ${esc(v.listing.city)}</span><b>${esc(v.listing.show)}</b><span class="m">${esc(v.listing.name)} · ${esc(v.what)} · Not on Open Studio</span></span></a>`).join('')
         : '<p class="m">Nothing that day yet.</p>'}</div></section>` : ''}
     <div id="nxReal"></div>
@@ -1329,6 +1332,8 @@ let prevHash = null, lastHash = null;
 function render() {
   const hash = location.hash || '#/';
   const rv = hash.match(/^#\/preview\/([^/]+)$/);
+  const px = hash.match(/^#\/exhibition\/([^/]+)$/), pe = px && exhibitionOf(decodeURIComponent(px[1]));
+  if (tourOnly(pe)) { location.replace(exHref(pe)); return; }      // (a shared link to the old page of an artist's virtual exhibition: straight into the tour)
   if (rv && rv[1] === 'me') { location.replace('#/studio'); return; }       // (an artist's own page is their studio)
   if (rv) {
     app.innerHTML = '<div class="wrap gut loading"><p>Opening the page…</p></div>';
@@ -1425,7 +1430,8 @@ async function enterSpace(slug) {
       openSpaceView = null;
       if (made) made.revoke();
       const page = `#/exhibition/${slug}`;
-      if (prevHash === page || prevHash === '#/') history.back(); else location.replace(page);
+      if (tourOnly(e)) { if (prevHash && prevHash !== location.hash) history.back(); else location.replace('#/'); }      // (it has no page to return to)
+      else if (prevHash === page || prevHash === '#/') history.back(); else location.replace(page);
     },
     onOpenWork: w => { location.hash = `#/work/${w.slug}`; },
   });
