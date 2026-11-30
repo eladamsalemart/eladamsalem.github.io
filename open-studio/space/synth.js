@@ -1435,7 +1435,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
 //   hall: { w, d, h }            the base: one building under one roof (metres; the glass walls and the roof follow it)
 //   entrance: { at: [from, to] }  the way in: a gap in the south glass wall, metres along it
 //   start: { pos: [x, z], look: [x, z] }
-//   pool: [x0, z0, x1, z1] | null   the pool in the Square; piers: [[x, z], ...]; stands: [{ id, x, z, len, rot, h }]  (freestanding walls); objects: [[x, z], ...] (plinths with an exhibition's object)
+//   pool: [x0, z0, x1, z1] | null   the pool in the Square; piers: [[x, z], ...]; stands: [{ id, x, z, len, rot, h, show?, works?: { a: [work], b: [work] } }]  (freestanding walls); objects: [[x, z], ...] (plinths with an exhibition's object)
 //   spaces: [ { id, type: 'house', slot, door: [x, z], dir }                the room of Desk slot `slot` (8 x 6 m), its door at `door`, running `dir` degrees from it (0 east, 90 south, 270 north)
 //             { id, type: 'section', section, door: [x, z], dir: [ox, oz] } a history section (data/museum/sections.json, by id), attached at `door`, running `dir` (a unit vector)
 //             { id, type: ..., enabled: false }                            any space can be switched off (stage 2: add / remove a space on the Desk; the app already builds any valid plan) ]
@@ -1931,19 +1931,24 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   // the work on a coulisse: the Desk may name the exhibition whose works hang on it (stand.show: its slug, or 'none' for bare faces); the rest are filled in turn, the first work of each exhibition
   const roomOfShow = k => rooms.find(r => r.slug === k || r.id === k || r.app === k);
   const taken = new Set(), pinned = [];
-  stands.forEach((st, si) => { if (!st.show) return; taken.add(2 * si); taken.add(2 * si + 1); const r = st.show === 'none' ? null : roomOfShow(st.show), ws = r ? r.works.filter(w => w.image) : [];
-    [0, 1].forEach(k => { if (ws[k]) pinned.push({ f: faces[2 * si + k], r, w: ws[k] }); }); });
+  // stand.works: { a: [work, ...], b: [work, ...] }: the works the Desk hung on each face by hand (a work: { id, title, artist, year, image, thumb, width, height, show }); they spread along the face and win over stand.show
+  stands.forEach((st, si) => { const own = [0, 1].map(k => ((st.works || {})[k ? 'b' : 'a'] || []).filter(w => w && w.image).slice(0, 6));
+    own.forEach((list, k) => { if (!list.length) return; taken.add(2 * si + k); list.forEach((w, i) => pinned.push({ f: faces[2 * si + k], r: { title: w.show || '' }, w: { ...w, artist: w.artist && w.artist.name ? w.artist : { name: w.artist || '' } }, i, n: list.length })); });
+    if (!st.show) return; const r = st.show === 'none' ? null : roomOfShow(st.show), ws = r ? r.works.filter(w => w.image) : [];
+    [0, 1].forEach(k => { if (own[k].length) return; taken.add(2 * si + k); if (ws[k]) pinned.push({ f: faces[2 * si + k], r, w: ws[k], i: 0, n: 1 }); }); });
   const order = [4, 0, 2, 5, 1, 3, 6, 7, 8, 9, 10, 11, ...Array.from({ length: faces.length }, (_, k) => k + 12)];
   const spots = order.filter(k => k < faces.length && !taken.has(k)).map(k => ({ p: mid(faces[k]), n: [faces[k].normal[0], faces[k].normal[2]], max: 150, y: 1.5 }));
   const heralds = rooms.map(r => ({ r, w: r.works.find(w => w.image) })).filter(q => q.w).slice(0, spots.length);
   const hang = async (w, r, sp) => { const s = await sizeOf({ ...w, image: thumbOf(w) }, src), f = Math.min(sp.max / Math.max(s.w, s.h), 1.6);
-    hangAt(w, s.w * f / 100, s.h * f / 100, sp.p, sp.n, sp.y, { lines: [w.title, [w.artist && (w.artist.name || w.artist), w.year].filter(Boolean).join(', '), 'In: ' + r.title].filter(Boolean) }); };
-  for (const q of pinned) await hang(q.w, q.r, { p: mid(q.f), n: [q.f.normal[0], q.f.normal[2]], max: 150, y: 1.5 });
+    hangAt(w, s.w * f / 100, s.h * f / 100, sp.p, sp.n, sp.y, { lines: [w.title, [w.artist && (w.artist.name || w.artist), w.year].filter(Boolean).join(', '), r.title ? 'In: ' + r.title : ''].filter(Boolean) }); };
+  for (const q of pinned) { const f = q.f, t = ((q.i + 0.5) / q.n - 0.5) * f.len, m = mid(f);
+    await hang(q.w, q.r, { p: [m[0] + f.u[0] * t, m[1] + f.u[2] * t], n: [f.normal[0], f.normal[2]], max: q.n > 1 ? Math.min(150, f.len * 100 / q.n * 0.8) : 150, y: 1.5 }); }
   for (const [k, q] of heralds.entries()) await hang(q.w, q.r, spots[k]);
   const at = PLAN.objects, usedRoom = new Set(), objOf = r => r && Object.values(r.objects || {})[0];
   at.forEach(q => { if (q[3] && q[3] !== 'none') usedRoom.add(roomOfShow(q[3])); });
   at.forEach((q, k) => { let ob = null;
-    if (q[3] === 'none') ob = null; else if (q[3]) ob = objOf(roomOfShow(q[3]));
+    if (q[4] && q[4].image) ob = { id: q[4].id, title: q[4].title, image: q[4].image, w: +q[4].w || 30, h: +q[4].h || 40 };      // (q[4]: the object the Desk put on this plinth by hand)
+    else if (q[3] === 'none') ob = null; else if (q[3]) ob = objOf(roomOfShow(q[3]));
     else { const r = rooms.find(r => objOf(r) && !usedRoom.has(r)); if (r) { usedRoom.add(r); ob = objOf(r); } }
     const key = PLINTHS[q[2]] ? q[2] : 'm';
     plinthsOut.push({ id: 'pl-p' + k, x: q[0], z: q[1], size: PLINTHS[key], key, work: ob ? ob.id : null, obj: ob ? { id: ob.id, title: ob.title, image: ob.image, w: ob.w, h: ob.h } : null }); });

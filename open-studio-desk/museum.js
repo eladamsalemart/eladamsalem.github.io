@@ -92,7 +92,7 @@ export async function home(ctx) {
   const hasLive = rows => [...SL.values()].some(s => s.live);
   const SYm = await ctx.synth().catch(() => null);
   // ---- the building's plan (stage 2): spaces are added, removed and placed here; the description is written to the table museum_plan and the app builds whatever is valid ----
-  let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, selIt = null, bigBoard = false;      // selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
+  let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, selIt = null, bigBoard = false, view = null;      // view: the zoom of the plan ({ cx, cy, w } in metres; null = the whole building fits); selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
   // the app hangs a slot only when it has a copy (content) or its slug is an exhibition the app knows (the Desk's demo shows from world.json are NOT made by the app), and only when the building has a house with that number
   const known = slug => !!slug && (apps.some(x => x.slug === slug && x.src === 'virtual') || extras.some(x => x.slug === slug));
   const houseNos = () => SYm && SYm.planOf ? new Set(SYm.planOf(PLAN).spaces.filter(sp => sp.type === 'house').map(sp => sp.slot)) : null;
@@ -120,7 +120,7 @@ export async function home(ctx) {
     if (P.pool && sat(F, rectPts(P.pool[0] - 1, P.pool[1] - 1, P.pool[2] + 1, P.pool[3] + 1))) return 'על הבריכה';
     for (const [x, z] of P.piers) if (sat(F, rectPts(x - 1.5, z - 1.5, x + 1.5, z + 1.5))) return 'על עמוד';
     for (const s of P.stands) { const a = rad(s.rot), c = [Math.cos(a), Math.sin(a)], n = [-c[1], c[0]], h = s.len / 2;
-      if (sat(F, [[s.x - c[0] * h - n[0] * 0.8, s.z - c[1] * h - n[1] * 0.8], [s.x + c[0] * h - n[0] * 0.8, s.z + c[1] * h - n[1] * 0.8], [s.x + c[0] * h + n[0] * 0.8, s.z + c[1] * h + n[1] * 0.8], [s.x - c[0] * h + n[0] * 0.8, s.z - c[1] * h + n[1] * 0.8]])) return 'על קולישה'; }
+      if (sat(F, [[s.x - c[0] * h - n[0] * 0.8, s.z - c[1] * h - n[1] * 0.8], [s.x + c[0] * h - n[0] * 0.8, s.z + c[1] * h - n[1] * 0.8], [s.x + c[0] * h + n[0] * 0.8, s.z + c[1] * h + n[1] * 0.8], [s.x - c[0] * h + n[0] * 0.8, s.z - c[1] * h + n[1] * 0.8]])) return 'על קוליסה'; }
     if (sat(F, rectPts(P.entrance.at[0] - 2, d - 9, P.entrance.at[1] + 2, d))) return 'חוסם את הכניסה';
     if (sat(F, rectPts(P.start.pos[0] - 3, P.start.pos[1] - 3, P.start.pos[0] + 3, P.start.pos[1] + 3))) return 'על נקודת ההגעה';
     return null; };
@@ -129,7 +129,7 @@ export async function home(ctx) {
   const writePlan = async next => { await api.savePlan(next); PLAN = next; };
   const saveSpaces = async (label, edit, keep) => {                              // edit(spaces) -> the new list; the plan keeps its own history (buttons and Ctrl+Z when the plan is in use)
     const P = planNow(), prev = PLAN, next = { ...JSON.parse(JSON.stringify(P)), spaces: edit(JSON.parse(JSON.stringify(P.spaces))) };
-    try { await writePlan(next); pHist.push(prev || baseOf()); pFut.length = 0; if (pHist.length > 40) pHist.shift(); if (!keep) selSp = null; draw(true); toast(label, () => planStep(pHist, pFut)); } catch (e) { fail(e); } };
+    try { await writePlan(next); pHist.push(prev || baseOf()); pFut.length = 0; if (pHist.length > 40) pHist.shift(); if (!keep) selSp = null; draw(true); toast(label, () => planStep(pHist, pFut)); return true; } catch (e) { fail(e); return false; } };
   const planStep = async (from, to) => {                                         // undo (from = pHist) or redo (from = pFut)
     const prev = from.pop(); if (!prev) return toast('אין מה לבטל בתוכנית');
     try { to.push(PLAN || baseOf()); await writePlan(prev); selSp = null; selIt = null; draw(true); toast(from === pHist ? 'בוטל שינוי בתוכנית' : 'שוחזר שינוי בתוכנית'); } catch (e) { from.push(prev); to.pop(); fail(e); } };
@@ -166,9 +166,14 @@ export async function home(ctx) {
   const spOfSlot = k => housesOfPlan().find(sp => sp.slot === k && !sp.tour);
   const isTour = sp => sp && sp.type === 'house' && sp.tour;
   const DIRN = d => ({ 0: 'מזרח', 90: 'דרום', 180: 'מערב', 270: 'צפון' })[((Math.round((d || 0) / 90) * 90) % 360 + 360) % 360];
+  const faceList = (q, f) => ((q.works || {})[f] || []).filter(w => w && (w.thumb || w.image));      // the works hung by hand on a coulisse's face (a = the side the plan shows below it, b = above)
+  const faceArt = q => ['a', 'b'].map(f => { const L = faceList(q, f), n = L.length, s = Math.min(1.1, q.len / Math.max(n, 1) * 0.85), sg = f === 'a' ? 1 : -1;
+    return L.map((w, i) => `<image href="${esc(w.thumb || w.image)}" x="${(((i + 0.5) / n - 0.5) * q.len - s / 2).toFixed(2)}" y="${sg > 0 ? 0.35 : (-0.35 - s).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" preserveAspectRatio="xMidYMid meet" class="b-fa"/>`).join(''); }).join('');
+  const faceTags = q => [['א׳', 2.3], ['ב׳', -2.3]].map(([t, y]) => `<g transform="translate(0 ${y}) rotate(${-q.rot})" class="b-ft"><circle r="0.6"/><text y="0.3">${t}</text></g>`).join('');
   const svgPlan = () => {
     const P = planNow(); if (!P) return '';
     const W = P.hall.w, D = P.hall.d;
+    const grid1 = []; for (let x = 2; x < W; x += 2) if (x % 8) grid1.push(`<line x1="${x}" y1="0" x2="${x}" y2="${D}"/>`); for (let z = 2; z < D; z += 2) if (z % 8) grid1.push(`<line x1="0" y1="${z}" x2="${W}" y2="${z}"/>`);
     const grid = []; for (let x = 8; x < W; x += 8) grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${D}"/>`); for (let z = 8; z < D; z += 8) grid.push(`<line x1="0" y1="${z}" x2="${W}" y2="${z}"/>`);
     const shapes = P.spaces.map(sp => { const F = footOf(sp), pts = F.map(q => q.map(v => v.toFixed(1)).join(',')).join(' '), cx = F.reduce((t, q) => t + q[0], 0) / 4, cz = F.reduce((t, q) => t + q[1], 0) / 4, on = sp.id === selSp;
       const r = sp.type === 'house' && !sp.tour ? SL.get(sp.slot) : null, full = r && (r.exhibition_id || r.app_slug), c = r ? colourOf(r) : null;
@@ -179,27 +184,28 @@ export async function home(ctx) {
     const pool = P.pool ? `<rect x="${P.pool[0]}" y="${P.pool[1]}" width="${P.pool[2] - P.pool[0]}" height="${P.pool[3] - P.pool[1]}" rx="1" class="b-p"/>` : '';
     const piers = P.piers.map(([x, z]) => `<rect x="${x - 0.7}" y="${z - 0.7}" width="1.4" height="1.4" class="b-pier"/>`).join('');
     const items = P.stands.map(q => { const on = selIt === 'st:' + q.id, nm = q.show && q.show !== 'none' ? (showsInUse().find(x => x[0] === q.show) || [0, ''])[1] : '';
-        return `<g class="b-it b-st${on ? ' on' : ''}" data-it="st:${esc(q.id)}" transform="translate(${q.x} ${q.z}) rotate(${q.rot})" tabindex="0" role="button" aria-label="קולישה, אורך ${q.len} מ׳"><rect x="${-q.len / 2 - 0.3}" y="-1.1" width="${q.len + 0.6}" height="2.2" class="b-hit"/><rect x="${-q.len / 2}" y="-0.25" width="${q.len}" height="0.5" class="b-stb"/>${on ? `<circle cx="${q.len / 2}" cy="0" r="0.5" class="b-knob" data-knob="1"/>` : ''}${nm ? `<text x="0" y="-0.7" class="b-itt" transform="rotate(${-q.rot})">${esc(nm.slice(0, 16))}</text>` : ''}</g>`; }).join('')
+        return `<g class="b-it b-st${on ? ' on' : ''}" data-it="st:${esc(q.id)}" transform="translate(${q.x} ${q.z}) rotate(${q.rot})" tabindex="0" role="button" aria-label="קוליסה, אורך ${q.len} מ׳"><rect x="${-q.len / 2 - 0.3}" y="-1.1" width="${q.len + 0.6}" height="2.2" class="b-hit"/><rect x="${-q.len / 2}" y="-0.25" width="${q.len}" height="0.5" class="b-stb"/>${faceArt(q)}${on ? `<circle cx="${q.len / 2}" cy="0" r="0.5" class="b-knob" data-knob="1"/><rect x="${-q.len / 2 - 0.35}" y="-0.35" width="0.7" height="0.7" class="b-knob b-len" data-knob="len"/>${faceTags(q)}` : ''}${nm ? `<text x="0" y="-0.7" class="b-itt" transform="rotate(${-q.rot})">${esc(nm.slice(0, 16))}</text>` : ''}</g>`; }).join('')
       + P.objects.map((q, k) => { const w = Math.max(0.8, PED[q[2]] || 0.4) , on = selIt === 'ob:' + k;
-        return `<g class="b-it b-pd${on ? ' on' : ''}" data-it="ob:${k}" transform="translate(${q[0]} ${q[1]})" tabindex="0" role="button" aria-label="פדסטל ${PEDN[q[2]] || 'בינוני'}"><rect x="-1" y="-1" width="2" height="2" class="b-hit"/><rect x="${-w / 2}" y="${-w / 2}" width="${w}" height="${w}" class="b-pdb"/>${q[3] === 'none' ? '' : '<circle r="0.18" class="b-pdd"/>'}</g>`; }).join('');
+        return `<g class="b-it b-pd${on ? ' on' : ''}" data-it="ob:${k}" transform="translate(${q[0]} ${q[1]})" tabindex="0" role="button" aria-label="פדסטל ${PEDN[q[2]] || 'בינוני'}"><rect x="-1" y="-1" width="2" height="2" class="b-hit"/><rect x="${-w / 2}" y="${-w / 2}" width="${w}" height="${w}" class="b-pdb"/>${q[4] && q[4].thumb ? `<image href="${esc(q[4].thumb)}" x="${-w / 2 + 0.08}" y="${-w / 2 + 0.08}" width="${w - 0.16}" height="${w - 0.16}" preserveAspectRatio="xMidYMid meet" class="b-fa"/>` : q[3] === 'none' ? '' : '<circle r="0.18" class="b-pdd"/>'}</g>`; }).join('');
     const ent = `<rect x="${P.entrance.at[0]}" y="${D - 0.6}" width="${P.entrance.at[1] - P.entrance.at[0]}" height="1.2" class="b-ent"/><text x="${(P.entrance.at[0] + P.entrance.at[1]) / 2}" y="${D - 1.6}" class="b-et">כניסה</text>`;
-    return `<svg viewBox="-2 -2 ${W + 4} ${D + 4}" class="mp-svg${placing ? ' placing' : ''}" id="mp-svg" role="group" aria-label="תוכנית הבניין: ${P.spaces.length} מרחבים" dir="ltr"><rect x="0" y="0" width="${W}" height="${D}" class="b-hall"/><g class="b-grid">${grid.join('')}</g>${pool}${piers}${ent}${shapes}${items}<g id="mp-ghost"></g></svg>`;
+    return `<svg viewBox="-2 -2 ${W + 4} ${D + 4}" class="mp-svg${placing ? ' placing' : ''}" id="mp-svg" role="group" aria-label="תוכנית הבניין: ${P.spaces.length} מרחבים" dir="ltr"><rect x="0" y="0" width="${W}" height="${D}" class="b-hall"/><g class="b-grid1">${grid1.join('')}</g><g class="b-grid">${grid.join('')}</g>${pool}${piers}${ent}${shapes}${items}<g id="mp-ghost"></g></svg>`;
   };
   const studio = () => {
     const P = planNow(); if (!P) return '';
     const nH = P.spaces.filter(s => s.type === 'house').length, nW = P.spaces.filter(s => s.type === 'section').length, sp = P.spaces.find(s => s.id === selSp), it = itemOf(P, selIt);
     return `<section class="mx-studio${bigBoard ? ' full' : ''}" aria-label="תוכנית הבניין">
       <div class="mx-bar"><div class="mx-t"><h2>תוכנית הבניין</h2><span>${P.hall.w} × ${P.hall.d} מ׳ · ${nH} ביתנים · ${nW} אגפי נושא · ${P.stands.length} קוליסות · ${P.objects.length} פדסטלים</span></div><span class="grow"></span>
-        <div class="mx-tools" role="toolbar" aria-label="כלי התוכנית"><button type="button" class="tb" id="mp-add">＋ ביתן</button><button type="button" class="tb" id="it-addst" title="קיר חופשי באמצע האולם, עם יצירות על שני צדדיו">＋ קולישה</button><button type="button" class="tb" id="it-addpd" title="בסיס לפסל או לעבודה בודדת">＋ פדסטל</button><button type="button" class="tb" id="mp-addw" ${SECS.some(x => !inPlan(x)) ? '' : 'disabled'}>＋ אגף נושא</button><i class="sep"></i>
+        <div class="mx-tools" role="toolbar" aria-label="כלי התוכנית"><button type="button" class="tb" id="mp-add">＋ ביתן</button><button type="button" class="tb" id="it-addst" title="קיר חופשי באמצע האולם, עם יצירות על שני צדדיו">＋ קוליסה</button><button type="button" class="tb" id="it-addpd" title="בסיס לפסל או לעבודה בודדת">＋ פדסטל</button><button type="button" class="tb" id="mp-addw" ${SECS.some(x => !inPlan(x)) ? '' : 'disabled'}>＋ אגף נושא</button><i class="sep"></i>
           <button type="button" class="tb ic" id="mp-undo" title="בטל שינוי בתוכנית (Ctrl+Z)" aria-label="בטל" ${pHist.length ? '' : 'disabled'}>↶</button><button type="button" class="tb ic" id="mp-redo" title="שחזר (Ctrl+Shift+Z)" aria-label="שחזר" ${pFut.length ? '' : 'disabled'}>↷</button><i class="sep"></i>
-          <button type="button" class="tb" id="mp-full" aria-pressed="${bigBoard}" title="פתח את הלוח על כל המסך">${bigBoard ? '✕ סגור מסך מלא' : '⛶ לוח גדול'}</button><button type="button" class="tb ic" id="mu-help" title="קיצורי מקשים (?)" aria-label="קיצורי מקשים">?</button><button type="button" class="btn p" id="walk-all">היכנס למוזיאון ↗</button></div></div>
+          <button type="button" class="tb" id="mp-full" aria-pressed="${bigBoard}" title="פתח את הלוח על כל המסך">${bigBoard ? '✕ סגור מסך מלא' : '⛶ לוח גדול'}</button><button type="button" class="tb ic" id="mu-help" title="איך עורכים (?)" aria-label="איך עורכים את התוכנית">?</button><button type="button" class="btn p" id="walk-all">היכנס למוזיאון ↗</button></div></div>
       ${placing ? `<div class="mp-place" role="status"><b>${esc(placing.label)}</b><span>לחץ על התוכנית היכן תהיה הדלת${placing.move ? '' : ` (החדר נמשך לכיוון ${esc(placing.dirName)})`}.</span><span id="mp-why" class="muted"></span><span class="grow"></span><button type="button" class="btn" id="mp-cancel">ביטול <kbd>Esc</kbd></button></div>` : ''}
       <div class="mx-grid"><div class="mx-canvas" id="mx-canvas">
-          <div class="mx-legend" aria-hidden="true"><span><i class="lg-h"></i>ביתן</span><span><i class="lg-e"></i>ביתן ריק</span><span><i class="lg-r"></i>חלל מקורי</span><span><i class="lg-s"></i>אגף נושא</span><span><i class="lg-k"></i>קולישה</span><span><i class="lg-d"></i>פדסטל</span></div>
+          <div class="mx-legend" aria-hidden="true"><span><i class="lg-h"></i>ביתן</span><span><i class="lg-e"></i>ביתן ריק</span><span><i class="lg-r"></i>חלל מקורי</span><span><i class="lg-s"></i>אגף נושא</span><span><i class="lg-k"></i>קוליסה</span><span><i class="lg-d"></i>פדסטל</span></div>
           ${svgPlan()}
-          ${it && !placing ? `<div class="mx-float" id="mx-float" role="toolbar" aria-label="פעולות על ${it.kind === 'st' ? 'הקולישה' : 'הפדסטל'}"><b>${it.kind === 'st' ? 'קולישה' : 'פדסטל ' + (PEDN[it.q[2]] || 'בינוני')}</b>${it.kind === 'st' ? '<button type="button" id="it-r15">סובב 15°</button>' : '<button type="button" id="it-sz">גודל</button>'}<button type="button" id="it-dup">שכפל</button><button type="button" class="d" id="it-del">הסר</button></div>` : ''}
+          <div class="mx-zoom" role="group" aria-label="זום התוכנית"><button type="button" id="zm-in" title="הגדל (+)" aria-label="הגדל">＋</button><button type="button" id="zm-out" title="הקטן (−)" aria-label="הקטן">−</button><button type="button" id="zm-fit" title="כל הבניין על המסך (0)">התאם</button><span id="zm-pct" aria-live="polite">100%</span></div>
+          ${it && !placing ? `<div class="mx-float" id="mx-float" role="toolbar" aria-label="פעולות על ${it.kind === 'st' ? 'הקוליסה' : 'הפדסטל'}"><b>${it.kind === 'st' ? 'קוליסה' : 'פדסטל ' + (PEDN[it.q[2]] || 'בינוני')}</b>${it.kind === 'st' ? '<button type="button" id="it-r15">סובב 15°</button>' : '<button type="button" id="it-sz">גודל</button>'}<button type="button" id="it-dup">שכפל</button><button type="button" class="d" id="it-del">הסר</button></div>` : ''}
           ${sp && !placing && !it ? `<div class="mx-float" id="mx-float" role="toolbar" aria-label="פעולות על ${esc(nameOf(sp))}"><b>${esc(nameOf(sp))}</b><button type="button" id="mp-move">הזז</button><button type="button" id="mp-rot">סובב 90°</button><button type="button" id="mp-ren">שם</button>${sp.type === 'section' || isTour(sp) ? '<button type="button" id="mp-walk">היכנס ↗</button>' : ''}<button type="button" class="d" id="mp-del">הסר</button></div>` : ''}
-          <p class="mx-hint">${placing ? '' : sp ? 'Esc מבטל את הבחירה' : 'לחץ על ביתן, אגף, קולישה או פדסטל כדי לבחור · גרור קולישה או פדסטל כדי להזיז · גרור תערוכה מהמגש אל ביתן'}</p>
+          <p class="mx-hint">${placing ? '' : sp ? 'Esc מבטל את הבחירה' : 'לחץ על ביתן, אגף, קוליסה או פדסטל כדי לבחור · גלגלת מקרבת · גרור שטח ריק להזיז את התוכנית · גרור קוליסה או פדסטל כדי להזיז אותם'}</p>
         </div>
         <aside class="ip" id="ip" aria-label="פרטי המרחב">${panel()}</aside></div>
       <dialog id="mp-dlg" class="dlg"><form method="dialog" id="mp-f"><h2>ביתן חדש</h2>
@@ -224,18 +230,23 @@ export async function home(ctx) {
     return inspector();
   };
   const itemPanel = it => { const q = it.q, num = (id, lab, v, min, max, st) => `<label class="field">${lab}<input type="number" id="${id}" value="${v}" min="${min}" max="${max}" step="${st}" dir="ltr"></label>`;
-    if (it.kind === 'st') return `<div class="ip-h"><div><span class="kind">קולישה</span><h2>קיר חופשי</h2></div></div>
+    if (it.kind === 'st') return `<div class="ip-h"><div><span class="kind">קוליסה</span><h2>קיר חופשי</h2></div></div>
         <p class="muted">קיר שעומד באולם, ולמבקר מותר להקיף אותו. על שני צדדיו תלויות יצירות.</p>
         <div class="two-f">${num('it-x', 'מיקום לרוחב (מ׳)', q.x, 0, 220, 0.25)}${num('it-z', 'מיקום לעומק (מ׳)', q.z, 0, 220, 0.25)}</div>
         <div class="two-f">${num('it-len', 'אורך (מ׳)', q.len, 1, 12, 0.25)}${num('it-h', 'גובה (מ׳)', q.h, 2, 6, 0.1)}</div>
         ${num('it-rot', 'זווית (מעלות)', q.rot, -180, 180, 5)}
-        <label class="field">מה תלוי עליו${showSel('it-show', q.show, 'ריקה, בלי יצירות')}</label>
+        <div class="art-box"><div class="art-t0">מה תלוי עליו <span class="muted small">(האותיות א׳ ו־ב׳ מסומנות על התוכנית)</span></div>
+        ${['a', 'b'].map(f => { const L = faceList(q, f), nm = f === 'a' ? 'א׳' : 'ב׳'; return `<div class="art-f"><div class="art-h"><b>צד ${nm}</b><span class="muted small">${L.length ? L.length + ' יצירות' : 'ריק'}</span></div>${L.length ? `<div class="art-s">${L.map((w, i) => `<span class="art-t" style="background-image:url('${esc(w.thumb || w.image)}')" title="${esc(w.title)}"><button type="button" data-rmf="${f}:${i}" aria-label="הסר את ${esc(w.title)}">×</button></span>`).join('')}</div>` : ''}<button type="button" class="btn wide" data-pickf="${f}">${L.length ? 'שנה את היצירות' : 'בחר יצירות'} בצד ${nm}</button></div>`; }).join('')}</div>
+        <label class="field">צד בלי יצירות נבחרות: מילוי לפי תערוכה${showSel('it-show', q.show, 'ריקה, בלי יצירות')}</label>
+        <button type="button" class="btn wide" id="it-focus">התמקד בתוכנית</button>
         <div class="ip-acts"><button type="button" class="btn wide" id="it-r15">סובב 15°</button><button type="button" class="btn wide" id="it-r90">סובב 90°</button><button type="button" class="btn wide" id="it-dup">שכפל</button><button type="button" class="btn q d wide" id="it-del">הסר מהאולם</button></div>`;
     return `<div class="ip-h"><div><span class="kind">פדסטל</span><h2>בסיס ליצירה בודדת</h2></div></div>
       <p class="muted">עליו עומד חפץ או פסל מתערוכה. בחר איזו תערוכה, או השאר לפי הסדר.</p>
       <div class="two-f">${num('it-x', 'מיקום לרוחב (מ׳)', q[0], 0, 220, 0.25)}${num('it-z', 'מיקום לעומק (מ׳)', q[1], 0, 220, 0.25)}</div>
       <label class="field">גודל<select id="it-size">${Object.keys(PED).map(k => `<option value="${k}"${(q[2] || 'm') === k ? ' selected' : ''}>${PEDN[k]} (${Math.round(PED[k] * 100)} ס״מ)</option>`).join('')}</select></label>
-      <label class="field">מה עומד עליו${showSel('it-show', q[3], 'ריק, בלי יצירה')}</label>
+      <div class="art-box"><div class="art-t0">מה עומד עליו</div><div class="art-f">${q[4] ? `<div class="art-one"><span class="art-t big" style="background-image:url('${esc(q[4].thumb || q[4].image)}')"></span><span dir="auto"><b>${esc(q[4].title)}</b><br><span class="muted small">${esc(q[4].show || '')}</span></span><button type="button" id="rm-ob" aria-label="הסר את היצירה מהפדסטל">×</button></div>` : ''}<button type="button" class="btn wide" id="pick-ob">${q[4] ? 'החלף פסל או חפץ' : 'בחר פסל או חפץ'}</button></div></div>
+      <label class="field">בלי בחירה: לפי תערוכה${showSel('it-show', q[3], 'ריק, בלי יצירה')}</label>
+      <button type="button" class="btn wide" id="it-focus">התמקד בתוכנית</button>
       <div class="ip-acts"><button type="button" class="btn wide" id="it-dup">שכפל</button><button type="button" class="btn q d wide" id="it-del">הסר מהאולם</button></div>`; };
   const wingCard = x => { const on = inPlan(x), sp = on && planNow().spaces.find(s => s.type === 'section' && s.section === x.id), bays = (x.bays || []).length;
     return `<div class="wc${on ? ' on' : ''}${sp && sp.id === selSp ? ' sel' : ''}" data-sec="${esc(x.id)}"><div class="wc-k">אגף נושא${x.years ? ' · ' + esc(x.years) : ''}</div><b dir="auto">${esc(x.title)}</b>
@@ -283,13 +294,14 @@ export async function home(ctx) {
   function paintTray() { const g = $('#tray-g'); if (!g) return; g.innerHTML = trayCards(); wireTray(); $$('[data-tf]').forEach(b => { const n = trayCount()(b.dataset.tf); b.querySelector('i').textContent = n; }); }
   // "add to the museum": the owner picks a free pavilion, or one to replace
   function addDlg(c) {
-    const P = planNow(), slots = [...new Set([1, 2, 3, 4, 5, 6, 7, 8, ...extraSlots()])];
+    const P = planNow(), slots = housesOfPlan().filter(sp => !sp.tour).map(sp => sp.slot).sort((a, b) => a - b), nn = nextHouseNo(true);      // only pavilions the building has, and one new
     let d = $('#addd'); if (!d) { d = document.createElement('dialog'); d.id = 'addd'; d.className = 'dlg'; document.body.append(d); }
-    d.innerHTML = `<form method="dialog"><h2>הוסף למוזיאון</h2><p class="muted" style="margin:0 0 14px"><b dir="auto">${esc(c.title)}</b> · בחר ביתן פנוי, או ביתן שהתערוכה שבו תוחלף. התערוכה לא תוצג למבקרים עד שתפעיל את המתג בקיר האוצר.</p>
+    d.innerHTML = `<form method="dialog"><h2>הוסף למוזיאון</h2><p class="muted" style="margin:0 0 14px"><b dir="auto">${esc(c.title)}</b> · בחר ביתן פנוי, ביתן שהתערוכה שבו תוחלף, או ביתן חדש שיתווסף לתוכנית הבניין. התערוכה לא תוצג למבקרים עד שתפעיל את המתג בקיר האוצר.</p>
       <div class="add-g">${slots.map(k => { const r = SL.get(k), has = r && (r.exhibition_id || r.app_slug), hasHouse = !P || housesOfPlan().some(sp => sp.slot === k && !sp.tour);
-        return `<button type="button" class="add-b${has ? ' full' : ''}" data-k="${k}"><b>ביתן ${k}</b><span dir="auto">${has ? 'תוחלף: ' + esc(title(r)) : 'פנוי'}${hasHouse ? '' : ' · אין ביתן כזה בבניין'}</span></button>`; }).join('')}</div>
+        return `<button type="button" class="add-b${has ? ' full' : ''}" data-k="${k}"><b>ביתן ${k}</b><span dir="auto">${has ? 'תוחלף: ' + esc(title(r)) : 'פנוי'}${hasHouse ? '' : ' · אין ביתן כזה בבניין'}</span></button>`; }).join('')}${nn ? `<button type="button" class="add-b add-new" data-new="${nn}"><b>ביתן חדש (${nn})</b><span>יתווסף לתוכנית הבניין ותיתלה בו התערוכה</span></button>` : ''}</div>
       <div class="dlg-b" style="margin-top:16px"><span class="grow"></span><button class="btn">ביטול <kbd>Esc</kbd></button></div></form>`;
-    $$('.add-b', d).forEach(b => { b.onclick = ev => { ev.preventDefault(); d.close(); place(+b.dataset.k, c.key); }; });
+    $$('.add-b[data-k]', d).forEach(b => { b.onclick = ev => { ev.preventDefault(); d.close(); place(+b.dataset.k, c.key); }; });
+    $$('.add-b[data-new]', d).forEach(b => { b.onclick = async ev => { ev.preventDefault(); d.close(); const n = +b.dataset.new; if (await addHouse(n, `ביתן ${n} נוסף לבניין, והתערוכה נתלתה בו`)) place(n, c.key); }; });
     d.showModal();
   }
   function wireTray() {
@@ -316,6 +328,7 @@ export async function home(ctx) {
       <div class="wp-row"><span>מוצגת למבקרים</span><button type="button" class="sw" id="wp-live" role="switch" aria-checked="${!!r.live}" aria-label="מוצגת למבקרים"><i></i></button></div>
       ${st.k !== 'live' && st.k !== 'draft' && st.k !== 'empty' ? `<p class="wp-why">למה לא מוצגת: ${esc(st.t)}</p>` : ''}
       <h3>טקסט הקיר</h3><div class="wp-text" dir="auto">${text ? esc(text).replace(/\n/g, '<br>') : '<span class="muted">אין טקסט קיר לתערוכה הזאת.</span>'}</div>
+      ${!spOfSlot(pk) ? `<button type="button" class="btn p wide" id="wp-addp">הוסף את ביתן ${pk} לתוכנית הבניין</button>` : ''}
       <div class="wp-acts"><a class="btn p wide" id="wp-go" href="${esc(url)}" target="_blank" rel="noopener">היכנס לתערוכה ↗</a><button type="button" class="btn q d wide" id="wp-clear">פנה את הביתן</button></div>
       ${r.exhibition_id ? `<p class="muted small" style="margin:0">טיוטה של הדסק: למבקרים היא נראית בתוך המוזיאון.</p>` : ''}</aside>`;
   };
@@ -323,10 +336,11 @@ export async function home(ctx) {
   function wirePanel() {
     const x = $('#wp-x'); if (x) x.onclick = () => openPanel(pk);
     const r = pk != null && SL.get(pk), l = $('#wp-live'); if (l && r) l.onclick = () => { if (r.live) act(`${title(r)} הוסתרה`, [[pk, { live: false }]]); else publish(pk); };
+    const ap = $('#wp-addp'); if (ap) ap.onclick = () => addHouse(pk);
     const c = $('#wp-clear'); if (c && r) c.onclick = () => { const k = pk; pk = null; act(`ביתן ${k} פונה`, [[k, null]]); };
   }
   const wall = () => {
-    const live = [...SL.values()].filter(s => s.live).length, P = planNow(), slots = [...new Set([1, 2, 3, 4, 5, 6, 7, 8, ...extraSlots()])], empty = slots.filter(k => { const r = SL.get(k); return !r || !(r.exhibition_id || r.app_slug); }).length;
+    const live = [...SL.values()].filter(s => s.live).length, P = planNow(), slots = wallSlots(), empty = slots.filter(k => { const r = SL.get(k); return !r || !(r.exhibition_id || r.app_slug); }).length;
     const tours = P ? P.spaces.filter(isTour) : [], nW = P ? P.spaces.filter(s => s.type === 'section').length : 0;
     return `<section class="mx-wall" aria-label="קיר האוצר">
       <div class="wall-h"><div><h2>קיר האוצר</h2><p>מה תלוי בכל ביתן, אילו אגפים בבניין, ומה אפשר לתלות.</p></div><div class="wall-stats"><div><b>${live}</b><span>מוצגות</span></div><div><b>${empty}</b><span>ביתנים ריקים</span></div><div><b>${nW}</b><span>אגפי נושא</span></div></div></div>
@@ -351,12 +365,93 @@ export async function home(ctx) {
     const b = g.getBoundingClientRect(), c = cv.getBoundingClientRect(), fw = f.offsetWidth, fh = f.offsetHeight;
     let x = b.left + b.width / 2 - c.left - fw / 2, y = b.top - c.top - fh - 10; if (y < 8) y = b.bottom - c.top + 10;
     f.style.left = Math.max(8, Math.min(c.width - fw - 8, x)) + 'px'; f.style.top = y + 'px'; }
+  // ---- zoom and pan of the plan: the svg's viewBox follows `view` (the centre and the width shown, in metres); null = the whole building fits ----
+  const planSvg = () => $('#mp-svg');
+  const fitW = svg => { const P = planNow(), r = svg.getBoundingClientRect(), bw = P.hall.w + 4, bh = P.hall.d + 4; return r.width && r.height ? Math.max(bw, bh * r.width / r.height) : bw; };
+  const curView = svg => view || { cx: planNow().hall.w / 2, cy: planNow().hall.d / 2, w: fitW(svg) };
+  const clampView = v => { const P = planNow(); return { w: v.w, cx: Math.min(P.hall.w + 2, Math.max(-2, v.cx)), cy: Math.min(P.hall.d + 2, Math.max(-2, v.cy)) }; };
+  function applyView() {
+    const svg = planSvg(), P = planNow(); if (!svg || !P) return; const r = svg.getBoundingClientRect(), fw = fitW(svg);
+    if (!view || !r.width) svg.setAttribute('viewBox', `-2 -2 ${P.hall.w + 4} ${P.hall.d + 4}`);
+    else { const h = view.w * r.height / r.width; svg.setAttribute('viewBox', `${(view.cx - view.w / 2).toFixed(3)} ${(view.cy - h / 2).toFixed(3)} ${view.w.toFixed(3)} ${h.toFixed(3)}`); }
+    const z = view ? fw / view.w : 1; svg.dataset.z = z.toFixed(2); svg.classList.toggle('fine', z >= 2.2); const lab = $('#zm-pct'); if (lab) lab.textContent = Math.round(z * 100) + '%'; placeFloat(); }
+  function zoomAt(f, clientX, clientY) {                                         // f > 1 closer; the point under the cursor stays under it
+    const svg = planSvg(), m = svg && svg.getScreenCTM(); if (!m) return; const r = svg.getBoundingClientRect(), fw = fitW(svg), v = curView(svg);
+    const p = new DOMPoint(clientX ?? r.left + r.width / 2, clientY ?? r.top + r.height / 2).matrixTransform(m.inverse());
+    const w = Math.min(fw, Math.max(6, v.w / f)); if (w >= fw * 0.999) { view = null; return applyView(); }
+    const h0 = v.w * r.height / r.width, h = w * r.height / r.width, fx = (p.x - (v.cx - v.w / 2)) / v.w, fy = (p.y - (v.cy - h0 / 2)) / h0;
+    view = clampView({ cx: p.x - fx * w + w / 2, cy: p.y - fy * h + h / 2, w }); applyView(); }
+  const fitView = () => { view = null; applyView(); };
+  function focusAt(x, z, w = 14) { const svg = planSvg(); if (!svg) return; view = clampView({ cx: x, cy: z, w: Math.min(w, fitW(svg)) }); applyView(); }
+  const focusSel = () => { const it = itemOf(planNow(), selIt); if (!it) return; focusAt(...(it.kind === 'st' ? [it.q.x, it.q.z, Math.max(10, it.q.len * 2.2)] : [it.q[0], it.q[1], 9])); };
+  function initZoom(svg) {
+    applyView();
+    svg.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1); zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0016)), e.clientX, e.clientY); }, { passive: false });
+    const ptrs = new Map(); let moved = 0, swallow = false, pd = 0;
+    svg.addEventListener('pointerdown', e => { if (e.target.closest('.b-g,.b-it') || (e.button && e.button !== 1)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; });
+    svg.addEventListener('pointermove', e => { const prev = ptrs.get(e.pointerId); if (!prev) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) zoomAt(d / pd, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pd = d; swallow = true; return; }
+      pd = 0; const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved < 6 || !view) return;
+      if (!swallow) { swallow = true; try { svg.setPointerCapture(e.pointerId); } catch {} svg.classList.add('panning'); }
+      const r = svg.getBoundingClientRect(), u = view.w / r.width; view = clampView({ ...view, cx: view.cx - dx * u, cy: view.cy - dy * u }); applyView(); });
+    const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pd = 0; if (!ptrs.size) { svg.classList.remove('panning'); setTimeout(() => { swallow = false; }, 60); } };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    svg.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);      // (a drag that moved the plan is not a click on it)
+    const z = (id, f) => { const b = $(id); if (b) b.onclick = f; }; z('#zm-in', () => zoomAt(1.4)); z('#zm-out', () => zoomAt(1 / 1.4)); z('#zm-fit', fitView);
+  }
+  // ---- choosing art: a dialog with the works of the exhibitions hung in the pavilions (and all the others), with thumbnails ----
+  const normW = (w, show) => ({ id: String(w.id ?? w.slug ?? w.title ?? ''), title: w.title || '', artist: (w.artist && w.artist.name) || (typeof w.artist === 'string' ? w.artist : '') || '', year: w.year ? String(w.year) : '', image: abs(w.image || w.thumb), thumb: abs(w.thumb || w.image), width: +w.width || null, height: +w.height || null, kind: w.kind === 'object' ? 'object' : 'work', show: show || '' });
+  const sourcesOf = () => { const out = [], seen = new Set();
+    const add = (key, t, sub, ws) => { if (seen.has(key)) return; seen.add(key); const L = (ws || []).filter(w => w && (w.image || w.thumb)).map(w => normW(w, t)); if (L.length) out.push({ key, title: t || key, sub, works: L }); };
+    for (const k of wallSlots()) { const r = SL.get(k); if (!r) continue; if (r.exhibition_id) { const e = exOf(r.exhibition_id); if (e) add('ex:' + e.id, e.title, 'ביתן ' + k, e.works); } else if (r.app_slug) { const a = appOf(r.app_slug); if (a) add('app:' + a.slug, a.title, 'ביתן ' + k, a.works); } }
+    for (const e of EX) add('ex:' + e.id, e.title, 'טיוטה', e.works);
+    for (const a of [...virt, ...real, ...apps]) add('app:' + a.slug, a.title, '', a.works);
+    return out; };
+  const packW = w => ({ id: w.id, title: w.title, artist: w.artist, year: w.year, image: w.image, thumb: w.thumb, width: w.width, height: w.height, show: w.show });
+  function pickWorks({ title: head, multi, chosen = [], objects = false, onDone }) {
+    let d = $('#pkd'); if (!d) { d = document.createElement('dialog'); d.id = 'pkd'; d.className = 'dlg pk'; document.body.append(d); }
+    const S = sourcesOf(), same = (a, b) => a.id === b.id && a.image === b.image; let cur = (S.find(s => /^ביתן/.test(s.sub) && (!objects || s.works.some(w => w.kind === 'object'))) || { key: '__all' }).key, q = '', more = 60, list = chosen.map(w => ({ ...w })), shown = [];
+    d.innerHTML = `<form method="dialog" class="pk-f"><h2>${esc(head)}</h2>
+      <div class="pk-bar"><label class="field">מקור<select id="pk-src">${S.map(s => `<option value="${esc(s.key)}">${esc((s.sub ? s.sub + ' · ' : '') + s.title)} (${s.works.length})</option>`).join('')}<option value="__all">כל היצירות מכל התערוכות</option></select></label>
+        <label class="field">חיפוש<input type="search" id="pk-q" placeholder="שם יצירה או אמן"></label><label class="pk-chk"><input type="checkbox" id="pk-obj"> רק פסלים וחפצים</label></div>
+      ${multi ? '<div class="pk-sel" id="pk-sel" aria-label="נבחרו"></div>' : ''}<div class="pk-g" id="pk-g" role="list"></div>
+      <div class="dlg-b">${multi ? '<button type="button" class="btn" id="pk-clear">נקה הכל</button>' : '<button type="button" class="btn" id="pk-none">בלי יצירה</button><button type="button" class="btn" id="pk-auto">לפי הסדר (אוטומטי)</button>'}<span class="grow"></span><button class="btn" value="x">ביטול <kbd>Esc</kbd></button>${multi ? '<button class="btn p" value="ok" id="pk-ok">שמור</button>' : ''}</div></form>`;
+    let only = objects && (cur === '__all' ? S : S.filter(s => s.key === cur)).some(s => s.works.some(w => w.kind === 'object'));      // (only sculptures and objects first, when this source has any)
+    $('#pk-obj', d).checked = only; $('#pk-src', d).value = cur;
+    const pool = () => { const base = cur === '__all' ? S.flatMap(s => s.works) : (S.find(s => s.key === cur) || { works: [] }).works, t = q.trim().toLowerCase(); return base.filter(w => (!only || w.kind === 'object') && (!t || `${w.title} ${w.artist} ${w.show}`.toLowerCase().includes(t))); };
+    const paint = () => { const all = pool(); shown = all.slice(0, more);
+      $('#pk-g', d).innerHTML = (shown.map((w, i) => `<button type="button" class="pk-w" role="listitem" data-i="${i}" aria-pressed="${list.some(x => same(x, w))}"><span class="pk-im" style="background-image:url('${esc(w.thumb)}')"></span><b dir="auto">${esc(w.title || '—')}</b><span class="muted small" dir="auto">${esc([w.artist, w.kind === 'object' ? 'פסל / חפץ' : ''].filter(Boolean).join(' · ') || w.show)}</span></button>`).join('') || '<p class="muted">אין כאן יצירות. נסה מקור אחר או נקה את החיפוש.</p>') + (all.length > shown.length ? `<button type="button" class="btn" id="pk-more">הצג עוד ${all.length - shown.length}</button>` : '');
+      $$('.pk-w', d).forEach(b => { b.onclick = () => { const w = shown[+b.dataset.i]; if (!multi) { d.close(); return onDone({ work: packW(w) }); }
+        const k = list.findIndex(x => same(x, w)); if (k >= 0) list.splice(k, 1); else if (list.length < 6) list.push(packW(w)); else toast('אפשר עד 6 יצירות בצד אחד'); paint(); }; });
+      const mo = $('#pk-more', d); if (mo) mo.onclick = () => { more += 60; paint(); };
+      const sl = $('#pk-sel', d); if (sl) { sl.innerHTML = list.length ? list.map((w, i) => `<span class="art-t" style="background-image:url('${esc(w.thumb || w.image)}')" title="${esc(w.title)}"><button type="button" data-x="${i}" aria-label="הסר את ${esc(w.title)}">×</button></span>`).join('') : '<span class="muted small">עוד לא נבחרו יצירות. לחץ על יצירה כדי להוסיף אותה (עד 6).</span>';
+        $$('[data-x]', sl).forEach(b => { b.onclick = () => { list.splice(+b.dataset.x, 1); paint(); }; }); } };
+    $('#pk-src', d).onchange = e => { cur = e.target.value; more = 60; paint(); }; $('#pk-q', d).oninput = e => { q = e.target.value; more = 60; paint(); }; $('#pk-obj', d).onchange = e => { only = e.target.checked; more = 60; paint(); };
+    if (multi) { $('#pk-clear', d).onclick = () => { list = []; paint(); }; $('#pk-ok', d).onclick = ev => { ev.preventDefault(); d.close(); onDone({ list }); }; }
+    else { $('#pk-none', d).onclick = () => { d.close(); onDone({ none: true }); }; $('#pk-auto', d).onclick = () => { d.close(); onDone({ auto: true }); }; }
+    paint(); d.showModal(); }
+  const pedOf = (q, o = {}) => { const m = { x: q[0], z: q[1], size: q[2] || 'm', show: q[3] || '', obj: q[4], ...o }, a = [m.x, m.z, m.size]; if (m.show || m.obj) a.push(m.show || ''); if (m.obj) a.push(m.obj); return a; };      // a pedestal: [x, z, size, show, object]
+  const ask = (head, text, okLabel) => new Promise(res => { let d = $('#askd'); if (!d) { d = document.createElement('dialog'); d.id = 'askd'; d.className = 'dlg'; document.body.append(d); }
+    d.innerHTML = `<form method="dialog"><h2>${esc(head)}</h2><p class="muted" style="margin:0 0 14px">${esc(text)}</p><div class="dlg-b"><span class="grow"></span><button class="btn" value="x">ביטול <kbd>Esc</kbd></button><button class="btn p" value="ok" id="ask-ok">${esc(okLabel)}</button></div></form>`;
+    d.returnValue = ''; d.onclose = () => res(d.returnValue === 'ok'); d.showModal(); });
+  // ---- the building and the wall are one: the next pavilion number, a pavilion put in a free place next to the others ----
+  const hungRow = n => { const r = SL.get(n); return !!r && !!(r.exhibition_id || r.app_slug); };
+  const nextHouseNo = avoidHung => { const used = new Set(planNow().spaces.map(s => s.slot).filter(Boolean)); for (let n = 1; n <= 48; n++) if (!used.has(n) && !(avoidHung && hungRow(n))) return n; return 0; };
+  const autoHouse = n => { const P = planNow(), doors = P.spaces.filter(s => s.type === 'house' && !s.tour).map(s => s.door); let id = 'house-' + n, best = null, bd = 1e9; while (P.spaces.some(s => s.id === id)) id += 'b';
+    for (const dir of [270, 90, 0, 180]) for (let x = 2; x < P.hall.w - 1; x++) for (let z = 2; z < P.hall.d - 1; z++) {
+      const d = doors.length ? Math.min(...doors.map(q => Math.hypot(q[0] - x, q[1] - z))) : Math.hypot(x - P.hall.w / 2, z - P.hall.d / 2); if (d >= bd) continue;
+      const sp = { id, type: 'house', slot: n, door: [x, z], dir }; if (!whyNot(sp, P)) { best = sp; bd = d; } }
+    return best; };
+  const addHouse = async (n, label) => { const sp = autoHouse(n); if (!sp) { toast('אין מקום פנוי בבניין לביתן חדש. הזז או הסר מרחב אחר'); return false; }
+    selSp = sp.id; selIt = null; sel = n; return saveSpaces(label || `ביתן ${n} נוסף לתוכנית הבניין`, L => [...L, sp], true); };
+  const wallSlots = () => { const P = planNow(), tours = new Set(P ? P.spaces.filter(isTour).map(s => s.slot) : []);
+    return [...new Set([1, 2, 3, 4, 5, 6, 7, 8, ...extraSlots(), ...[...SL.values()].filter(r => r.exhibition_id || r.app_slug).map(r => r.slot).filter(k => k >= 1 && k <= 64 && !tours.has(k))])].sort((a, b) => a - b); };
   function wireBase() {
     const svg = $('#mp-svg'); if (!svg) return;
     const pt = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(p.x), Math.round(p.y)]; };
     $$('.b-g').forEach(g => { g.onclick = ev => { if (placing) return; ev.stopPropagation(); pickSp(g.dataset.id); }; g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickSp(g.dataset.id); } }; });
     svg.addEventListener('click', () => { if (!placing && (selSp || selIt)) { selSp = null; selIt = null; draw(true); } });
-    placeFloat();
+    initZoom(svg); placeFloat();
     // the hall's coulisses and pedestals: pick, drag (snaps to a quarter metre), turn by the knob, edit by number
     const cur2 = () => itemOf(planNow(), selIt);
     const svgPt = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
@@ -364,19 +459,21 @@ export async function home(ctx) {
     $$('.b-it').forEach(g => {
       const id = g.dataset.it;
       g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selIt = selIt === id ? null : id; selSp = null; draw(true); } };
-      g.onclick = ev => ev.stopPropagation();
+      g.onclick = ev => ev.stopPropagation(); g.ondblclick = ev => { ev.stopPropagation(); selIt = id; selSp = null; draw(true); focusSel(); };
       g.onpointerdown = ev => { if (placing || ev.button) return; ev.stopPropagation(); ev.preventDefault();
-        const it = itemOf(planNow(), id); if (!it) return; const knob = ev.target.dataset && ev.target.dataset.knob, p0 = svgPt(ev), a0 = it.kind === 'st' ? [it.q.x, it.q.z] : [it.q[0], it.q[1]]; let moved = false, now = a0, rot = it.kind === 'st' ? it.q.rot : 0;
+        const it = itemOf(planNow(), id); if (!it) return; const knob = ev.target.dataset && ev.target.dataset.knob, p0 = svgPt(ev), a0 = it.kind === 'st' ? [it.q.x, it.q.z] : [it.q[0], it.q[1]]; let moved = false, now = a0, rot = it.kind === 'st' ? it.q.rot : 0, len = it.kind === 'st' ? it.q.len : 0;
         g.setPointerCapture(ev.pointerId);
         g.onpointermove = e => { const p = svgPt(e);
+          if (knob === 'len' && it.kind === 'st') { const a = rad(it.q.rot); len = Math.min(12, Math.max(1, Math.round(Math.abs((p[0] - a0[0]) * Math.cos(a) + (p[1] - a0[1]) * Math.sin(a)) * 2 * 4) / 4)); moved = true;
+            const hit = g.querySelector('.b-hit'), bar = g.querySelector('.b-stb'), kn = g.querySelector('.b-len'); hit.setAttribute('x', -len / 2 - 0.3); hit.setAttribute('width', len + 0.6); bar.setAttribute('x', -len / 2); bar.setAttribute('width', len); if (kn) kn.setAttribute('x', -len / 2 - 0.35); return; }
           if (knob && it.kind === 'st') { let r = Math.atan2(p[1] - a0[1], p[0] - a0[0]) * 180 / Math.PI; r = e.shiftKey ? r : Math.round(r / 5) * 5; rot = r; moved = true; g.setAttribute('transform', `translate(${a0[0]} ${a0[1]}) rotate(${rot})`); return; }
           const dx = p[0] - p0[0], dz = p[1] - p0[1]; if (!moved && Math.hypot(dx, dz) < 0.3) return; moved = true; now = [snap(a0[0] + dx), snap(a0[1] + dz)];
           g.setAttribute('transform', `translate(${now[0]} ${now[1]})${it.kind === 'st' ? ` rotate(${it.q.rot})` : ''}`); };
         g.onpointerup = e => { g.onpointermove = g.onpointerup = null; try { g.releasePointerCapture(e.pointerId); } catch {}
           if (!moved) { selIt = selIt === id ? null : id; selSp = null; draw(true); return; }
-          const P = planNow(), nq = knob && it.kind === 'st' ? { ...it.q, rot: Math.round(rot) } : mkOf(it, ...now), why = itemWhy(P, it.kind, nq);
+          const P = planNow(), nq = knob === 'len' && it.kind === 'st' ? { ...it.q, len } : knob && it.kind === 'st' ? { ...it.q, rot: Math.round(rot) } : mkOf(it, ...now), why = itemWhy(P, it.kind, nq);
           if (why) { toast('אי אפשר כאן: ' + why); draw(true); return; }
-          selIt = id; savePlan(it.kind === 'st' ? 'הקולישה הוזזה' : 'הפדסטל הוזז', N => { if (it.kind === 'st') N.stands = N.stands.map(x => x.id === it.q.id ? nq : x); else N.objects[it.k] = nq; }, true); }; };
+          selIt = id; savePlan(it.kind === 'st' ? 'הקוליסה הוזזה' : 'הפדסטל הוזז', N => { if (it.kind === 'st') N.stands = N.stands.map(x => x.id === it.q.id ? nq : x); else N.objects[it.k] = nq; }, true); }; };
     });
     const edit = (label, f) => { const it = cur2(); if (!it) return Promise.resolve(); const nq = f(it); const why = itemWhy(planNow(), it.kind, nq); if (why) { toast('אי אפשר: ' + why); draw(true); return Promise.resolve(); }
       return savePlan(label, N => { if (it.kind === 'st') N.stands = N.stands.map(x => x.id === it.q.id ? nq : x); else N.objects[it.k] = nq; }, true); };
@@ -387,13 +484,22 @@ export async function home(ctx) {
     bind('#it-len', v => edit('האורך עודכן', it => ({ ...it.q, len: Math.min(12, Math.max(1, nv('#it-len', it.q.len))) })));
     bind('#it-h', v => edit('הגובה עודכן', it => ({ ...it.q, h: Math.min(6, Math.max(2, nv('#it-h', it.q.h))) })));
     bind('#it-rot', v => edit('הזווית עודכנה', it => ({ ...it.q, rot: Math.round(Math.min(180, Math.max(-180, nv('#it-rot', it.q.rot)))) })));
-    bind('#it-size', v => edit('הגודל עודכן', it => [it.q[0], it.q[1], v, ...(it.q[3] ? [it.q[3]] : [])]));
-    bind('#it-show', v => edit('התוכן עודכן', it => { if (it.kind === 'st') { const y = { ...it.q }; if (v) y.show = v; else delete y.show; return y; } return v ? [it.q[0], it.q[1], it.q[2] || 'm', v] : [it.q[0], it.q[1], it.q[2] || 'm']; }));
-    const turn = d => edit('הקולישה סובבה', it => ({ ...it.q, rot: ((Math.round(it.q.rot + d) + 540) % 360) - 180 }));
+    bind('#it-size', v => edit('הגודל עודכן', it => pedOf(it.q, { size: v })));
+    bind('#it-show', v => edit('התוכן עודכן', it => { if (it.kind === 'st') { const y = { ...it.q }; if (v) y.show = v; else delete y.show; return y; } return pedOf(it.q, { show: v }); }));
+    // the art on a coulisse's faces and on a pedestal (kept in the plan: stand.works = { a: [work], b: [work] }, pedestal[4] = the object)
+    $$('[data-pickf]').forEach(b => { b.onclick = () => { const it = cur2(), f = b.dataset.pickf; if (!it || it.kind !== 'st') return;
+      pickWorks({ title: `יצירות על הקוליסה, צד ${f === 'a' ? 'א׳' : 'ב׳'}`, multi: true, chosen: faceList(it.q, f), onDone: r => setFace(f, r.list) }); }; });
+    $$('[data-rmf]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); const it = cur2(), [f, i] = b.dataset.rmf.split(':'); if (!it) return; const L = faceList(it.q, f).slice(); L.splice(+i, 1); setFace(f, L); }; });
+    const setFace = (f, L) => edit('היצירות על הקוליסה עודכנו', it => { const y = { ...it.q }, w = { ...(y.works || {}) }; if (L.length) w[f] = L; else delete w[f]; if (Object.keys(w).length) y.works = w; else delete y.works; return y; });
+    const pb = $('#pick-ob'); if (pb) pb.onclick = () => { const it = cur2(); if (!it || it.kind !== 'ob') return;
+      pickWorks({ title: 'מה עומד על הפדסטל', multi: false, objects: true, chosen: [], onDone: r => edit('הפדסטל עודכן', it2 => r.work ? pedOf(it2.q, { obj: { id: r.work.id, title: r.work.title, image: r.work.image, thumb: r.work.thumb, w: r.work.width || 30, h: r.work.height || 40, show: r.work.show }, show: '' }) : pedOf(it2.q, { obj: undefined, show: r.none ? 'none' : '' })) }); };
+    const ro = $('#rm-ob'); if (ro) ro.onclick = ev => { ev.stopPropagation(); edit('היצירה הוסרה מהפדסטל', it => pedOf(it.q, { obj: undefined })); };
+    const turn = d => edit('הקוליסה סובבה', it => ({ ...it.q, rot: ((Math.round(it.q.rot + d) + 540) % 360) - 180 }));
     const onI = (id, f) => $$(`[id="${id.slice(1)}"]`).forEach(e => { e.onclick = ev => { ev.stopPropagation(); f(); }; });      // (the floating tools and the side panel carry the same buttons)
     onI('#it-r15', () => turn(15)); onI('#it-r90', () => turn(90));
-    onI('#it-sz', () => edit('הגודל עודכן', it => { const ks = Object.keys(PED), n = ks[(ks.indexOf(it.q[2] || 'm') + 1) % ks.length]; return [it.q[0], it.q[1], n, ...(it.q[3] ? [it.q[3]] : [])]; }));
-    onI('#it-del', () => { const it = cur2(); if (!it) return; selIt = null; savePlan(it.kind === 'st' ? 'הקולישה הוסרה' : 'הפדסטל הוסר', N => { if (it.kind === 'st') N.stands = N.stands.filter(x => x.id !== it.q.id); else N.objects.splice(it.k, 1); }); });
+    onI('#it-sz', () => edit('הגודל עודכן', it => { const ks = Object.keys(PED), n = ks[(ks.indexOf(it.q[2] || 'm') + 1) % ks.length]; return pedOf(it.q, { size: n }); }));
+    onI('#it-focus', focusSel);
+    onI('#it-del', () => { const it = cur2(); if (!it) return; selIt = null; savePlan(it.kind === 'st' ? 'הקוליסה הוסרה' : 'הפדסטל הוסר', N => { if (it.kind === 'st') N.stands = N.stands.filter(x => x.id !== it.q.id); else N.objects.splice(it.k, 1); }); });
     onI('#it-dup', () => { const it = cur2(); if (!it) return; const P = planNow(), mk = (x, z) => it.kind === 'st' ? { ...it.q, id: 'st-' + Date.now().toString(36), x, z } : [x, z, ...it.q.slice(2)];
       const at = it.kind === 'st' ? [it.q.x, it.q.z] : [it.q[0], it.q[1]]; let q = null;
       for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 3], [-3, -3], [4, 0], [0, 4]]) { const t = mk(snap(at[0] + dx), snap(at[1] + dz)); if (!itemWhy(P, it.kind, t)) { q = t; break; } }
@@ -401,12 +507,14 @@ export async function home(ctx) {
       selIt = n; savePlan('שוכפל', N => { if (it.kind === 'st') N.stands.push(q); else N.objects.push(q); }, true); });
     const addItem = kind => { const P = planNow(); if ((kind === 'st' ? P.stands : P.objects).length >= 24) return toast('אפשר עד 24');
       const q = freeSpot(P, kind, (x, z) => kind === 'st' ? { id: 'st-' + Date.now().toString(36), x, z, len: 4, rot: 0, h: 3.2 } : [x, z, 'm']);
-      selSp = null; selIt = kind === 'st' ? 'st:' + q.id : 'ob:' + P.objects.length; savePlan(kind === 'st' ? 'קולישה נוספה' : 'פדסטל נוסף', N => { if (kind === 'st') N.stands.push(q); else N.objects.push(q); }, true); };
+      selSp = null; selIt = kind === 'st' ? 'st:' + q.id : 'ob:' + P.objects.length; savePlan(kind === 'st' ? 'קוליסה נוספה' : 'פדסטל נוסף', N => { if (kind === 'st') N.stands.push(q); else N.objects.push(q); }, true); };
     const on0 = (id, f) => { const e = $(id); if (e) e.onclick = f; };
     on0('#it-addst', () => addItem('st')); on0('#it-addpd', () => addItem('ob'));
     on0('#mp-full', () => { bigBoard = !bigBoard; document.body.classList.toggle('mx-big', bigBoard); draw(true); });
     const cur = () => planNow().spaces.find(s => s.id === selSp);
-    const del = () => { const sp = cur(); if (!sp) return; selSp = null; saveSpaces(`${nameOf(sp)} הוצא מהבניין`, L => L.filter(s => s.id !== sp.id)); };
+    const del = async () => { const sp = cur(); if (!sp) return; const hung = sp.type === 'house' && !sp.tour && hungRow(sp.slot) ? SL.get(sp.slot) : null;
+      if (hung && !await ask(`בביתן ${sp.slot} תלויה תערוכה`, `"${title(hung)}" תלויה בביתן הזה. אם תסיר אותו מהבניין התערוכה תישאר בקיר האוצר, אבל המבקרים לא יראו אותה עד שתחזיר את הביתן לתוכנית (בקיר יופיע הכפתור "הוסף את ביתן ${sp.slot} לתוכנית הבניין"). להסיר בכל זאת?`, `הסר את ביתן ${sp.slot}`)) return;
+      selSp = null; saveSpaces(`${nameOf(sp)} הוצא מהבניין`, L => L.filter(s => s.id !== sp.id)); };
     const move = () => { const sp = cur(); if (sp) { placing = { sp, label: `הזזת ${nameOf(sp)}`, dirName: '', move: true }; draw(true); } };
     const rot = () => { const P = planNow(), sp = cur(); if (!sp) return; const t = turnOf(sp), why = whyNot(t, P); if (why) return toast('אי אפשר לסובב: ' + why); saveSpaces(`${nameOf(sp)} סובב`, L => L.map(x => x.id === sp.id ? t : x), true); };
     const ren = () => { const sp = cur(); if (!sp) return; const v = prompt('שם המרחב (ריק = השם הרגיל)', sp.name || ''); if (v === null) return; saveSpaces('השם עודכן', L => L.map(x => { if (x.id !== sp.id) return x; const y = { ...x }; if (v.trim()) y.name = v.trim().slice(0, 40); else delete y.name; return y; }), true); };
@@ -425,7 +533,7 @@ export async function home(ctx) {
         const ok = await fetch(APP + `data/spaces/${slug}.json`).then(r => r.ok).catch(() => false); if (!ok) { err.textContent = 'לתערוכה הזאת אין עדיין חלל באפליקציה (data/spaces/' + slug + '.json)'; return; }
         let n = 50; while (used.has(n)) n++; sp = { id: slug, type: 'house', slot: n, tour: slug, dir }; label = `חלל מקורי: ${slug}`; }
       else if (type.value.startsWith('sec:')) { dlg.close(); return wingIn(type.value.slice(4)); }
-      else { let n = 9; while (used.has(n)) n++; if (n > 48) { err.textContent = 'אין עוד מקום למספרי חדרים'; return; } sp = { id: 'house-' + n, type: 'house', slot: n, dir }; label = `ביתן ${n}`; }
+      else { let n = nextHouseNo(false); if (!n) { err.textContent = 'אין עוד מקום למספרי חדרים'; return; } sp = { id: 'house-' + n, type: 'house', slot: n, dir }; label = `ביתן ${n}`; }
       placing = { sp, label, dirName: DIRN(dir) }; dlg.close(); selSp = null; draw(true); };
     on('#mp-cancel', () => { placing = null; draw(true); });
     if (placing) {
@@ -476,7 +584,7 @@ export async function home(ctx) {
     const r = SL.get(k), st = stateOf(r), img = cover(r), c = colourOf(r);
     return `<div class="rm ${r && (r.exhibition_id || r.app_slug) ? '' : 'empty'} s-${st.k}" data-k="${k}" tabindex="0" role="button" aria-pressed="${k === pk}" draggable="true" aria-label="ביתן ${k}: ${esc(title(r) || 'ריק')}" style="--door:${c || '#cfc8b8'}">
       <span class="rm-n">${k}</span>${st.k !== 'empty' ? `<span class="rm-st ${st.k}">${esc(st.t)}</span>` : ''}
-      ${r && (r.exhibition_id || r.app_slug) ? `<div class="rm-im" style="${img ? `background-image:url('${esc(img)}')` : ''}"></div><div class="rm-tx"><b dir="auto">${esc(title(r))}</b>${r.from_date || r.to_date ? `<span>${dshort(r.from_date) || '…'} – ${dshort(r.to_date) || '…'}</span>` : ''}${dirtyOf(r) ? '<em>יש שינויים שלא פורסמו</em>' : ''}</div>`
+      ${r && (r.exhibition_id || r.app_slug) ? `<div class="rm-im" style="${img ? `background-image:url('${esc(img)}')` : ''}"></div><div class="rm-tx"><b dir="auto">${esc(title(r))}</b>${r.from_date || r.to_date ? `<span>${dshort(r.from_date) || '…'} – ${dshort(r.to_date) || '…'}</span>` : ''}${dirtyOf(r) ? '<em>יש שינויים שלא פורסמו</em>' : ''}${!spOfSlot(k) ? `<button type="button" class="rm-addp" data-addp="${k}">הוסף את ביתן ${k} לתוכנית הבניין</button>` : ''}</div>`
         : '<div class="rm-em"><b>+</b><span>ביתן ריק</span><span class="small">גרור לכאן תערוכה</span></div>'}
       <i class="rm-door"></i></div>`;
   };
@@ -572,9 +680,23 @@ export async function home(ctx) {
     wireTray(); wirePanel();
     const ad = $('#adopt'); if (ad) ad.onclick = async () => {                      // start from what the museum shows now: the app's rooms, as they are
       const L = apps.slice(0, SLOTS); try { await commit('המצב הנוכחי', L.map((a, i) => [i + 1, { ...blank, app_slug: a.slug, live: true }])); draw(); toast('המצב הנוכחי הועתק לביתנים', () => restore(undo, redo)); } catch (e) { fail(e); } };
+    $$('[data-addp]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); addHouse(+b.dataset.addp); }; b.ondragstart = ev => ev.stopPropagation(); });
     $('#walk-all').onclick = () => walk(true); $('#mu-help').onclick = help;
   }
-  const help = () => helpDlg('קיצורי מקשים · המוזיאון', [['← → ↑ ↓', 'מעבר בין חדרים'], ['1 – 8', 'בחירת חדר'], ['Enter', 'עריכת התערוכה שבחדר'], ['P', 'הצג או הסתר למבקרים'], ['W', 'צפייה בחדר בתלת־ממד'], ['Shift + W', 'צפייה ברחוב כולו'], ['Del', 'פינוי החדר'], ['Ctrl + Z', 'ביטול'], ['Ctrl + Shift + Z', 'שחזור'], ['N', 'תערוכה חדשה']]);
+  const help = () => {                                                         // "?": how to edit the plan, and the keyboard
+    let d = $('#helpd'); if (!d) { d = document.createElement('dialog'); d.id = 'helpd'; d.className = 'dlg help'; document.body.append(d); }
+    const K = [['← → ↑ ↓', 'מעבר בין חדרים'], ['1 – 8', 'בחירת חדר'], ['Enter', 'עריכת התערוכה שבחדר'], ['P', 'הצג או הסתר למבקרים'], ['W', 'צפייה בחדר בתלת־ממד'], ['Shift + W', 'צפייה בכל המוזיאון'], ['Del', 'פינוי החדר, או הסרת הקוליסה או הפדסטל שנבחרו'], ['Ctrl + Z', 'ביטול'], ['Ctrl + Shift + Z', 'שחזור'], ['N', 'תערוכה חדשה'],
+      ['<kbd>+</kbd><i>/</i><kbd>-</kbd>', 'זום פנימה והחוצה בתוכנית', 1], ['0', 'כל הבניין על המסך (התאם)'], ['Esc', 'ביטול בחירה, יציאה ממסך מלא']];
+    d.innerHTML = `<form method="dialog"><h2>איך עורכים את תוכנית הבניין</h2>
+      <ol class="hp"><li><b>בחירה.</b> לחץ על ביתן, אגף, קוליסה או פדסטל. מעליו צפים כלי העריכה, ובצד מופיעים הפרטים. לחיצה על שטח ריק (או Esc) מבטלת את הבחירה.</li>
+        <li><b>זום והזזה.</b> גלגלת העכבר (או צביטה בשתי אצבעות) מקרבת ומרחיקה סביב הסמן. גרירה על שטח ריק מזיזה את התוכנית. "התאם" מחזיר את כל הבניין למסך, ו"לוח גדול" פותח את התוכנית על כל המסך. לחיצה כפולה על קוליסה או פדסטל מתמקדת בהם.</li>
+        <li><b>ביתן.</b> "＋ ביתן" מוסיף את מספר הביתן הבא בסדר (הנמוך שחסר), ואז לוחצים על התוכנית היכן תהיה הדלת. ביתן שיש בו תערוכה בקיר האוצר ואין לו מקום בבניין מקבל שם כפתור "הוסף לתוכנית הבניין". הסרת ביתן שתלויה בו תערוכה מבקשת אישור.</li>
+        <li><b>קוליסה.</b> "＋ קוליסה" מניח קיר חופשי באולם. גוררים אותו להזזה, את העיגול בקצהו לסיבוב ואת הריבוע בקצה השני לאורך. אפשר גם להקליד מיקום, אורך, גובה וזווית בצד, לשכפל ולהסיר. האותיות א׳ ו־ב׳ מסמנות את שני צדי הקיר.</li>
+        <li><b>פדסטל.</b> "＋ פדסטל" מניח בסיס. בצד בוחרים גודל, ואיזה פסל או חפץ עומד עליו.</li>
+        <li><b>בחירת יצירות.</b> בקוליסה: "בחר יצירות" לכל צד, ובפדסטל "בחר פסל או חפץ". בחלון בוחרים לפי תערוכה שתלויה בביתן, או מכל היצירות, עם תמונות ממוזערות. מה שנבחר מופיע על התוכנית וגם במוזיאון עצמו.</li></ol>
+      <h3 class="hp-h">קיצורי מקשים</h3><dl class="kl">${K.map(([k, t, raw]) => `<div><dt dir="ltr">${raw ? k : k.split(' ').map(x => x === '+' || x === '/' ? `<i>${x}</i>` : `<kbd>${esc(x)}</kbd>`).join('')}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>
+      <div class="dlg-b"><span class="grow"></span><button class="btn p">סגור <kbd>Esc</kbd></button></div></form>`;
+    if (!d.open) d.showModal(); };
   keys(e => {
     const el = e.target; if (el && el.closest && el.closest('input,textarea,select,dialog') || e.metaKey && e.key !== 'z') return;
     if (e.key === 'Escape' && pk != null && !placing && !selIt) { openPanel(pk); return; }
@@ -587,6 +709,7 @@ export async function home(ctx) {
     const k = e.key, z = (e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z';
     if (z) { e.preventDefault(); const a = e.shiftKey ? redo : undo; return !a.length && (pHist.length || pFut.length) ? (e.shiftKey ? planStep(pFut, pHist) : planStep(pHist, pFut)) : e.shiftKey ? restore(redo, undo) : restore(undo, redo); }
     if (e.ctrlKey || e.altKey) return;
+    if (k === '+' || k === '=') return zoomAt(1.4); if (k === '-') return zoomAt(1 / 1.4); if (k === '0') return fitView();
     if (/^[1-8]$/.test(k)) return select(+k);
     const col = Math.floor((sel - 1) / 2), north = isNorth(sel), go = { ArrowRight: [col + 1, north], ArrowLeft: [col - 1, north], ArrowUp: [col, true], ArrowDown: [col, false] }[k];
     if (go) { e.preventDefault(); const n = go[0] * 2 + (go[1] ? 1 : 2); if (n >= 1 && n <= SLOTS) select(n); return; }
