@@ -330,6 +330,69 @@
    "column_default": null
   },
   {
+   "table_name": "feedback",
+   "column_name": "shot_path",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "cam",
+   "data_type": "jsonb",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback",
+   "column_name": "status",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": "'open'::text"
+  },
+  {
+   "table_name": "feedback_replies",
+   "column_name": "id",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback_replies",
+   "column_name": "feedback_id",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback_replies",
+   "column_name": "author",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback_replies",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "feedback_replies",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "column_default": "now()"
+  },
+  {
+   "table_name": "feedback_replies",
+   "column_name": "seen_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "YES",
+   "column_default": null
+  },
+  {
    "table_name": "instagram_links",
    "column_name": "user_id",
    "data_type": "uuid",
@@ -1254,6 +1317,16 @@
   },
   {
    "table": "feedback",
+   "conname": "feedback_shot_path_check",
+   "def": "CHECK (((shot_path IS NULL) OR (char_length(shot_path) <= 200)))"
+  },
+  {
+   "table": "feedback",
+   "conname": "feedback_status_check",
+   "def": "CHECK ((status = ANY (ARRAY['open'::text, 'done'::text, 'archived'::text])))"
+  },
+  {
+   "table": "feedback",
    "conname": "feedback_user_agent_check",
    "def": "CHECK ((char_length(user_agent) <= 400))"
   },
@@ -1266,6 +1339,16 @@
    "table": "feedback",
    "conname": "feedback_window_name_check",
    "def": "CHECK ((char_length(window_name) <= 120))"
+  },
+  {
+   "table": "feedback_replies",
+   "conname": "feedback_replies_author_check",
+   "def": "CHECK ((author = ANY (ARRAY['owner'::text, 'user'::text])))"
+  },
+  {
+   "table": "feedback_replies",
+   "conname": "feedback_replies_body_check",
+   "def": "CHECK (((char_length(btrim(body)) >= 1) AND (char_length(btrim(body)) <= 2000)))"
   },
   {
    "table": "messages",
@@ -1661,6 +1744,46 @@
    "roles": "{authenticated}",
    "qual": null,
    "with_check": "(user_id = ( SELECT auth.uid() AS uid))"
+  },
+  {
+   "tablename": "feedback",
+   "policyname": "feedback_read_own",
+   "cmd": "SELECT",
+   "roles": "{authenticated}",
+   "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+   "with_check": null
+  },
+  {
+   "tablename": "feedback_replies",
+   "policyname": "fbr_insert_owner",
+   "cmd": "INSERT",
+   "roles": "{authenticated}",
+   "qual": null,
+   "with_check": "((author = 'owner'::text) AND ( SELECT is_admin() AS is_admin))"
+  },
+  {
+   "tablename": "feedback_replies",
+   "policyname": "fbr_insert_user",
+   "cmd": "INSERT",
+   "roles": "{authenticated}",
+   "qual": null,
+   "with_check": "((author = 'user'::text) AND (EXISTS ( SELECT 1\n   FROM feedback f\n  WHERE ((f.id = feedback_replies.feedback_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
+  },
+  {
+   "tablename": "feedback_replies",
+   "policyname": "fbr_read",
+   "cmd": "SELECT",
+   "roles": "{authenticated}",
+   "qual": "(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1\n   FROM feedback f\n  WHERE ((f.id = feedback_replies.feedback_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))",
+   "with_check": null
+  },
+  {
+   "tablename": "feedback_replies",
+   "policyname": "fbr_seen",
+   "cmd": "UPDATE",
+   "roles": "{authenticated}",
+   "qual": "(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1\n   FROM feedback f\n  WHERE ((f.id = feedback_replies.feedback_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))",
+   "with_check": "(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1\n   FROM feedback f\n  WHERE ((f.id = feedback_replies.feedback_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
   },
   {
    "tablename": "messages",
