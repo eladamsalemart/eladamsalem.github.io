@@ -26,6 +26,7 @@ const fail = (page, what) => report.fails.push({ page, what });
 const note = (page, what) => report.notes.push({ page, what });
 // requests that are not bugs: a video asked for in pieces and dropped, and map tiles the map stops asking for when its
 // view moves (both ERR_ABORTED); tiles beyond the map's area answer 404 by design (OpenFreeMap)
+const mapTeardown = e => /^The workers were terminated while a message was in flight\.?$/.test(e.message || '') && /handleWorkersTerminated/.test(e.stack || '');
 const benign = (url, err) => /ERR_ABORTED/.test(err || '') && (/\.(mp4|webm)(\?|$)/.test(url) || /tiles\.openfreemap\.org/.test(url));
 
 (async () => {
@@ -65,7 +66,9 @@ const benign = (url, err) => /ERR_ABORTED/.test(err || '') && (/\.(mp4|webm)(\?|
     if (as === 'note') await ctx.addInitScript(() => { try { localStorage.setItem('os-user', JSON.stringify({ id: '00000000-0000-0000-0000-000000000000', email: '', provider: 'email', role: 'lover', name: 'Check', details: true })); } catch {} });
     if (process.env.HEALTH_FAKE) { const [st, re] = process.env.HEALTH_FAKE.split(/:(.*)/s); let once = false;
       await ctx.route(new RegExp(re), r => { if (once) return r.continue(); once = true; r.fulfill({ status: +st, body: 'fake' }); }); }
-    p.on('pageerror', e => errs.push(e.message));
+    // maplibre says this when the map is taken down (the visitor leaves the Map page, or the page closes) while a tile is still being read:
+    // its own teardown notice (stack: handleWorkersTerminated), not a fault; it came as often with 6.19 as with 6.20 (measured 30.11: 4 of 8 each).
+    p.on('pageerror', e => { if (mapTeardown(e)) return; errs.push(e.message); });
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 300)); });
     p.on('requestfailed', r => { const f = r.failure() && r.failure().errorText; if (!benign(r.url(), f)) bad.push([f, r.url()]); });
     // (data/thumbs.json is written when the app is published: a run on the code itself, before publishing, has none)
