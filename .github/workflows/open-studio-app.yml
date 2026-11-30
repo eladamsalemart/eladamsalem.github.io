@@ -5,12 +5,10 @@
 name: Open Studio app
 
 on:
-  push:
-    branches: [studio]
-    paths:
-      - 'studio/app/**'
-      - 'studio/desk/**'
-      - '!studio/app/space/pipeline/**'
+  repository_dispatch:
+    types: [source-push]      # sent by the private repo when the source changes (client_payload.paths = changed files, one per line)
+  schedule:
+    - cron: '47 */6 * * *'     # fallback: the private repo's pushes no longer start this by themselves
   workflow_run:
     workflows: [Studio spaces, Studio rooms, "Virtual show films", "Art map: exhibitions", "Art map: places"]
     types: [completed]
@@ -25,20 +23,27 @@ concurrency:
 
 jobs:
   publish:
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/app/') || contains(github.event.client_payload.paths, 'studio/desk/')
     runs-on: ubuntu-24.04            # the OS playwright 1.56.1 (the version checked locally) installs on; 26.04 it cannot
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4          # the PUBLIC repo: only the built folders are written here and pushed
         with:
           ref: main
+      - uses: actions/checkout@v4          # the source, from the private repo (read-only, no credentials kept)
+        with:
+          repository: eladamsalemart/open-studio
+          ref: ${{ github.event.client_payload.sha || 'studio' }}   # the exact pushed commit when sent by source-watch
+          path: _src
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - run: pip install pillow==12.3.0
       - name: Copy the app from studio
         run: |
-          git fetch origin studio
-          git worktree add /tmp/studio origin/studio
+          ln -s "$GITHUB_WORKSPACE/_src" /tmp/studio          # the rest of the job reads the source at /tmp/studio
           src=/tmp/studio/studio/app
           rm -rf open-studio && mkdir -p open-studio/space open-studio/data/spaces
           cp $src/index.html $src/privacy.html $src/data-deletion.html $src/app.js $src/sky.js $src/artist.js $src/studio-cloud.js $src/studio-page.js $src/admin.js $src/artmap.js $src/auth.js $src/sw.js $src/manifest.webmanifest open-studio/

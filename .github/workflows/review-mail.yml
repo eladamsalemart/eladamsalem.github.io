@@ -27,6 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
           ref: studio
           sparse-checkout: studio/launch/review_mail.py
           sparse-checkout-cone-mode: false
