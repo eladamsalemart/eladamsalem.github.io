@@ -410,7 +410,7 @@ function wire(app, go) {
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {      // the guide: next, back, or out of it
     const k = app.querySelector('.wl-guide').dataset.kind, g = b.dataset.g;
     if (g === 'end') { gi = 0; return go(GUIDES[k].end); }
-    gi += +g; app.innerHTML = guide(k); wire(app, go); const h = app.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    gi += +g; app.innerHTML = guide(k); wire(app, go); if (fbBtn) fbBtn.hidden = true; const h = app.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   });
   app.querySelectorAll('[data-browse]').forEach(a => a.onclick = () => { try { sessionStorage.setItem('os-browse', '1'); } catch {} });
   app.querySelectorAll('[data-signout]').forEach(b => b.onclick = async () => {
@@ -427,7 +427,7 @@ function wire(app, go) {
 // Only for a signed-in person, never in an inspection (?inspect) and never inside the control room's preview. A note goes to
 // public.feedback (insert only, for yourself; the Lab reads them). The role is filled in by the database from the profile.
 let fbBtn = null;
-const fbOn = () => !!account() && !previewing() && !/[?&]inspect(=|&|$)/.test(location.search);
+const fbOn = () => !!account() && !previewing() && !/[?&]inspect(=|&|$)/.test(location.search) && !location.hash.startsWith('#/welcome') && !document.querySelector('.wl');   // never over sign-up or the guide (it covered Next)
 function fbWindow() {          // the name of the topmost open window, sheet or viewer, if any
   const seen = [...document.querySelectorAll('[role=dialog]:not([hidden]),.sh,.zoom,.log-view,.he-pop,.am-sheet,.sv')].filter(e => !e.closest('.fb-sheet') && e.checkVisibility && e.checkVisibility());
   const top = seen.pop(); if (!top) return '';
@@ -468,6 +468,7 @@ async function fbUid() { const { data } = await (await client()).auth.getSession
 async function fbDot() {
   if (!fbBtn || fbBtn.hidden) return;
   try {
+    if (!(await fbUid())) return;          // (no real session: nothing to ask)
     const c = await client(), { count } = await c.from('feedback_replies').select('id', { count: 'exact', head: true }).eq('author', 'owner').is('seen_at', null);
     fbBtn.classList.toggle('fb-new', !!count);
     fbBtn.setAttribute('aria-label', count ? 'Send a note about this screen (you have a reply)' : 'Send a note about this screen');
