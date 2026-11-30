@@ -662,6 +662,8 @@ function museumRooms(slots) {
 }
 // a Desk room may name any exhibition the app knows (a real one with a photographed or drawn space, an artist's virtual show), not only the street's eight: it hangs its works and its arch walks into its own space
 const slotShow = (slug, shows) => shows.find(x => x.slug === slug) || M.exhibitions.find(x => x.slug === slug && (x.works || []).length && (x.space || x.virtual));
+// the artists of a show, as the wall text and its reader show them (name, round photo, page); the reader's Follow is the Home list's own (following/setFollow)
+const artistsOf = e => ((e && (e.artists || [e.artist])) || []).filter(a => a && a.name).map(a => ({ slug: a.slug, name: a.name, photo: a.portrait ? (M.thumbs[a.portrait] || src(a.portrait)) : '' }));
 const originalOf = e => e.space.virtual ? { design: { ...e.space.virtual, works: e.works } } : { spec: e.space };
 const enterOf = e => ({ hash: `#/exhibition/${e.slug}/space`, image: `data/spaces/${Object.keys(M.spaces || {}).find(k => M.spaces[k] === e.space) || e.slug}/preview.jpg`, label: 'Walk into the original space' });
 const MU_CSS = `<style id="hsMuCss">
@@ -1475,12 +1477,12 @@ async function enterStreet() {
       const c = s.content, e = s.app_slug && slotShow(s.app_slug, shows);
       if (!c && !e) return null;
       const ws = c ? (c.works || []) : e.works, slug = e ? e.slug : 'slot-' + s.slot;
-      return { slug, slot: s.slot, title: c ? c.title : e.title, works: ws, text: c ? c.text : (e && e.text), sub: !c && e ? [e.venue, e.dates || e.year].filter(Boolean).join(' · ') : '', original: !c && e && e.space && (e.space.virtual || !shows.includes(e)) ? originalOf(e) : undefined, curator: c && c.curator, plinths: c && c.plinths, objects: c && c.objects, labels: !!c,
+      return { slug, slot: s.slot, title: c ? c.title : e.title, works: ws, text: c ? c.text : (e && e.text), artists: artistsOf(e), sub: !c && e ? [e.venue, e.dates || e.year].filter(Boolean).join(' · ') : '', original: !c && e && e.space && (e.space.virtual || !shows.includes(e)) ? originalOf(e) : undefined, curator: c && c.curator, plinths: c && c.plinths, objects: c && c.objects, labels: !!c,
         colour: s.colour || over[slug] || set[slug] || await synth.suggestColour(ws.map(thumb), src, synth.slugHue(slug)) };
     }))).filter(Boolean);
   }
   if (!rooms || !rooms.length) rooms = await Promise.all(shows.map(async e => ({
-    slug: e.slug, title: e.title, works: e.works, text: e.text, sub: [e.venue, e.dates || e.year].filter(Boolean).join(' · '),
+    slug: e.slug, title: e.title, works: e.works, text: e.text, artists: artistsOf(e), sub: [e.venue, e.dates || e.year].filter(Boolean).join(' · '),
     colour: over[e.slug] || set[e.slug] || await synth.suggestColour(e.works.map(thumb), src, synth.slugHue(e.slug)),
   })));
   // (a trial of the museum as a hall with rooms off its four sides, not a street: only with ?hall in the address, until the owner chooses)
@@ -1489,7 +1491,7 @@ async function enterStreet() {
   for (const sp of synth.planOf(plan).spaces) {
     const e = sp.type === 'house' && sp.tour && M.exhibitions.find(x => x.slug === sp.tour && x.space);
     if (!e || rooms.some(r => r.slot === sp.slot)) continue;
-    rooms.push({ slug: e.slug, slot: sp.slot, title: e.title, works: e.works, text: e.text, sub: [e.venue, e.dates || e.year].filter(Boolean).join(' · '), colour: await synth.suggestColour(e.works.map(thumb), src, synth.slugHue(e.slug)),
+    rooms.push({ slug: e.slug, slot: sp.slot, title: e.title, works: e.works, text: e.text, artists: artistsOf(e), sub: [e.venue, e.dates || e.year].filter(Boolean).join(' · '), colour: await synth.suggestColour(e.works.map(thumb), src, synth.slugHue(e.slug)),
       original: originalOf(e) });
   }
   const sections = await pSections, made = await (qs.has('street') ? synth.buildStreet : qs.has('hall') ? synth.buildHall : qs.has('cluster') ? synth.buildCluster : synth.buildSky)(rooms, src, thumb, { sections, plan });   // (the open museum of houses is the museum, 16.11; ?street and ?hall keep the older plans)
@@ -1498,6 +1500,7 @@ async function enterStreet() {
     spec: made.spec, works: M.works, src,
     onClose: () => { openSpaceView = null; if (prevHash === '#/shows' || prevHash === '#/') history.back(); else location.replace('#/shows'); },
     onOpenWork: w => { location.hash = `#/work/${w.slug}`; },
+    follow: { is: slug => following().includes(slug), set: setFollow },
     onHotspot: h => { if (h.go && h.enter && h.enter.hash) { location.hash = h.enter.hash; return true; } },
   });
   window.__spaceView = openSpaceView;
