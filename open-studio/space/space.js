@@ -12,7 +12,7 @@
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const EYE = 1.6, WALK = 1.9, MARGIN = 0.3;     // WALK: metres a second (was 1.3: too slow in a 24 m hall; a stroll through a gallery)
 
-export async function openSpace({ spec, works, src, onClose, onOpenWork, choose, editor, exitLabel, onHotspot }) {
+export async function openSpace({ spec, works, src, onClose, onOpenWork, choose, editor, exitLabel, onHotspot, follow }) {
   const THREE = await import('three');
   const { Reflector } = await import('three/addons/objects/Reflector.js');
   const { addPlinths } = await import('./plinths.js');
@@ -1372,9 +1372,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (onHotspot && onHotspot(h) === true) return;
     const el = $('.sv-read'); if (!el) return;
     const rtl = h.lang === 'he';
-    el.innerHTML = `<div class="sv-read-h"><b>${esc(h.title)}</b><button class="sv-read-x" aria-label="Close">×</button></div>${h.sub ? `<p class="sv-read-s">${esc(h.sub)}</p>` : ''}<div class="sv-read-b" dir="${rtl ? 'rtl' : 'ltr'}">${(h.text || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>${h.enter ? `<button class="sv-read-go">${esc(h.enter.label || 'Walk in')}</button>` : ''}`;
+    el.innerHTML = `<div class="sv-read-h"><b>${esc(h.title)}</b><button class="sv-read-x" aria-label="Close">×</button></div>${h.sub ? `<p class="sv-read-s">${esc(h.sub)}</p>` : ''}<div class="sv-read-b" dir="${rtl ? 'rtl' : 'ltr'}">${(h.text || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>${(h.artists || []).length ? `<div class="sv-read-by">${h.artists.map(a => `<div class="sv-by"><a class="sv-by-a" ${a.slug ? `href="#/artist/${esc(a.slug)}"` : ''}>${a.photo ? `<img src="${esc(a.photo)}" alt="">` : `<i>${esc(String(a.name).charAt(0))}</i>`}<b>${esc(a.name)}</b></a>${follow && a.slug ? `<button type="button" class="sv-fo${follow.is(a.slug) ? ' on' : ''}" data-slug="${esc(a.slug)}" aria-pressed="${!!follow.is(a.slug)}">${follow.is(a.slug) ? 'Following' : 'Follow'}</button>` : ''}</div>`).join('')}</div>` : ''}${h.enter ? `<button class="sv-read-go">${esc(h.enter.label || 'Walk in')}</button>` : ''}`;
     el.hidden = false; el.scrollTop = 0;
     el.querySelector('.sv-read-x').onclick = () => { el.hidden = true; };
+    el.querySelectorAll('.sv-fo').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; follow.set(b.dataset.slug, on); b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.textContent = on ? 'Following' : 'Follow'; });
+    el.querySelectorAll('.sv-by-a[href]').forEach(a => a.onclick = () => { el.hidden = true; });
     const go = el.querySelector('.sv-read-go'); if (go) go.onclick = () => { el.hidden = true; if (onHotspot) onHotspot({ ...h, go: true }); };
   }
   if (HOT.length && !document.getElementById('svReadCss')) {
@@ -1382,6 +1384,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     st.textContent = `.sv-read{position:absolute;inset:0;z-index:45;background:rgba(246,243,236,.985);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(14px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));color:#22201c}.sv-read[hidden]{display:none}
 .sv-read-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}.sv-read-h b{font:600 26px/1.2 Georgia,serif}.sv-read-x{min-width:44px;min-height:44px;border:0;border-radius:22px;background:#e9e3d6;font-size:26px;line-height:1;color:#22201c;flex:none}
 .sv-read-s{font:italic 15px Georgia,serif;color:#6d675c;margin:0 0 14px}.sv-read-b p{font:17px/1.62 Georgia,serif;margin:0 0 14px}.sv-read-b[dir=rtl]{text-align:right}
+.sv-read-by{margin:22px 0 4px;padding-top:16px;border-top:1px solid #d9d2c3}.sv-by{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:6px}.sv-by-a{display:flex;align-items:center;gap:12px;min-height:56px;min-width:0;flex:1;color:inherit;text-decoration:none}.sv-by-a img,.sv-by-a i{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;background:#e9e3d6;font:600 20px/48px Georgia,serif;text-align:center;font-style:normal}.sv-by-a b{font:600 17px/1.25 Georgia,serif}
+.sv-fo{flex:none;min-width:96px;min-height:44px;padding:0 18px;border:1px solid #22201c;border-radius:22px;background:transparent;color:#22201c;font:600 15px system-ui,sans-serif}.sv-fo.on{background:#e9e3d6;border-color:#cfc7b4}
 .sv-read-go{margin-top:8px;min-height:48px;padding:0 22px;border:0;border-radius:24px;background:#22201c;color:#f6f3ec;font:600 16px system-ui,sans-serif}`;
     document.head.appendChild(st);
   }
@@ -1666,6 +1670,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && f.emissiveMap; let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], tex: t ? { aniso: t.anisotropy, min: t.minFilter, mips: !!(t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1)), srgb: t.colorSpace === THREE.SRGBColorSpace, ktx: !!t.isCompressedTexture } : null, visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent }; }); },
     // stand somewhere and look at something, as a visitor walking would (the room keeps running: for testing
     // what a phone does as one walks, unlike shot() below)
+    openHot: id => { const h = HOT.find(q => q.spec.id === id); if (h) openHot(h.spec); return !!h; },
+    hotSpecs: () => HOT.map(h => h.spec),
     hot: () => HOT.map(h => [h.spec.id, String(h.spec.title || '').slice(0, 40), h.spec.kind || '', (h.spec.text || []).length, (h.spec.origin || []).map(v => +(+v).toFixed(1)), h.spec.u, h.spec.v, h.spec.size, h.spec.normal]),
     meshes: () => { const o = []; scene.traverse(m => { if (m.isMesh) o.push([m.userData.kind || m.name || m.type, +m.position.y.toFixed(3), m.visible, m.renderOrder, !!(m.material && m.material.transparent), m.material && m.material.depthTest !== false]); }); return o; },
     setVisible: (kind, v) => { scene.traverse(m => { if (m.userData && m.userData.kind === kind) m.visible = !!v; }); dirty = true; },
