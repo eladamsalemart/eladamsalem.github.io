@@ -20,14 +20,14 @@ concurrency:
 
 jobs:
   films:
-    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/app/space/preview.cjs')
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/app/space/preview.cjs')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
-          ref: studio
+          ref: ${{ github.event.client_payload.sha || 'studio' }}   # the exact pushed commit when sent by source-watch
           token: ${{ secrets.SOURCE_TOKEN }}
       - name: Which exhibitions need a film
         id: todo

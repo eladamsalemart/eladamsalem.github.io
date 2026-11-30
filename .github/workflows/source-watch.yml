@@ -1,0 +1,73 @@
+# Tells the public repo's workflows when the PRIVATE source repo's studio branch changed (Actions is off there,
+# its minutes are paid; these are free). Every 10 minutes: read studio's HEAD, compare with the last sha sent
+# (kept in `.source-sha` on the branch `source-state`), and send repository_dispatch `source-push` with
+# client_payload {paths: changed files one per line, or "*" for everything, sha}. Consumers: see PRIVATE-REPO-WORKFLOWS.md.
+name: Source watch
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Send "*" (everything) even if nothing changed'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write            # source-state branch, and repository_dispatch (GITHUB_TOKEN's dispatches do start workflows)
+
+concurrency:
+  group: source-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Compare and send
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          PRIV="https://x-access-token:${SOURCE_TOKEN}@github.com/eladamsalemart/open-studio.git"
+          PUB="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          NEW=$(git ls-remote "$PRIV" refs/heads/studio | cut -f1)
+          [ -n "$NEW" ] || { echo "::error::cannot read studio of the private repo"; exit 1; }
+          # the last sha sent: the file on branch source-state of the public repo (missing = never sent)
+          OLD=$(git ls-remote "$PUB" refs/heads/source-state | cut -f1)
+          if [ -n "$OLD" ]; then
+            OLD=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/.source-sha?ref=source-state" | tr -d '[:space:]')
+          fi
+          echo "private studio: $NEW; last sent: ${OLD:-none}"
+          if [ "$OLD" = "$NEW" ] && [ "$FORCE" != "true" ]; then echo "nothing new"; exit 0; fi
+          PATHS="*"
+          if [ -n "$OLD" ] && [ "$FORCE" != "true" ]; then
+            git init -q src && cd src
+            # shallow fetch of the new tip, then deepen until the old sha is reachable (or give up: send "*")
+            git fetch -q --depth=50 "$PRIV" "$NEW"
+            for d in 50 500 5000; do
+              git cat-file -e "$OLD^{commit}" 2>/dev/null && break
+              git fetch -q --deepen=$d "$PRIV" "$NEW" || true
+            done
+            if git cat-file -e "$OLD^{commit}" 2>/dev/null; then
+              LIST=$(git diff --name-only "$OLD" "$NEW" || true)
+              # the payload may be at most 65535 bytes in all: keep well under, else everything
+              if [ -z "$LIST" ]; then PATHS=" "
+              elif [ "$(printf '%s' "$LIST" | wc -c)" -le 40000 ]; then PATHS="$LIST"; fi
+            fi
+            cd ..
+          fi
+          jq -n --arg p "$PATHS" --arg s "$NEW" '{event_type:"source-push", client_payload:{paths:$p, sha:$s}}' > payload.json
+          gh api -X POST "repos/${{ github.repository }}/dispatches" --input payload.json
+          # only after the dispatch is accepted, remember the sha (a failure above sends the same range again)
+          B=$(mktemp -d); cd "$B"; git init -q
+          git config user.name "source-watch"; git config user.email "source-watch@users.noreply.github.com"
+          printf '%s\n' "$NEW" > .source-sha
+          git add .source-sha && git commit -q -m "Source published up to $NEW"
+          git push -q --force "$PUB" HEAD:refs/heads/source-state
+          echo "sent source-push for $NEW (paths: $(printf '%s' "$PATHS" | wc -l) lines)"

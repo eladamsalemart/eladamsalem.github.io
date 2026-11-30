@@ -27,14 +27,14 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/app/space/pipeline/') || contains(github.event.client_payload.paths, 'studio/app/space/inspect/') || contains(github.event.client_payload.paths, 'studio/app/space/space.js') || contains(github.event.client_payload.paths, 'studio/app/data/studio.json') || contains(github.event.client_payload.paths, 'studio/app/data/virtual.json') || contains(github.event.client_payload.paths, '.overrides.json')
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/app/space/pipeline/') || contains(github.event.client_payload.paths, 'studio/app/space/inspect/') || contains(github.event.client_payload.paths, 'studio/app/space/space.js') || contains(github.event.client_payload.paths, 'studio/app/data/studio.json') || contains(github.event.client_payload.paths, 'studio/app/data/virtual.json') || contains(github.event.client_payload.paths, '.overrides.json')
     runs-on: ubuntu-24.04            # the OS playwright 1.56.1 (the version checked locally) installs on; 26.04 it cannot
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
-          ref: studio
+          ref: ${{ github.event.client_payload.sha || 'studio' }}   # the exact pushed commit when sent by source-watch
           token: ${{ secrets.SOURCE_TOKEN }}
           fetch-depth: 0
       - name: Bring in main's content

@@ -12,14 +12,14 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/supabase/functions/')
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/supabase/functions/')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
-          ref: studio
+          ref: ${{ github.event.client_payload.sha || 'studio' }}   # the exact pushed commit when sent by source-watch
           token: ${{ secrets.SOURCE_TOKEN }}
       - uses: supabase/setup-cli@v1
         with:

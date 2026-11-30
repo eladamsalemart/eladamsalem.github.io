@@ -18,14 +18,14 @@ concurrency:
 
 jobs:
   migrate:
-    if: github.event_name != 'repository_dispatch' || contains(github.event.client_payload.paths, 'studio/supabase/migrat')
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/supabase/migrat')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
-          ref: studio
+          ref: ${{ github.event.client_payload.sha || 'studio' }}   # the exact pushed commit when sent by source-watch
           token: ${{ secrets.SOURCE_TOKEN }}
       - name: Run the new migrations, then read the schema
         id: run
