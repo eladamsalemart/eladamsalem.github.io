@@ -106,24 +106,8 @@ export async function home(ctx) {
   const secOf = sp => sp && sp.type === 'section' ? SECS.find(x => x.id === sp.section) : null;
   const planNow = () => SYm && SYm.planOf ? SYm.planOf(PLAN) : null;
   const rad = d => d * Math.PI / 180;
-  // a space's footprint on the floor: four corners (house: 8 x 6 m and its porch; history wing: a long chain of bays), a little larger than the walls so the neighbour's walls never touch
-  const footOf = (sp, pad = 0) => { const door = sp.door, o = sp.type === 'house' ? [Math.cos(rad(sp.dir)), Math.sin(rad(sp.dir))] : sp.dir, R = [-o[1], o[0]];
-    const [l0, l1, d0, d1] = sp.type === 'house' ? [-4.1, 4.1, -0.3, 7.9] : [-5, 11, 0, 41], c = (a, b) => [door[0] + R[0] * a + o[0] * b, door[1] + R[1] * a + o[1] * b];
-    return [c(l0 - pad, d0 - pad), c(l1 + pad, d0 - pad), c(l1 + pad, d1 + pad), c(l0 - pad, d1 + pad)]; };
-  const sat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], nz = p[0] - q[0], pr = Q => Q.map(v => v[0] * nx + v[1] * nz), a = pr(A), b = pr(B);
-      if (Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a)) return false; } return true; };
-  const rectPts = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  const whyNot = (sp, P) => {                                                    // null when the place is good, else what is in the way (Hebrew)
-    const F = footOf(sp, 0.4), { w, d } = P.hall;
-    if (F.some(([x, z]) => x < 0.6 || z < 0.6 || x > w - 0.6 || z > d - 0.6)) return 'חורג מהבניין';
-    for (const o of P.spaces) if (o.id !== sp.id && sat(F, footOf(o))) return 'נוגע במרחב אחר';
-    if (P.pool && sat(F, rectPts(P.pool[0] - 1, P.pool[1] - 1, P.pool[2] + 1, P.pool[3] + 1))) return 'על הבריכה';
-    for (const [x, z] of P.piers) if (sat(F, rectPts(x - 1.5, z - 1.5, x + 1.5, z + 1.5))) return 'על עמוד';
-    for (const s of P.stands) { const a = rad(s.rot), c = [Math.cos(a), Math.sin(a)], n = [-c[1], c[0]], h = s.len / 2;
-      if (sat(F, [[s.x - c[0] * h - n[0] * 0.8, s.z - c[1] * h - n[1] * 0.8], [s.x + c[0] * h - n[0] * 0.8, s.z + c[1] * h - n[1] * 0.8], [s.x + c[0] * h + n[0] * 0.8, s.z + c[1] * h + n[1] * 0.8], [s.x - c[0] * h + n[0] * 0.8, s.z - c[1] * h + n[1] * 0.8]])) return 'על קוליסה'; }
-    if (sat(F, rectPts(P.entrance.at[0] - 2, d - 9, P.entrance.at[1] + 2, d))) return 'חוסם את הכניסה';
-    if (sat(F, rectPts(P.start.pos[0] - 3, P.start.pos[1] - 3, P.start.pos[0] + 3, P.start.pos[1] + 3))) return 'על נקודת ההגעה';
-    return null; };
+  const footOf = (sp, pad = 0) => SYm.placeFoot(sp, pad), sat = (A, B) => SYm.placeSat(A, B), rectPts = (...q) => SYm.placeRect(...q);      // (the rule of where a space may stand lives in synth.js, ONE for the Desk and the tests)
+  const whyNot = (sp, P) => SYm.placeWhy(sp, P);                                 // null when the place is good, else what is in the way (Hebrew)
   const nameOf = sp => sp.name ? sp.name : sp.type === 'section' ? (secOf(sp) ? secOf(sp).title : 'אגף היסטוריה') : sp.tour ? `חלל מקורי: ${sp.tour}` : `ביתן ${sp.slot}`;
   const baseOf = () => JSON.parse(JSON.stringify(SYm.planOf(null)));
   const writePlan = async next => { await api.savePlan(next); PLAN = next; };
@@ -626,7 +610,7 @@ export async function home(ctx) {
   const schedBar = () => { clearTimeout(psT); psT = setTimeout(() => refreshBar(false), 350); };
   async function publishAll() {
     if (pubBusy || !PS || !PS.dirty) return; const P = planNow(), bad = P ? P.spaces.map(sp => [sp, whyNot(sp, P)]).filter(q => q[1]) : [];
-    if (bad.length && !await ask('יש מרחבים במקום לא תקין', `${bad.map(([sp, w]) => nameOf(sp) + ': ' + w).join(' · ')}. לפרסם בכל זאת?`, 'פרסם')) return;
+    if (bad.length) { toast(`אי אפשר לפרסם: ${bad.map(([sp, w]) => nameOf(sp) + ' ' + w).join(' · ')}`); sel = bad[0][0].slot || sel; selSp = bad[0][0].id; draw(true); return; }      // (an invalid place is never published: the same rule that colours it red)
     pubBusy = true; paintBar();
     try { await api.publishMuseum(); toast('פורסם. המבקרים יראו את המוזיאון כך בפתיחה הבאה'); } catch (e) { fail(e); }
     pubBusy = false; await refreshBar(true); }

@@ -1466,6 +1466,27 @@ export function planOf(p) {
     piers: (Array.isArray(p.piers) ? p.piers : D.piers).filter(q => pt(q)), stands: (Array.isArray(p.stands) ? p.stands : D.stands).filter(q => q && [q.x, q.z, q.len, q.rot, q.h].every(v => typeof v === 'number' && isFinite(v)) && q.len >= 0.5 && q.len <= 14 && q.h >= 1 && q.h <= 8).slice(0, 24).map((q, i) => ({ ...q, id: typeof q.id === 'string' && q.id ? q.id : 'st-' + i })),
     objects: (Array.isArray(p.objects) ? p.objects : D.objects).filter(q => Array.isArray(q) && q.length >= 2 && pt(q.slice(0, 2))).slice(0, 24), spaces };      // (a pedestal: [x, z, size 's'|'m'|'l', which exhibition's object it carries: its slug | 'none' | nothing = in turn])
 }
+// ONE rule for where a space may stand, shared by the Desk (it shows red and refuses) and tests. The app itself builds whatever planOf keeps, so the Desk is the gate.
+// a space's footprint on the floor: four corners (house: 8 x 6 m and its porch; history wing: a long chain of bays), `pad` metres larger than the walls
+export const placeFoot = (sp, pad = 0) => { const rad = d => d * Math.PI / 180, door = sp.door, o = sp.type === 'house' ? [Math.cos(rad(sp.dir)), Math.sin(rad(sp.dir))] : sp.dir, R = [-o[1], o[0]];
+  const [l0, l1, d0, d1] = sp.type === 'house' ? [-4.1, 4.1, -0.3, 7.9] : [-5, 11, 0, 41], c = (a, b) => [door[0] + R[0] * a + o[0] * b, door[1] + R[1] * a + o[1] * b];
+  return [c(l0 - pad, d0 - pad), c(l1 + pad, d0 - pad), c(l1 + pad, d1 + pad), c(l0 - pad, d1 + pad)]; };
+export const placeSat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], nz = p[0] - q[0], pr = Q => Q.map(v => v[0] * nx + v[1] * nz), a = pr(A), b = pr(B);
+    if (Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a)) return false; } return true; };
+export const placeRect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const PED_R = { s: 0.3, m: 0.4, l: 0.6 };
+export function placeWhy(sp, P) {                                                // null when the place is good, else what is in the way (Hebrew, for the Desk)
+  const rad = d => d * Math.PI / 180, F = placeFoot(sp, 0.4), { w, d } = P.hall, sat = placeSat, rectPts = placeRect;
+  if (F.some(([x, z]) => x < 0.6 || z < 0.6 || x > w - 0.6 || z > d - 0.6)) return 'חורג מהבניין';
+  for (const o of P.spaces) if (o.id !== sp.id && sat(F, placeFoot(o))) return 'נוגע במרחב אחר';
+  if (P.pool && sat(F, rectPts(P.pool[0] - 1, P.pool[1] - 1, P.pool[2] + 1, P.pool[3] + 1))) return 'על הבריכה';
+  for (const [x, z] of P.piers) if (sat(F, rectPts(x - 1.5, z - 1.5, x + 1.5, z + 1.5))) return 'על עמוד';
+  for (const s of P.stands) { const a = rad(s.rot), c = [Math.cos(a), Math.sin(a)], n = [-c[1], c[0]], h = s.len / 2;
+    if (sat(F, [[s.x - c[0] * h - n[0] * 0.8, s.z - c[1] * h - n[1] * 0.8], [s.x + c[0] * h - n[0] * 0.8, s.z + c[1] * h - n[1] * 0.8], [s.x + c[0] * h + n[0] * 0.8, s.z + c[1] * h + n[1] * 0.8], [s.x - c[0] * h + n[0] * 0.8, s.z - c[1] * h + n[1] * 0.8]])) return 'על קוליסה'; }
+  for (const q of P.objects) { const h = Math.max(0.5, (PED_R[q[2]] || 0.4) / 2 + 0.3); if (sat(F, rectPts(q[0] - h, q[1] - h, q[0] + h, q[1] + h))) return 'על פודיום'; }
+  if (sat(F, rectPts(P.entrance.at[0] - 2, d - 9, P.entrance.at[1] + 2, d))) return 'חוסם את הכניסה';
+  if (sat(F, rectPts(P.start.pos[0] - 3, P.start.pos[1] - 3, P.start.pos[0] + 3, P.start.pos[1] + 3))) return 'על נקודת ההגעה';
+  return null; }
 export function skyLayout(plan = SKY_PLAN) {
   return planOf(plan).spaces.filter(sp => sp.type === 'house').map((sp, slot) => { const a = sp.dir * Math.PI / 180, o = [Math.cos(a), Math.sin(a)]; return { slot, j: slot % 8, c: sp.door, o, r: [-o[1], o[0]], id: sp.id, no: sp.slot }; });
 }
