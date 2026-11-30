@@ -33,7 +33,7 @@ function keep(user, extra = {}) {
     const was = account(), same = was && was.id === user.id ? was : {}, meta = user.user_metadata || {};
     localStorage.setItem(USER_KEY, JSON.stringify({ id: user.id, email: user.email || '', provider: (user.app_metadata || {}).provider || 'email',
       role: extra.role ?? same.role ?? meta.role ?? '', name: extra.name || same.name || meta.full_name || meta.name || '',
-      details: extra.details ?? same.details }));
+      details: extra.details ?? same.details, intro: extra.intro ?? same.intro, promise: extra.promise ?? same.promise }));
   } catch {}
 }
 
@@ -45,9 +45,11 @@ async function nextStep(c, user) {
   const provider = (user.app_metadata || {}).provider || 'email';
   const details = provider !== 'email' || !!(p && p.first_name && p.last_name);
   const role = (p && p.role) || (user.user_metadata || {}).role || '';
-  keep(user, { details, role, name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
+  const ob = (p && p.onboarding) || {}, was = account(), mine = was && was.id === user.id ? was : {};
+  const intro = !!(ob.intro || mine.intro), promise = !!(ob.promise || mine.promise);
+  keep(user, { details, role, intro, promise, name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
   profile = p;
-  return !details ? '#/welcome/details' : role ? '#/' : '#/welcome/role';
+  return !details ? '#/welcome/details' : role ? '#/' : intro ? '#/welcome/role' : '#/welcome/intro';
 }
 let profile = null;
 
@@ -210,19 +212,21 @@ function role(u) {
 
 // --- the guide: a few cards right after "I make art" / "I love art", each with the real screen it talks about ---------
 const GUIDES = {
-  artist: { end: '#/studio', go: 'Open my studio', cards: [
-    ['icons/guide/a1.jpg', 'Your page, your works', 'Here you have a page of your own: your works, your exhibitions, your story. Art lovers and visitors can follow you, and your new work reaches their Home.'],
-    ['icons/guide/a2.jpg', 'Bring your work in', 'Photos from your phone, your website or a Drive folder. Use images at least 2000 px wide, so they stay sharp up close. Give each work its width and height in centimetres: a work needs its size to hang in a room.'],
-    ['icons/guide/a3.jpg', 'Two kinds of exhibition', 'A virtual tour is a 3D room drawn around your works. Visitors walk through it on their phone. A real exhibition is a show you had in a real place: it appears on the map, with its photos or a video.'],
-    ['icons/guide/a4.jpg', 'Hang on the plan', 'Tap a work to put it on a wall, then drag it where you want it. Add standing walls and plinths. Walk in as a visitor would before you send it.'],
-    ['icons/guide/a5.jpg', 'Two reviews before it goes live', 'Open Studio looks at your page, and separately at each exhibition, before anyone else sees them. While you wait, you see “Waiting for Open Studio”, and you can keep editing. If we ask for a change, you’ll see our note.'],
-    ['icons/guide/a1.jpg', 'Tell us what to fix, and what to keep', 'On every screen there is a small speech bubble. Tap it to write a note: Improve for something to fix, Keep for something you love. We see the screen you were on, and we write back there.'] ] },
   lover: { end: '#/', go: 'Start looking', cards: [
     ['icons/guide/l1.jpg', 'Follow the artists you like', 'Tap Follow on an artist\u2019s page. Their new works and exhibitions come to your Home.'],
     ['icons/guide/l2.jpg', 'Walk through exhibitions', 'Shows that are on now, and virtual ones you walk through in 3D, on your phone.'],
     ['icons/guide/l3.jpg', 'Find what\u2019s on near you', 'The map shows the galleries and museums with a show today. Tap a place for its hours and what hangs there.'],
     ['icons/guide/l4.jpg', 'Your Home remembers', 'The stars are what you opened last and the artists you follow. Pinch out to meet someone new.'] ] },
 };
+// The artist's six cards from before the promise screen (30.11), kept for stage 3, the in-app tour: each card shows when the
+// artist first reaches its screen. Not shown on its own after "I make art" any more.
+export const GUIDE_STEPS = { end: '#/studio', go: 'Open my studio', cards: [
+    ['icons/guide/a1.jpg', 'Your page, your works', 'Here you have a page of your own: your works, your exhibitions, your story. Art lovers and visitors can follow you, and your new work reaches their Home.'],
+    ['icons/guide/a2.jpg', 'Bring your work in', 'Photos from your phone, your website or a Drive folder. Use images at least 2000 px wide, so they stay sharp up close. Give each work its width and height in centimetres: a work needs its size to hang in a room.'],
+    ['icons/guide/a3.jpg', 'Two kinds of exhibition', 'A virtual tour is a 3D room drawn around your works. Visitors walk through it on their phone. A real exhibition is a show you had in a real place: it appears on the map, with its photos or a video.'],
+    ['icons/guide/a4.jpg', 'Hang on the plan', 'Tap a work to put it on a wall, then drag it where you want it. Add standing walls and plinths. Walk in as a visitor would before you send it.'],
+    ['icons/guide/a5.jpg', 'Two reviews before it goes live', 'Open Studio looks at your page, and separately at each exhibition, before anyone else sees them. While you wait, you see “Waiting for Open Studio”, and you can keep editing. If we ask for a change, you’ll see our note.'],
+    ['icons/guide/a1.jpg', 'Tell us what to fix, and what to keep', 'On every screen there is a small speech bubble. Tap it to write a note: Improve for something to fix, Keep for something you love. We see the screen you were on, and we write back there.'] ] };
 let gi = 0;
 function guide(kind) {
   const g = GUIDES[kind], n = g.cards.length; gi = Math.max(0, Math.min(n - 1, gi));
@@ -238,13 +242,112 @@ function guide(kind) {
     </div>`, 'wl-pick');
 }
 
+// --- the first-run welcome (30.11) ----------------------------------------------------------------------------------
+// Stage 1, the intro: four full-screen films, shown once after sign-up (between the details and "who are you here"),
+// and again from the account page ("How it works"). Stage 2, the artist's promise: one screen after "I make art".
+// What a person has seen is kept on their profile (profiles.onboarding, jsonb) and on this phone (os-user), so it shows once.
+const INTRO = [
+  { dir: 'data/museum/', hevc: false, eye: 'Welcome to Open Studio', h: 'A museum under one sky', t: 'Artists and art lovers in one building, lit by your own hour of the day.' },
+  { dir: 'data/spaces/ritual/', hevc: true, eye: 'Exhibitions', h: 'Walk through exhibitions', t: 'Rooms built around the works. Step in from your phone.' },
+  { still: 'icons/onboarding/sky.jpg', eye: 'On now', h: 'Find what’s on', t: 'Real shows on the map, near you, today.' },
+  { dir: 'data/spaces/green-hour/', hevc: true, eye: 'Together', h: 'Where artists and art lovers meet', t: 'Follow, visit, talk about the work. You’re next.' },
+];
+const introPoster = s => s.still || s.dir + 'preview.jpg';
+function intro() {
+  return `<section class="wl wl-in" aria-roledescription="carousel" aria-label="Welcome to Open Studio">
+    <div class="in-stage">${INTRO.map((s, i) => `<figure class="in-s" data-i="${i}" aria-hidden="${i ? 'true' : 'false'}">
+      <div class="in-m"><img src="${introPoster(s)}" alt="" ${i ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"'}></div><div class="in-shade"></div>
+      <figcaption class="in-c"><p class="in-eye">${s.eye}</p><h1 class="in-h">${s.h}</h1><p class="in-t">${s.t}</p></figcaption></figure>`).join('')}</div>
+    <div class="in-top"><div class="in-ticks" aria-hidden="true">${INTRO.map(() => '<i><b></b></i>').join('')}</div>
+      <div class="in-bar"><span class="in-brand">${LOGO_MARK}<span>Open Studio</span></span><button type="button" class="in-skip">Skip</button></div></div>
+    <div class="in-foot"><button type="button" class="in-next">Next</button></div>
+  </section>`;
+}
+function wireIntro(app, go) {
+  const root = app.querySelector('.wl-in'); if (!root) return;
+  const slides = [...root.querySelectorAll('.in-s')], ticks = [...root.querySelectorAll('.in-ticks i')], btn = root.querySelector('.in-next');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, vids = {};
+  let cur = -1;
+  const film = n => {                                   // one video per slide, built when it is needed (the next one only loads its first bytes)
+    const s = INTRO[n]; if (calm || !s || !s.dir) return null;
+    if (vids[n]) return vids[n];
+    const v = document.createElement('video');
+    v.className = 'in-v'; v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata'; v.poster = introPoster(s);
+    v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.setAttribute('tabindex', '-1'); v.disablePictureInPicture = true;
+    v.innerHTML = (s.hevc ? `<source src="${s.dir}preview.hevc.mp4" type='video/mp4; codecs="hvc1"'>` : '') + `<source src="${s.dir}preview.webm" type='video/webm; codecs="vp9"'><source src="${s.dir}preview.mp4" type="video/mp4">`;
+    v.addEventListener('playing', () => v.classList.add('on'));
+    slides[n].querySelector('.in-m').appendChild(v);
+    return vids[n] = v;
+  };
+  const show = n => {
+    n = Math.max(0, Math.min(INTRO.length - 1, n)); if (n === cur) return;
+    cur = n;
+    slides.forEach((el, k) => { el.classList.toggle('on', k === n); el.setAttribute('aria-hidden', k === n ? 'false' : 'true'); });
+    ticks.forEach((el, k) => { el.className = k < n ? 'done' : k === n ? 'now' : ''; });
+    btn.textContent = n === INTRO.length - 1 ? 'Let’s begin' : 'Next';
+    root.classList.toggle('in-last', n === INTRO.length - 1);
+    Object.keys(vids).forEach(k => { if (+k !== n) vids[k].pause(); });
+    const v = film(n);
+    if (v) { v.preload = 'auto'; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    film(n + 1);
+  };
+  const finish = () => { markSeen('intro'); const u = account(); go(u && u.role ? '#/account' : '#/welcome/role'); };
+  const step = d => show(cur + d);                      // (a tap or swipe never leaves the last slide: only its button does)
+  const next = () => cur >= INTRO.length - 1 ? finish() : show(cur + 1);
+  btn.onclick = next;
+  root.querySelector('.in-skip').onclick = finish;
+  root.querySelector('.in-ticks').addEventListener('animationend', e => { if (e.target.parentNode.className === 'now' && cur < INTRO.length - 1) show(cur + 1); });
+  const stage = root.querySelector('.in-stage'); let x0 = null, t0 = 0;       // swipe, tap (left third back, the rest forward), hold to pause
+  stage.addEventListener('pointerdown', e => { x0 = e.clientX; t0 = Date.now(); root.classList.add('in-hold'); });
+  const up = e => {
+    root.classList.remove('in-hold'); if (x0 == null) return;
+    const dx = e.clientX - x0, w = stage.getBoundingClientRect(); x0 = null;
+    if (e.type === 'pointercancel') return;
+    if (Math.abs(dx) > 40) return step(dx < 0 ? 1 : -1);
+    if (Date.now() - t0 < 450) step((e.clientX - w.left) < w.width * .3 ? -1 : 1);
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  document.addEventListener('visibilitychange', () => { const v = vids[cur]; if (!v || !root.isConnected) return; document.hidden ? v.pause() : v.play().catch(() => {}); });
+  show(0);
+}
+// remember that a person has seen something (the intro, the promise): on this phone at once, on the profile when it can
+function markSeen(key) {
+  const u = account(); if (!u) return;
+  if (previewing()) return pretend({ [key]: true });
+  try { const raw = JSON.parse(localStorage.getItem(USER_KEY)); if (raw && raw.id) { raw[key] = true; localStorage.setItem(USER_KEY, JSON.stringify(raw)); } } catch {}
+  const ob = { ...((profile && profile.onboarding) || {}), [key]: true };
+  profile = { ...(profile || {}), onboarding: ob };
+  client().then(c => c.from('profiles').upsert({ id: u.id, onboarding: ob })).catch(e => console.warn('onboarding not saved', e));
+}
+const afterDetails = () => { const u = account() || {}; return u.role ? '#/' : u.intro ? '#/welcome/role' : '#/welcome/intro'; };
+
+// Stage 2: after "I make art", one screen: what is ahead, in order. Details are done; the page is next.
+const PROMISE = [
+  ['Your details', 'Your name is in.'],
+  ['Your page', 'A photo, a few words about you, your story.'],
+  ['Bring work in', 'From your phone, your website or a Drive folder.'],
+  ['An exhibition', 'Hang your works in a 3D room, or add a real show.'],
+  ['Send for review', 'We read it first. Then it goes live.'],
+];
+function promise() {
+  const tick = '<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return shell(`
+    <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span></header>
+    <div class="pr-body">
+      <span class="pr-arch" aria-hidden="true"></span>
+      <h1 class="pr-h">You’re the artist.<br>We’ll walk you there.</h1>
+      <ol class="pr-steps">${PROMISE.map(([h, t], i) => `<li class="${i === 0 ? 'done' : i === 1 ? 'now' : ''}" style="--i:${i}"><span class="pr-n" aria-hidden="true">${i === 0 ? tick : i + 1}</span><span class="pr-t"><b>${h}</b><span>${t}</span></span></li>`).join('')}</ol>
+    </div>
+    <div class="wl-gb pr-gb"><button type="button" class="wl-btn pr-later" data-promise="later">Later</button><button type="button" class="wl-go" data-promise="start">Start</button></div>`, 'wl-promise');
+}
+
 function accountPage(u) {
   return shell(`
     <a class="wl-back" href="#/">← Home</a>
     <h1>Your account</h1>
     <dl class="wl-dl">${u.name ? `<div><dt>Name</dt><dd>${esc(u.name)}</dd></div>` : ''}<div><dt>Email</dt><dd>${esc(u.email || '—')}</dd></div><div><dt>Here as</dt><dd>${u.role === 'artist' ? 'An artist' : 'An art lover'}</dd></div></dl>
     <div class="wl-btns">
-      <a class="wl-link" href="#/welcome/${u.role === 'artist' ? 'artist' : 'tour'}">How it works</a>
+      <a class="wl-link" href="#/welcome/intro">How it works</a>
       <a class="wl-link" href="#/welcome/details">Change your details</a>
       ${u.role === 'artist' ? '<a class="wl-go" href="#/studio">Your studio</a>' : ''}<button type="button" class="wl-link" data-role="${u.role === 'artist' ? 'lover' : 'artist'}">${u.role === 'artist' ? 'I’m here as an art lover' : 'I make art'}</button>
       <button type="button" class="wl-go wl-out" data-signout>Sign out</button>
@@ -288,8 +391,9 @@ export async function screen(hash, app, go) {
       if (data && location.hash === '#/welcome/details' && !app.querySelector('#wl-first').value) { profile = data; app.innerHTML = details(data, '', u.details === true); wire(app, go); }
     }).catch(() => {});
   }
+  else if (step === 'intro') { if (!u) return go('#/welcome'); app.innerHTML = intro(); }
   else if (step === 'role') { if (!u) return go('#/welcome'); app.innerHTML = role(u); }
-  else if (step === 'artist' || step === 'tour') { if (!u) return go('#/welcome'); app.innerHTML = guide(step === 'artist' ? 'artist' : 'lover'); }
+  else if (step === 'artist' || step === 'tour') { if (!u) return go('#/welcome'); app.innerHTML = step === 'artist' ? promise() : guide('lover'); }
   else {
     if (u && u.role) return go('#/');
     app.innerHTML = welcome({ email: true }, err);
@@ -377,7 +481,7 @@ function wire(app, go) {
     const bad = !p.first_name || !p.last_name ? 'Your first and last name, please.' : full && p.age != null && !(p.age >= 13 && p.age <= 120) ? 'Your age in years (13 or over).' : '';
     if (bad) { app.innerHTML = details(p, bad, full); return wire(app, go); }
     const b = df.querySelector('.wl-go'); busy(b, true, 'Saving…');
-    if (previewing()) { profile = { ...p }; pretend({ details: true, name: `${p.first_name} ${p.last_name}` }); return go(account().role ? '#/' : '#/welcome/role'); }
+    if (previewing()) { profile = { ...p }; pretend({ details: true, name: `${p.first_name} ${p.last_name}` }); return go(afterDetails()); }
     try {
       const c = await client(), u = account();
       const { error } = await c.from('profiles').upsert({ id: u.id, ...p });
@@ -386,7 +490,7 @@ function wire(app, go) {
       profile = { ...(profile || {}), ...p };
       const { data } = await c.auth.getUser();
       keep(data.user || { id: u.id, email: u.email }, { details: true, name: `${p.first_name} ${p.last_name}` });
-      go(account().role ? '#/' : '#/welcome/role');
+      go(afterDetails());
     } catch (e) { console.warn(e); app.innerHTML = details(p, 'That didn\u2019t save. Check the connection and try again.', full); wire(app, go); }
   };
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = async () => {
@@ -412,6 +516,8 @@ function wire(app, go) {
     if (g === 'end') { gi = 0; return go(GUIDES[k].end); }
     gi += +g; app.innerHTML = guide(k); wire(app, go); if (fbBtn) fbBtn.hidden = true; const h = app.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   });
+  wireIntro(app, go);
+  app.querySelectorAll('[data-promise]').forEach(b => b.onclick = () => { markSeen('promise'); go(b.dataset.promise === 'start' ? '#/studio' : '#/'); });
   app.querySelectorAll('[data-browse]').forEach(a => a.onclick = () => { try { sessionStorage.setItem('os-browse', '1'); } catch {} });
   app.querySelectorAll('[data-signout]').forEach(b => b.onclick = async () => {
     if (previewing()) { endPreview(); return go('#/admin'); }

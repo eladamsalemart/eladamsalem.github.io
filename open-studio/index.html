@@ -520,6 +520,64 @@ main .wl-lover .wl-ra:after{content:"";position:absolute;inset:18px 14px 0;borde
 .wl-dl div{display:grid;grid-template-columns:90px 1fr;gap:10px;font-size:16px}.wl-dl dt{color:var(--muted)}.wl-dl dd{margin:0;font-weight:600;word-break:break-all}
 main .wl-out{background:transparent;color:#B3261E;border-color:color-mix(in srgb,#B3261E 40%,transparent)}
 @media (prefers-reduced-motion:reduce){main .wl-arch img{animation:none}.wl-btn,.wl-go,.wl-role{transition:none}}
+/* The first-run intro (30.11): four full-bleed films, a navy shade rising from the foot, a big serif line and one sentence.
+   Stories-like ticks at the top; the slide's own film plays, the others are paused. Motion is opacity and transform only. */
+main .wl.wl-in{position:fixed;inset:0;z-index:40;width:min(100%,440px);min-height:0;margin:0 auto;padding:0;gap:0;display:block;background:#0E1220;color:#F6F1E7;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.in-stage,.in-s,.in-m{position:absolute;inset:0;margin:0}
+.in-s{opacity:0;visibility:hidden;transition:opacity .6s cubic-bezier(.2,.8,.2,1),visibility 0s .6s}
+.in-s.on{opacity:1;visibility:visible;transition:opacity .6s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.in-m img,.in-m video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;border-radius:0 !important}
+.in-m{transform:scale(1.07);transition:transform 0s .6s;will-change:transform}
+.in-s.on .in-m{transform:scale(1);transition:transform 9s cubic-bezier(.16,.8,.3,1)}
+.in-m video{opacity:0;transition:opacity .5s ease-out}.in-m video.on{opacity:1}
+.in-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(14,18,32,.94) 0%,rgba(14,18,32,.74) 27%,rgba(14,18,32,.22) 52%,rgba(14,18,32,0) 66%),linear-gradient(to bottom,rgba(14,18,32,.62) 0%,rgba(14,18,32,.3) 12%,rgba(14,18,32,0) 28%)}
+.in-c{position:absolute;left:0;right:0;bottom:calc(98px + env(safe-area-inset-bottom));padding:0 24px;display:grid;gap:10px}
+.in-eye{margin:0;font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.14em;color:#F5C9B8}
+.in-h{margin:0;font-family:var(--serif);font-weight:400;font-size:clamp(38px,11.4vw,50px);line-height:.98;letter-spacing:-.025em;text-wrap:balance;color:#F6F1E7;text-shadow:0 2px 24px rgba(14,18,32,.35)}
+.in-t{margin:0;font-size:17px;line-height:1.42;max-width:28ch;color:rgba(246,241,231,.86)}
+.in-c>*{opacity:0;transform:translateY(14px);transition:opacity .3s ease-out,transform .3s ease-out}
+.in-s.on .in-c>*{opacity:1;transform:none;transition:opacity .6s cubic-bezier(.2,.8,.2,1) calc(.18s + var(--d,0s)),transform .7s cubic-bezier(.2,.8,.2,1) calc(.18s + var(--d,0s))}
+.in-s.on .in-h{--d:.08s}.in-s.on .in-t{--d:.18s}
+.in-top{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 0;pointer-events:none}
+body.previewing .in-top{padding-top:calc(62px + env(safe-area-inset-top,0px))}   /* (the control room's preview bar sits above) */
+.in-ticks{display:flex;gap:5px}
+.in-ticks i{flex:1;height:3px;border-radius:2px;background:rgba(246,241,231,.3);overflow:hidden}
+.in-ticks b{display:block;height:100%;background:#F6F1E7;transform:scaleX(0);transform-origin:left}
+.in-ticks i.done b{transform:none}
+.in-ticks i.now b{animation:inTick 7.5s linear forwards}
+.in-hold .in-ticks i.now b{animation-play-state:paused}
+@keyframes inTick{to{transform:scaleX(1)}}
+.in-last .in-ticks i.now b{animation:none;transform:none}
+.in-bar{display:flex;align-items:center;justify-content:space-between;margin-top:6px;pointer-events:none}
+.in-brand{display:inline-flex;align-items:center;gap:8px;font:700 17px/1 'Figtree',var(--sans);letter-spacing:-.01em;text-shadow:0 1px 10px rgba(14,18,32,.4)}
+.in-brand svg{width:26px;height:26px}
+main .in-skip{pointer-events:auto;min-height:44px;min-width:56px;padding:0 6px;margin-right:-6px;background:none;border:0;color:#F6F1E7;font:600 15px var(--sans);cursor:pointer;text-shadow:0 1px 10px rgba(14,18,32,.5)}
+.in-foot{position:absolute;left:0;right:0;bottom:0;padding:0 24px calc(24px + env(safe-area-inset-bottom))}
+main .in-next{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border:0;background:#F6F1E7;color:#1F2A44;font:600 16px var(--sans);cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1),background .2s}
+main .in-next:active{transform:scale(.97)}
+.in-last .in-next{background:#F5C9B8}
+.in-skip:focus-visible,.in-next:focus-visible{outline:2px solid #F5C9B8;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.in-s,.in-s.on{transition:none}.in-m,.in-s.on .in-m{transform:none;transition:none}.in-c>*,.in-s.on .in-c>*{transition:none;transform:none}.in-ticks i.now b{animation:none;transform:none}}
+/* The artist's promise (30.11): what is ahead, as one vertical list; the details are done, the page is next. */
+.wl-promise{gap:10px}.wl-promise .pr-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding-bottom:4px}
+main .pr-arch{width:44px;height:60px;background:#F5C9B8;position:relative;display:block;animation:prIn .7s cubic-bezier(.2,.8,.2,1) both}
+main .pr-arch:after{content:"";position:absolute;inset:16px 10px 0;border-radius:12px 12px 0 0;background:#1F2A44}
+.pr-h{font-size:clamp(32px,9.4vw,40px) !important;line-height:1 !important;animation:prIn .7s cubic-bezier(.2,.8,.2,1) .06s both}
+.pr-steps{list-style:none;margin:6px 0 0;padding:0;display:grid}
+.pr-steps li{position:relative;display:grid;grid-template-columns:32px 1fr;gap:14px;padding-bottom:14px;animation:prIn .6s cubic-bezier(.2,.8,.2,1) calc(.16s + var(--i)*.06s) both}
+.pr-steps li:last-child{padding-bottom:0}
+.pr-steps li:not(:last-child):before{content:"";position:absolute;left:15px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.pr-steps li.done:not(:last-child):before{background:var(--ink)}
+main .pr-n{width:32px;height:32px;display:grid;place-items:center;border:1.5px solid var(--ink);font:600 14px var(--sans);color:var(--ink);background:var(--wall)}
+.pr-n svg{width:16px;height:16px}
+.pr-steps .done .pr-n{background:var(--ink);color:var(--wall)}
+.pr-steps .now .pr-n{background:#F5C9B8;border-color:var(--ink)}
+.pr-steps li:not(.done):not(.now) .pr-n{border-color:var(--line);color:var(--muted)}
+.pr-t{display:grid;gap:1px;padding-top:4px}.pr-t b{font:600 17px/1.2 var(--sans)}.pr-t span{font-size:14px;line-height:1.35;color:var(--muted)}
+.pr-gb{margin-top:auto;padding-top:6px}
+main .pr-gb .wl-btn.pr-later{flex:0 0 auto;width:auto;background:none;color:var(--ink);border:1.5px solid var(--ink)}
+@keyframes prIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){main .pr-arch,.pr-h,.pr-steps li{animation:none}}
 /* square, like prints pinned to a board: no rounded corners in the pages (the walk keeps its own controls) */
 main *:not(.hs):not(.hs *):not(.walkbox):not(.walkbox *):not(.mos):not(.mos *):not(.am-os):not(.am-os *),.install,.install *{border-radius:0 !important}
 main *{box-shadow:none !important}
