@@ -49,7 +49,7 @@ async function nextStep(c, user) {
   const intro = !!(ob.intro || mine.intro), promise = !!(ob.promise || mine.promise);
   keep(user, { details, role, intro, promise, name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
   profile = p;
-  return !details ? '#/welcome/details' : role ? '#/' : intro ? '#/welcome/role' : '#/welcome/intro';
+  return !details ? '#/welcome/details' : role ? '#/' : '#/welcome/role';   // the intro is off until it is redone to the owner's level (30.11)
 }
 let profile = null;
 
@@ -319,7 +319,7 @@ function markSeen(key) {
   profile = { ...(profile || {}), onboarding: ob };
   client().then(c => c.from('profiles').upsert({ id: u.id, onboarding: ob })).catch(e => console.warn('onboarding not saved', e));
 }
-const afterDetails = () => { const u = account() || {}; return u.role ? '#/' : u.intro ? '#/welcome/role' : '#/welcome/intro'; };
+const afterDetails = () => { const u = account() || {}; return u.role ? '#/' : '#/welcome/role'; };
 
 // Stage 2: after "I make art", one screen: what is ahead, in order. Details are done; the page is next.
 const PROMISE = [
@@ -347,7 +347,6 @@ function accountPage(u) {
     <h1>Your account</h1>
     <dl class="wl-dl">${u.name ? `<div><dt>Name</dt><dd>${esc(u.name)}</dd></div>` : ''}<div><dt>Email</dt><dd>${esc(u.email || '—')}</dd></div><div><dt>Here as</dt><dd>${u.role === 'artist' ? 'An artist' : 'An art lover'}</dd></div></dl>
     <div class="wl-btns">
-      <a class="wl-link" href="#/welcome/intro">How it works</a>
       <a class="wl-link" href="#/welcome/details">Change your details</a>
       ${u.role === 'artist' ? '<a class="wl-go" href="#/studio">Your studio</a>' : ''}<button type="button" class="wl-link" data-role="${u.role === 'artist' ? 'lover' : 'artist'}">${u.role === 'artist' ? 'I’m here as an art lover' : 'I make art'}</button>
       <button type="button" class="wl-go wl-out" data-signout>Sign out</button>
