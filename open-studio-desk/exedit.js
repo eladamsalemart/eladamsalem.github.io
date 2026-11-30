@@ -303,17 +303,17 @@ export async function editor(ctx, id) {
     const mine = rows.filter(s => s.exhibition_id === E.id); let pick = (mine[0] || {}).slot || (Array.from({ length: SLOTS }, (_, i) => i + 1).find(k => !rows.some(r => r.slot === k && (r.exhibition_id || r.app_slug))) || 1);
     const d = $('#pubd'), nm = r => r ? (r.exhibition_id ? (r.exhibition_id === E.id ? E.title : 'תערוכה אחרת') : (apps.find(a => a.slug === r.app_slug) || {}).title || r.app_slug) : '';
     const draw = () => { const r = rows.find(x => x.slot === pick) || {};
-      d.innerHTML = `<form method="dialog"><h2>פרסם במוזיאון</h2><p class="muted small">בחר חדר. המבקרים יראו את התערוכה כמו שהיא עכשיו. שינויים אחר כך יופיעו רק כשתעדכן.</p>
+      d.innerHTML = `<form method="dialog"><h2>הוסף לטיוטת המוזיאון</h2><p class="muted small">בחר חדר. התערוכה נכנסת לטיוטת המוזיאון, והמבקרים יראו אותה כמו שהיא עכשיו כשתלחץ ״פרסם״ בעמוד המוזיאון.</p>
         <div class="pick-r">${Array.from({ length: SLOTS }, (_, i) => i + 1).map(k => { const x = rows.find(q => q.slot === k), st = stateOf(x); return `<button type="button" data-k="${k}" aria-pressed="${k === pick}" class="${x && x.exhibition_id === E.id ? 'mine' : ''}"><b>${k}</b><span dir="auto">${esc(nm(x) || 'ריק')}</span><em>${st.k === 'empty' ? '' : esc(st.t)}</em></button>`; }).join('')}</div>
         ${(r.exhibition_id || r.app_slug) && r.exhibition_id !== E.id ? `<p class="soon">בחדר ${pick} תלויה "${esc(nm(r))}". היא תוחלף.</p>` : ''}
         <div class="two-f"><label class="field">מתאריך<input type="date" id="d-from" value="${r.exhibition_id === E.id ? r.from_date || '' : ''}"></label><label class="field">עד תאריך<input type="date" id="d-to" value="${r.exhibition_id === E.id ? r.to_date || '' : ''}"></label></div>
         <div class="dlg-b"><button type="button" class="btn q" id="d-x">סגור</button><span class="grow"></span>${r.exhibition_id === E.id && r.live ? '<button type="button" class="btn" id="d-off">הורד מהמוזיאון</button>' : ''}<button type="button" class="btn p" id="d-go">${r.exhibition_id === E.id && r.live ? 'עדכן' : 'פרסם'} בחדר ${pick}</button></div></form>`;
       $$('[data-k]', d).forEach(b => b.onclick = () => { pick = +b.dataset.k; draw(); }); $('#d-x').onclick = () => d.close();
-      const off = $('#d-off'); if (off) off.onclick = async () => { try { await api.saveSlot(pick, { live: false }); r.live = false; toast('הורדה מהמוזיאון'); d.close(); const f = slotRows.find(s => s.slot === pick); if (f) f.live = false; chipsDraw(); } catch (e) { fail(e); } };
+      const off = $('#d-off'); if (off) off.onclick = async () => { try { await api.saveSlot(pick, { live: false }); r.live = false; toast('הורדה מהמוזיאון בטיוטה. תתעדכן אצל המבקרים אחרי ״פרסם״'); d.close(); const f = slotRows.find(s => s.slot === pick); if (f) f.live = false; chipsDraw(); } catch (e) { fail(e); } };
       $('#d-go').onclick = async () => { const keep = r.exhibition_id === E.id;
         const patch = { exhibition_id: E.id, app_slug: null, live: true, content: snapshot(E), published_at: new Date().toISOString(), from_date: $('#d-from').value || null, to_date: $('#d-to').value || null, colour: keep ? r.colour || null : null };
         try { const row = await api.saveSlot(pick, patch); const i = slotRows.findIndex(s => s.slot === pick); if (i >= 0) slotRows[i] = { ...slotRows[i], ...patch, ...row }; else slotRows.push({ slot: pick, ...patch, ...row }); d.close(); chipsDraw();
-          toast(`פורסמה בחדר ${pick}. המבקרים יראו אותה ברחוב`); } catch (e) { fail(e); } };
+          toast(`נוספה לחדר ${pick} בטיוטת המוזיאון. המבקרים יראו אותה אחרי ״פרסם״ בעמוד המוזיאון`); } catch (e) { fail(e); } };
     };
     draw(); d.showModal();
   }

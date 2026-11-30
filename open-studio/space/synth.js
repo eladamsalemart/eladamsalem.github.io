@@ -1717,7 +1717,9 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const virt = !!sp.surfaces.find(s => s.name === 'wall-x1' && (s.openings || []).length);
     // the door wall of the original and where its door is (local x/z), then the frame: local inward direction -> the pavilion's `o`
     let n, dc, dw = DW, dh = 2.7, ways = null, dws = null;          // ways: every opening of the door wall that is a way in (local centre, width, height); dws: the door wall and its openings
-    if (virt) { const s = sp.surfaces.find(q => q.name === 'wall-x1'), op = s.openings[0]; n = [-1, 0]; dc = [rm.x1, s.origin[2] + (op.from + op.to) / 2]; dw = op.to - op.from; dh = op.height || dh; }
+    if (virt) { const s = sp.surfaces.find(q => q.name === 'wall-x1'), op = s.openings[0]; n = [-1, 0]; dc = [rm.x1, s.origin[2] + (op.from + op.to) / 2]; dw = op.to - op.from; dh = op.height || dh;
+      // the virtual room's own door is only marked here (the plaster skin carries the opening): left as it is, the viewer built a plain 'room beyond' box in front of it, which hid the door from the side the visitor comes from whenever the house stood exactly on an axis (what the Desk places at 90/270 degrees)
+      for (const q of s.openings) { q.through = true; q.bare = true; q.depth = 0.01; delete q.view; } }
     // a photographed room that has an arch (or a full-height doorway) of its own: the way in is THROUGH it, never through a picture or a hole made elsewhere
     const walkable = op => !(op.sill > 0.05) && op.height >= 2.1 && op.to - op.from >= 0.9;
     const dr = !virt && sp.surfaces.filter(q => q.kind === 'wall').flatMap(q => (q.openings || []).filter(walkable).map(op => ({ s: q, op })))

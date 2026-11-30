@@ -219,3 +219,10 @@ dialog.pk{width:min(920px,94vw);max-height:90vh}.pk-f{display:grid;gap:12px;max-
 .add-b.add-new{border-style:dashed;border-color:#1c67e3}
 .hp{margin:0 0 6px;padding-inline-start:20px;display:grid;gap:8px;line-height:1.6}.hp-h{font:600 1rem var(--sans);margin:14px 0 6px}
 dialog.help{width:min(680px,94vw);max-height:90vh;overflow:auto}
+/* the publish bar: the page is a draft until "פרסם" (pb- prefix: this stylesheet shares a page with desk.css) */
+.pb{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;min-height:44px;margin:0 0 14px;padding:6px 6px 6px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:.85rem}
+.pb-st{display:inline-flex;align-items:center;gap:8px}.pb-st i{width:9px;height:9px;border-radius:50%;background:var(--ok)}.pb-st b{font-weight:600}
+.pb.dirty{background:#FFF3D6;border-color:#E4CE92}.pb.dirty .pb-st i{background:#d98a12}
+.pb-d{font-size:.8rem}
+.pb .pb-b{min-height:32px;padding:0 16px;border-radius:8px;font-size:.85rem;position:relative}
+.pb .pb-b::after{content:'';position:absolute;inset:-6px -2px}

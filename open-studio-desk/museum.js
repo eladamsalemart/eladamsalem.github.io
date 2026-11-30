@@ -611,14 +611,40 @@ export async function home(ctx) {
     <div class="ip-acts">${isApp ? '<p class="muted small">' + (extras.some(x => x.slug === r.app_slug) ? 'תערוכה אמיתית של האפליקציה: המבקר נכנס אליה דרך הקשת שבחדר, אל החלל שלה. העבודות נערכות מחוץ לשולחן.' : 'תערוכת דמו (בדויה): אפשר לשבץ, לתזמן ולצבוע, אבל העבודות נערכות מחוץ לשולחן.') + '</p>' : '<a class="btn p wide" href="#/museum/ex/' + r.exhibition_id + '">ערוך את התערוכה <kbd>Enter</kbd></a>'}<button type="button" class="btn wide" id="ip-walk">צפה בביתן <kbd>W</kbd></button>
       <button type="button" class="btn q d wide" id="ip-clear">פנה את הביתן <kbd>Del</kbd></button></div>` : '<p class="muted">בחר תערוכה כאן, או גרור אותה מהמגש שבקיר האוצר אל הביתן.</p>'}`;
   }
+  // ---- publish: what is edited here is a draft; the app reads only what is published ----
+  let PS = null, psRev = -1, psT = 0, pubBusy = false;                            // PS: the draft against what is live ({ dirty, planChanged, slots, published_at })
+  const stampOf = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' · ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
+  const changesOf = () => PS ? [PS.planChanged ? 'תוכנית הבניין' : '', PS.slots.length ? (PS.slots.length === 1 ? 'ביתן ' : 'ביתנים ') + PS.slots.join(', ') : ''].filter(Boolean).join(' · ') : '';
+  const pubBar = () => { const d = PS && PS.dirty, last = PS && PS.published_at ? 'פורסם לאחרונה ' + stampOf(PS.published_at) : 'עוד לא פורסם מהשולחן';
+    return `<div class="pb ${d ? 'dirty' : ''}" id="pubbar" role="region" aria-label="פרסום המוזיאון"><span class="pb-st"><i aria-hidden="true"></i><b>${!PS ? 'בודק מה פורסם…' : d ? 'יש שינויים שלא פורסמו' : 'הכול מפורסם'}</b></span>
+      <span class="pb-d muted">${d ? esc(changesOf()) + ' · ' : ''}${esc(last)}</span><span class="grow"></span>
+      <button type="button" class="btn q pb-b" id="pb-revert" ${d && !pubBusy ? '' : 'disabled'}>בטל שינויים</button><button type="button" class="btn p pb-b" id="pb-go" ${d && !pubBusy ? '' : 'disabled'}>${pubBusy ? 'מפרסם…' : 'פרסם'}</button></div>`; };
+  const paintBar = () => { const el = $('#pubbar'); if (!el) return; el.outerHTML = pubBar(); wirePub(); };
+  async function refreshBar(force) {
+    const r = api.museumRev ? api.museumRev() : 0; if (!force && r === psRev && PS) return;
+    try { PS = await api.draftState(); psRev = r; } catch (e) { PS = null; } paintBar(); }
+  const schedBar = () => { clearTimeout(psT); psT = setTimeout(() => refreshBar(false), 350); };
+  async function publishAll() {
+    if (pubBusy || !PS || !PS.dirty) return; const P = planNow(), bad = P ? P.spaces.map(sp => [sp, whyNot(sp, P)]).filter(q => q[1]) : [];
+    if (bad.length && !await ask('יש מרחבים במקום לא תקין', `${bad.map(([sp, w]) => nameOf(sp) + ': ' + w).join(' · ')}. לפרסם בכל זאת?`, 'פרסם')) return;
+    pubBusy = true; paintBar();
+    try { await api.publishMuseum(); toast('פורסם. המבקרים יראו את המוזיאון כך בפתיחה הבאה'); } catch (e) { fail(e); }
+    pubBusy = false; await refreshBar(true); }
+  async function revertAll() {
+    if (pubBusy || !PS || !PS.dirty) return;
+    if (!await ask('לבטל את השינויים שלא פורסמו?', `${changesOf()} יחזרו למה שמוצג עכשיו למבקרים. אי אפשר לשחזר.`, 'בטל שינויים')) return;
+    try { await api.revertMuseum(); toast('הטיוטה חזרה למה שפורסם'); } catch (e) { return fail(e); }
+    psRev = -1; return home(ctx); }
+  function wirePub() { const g = $('#pb-go'), r = $('#pb-revert'); if (g) g.onclick = publishAll; if (r) r.onclick = revertAll; }
   function draw(keepIns) {
     sessionStorage.setItem('mu-sel', sel);
     const live = [...SL.values()].filter(s => s.live).length;
     page('museum', 'המוזיאון', `תחת שמיים אחד · ${live} מוצגות למבקרים`, `
+    ${pubBar()}
     ${live ? '' : `<div class="soon" style="margin-bottom:16px">כרגע המוזיאון רץ אוטומטית על התערוכות המובנות. ברגע שביתן אחד מוצג כאן, המוזיאון מציג רק את מה שהגדרת. <button type="button" class="btn" id="adopt" style="margin-inline-start:10px;min-height:38px">התחל מהמצב הנוכחי</button></div>`}
     <div class="mx">${studio()}${wall()}</div><section id="mu-drafts" class="drafts" hidden></section>`);
     { const d = document.getElementById('mu-drafts'); if (d) mountDrafts(d, { api, APP, toast, planOf: (SYm && SYm.planOf) || undefined, onChange: draw }).catch(() => {}); }      // pavilions the importer made from real tours, waiting for the owner
-    $('main').classList.add('wide'); wire(); [...SL.values()].forEach(auto);
+    $('main').classList.add('wide'); wire(); wirePub(); schedBar(); [...SL.values()].forEach(auto);
   }
   function select(k) { sel = k; const sp = spOfSlot(k); selSp = sp ? sp.id : null; draw(true); auto(SL.get(k)); }
   const secsFor = async list => Promise.all(list.map(async sec => { const credits = {}; for (const c of await getj(APP + sec.folder + '/credits.json', [])) credits[c.slug] = { ...c, image: APP + `${sec.folder}/works/${c.slug}.jpg`, thumb: APP + `${sec.folder}/works/${c.slug}-s.jpg` };
@@ -722,5 +748,6 @@ export async function home(ctx) {
     else if (k === 'n' || k === 'N') location.hash = '#/museum/ex/new';
   });
   selSp = (spOfSlot(sel) || {}).id || null;
+  try { PS = await api.draftState(); psRev = api.museumRev ? api.museumRev() : 0; } catch (e) { PS = null; }
   draw();
 }
