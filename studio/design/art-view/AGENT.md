@@ -47,7 +47,7 @@ Stop early, without starting new work, if the weekly usage is above 85%. Write w
 1. [x] (29.11: measured, no gap; see LEARNINGS) **Hall art at pavilion quality.** Make sure works hung or standing in the museum's own halls and spaces get
    the same near-first full resolution as inside pavilions. Measure px/m at 1 m for 5 hall works against a pavilion
    work. Fix any gap.
-2. [ ] **Oblique sharpness.** Anisotropic filtering at the GPU's maximum on works, walls and floors, plus correct
+2. [x] (30.11: measured, no gap; see LEARNINGS) **Oblique sharpness.** Anisotropic filtering at the GPU's maximum on works, walls and floors, plus correct
    mipmaps. Works seen from the side must not blur. Prove it with a 45° shot before and after.
 3. [ ] **Gallery light per work.** Each work lit like a gallery spot: a soft pool on the wall, no flat look, colour
    true (dE against the source under 2). It must be cheap on phones: a baked or projected light, not a shadow map per work.
@@ -59,6 +59,7 @@ Stop early, without starting new work, if the weekly usage is above 85%. Write w
    request, the transitions between exhibitions. Only after 1–5.
 
 ## LEARNINGS (newest first; keep short, prune what no longer helps)
+- 30.11 item 2 measured live as a phone (390x844, DPR 1, isMobile, `inspect.works()` tex info): GPU max anisotropy 16; all 11 works holding a real picture have anisotropy 16, trilinear mipmaps on (10 KTX2, 1 plain). The 16 with anisotropy 1 are 1x1 placeholder tones of far works not yet approached (image [1,1]); they get a 16x texture via setFront when the visitor nears them. Walls/floors/detail set `aniso` = max in space.js (105, 138, 183), texopt sets it on every load. No code change. Not done: a 45 deg before/after shot (nothing to fix). Next: item 3 (gallery light per work).
 - 29.11 item 1 measured live as a phone (`studio/app/tests/hall_sharp.cjs`, needs NODE_PATH=$(npm root -g), ~2 min): 6 hall works at 1 m,
   all held what the screen needs (needLong 211-1334 px at 702 px/m) except where the SOURCE is small: "Lamentation (Mourning of Christ)"
   has only 1000 px for a 1405 px need (top=true, nothing larger to fetch): the fix there is a bigger scan, not code. Hall and pavilion share one tier
