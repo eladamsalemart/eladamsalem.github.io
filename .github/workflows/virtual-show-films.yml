@@ -8,9 +8,8 @@ on:
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
-  push:                                   # (a change to this file runs it once on studio: how it is tried)
-    branches: [studio]
-    paths: ['.github/workflows/virtual-show-films.yml']
+  repository_dispatch:
+    types: [source-push]      # sent by the private repo when the source changes (client_payload.paths = changed files, one per line)
 
 permissions:
   contents: write
@@ -21,12 +20,15 @@ concurrency:
 
 jobs:
   films:
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/app/space/preview.cjs')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: studio
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
+          ref: ${{ github.event.client_payload.sha || 'studio' }}   # the exact pushed commit when sent by source-watch
+          token: ${{ secrets.SOURCE_TOKEN }}
       - name: Which exhibitions need a film
         id: todo
         run: |

@@ -31,7 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_TOKEN }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -81,6 +83,7 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}      # the report stays an issue of the public repo (the checkout here is the private one)
         run: |
           # No comments, no closing and reopening: each of those mails the repository's owner at their own address.
           # An edit of the body, the title or the labels mails no one.

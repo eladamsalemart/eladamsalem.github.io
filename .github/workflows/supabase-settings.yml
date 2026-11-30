@@ -29,7 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_TOKEN }}
       - run: pip install --quiet "pyjwt[crypto]"
       - name: Supabase's sign-in settings
         env:

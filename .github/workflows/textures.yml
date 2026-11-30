@@ -34,7 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
           ref: studio
+          token: ${{ secrets.SOURCE_TOKEN }}
           sparse-checkout: studio/app/texopt
       - uses: actions/setup-python@v5
         with:
@@ -58,8 +60,15 @@ jobs:
         with:
           ref: main
           sparse-checkout: media
-      - name: The app from studio
-        run: git fetch -q origin studio && git worktree add -q /tmp/studio origin/studio && git -C /tmp/studio sparse-checkout disable      # (main is checked out sparse: the app's whole tree here)
+      - name: The app from studio (the private repo, whole tree)
+        uses: actions/checkout@v4
+        with:
+          repository: eladamsalemart/open-studio
+          ref: studio
+          path: _src
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+      - run: ln -s "$GITHUB_WORKSPACE/_src" /tmp/studio
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
