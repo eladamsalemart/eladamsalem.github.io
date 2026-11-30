@@ -1469,6 +1469,8 @@ export function planOf(p) {
 export function skyLayout(plan = SKY_PLAN) {
   return planOf(plan).spaces.filter(sp => sp.type === 'house').map((sp, slot) => { const a = sp.dir * Math.PI / 180, o = [Math.cos(a), Math.sin(a)]; return { slot, j: slot % 8, c: sp.door, o, r: [-o[1], o[0]], id: sp.id, no: sp.slot }; });
 }
+// the artists of an exhibition on one line for its wall text: one name, 'A & B', or 'A, B & 2 more'
+const byLine = r => { const n = (r.artists || []).map(a => a.name).filter(Boolean); return n.length < 3 ? n.join(' & ') : n.slice(0, 2).join(', ') + ' & ' + (n.length - 2) + ' more'; };
 // the text of an exhibition as paragraphs: its own, or (a show with none) its title, artist and dates
 const textOf = r => { const t = (Array.isArray(r.text) ? r.text : String(r.text || '').split(/\n+/)).map(x => String(x).trim()).filter(Boolean); if (t.length) return t;
   const by = [...new Set((r.works || []).map(w => w.artist && (w.artist.name || w.artist)).filter(a => a && typeof a === 'string'))].slice(0, 3).join(', ');
@@ -1796,6 +1798,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     x.fillStyle = 'rgba(40,36,30,0.94)'; x.textBaseline = 'top'; x.direction = he ? 'rtl' : 'ltr'; x.textAlign = he ? 'right' : 'left'; const X0 = he ? 600 : 40;
     let fs = 62; x.font = `italic 600 ${fs}px Georgia, serif`; while (x.measureText(r.title).width > 560 && fs > 28) { fs -= 2; x.font = `italic 600 ${fs}px Georgia, serif`; }
     x.fillText(r.title, X0, 40); let yy = 40 + fs + 22;
+    { const by = byLine(r); if (by) { let bf = 34; x.font = `italic 400 ${bf}px Georgia, serif`; while (x.measureText(by).width > 560 && bf > 22) { bf -= 2; x.font = `italic 400 ${bf}px Georgia, serif`; } x.fillStyle = 'rgba(40,36,30,0.86)'; x.fillText(by, X0, yy); yy += bf + 16; } }
     const sub = r.curator ? 'Curated by ' + r.curator : r.sub; if (sub) { x.font = '400 28px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; x.fillText(String(sub).slice(0, 44), X0, yy); yy += 48; }
     x.fillStyle = 'rgba(40,36,30,0.92)'; x.font = '400 34px Georgia, serif';
     const lines = []; let ln = ''; for (const w of paras.join(' ').split(/\s+/)) { const t = ln ? ln + ' ' + w : w; if (x.measureText(t).width > 560) { lines.push(ln); ln = w; } else ln = t; }
@@ -1816,7 +1819,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       : [c[0] + R[0] * side + o[0] * (0.25 - T - 0.004), c[1] + R[1] * side + o[1] * (0.25 - T - 0.004)];      // (on the skin: the door wall stands 0.25 behind the door line, the skin T in front of it)
     const o0 = [q[0] - R[0] * pw / 2, 0.9 + ph, q[1] - R[1] * pw / 2], u = [R[0], 0, R[1]], nrm = [-o[0], 0, -o[1]];
     surfaces.push({ name: `${pre}text`, kind: 'wall', texture: jpg(cv, 0.92), origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, openings: [] });
-    hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? 'Curated by ' + r.curator : (r.sub || ''), text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: null });
+    hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? 'Curated by ' + r.curator : (r.sub || ''), artists: r.artists || [], text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: null });
   };
   for (const { d, r, k: i } of houseList) {
     const { o, c } = d, R = d.r, P = (a, b) => [c[0] + R[0] * a + o[0] * b, c[1] + R[1] * a + o[1] * b];
@@ -1864,6 +1867,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         x.fillStyle = 'rgba(40,36,30,0.92)'; x.textBaseline = 'top'; x.direction = he ? 'rtl' : 'ltr'; x.textAlign = he ? 'right' : 'left'; const X0 = he ? 520 : 40;
         let fs = 54; const ty = String(r.title); x.font = `italic 600 ${fs}px Georgia, serif`; while (x.measureText(ty).width > 480 && fs > 26) { fs -= 2; x.font = `italic 600 ${fs}px Georgia, serif`; }
         x.fillText(ty, X0, 36); let yy = 36 + fs + 18;
+        { const by = byLine(r); if (by) { let bf = 28; x.font = `italic 400 ${bf}px Georgia, serif`; while (x.measureText(by).width > 480 && bf > 18) { bf -= 2; x.font = `italic 400 ${bf}px Georgia, serif`; } x.fillStyle = 'rgba(40,36,30,0.86)'; x.fillText(by, X0, yy); yy += bf + 14; } }
         if (r.curator || r.sub) { x.font = '400 22px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(String(r.curator ? 'Curated by ' + r.curator : r.sub).slice(0, 40), X0, yy); yy += 40; }
         x.fillStyle = 'rgba(40,36,30,0.88)'; x.font = '400 29px Georgia, serif';
         const words = paras.join(' ').split(/\s+/), lines = []; let ln = '';
@@ -1873,7 +1877,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         x.font = '600 22px system-ui, sans-serif'; x.fillStyle = col; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText(he ? 'Tap to read · לחצו לקריאה' : 'Tap to read', 280, 702);
         const q = P(2.45, VD - 0.01), pw = 1.4, ph = pw * 760 / 560, o0 = [q[0], 0.95 + ph, q[1]], u = [R[0], 0, R[1]], nrm = [-o[0], 0, -o[1]];
         surfaces.push({ name: `r${i}-text`, kind: 'wall', texture: jpg(cv, 0.92), origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, openings: [] });
-        hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? 'Curated by ' + r.curator : (r.sub || ''), text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: r.enter || null });
+        hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? 'Curated by ' + r.curator : (r.sub || ''), artists: r.artists || [], text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: r.enter || null });
       } }
     // a house that holds a copy of an artist's own exhibition (r.enter): an arched picture of its original space on the back wall, and a tap walks into that space
     if (r.enter && r.enter.image) {
