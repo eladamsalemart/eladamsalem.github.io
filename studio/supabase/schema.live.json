@@ -876,6 +876,48 @@
    "column_default": "now()"
   },
   {
+   "table_name": "review_mail",
+   "column_name": "kind",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "review_mail",
+   "column_name": "row_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "review_mail",
+   "column_name": "status",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null
+  },
+  {
+   "table_name": "review_mail",
+   "column_name": "round",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": "''::text"
+  },
+  {
+   "table_name": "review_mail",
+   "column_name": "how",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": "'sent'::text"
+  },
+  {
+   "table_name": "review_mail",
+   "column_name": "sent_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "column_default": "now()"
+  },
+  {
    "table_name": "virtual_shows",
    "column_name": "id",
    "data_type": "uuid",
@@ -1499,6 +1541,11 @@
    "table": "profiles",
    "conname": "profiles_role_check",
    "def": "CHECK ((role = ANY (ARRAY['artist'::text, 'lover'::text])))"
+  },
+  {
+   "table": "review_mail",
+   "conname": "review_mail_kind_check",
+   "def": "CHECK ((kind = ANY (ARRAY['artist'::text, 'show'::text])))"
   },
   {
    "table": "virtual_shows",

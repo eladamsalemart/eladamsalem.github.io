@@ -13,5 +13,6 @@
  "2026-11-29_work_sections.sql",
  "2026-11-29_revoke_trigger_rpc.sql",
  "2026-11-29_feedback.sql",
- "2026-11-30_feedback_threads.sql"
+ "2026-11-30_feedback_threads.sql",
+ "2026-11-30_review_mail.sql"
 ]
