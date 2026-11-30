@@ -222,7 +222,7 @@ function joinShows(places, d, M) {
       p = { id: `os-${e.slug}`, name: e.venue || e.title, name_he: '', kind: 'public', tier: 'curated', city: e.city || '', at: e.at, building: null, shows: [], events: [] };
       places.push(p); byId.set(p.id, p);
     }
-    p.shows.push({ title: e.title, artists: (e.artists || [e.artist]).filter(Boolean).map(a => a.name), start: e.start, end: e.end, href: `#/exhibition/${e.slug}`, os: true, space: !!e.space });
+    p.shows.push({ title: e.title, artists: (e.artists || [e.artist]).filter(Boolean).map(a => a.name), start: e.start, end: e.end, href: `#/exhibition/${e.slug}${e.virtual && e.virtual.kind === 'artist' ? '/space' : ''}`, os: true, space: !!e.space });
   }
   // Open studios: an artist's virtual exhibition (MY OPEN STUDIO) stands where the artist lives, so artists can be found by place. The place is
   // their city (the mean of the art places there, or a short list of villages); a short offset keeps two studios in one city apart.
@@ -289,7 +289,7 @@ export async function mountArtMap(root, ctx) {
   let me = here(), sel = focus ? places.find(p => p.id === focus) || null : null;
   let live = null, watch = null, tracking = false, compass = null, area = '', lastPaintAt = null;
   let trip = null;                                     // directions: {dest, mode, route, coords, cum, steps, done, nav, off}
-  if (!sel && focus && focus.startsWith('os-')) sel = places.find(p => p.shows.some(s => s.href === `#/exhibition/${focus.slice(3)}`)) || null;
+  if (!sel && focus && focus.startsWith('os-')) sel = places.find(p => p.shows.some(s => [`#/exhibition/${focus.slice(3)}`, `#/exhibition/${focus.slice(3)}/space`].includes(s.href))) || null;
   if (sel && ctx.remember) ctx.remember({ id: sel.id, name: sel.name, c: KINDS[sel.kind].c });   // opened from a link
 
   const sheet = root.querySelector('.am-sheet'), mapEl = root.querySelector('.am-map');

@@ -29,8 +29,14 @@ export function stateOf(row) {
   const t = todayIL();
   if (row.from_date && row.from_date > t) return { k: 'soon', t: `מתוזמן · ${dshort(row.from_date)}` };
   if (row.to_date && row.to_date < t) return { k: 'over', t: 'הסתיים' };
-  return { k: 'live', t: row.to_date ? `מוצג · עד ${dshort(row.to_date)}` : 'מוצג' };
+  const bad = TRUTH && TRUTH.why(row);                                       // "live" in the table is not "shown": the app decides what hangs in a house (see museumRooms / enterStreet in app.js)
+  if (bad) return { k: 'gone', t: bad };
+  const dup = TRUTH && TRUTH.dupOf(row), end = row.to_date ? ` · עד ${dshort(row.to_date)}` : '';
+  return { k: 'live', t: `מוצג${end}${dup ? ` · כפולה (גם בביתן ${dup})` : ''}` };
 }
+// what the museum really does with a slot: set by home() once it knows the app's exhibitions and the building's plan
+let TRUTH = null;
+export const setTruth = t => { TRUTH = t; };
 
 let APPSH = null;                                                          // the exhibitions the app brings with it (read-only here), with their works: the Desk shows the street as visitors walk it
 const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-') || 'untitled';      // (as the app names a work)
@@ -44,8 +50,8 @@ export const appShows = () => APPSH || (APPSH = Promise.all([getj(APP + 'data/vi
   const cols = v.streetColours || {}, W = new Map(), A = new Map((w.artists || []).map(a => [a.slug, a.name]));
   for (const x of site || []) { const k = slugify(`${x.title}-${x.year}`); if (!W.has(k)) W.set(k, { id: k, title: (x.title || 'Untitled').trim(), year: String(x.year || ''), medium: x.tech || '', image: x.image, thumb: x.image, artist: { name: 'Elad Amsalem' } }); }
   for (const x of w.works || []) W.set(x.slug, { id: x.slug, title: x.title, year: x.year, medium: x.medium, image: abs(x.image), thumb: abs(x.image), pairs: x.size ? [[x.size[1], x.size[0]]] : [], artist: { name: A.get(x.artist) || '' } });
-  const mk = (x, cover) => ({ slug: x.slug, title: x.title, n: (x.works || []).length, cover, colour: cols[x.slug] || null, works: (x.works || []).map(s => W.get(s)).filter(Boolean) });
-  return [...(v.shows || []).map(x => mk(x, x.cover ? abs(x.cover) : '')), ...(w.shows || []).filter(x => x.kind === 'online' && (x.works || []).length >= 3).map(x => mk(x, (x.images || [])[0] ? abs(x.images[0]) : ''))];
+  const mk = (x, cover, src) => ({ src, slug: x.slug, title: x.title, n: (x.works || []).length, cover, colour: cols[x.slug] || null, works: (x.works || []).map(s => W.get(s)).filter(Boolean) });
+  return [...(v.shows || []).map(x => mk(x, x.cover ? abs(x.cover) : '', 'virtual')), ...(w.shows || []).filter(x => x.kind === 'online' && (x.works || []).length >= 3).map(x => mk(x, (x.images || [])[0] ? abs(x.images[0]) : '', 'world'))];
 }).catch(() => []));
 
 // one small dialog for the keyboard: the shortcuts live here, not in a row under the work
@@ -87,6 +93,14 @@ export async function home(ctx) {
   const SYm = await ctx.synth().catch(() => null);
   // ---- the building's plan (stage 2): spaces are added, removed and placed here; the description is written to the table museum_plan and the app builds whatever is valid ----
   let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, selIt = null, bigBoard = false;      // selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
+  // the app hangs a slot only when it has a copy (content) or its slug is an exhibition the app knows (the Desk's demo shows from world.json are NOT made by the app), and only when the building has a house with that number
+  const known = slug => !!slug && (apps.some(x => x.slug === slug && x.src === 'virtual') || extras.some(x => x.slug === slug));
+  const houseNos = () => SYm && SYm.planOf ? new Set(SYm.planOf(PLAN).spaces.filter(sp => sp.type === 'house').map(sp => sp.slot)) : null;
+  const shownRows = () => [...SL.values()].filter(r => r.live && (r.content || known(r.app_slug)));
+  setTruth({
+    why: r => { if (!r.content && !known(r.app_slug)) return r.app_slug ? 'לא נמצאה תערוכה' : 'אין עותק מפורסם'; const h = houseNos(); return h && !h.has(r.slot) ? 'אין ביתן כזה בבניין' : ''; },
+    dupOf: r => { if (!r.app_slug || r.content) return 0; const h = houseNos(), e = shownRows().filter(q => q.slot < r.slot && !q.content && q.app_slug === r.app_slug && (!h || h.has(q.slot))).sort((a, b) => a.slot - b.slot)[0]; return e ? e.slot : 0; },
+  });
   const SECS = await getj(APP + 'data/museum/sections.json', {}).then(j => (j.sections || []).filter(x => !x.hidden)).catch(() => []);       // the museum's own themed sections (History: Renaissance, ...), built by the curator agent
   const pHist = [], pFut = [];                                                    // the plan's own undo / redo (descriptions)
   const secOf = sp => sp && sp.type === 'section' ? SECS.find(x => x.id === sp.section) : null;
