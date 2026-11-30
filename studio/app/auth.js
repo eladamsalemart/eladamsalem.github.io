@@ -211,11 +211,12 @@ function role(u) {
 // --- the guide: a few cards right after "I make art" / "I love art", each with the real screen it talks about ---------
 const GUIDES = {
   artist: { end: '#/studio', go: 'Open my studio', cards: [
-    ['icons/guide/a1.jpg', 'Bring your work in', 'Photos from your phone, your website or a Drive folder. Choose many at once; titles and sizes come after.'],
-    ['icons/guide/a2.jpg', 'Give each work its real size', 'Width and height in centimetres. Visitors see every work at its true scale, and a work needs its size to hang in a room.'],
-    ['icons/guide/a3.jpg', 'Make an exhibition', 'Two kinds. A virtual exhibition is a room that exists only here: you choose a space and hang your works in it. A real one is a show you had somewhere: you add its photos or a video.'],
-    ['icons/guide/a4.jpg', 'Hang on the plan', 'Tap a work to put it on a wall, then drag it where you want it. Add standing walls and plinths.'],
-    ['icons/guide/a5.jpg', 'Walk in, then send it', 'Walk through as a visitor would. Open Studio looks at every new page and every exhibition before it goes live.'] ] },
+    ['icons/guide/a1.jpg', 'Your page, your works', 'Here you have a page of your own: your works, your exhibitions, your story. Art lovers and visitors can follow you, and your new work reaches their Home.'],
+    ['icons/guide/a2.jpg', 'Bring your work in', 'Photos from your phone, your website or a Drive folder. Use images at least 2000 px wide, so they stay sharp up close. Give each work its width and height in centimetres: a work needs its size to hang in a room.'],
+    ['icons/guide/a3.jpg', 'Two kinds of exhibition', 'A virtual tour is a 3D room drawn around your works. Visitors walk through it on their phone. A real exhibition is a show you had in a real place: it appears on the map, with its photos or a video.'],
+    ['icons/guide/a4.jpg', 'Hang on the plan', 'Tap a work to put it on a wall, then drag it where you want it. Add standing walls and plinths. Walk in as a visitor would before you send it.'],
+    ['icons/guide/a5.jpg', 'Two reviews before it goes live', 'Open Studio looks at your page, and separately at each exhibition, before anyone else sees them. While you wait, you see “Waiting for Open Studio”, and you can keep editing. If we ask for a change, you’ll see our note.'],
+    ['icons/guide/a1.jpg', 'Tell us what to fix, and what to keep', 'On every screen there is a small speech bubble. Tap it to write a note: Improve for something to fix, Keep for something you love. We see the screen you were on, and we write back there.'] ] },
   lover: { end: '#/', go: 'Start looking', cards: [
     ['icons/guide/l1.jpg', 'Follow the artists you like', 'Tap Follow on an artist\u2019s page. Their new works and exhibitions come to your Home.'],
     ['icons/guide/l2.jpg', 'Walk through exhibitions', 'Shows that are on now, and virtual ones you walk through in 3D, on your phone.'],
@@ -436,8 +437,76 @@ function fbWindow() {          // the name of the topmost open window, sheet or 
 async function fbVersion() {
   try { const t = await (await fetch('sw.js')).text(); return (/VERSION = '([^']+)'/.exec(t) || [])[1] || 'unknown'; } catch { return 'unknown'; }
 }
+// What the note is sent from, captured when the control is tapped (before the sheet covers the screen): a picture of the
+// screen (a 3D room: the canvas drawn once; any other page: a DOM capture, vendor/html-to-image) and the exact place (the route,
+// and inside a 3D room the camera, so the Lab can reopen it there). Best effort: a note is sent without a picture if it fails.
+const fbShrink = (src, w, h, max = 1280) => { const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.72)); };
+function fbLib() {
+  if (window.htmlToImage) return Promise.resolve(window.htmlToImage);
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/html-to-image/html-to-image.js'; s.onload = () => ok(window.htmlToImage); s.onerror = no; document.head.appendChild(s); });
+}
+async function fbCapture() {
+  const out = { blob: null, cam: null };
+  try {
+    const sv = window.__spaceView, room = document.querySelector('.sv');
+    if (sv && sv.inspect && sv.inspect.snapshot && room && room.checkVisibility && room.checkVisibility()) {
+      const w = sv.inspect.where(); out.cam = { pos: w.pos.map(n => +n.toFixed(2)), look: w.look.map(n => +n.toFixed(2)), fov: +w.fov.toFixed(1) };
+      const img = new Image(); img.src = sv.inspect.snapshot(0.85); await img.decode();
+      out.blob = await fbShrink(img, img.naturalWidth, img.naturalHeight);
+    } else {
+      const h2i = await fbLib();
+      const cv = await Promise.race([h2i.toCanvas(document.body, { pixelRatio: 1, width: innerWidth, height: innerHeight, backgroundColor: '#f4f1ea', cacheBust: false,
+        style: { transform: `translate(${-scrollX}px,${-scrollY}px)`, transformOrigin: 'top left' }, filter: n => !(n.classList && (n.classList.contains('fb-btn') || n.classList.contains('fb-wrap'))) }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
+      out.blob = await fbShrink(cv, cv.width, cv.height);
+    }
+  } catch (x) { console.warn('note picture', x); }
+  return out;
+}
+const fbWhen = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function fbUid() { const { data } = await (await client()).auth.getSession(); return data && data.session && data.session.user.id; }
+// a small dot on the control while the owner has answered a note and it hasn't been read
+async function fbDot() {
+  if (!fbBtn || fbBtn.hidden) return;
+  try {
+    const c = await client(), { count } = await c.from('feedback_replies').select('id', { count: 'exact', head: true }).eq('author', 'owner').is('seen_at', null);
+    fbBtn.classList.toggle('fb-new', !!count);
+    fbBtn.setAttribute('aria-label', count ? 'Send a note about this screen (you have a reply)' : 'Send a note about this screen');
+  } catch {}
+}
+// "Your notes": each note you sent, the owner's answers, and a box to answer back
+async function fbThreads(wrap) {
+  const sheet = wrap.querySelector('.fb-sheet');
+  const head = '<div class="fb-h"><b>Your notes</b><button type="button" class="fb-x" aria-label="Close"><span aria-hidden="true">×</span></button></div>';
+  sheet.innerHTML = head + '<p class="fb-ok" role="status">Loading…</p>';
+  sheet.querySelector('.fb-x').onclick = () => wrap.querySelector('.fb-back').click();
+  const c = await client();
+  const [n, r] = await Promise.all([c.from('feedback').select('id,created_at,kind,body,screen,status').order('created_at', { ascending: false }).limit(20),
+    c.from('feedback_replies').select('id,feedback_id,author,body,created_at,seen_at').order('created_at')]);
+  const notes = n.data || [], reps = r.data || [];
+  const draw = () => {
+    sheet.innerHTML = head + (notes.length ? notes.map(x => `<section class="fb-t" data-id="${x.id}"><p class="fb-tm"><b>${x.kind === 'keep' ? 'Keep' : 'Improve'}</b> · ${esc(fbWhen(x.created_at))}${x.status === 'done' ? ' · done' : ''}</p><p class="fb-tb">${esc(x.body)}</p>` +
+        reps.filter(q => q.feedback_id === x.id).map(q => `<p class="fb-r ${q.author}"><span>${q.author === 'owner' ? 'Open Studio' : 'You'}</span>${esc(q.body)}</p>`).join('') +
+        '<div class="fb-rf"><input type="text" maxlength="2000" placeholder="Write back" aria-label="Write back"><button type="button" class="fb-send" disabled>Send</button></div></section>').join('')
+        : '<p class="fb-ok">No notes yet.</p>');
+    sheet.querySelector('.fb-x').onclick = () => wrap.querySelector('.fb-back').click();
+    sheet.querySelectorAll('.fb-rf').forEach(f => {
+      const i = f.querySelector('input'), b = f.querySelector('button'), id = +f.closest('.fb-t').dataset.id;
+      i.oninput = () => { b.disabled = !i.value.trim(); };
+      i.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+      b.onclick = async () => {
+        if (b.disabled) return; b.disabled = true;
+        const { data, error } = await c.from('feedback_replies').insert({ feedback_id: id, author: 'user', body: i.value.trim() }).select().single();
+        if (error) { b.disabled = false; return; } reps.push(data); draw();
+      };
+    });
+  };
+  draw();
+  const unseen = reps.filter(q => q.author === 'owner' && !q.seen_at).map(q => q.id);
+  if (unseen.length) { await c.from('feedback_replies').update({ seen_at: new Date().toISOString() }).in('id', unseen); if (fbBtn) fbBtn.classList.remove('fb-new'); }
+}
 function fbSheet(opener) {
-  const screen = (location.hash || '#/').slice(0, 300), win = fbWindow(), role = (account() || {}).role;
+  const screen = (location.hash || '#/').slice(0, 300), win = fbWindow();
+  const shot = fbCapture();         // started now, before the sheet covers the screen
   const wrap = document.createElement('div'); wrap.className = 'fb-wrap';
   wrap.innerHTML = `<div class="fb-back"></div><form class="fb-sheet" role="dialog" aria-modal="true" aria-labelledby="fbT">
     <div class="fb-h"><b id="fbT">A note on this screen</b><button type="button" class="fb-x" aria-label="Close"><span aria-hidden="true">×</span></button></div>
@@ -446,32 +515,41 @@ function fbSheet(opener) {
       <button type="button" role="radio" aria-checked="false" data-kind="keep"><b>Keep</b><span>Something to preserve</span></button></div>
     <label class="fb-l" for="fbBody">Your note</label>
     <textarea id="fbBody" rows="4" maxlength="2000" placeholder="What did you notice?"></textarea>
+    <p class="fb-hint">A picture of this screen goes with your note, so we see what you saw.</p>
     <p class="fb-err" role="alert" hidden></p>
-    <div class="fb-row"><span class="fb-where">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>Send</button></div></form>`;
+    <div class="fb-row"><span class="fb-where">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>Send</button></div>
+    <button type="button" class="fb-mine">Your notes and replies</button></form>`;
   document.body.appendChild(wrap); document.documentElement.classList.add('fb-open');
   const form = wrap.querySelector('form'), ta = wrap.querySelector('textarea'), send = wrap.querySelector('.fb-send'), err = wrap.querySelector('.fb-err');
   let kind = '';
   const sync = () => { send.disabled = !kind || !ta.value.trim(); };
-  const close = () => { wrap.classList.add('out'); document.documentElement.classList.remove('fb-open'); document.removeEventListener('keydown', key); setTimeout(() => { wrap.remove(); opener.focus(); }, 180); };
+  const close = () => { wrap.classList.add('out'); document.documentElement.classList.remove('fb-open'); document.removeEventListener('keydown', key); setTimeout(() => { wrap.remove(); opener.focus(); fbDot(); }, 180); };
   const key = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', key);
   wrap.querySelector('.fb-back').onclick = close; wrap.querySelector('.fb-x').onclick = close;
+  wrap.querySelector('.fb-mine').onclick = () => fbThreads(wrap).catch(x => console.warn(x));
   wrap.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { kind = b.dataset.kind; wrap.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-checked', String(x === b))); sync(); });
   ta.oninput = sync;
   form.onsubmit = async e => {
     e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = 'Sending…'; err.hidden = true;
     try {
-      const c = await client();
-      const { error } = await c.from('feedback').insert({ kind, body: ta.value.trim(), screen, window_name: win || null,
+      const c = await client(), got = await shot, uid = await fbUid();
+      let shot_path = null;
+      if (got.blob && uid) {
+        const p = `${uid}/${Date.now()}.jpg`, up = await c.storage.from('feedback').upload(p, got.blob, { contentType: 'image/jpeg' });
+        if (!up.error) shot_path = p; else console.warn('note picture upload', up.error);
+      }
+      const { error } = await c.from('feedback').insert({ kind, body: ta.value.trim(), screen, window_name: win || null, shot_path, cam: got.cam,
         viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio || 1}`, user_agent: navigator.userAgent.slice(0, 400), app_version: await fbVersion() });
       if (error) throw error;
-      form.innerHTML = '<p class="fb-ok" role="status"><b>Thank you.</b> Noted.</p>'; setTimeout(close, 1200);
+      form.innerHTML = '<p class="fb-ok" role="status"><b>Thank you.</b> Noted. If we write back, a small dot appears on this button.</p>'; setTimeout(close, 1800);
     } catch (x) {
       err.textContent = 'Couldn’t send. Check the connection, or sign in again, and try once more.'; err.hidden = false; send.textContent = 'Send'; sync(); console.warn(x);
     }
   };
   setTimeout(() => wrap.querySelector('[data-kind]').focus(), 30);
 }
+let fbDotAt = 0;
 export function mountFeedback() {
   if (!fbBtn) {
     fbBtn = document.createElement('button'); fbBtn.type = 'button'; fbBtn.className = 'fb-btn'; fbBtn.setAttribute('aria-label', 'Send a note about this screen');
@@ -482,4 +560,5 @@ export function mountFeedback() {
   }
   fbBtn.hidden = !fbOn();
   const h = location.hash || '#/'; fbBtn.classList.toggle('fb-home', h === '#/' || h === '#');
+  if (!fbBtn.hidden && Date.now() - fbDotAt > 60000) { fbDotAt = Date.now(); fbDot(); }
 }

@@ -94,3 +94,7 @@ the owner approves something, or a new link between parts appears.
   on a real iPhone (E). The museum taking an artist's show as a linked copy.
 - Waiting on the owner: `ANTHROPIC_API_KEY` for the control-room agent, the Meta developer app, newsletter sign-ups
   behind a CAPTCHA.
+- Notes (30.11): the app's note bubble (auth.js `mountFeedback`) sends a screenshot (a room: `inspect.snapshot()` in space.js;
+  a page: vendor/html-to-image) and the place (route, and in a room the camera) into `public.feedback` + private bucket `feedback`;
+  the Lab's הערות (desk/feedback.js) opens it with "פתח כאן" (`?cam=x,y,z,lx,ly,lz` is read at the end of `openSpace`), answers
+  in `feedback_replies`; the sender sees a dot on the bubble. A change to `inspect.where/place/snapshot` must be checked there.

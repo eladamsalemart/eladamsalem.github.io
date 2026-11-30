@@ -386,6 +386,7 @@ function importer() {
   const site = S.artist.link || '';
   return `<div class="wrap gut st">${head('Bring work in')}${nav('import')}
     <p class="m">From wherever your work already is. You choose what comes in, and fix titles and sizes after, on your page. <a href="#/studio">Skip, go to my page</a>.</p>
+    <p class="st-tip m small"><b>Before you add:</b> use images at least 2000 px wide, so they stay sharp up close in the room. Each work also needs its size (width and height in cm) to hang in a room; you add it after.</p>
     <div class="im-ways">
       <div class="st-card im-way"><h2>Photos from this phone</h2><p class="m small">The fastest way: take or choose photos of your works, as many as you like, straight on, the whole work in the picture. Then add titles and sizes in one sheet.</p>
         <label class="btn f"><input type="file" accept="image/*" multiple id="imFiles" hidden>Choose photos</label></div>

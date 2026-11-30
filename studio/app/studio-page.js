@@ -288,7 +288,7 @@ export function mount(c) {
   }
   const keys = e => { const r = e.target.classList && e.target.classList.contains('wk') ? e.target : null; if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); workSheet(r.dataset.id); } };
     // Add works: one place for every way work comes in (the phone's photos, or where the work already is)
-  const addSheet = () => sheet('Add works', `<div class="ed-src">
+  const addSheet = () => sheet('Add works', `<p class="m small" style="margin:0 0 8px">Images at least 2000 px wide stay sharp up close. A work also needs its width and height (cm) to hang in a room.</p><div class="ed-src">
         <button type="button" data-src="phone"><b>Photos from this phone</b><span>Take or choose photos, as many as you like.</span></button>
         <a href="#/studio/import" data-src="site"><b>Your website</b><span>We find your images and their titles.</span></a>
         <a href="#/studio/import" data-src="drive"><b>Google Drive</b><span>Choose images from your Drive, or paste a folder link.</span></a>
