@@ -1683,6 +1683,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
+    // a picture of what the visitor sees, for a note sent from here (feedback): drawn once now, so the buffer is still full
+    snapshot(q = 0.8) { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', q); },
     place(at, to) { setMode('walk'); goFree(); walkTo = null; pos.set(...at); tPos.set(...at); aimFrom(pos, V(to)); dirty = true; },
     // (the sharpness check) the work as the screen draws it: its long side in canvas pixels, and the pixel ratio held (pinRatio stops the frame-time adaptation); tapWork(i) is the tap on a work (the close view)
     screenPx(i) { const p = pieces[i], W = renderer.domElement.width, H = renderer.domElement.height; camera.updateMatrixWorld(); const dz = Math.max(0.05, -p.centre.clone().applyMatrix4(camera.matrixWorldInverse).z), ppm = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / dz, L = Math.max(p.size.w, p.size.h) / 100; return { ppm, long: L * ppm, canvas: [W, H], ratio: renderer.getPixelRatio(), dz }; },
@@ -1755,5 +1757,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       return { png, corners };
     },
   };
+  // a note's "open here" link (?cam=x,y,z,lx,ly,lz): stand where the note was written, looking where it looked
+  const cam = (/[?&]cam=([-\d.,]+)/.exec(location.search) || [])[1];
+  if (cam) { const c = cam.split(',').map(Number); if (c.length === 6 && c.every(Number.isFinite)) setTimeout(() => inspect.place(c.slice(0, 3), c.slice(3)), 900); }
   return { close: stop, inspect };
 }

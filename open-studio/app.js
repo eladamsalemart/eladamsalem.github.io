@@ -1657,14 +1657,16 @@ if ('serviceWorker' in navigator && !window.STUDIO_DATA && location.protocol ===
   let framed = true; try { framed = window.top !== window.self; } catch {}      // a tour shown on another website
   if (window.STUDIO_DATA || standalone || seen || framed || !matchMedia('(pointer: coarse)').matches) return;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Snapchat|TikTok|Line\/|MicroMessenger|GSA\//.test(navigator.userAgent);      // inside another app's browser: it can't install
+  const SHARE = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Share"><path d="M10 12.5V3M6.8 6.2 10 3l3.2 3.2M5.5 8.5H4.8v8.2h10.4V8.5h-.7"/></svg>';
   let prompt = null;
   const show = () => {
     if (document.querySelector('.install')) return;
     if (document.querySelector('.wl')) { setTimeout(show, 4000); return; }      // (not over the sign-in buttons: wait until the welcome screen is gone)
     const card = document.createElement('aside');
     card.className = 'install';
-    card.innerHTML = `<img src="icons/icon-192.png" alt=""><div><b>Get Open Studio</b>${ios
-      ? 'Tap <span aria-label="Share">Share</span>, then “Add to Home Screen”.'
+    card.innerHTML = `<img src="icons/icon-192.png" alt=""><div><b>Get Open Studio</b>${inApp ? 'Open this page in Safari to install.' : ios
+      ? '<span class="install-steps">1. Tap the Share icon ' + SHARE + ' at the bottom of Safari.</span><span class="install-steps">2. Choose “Add to Home Screen”.</span>'
       : 'Install the app on your phone.'}</div>${prompt ? '<button class="btn f" data-install>Install</button>' : ''}<button class="x" aria-label="Close">×</button>`;
     card.querySelector('.x').onclick = () => { card.remove(); try { localStorage.setItem('os-install-dismissed', '1'); } catch {} };
     const b = card.querySelector('[data-install]');
@@ -1673,7 +1675,7 @@ if ('serviceWorker' in navigator && !window.STUDIO_DATA && location.protocol ===
   };
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; show(); });
   window.addEventListener('appinstalled', () => document.querySelector('.install')?.remove());
-  if (ios) setTimeout(show, 2500);
+  if (ios || inApp) setTimeout(show, 2500);
 })();
 
 // --- Real-phone data (24.11): how the 3D spaces run on visitors' own devices ------------------------------------------
