@@ -663,7 +663,7 @@ function museumRooms(slots) {
 // a Desk room may name any exhibition the app knows (a real one with a photographed or drawn space, an artist's virtual show), not only the street's eight: it hangs its works and its arch walks into its own space
 const slotShow = (slug, shows) => shows.find(x => x.slug === slug) || M.exhibitions.find(x => x.slug === slug && (x.works || []).length && (x.space || x.virtual));
 // the artists of a show, as the wall text and its reader show them (name, round photo, page); the reader's Follow is the Home list's own (following/setFollow)
-const artistsOf = e => ((e && (e.artists || [e.artist])) || []).filter(a => a && a.name).map(a => ({ slug: a.slug, name: a.name, photo: a.portrait ? (M.thumbs[a.portrait] || src(a.portrait)) : '' }));
+const artistsOf = e => ((e && (e.artists || [e.artist])) || []).map(a => typeof a === 'string' ? M.artists.find(x => x.slug === a) : a).filter(a => a && a.name)   // shows from the database name their artists by slug (Nana had none).map(a => ({ slug: a.slug, name: a.name, photo: a.portrait ? (M.thumbs[a.portrait] || src(a.portrait)) : '' }));
 const originalOf = e => e.space.virtual ? { design: { ...e.space.virtual, works: e.works } } : { spec: e.space };
 const enterOf = e => ({ hash: `#/exhibition/${e.slug}/space`, image: `data/spaces/${Object.keys(M.spaces || {}).find(k => M.spaces[k] === e.space) || e.slug}/preview.jpg`, label: 'Walk into the original space' });
 const MU_CSS = `<style id="hsMuCss">
