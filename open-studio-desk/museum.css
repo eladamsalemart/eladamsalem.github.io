@@ -226,3 +226,7 @@ dialog.help{width:min(680px,94vw);max-height:90vh;overflow:auto}
 .pb-d{font-size:.8rem}
 .pb .pb-b{min-height:32px;padding:0 16px;border-radius:8px;font-size:.85rem;position:relative}
 .pb .pb-b::after{content:'';position:absolute;inset:-6px -2px}
+.pb{flex-wrap:wrap}
+.pb.bad{background:#FDE9E6;border-color:#E3A59B}.pb.bad .pb-st i{background:#c0392b}
+.pb .pb-e{flex:1 0 100%;margin:0;padding:2px 0 4px;font-size:.85rem;color:#8a2417}
+.pb .pb-pr{all:unset;cursor:pointer;color:#8a2417;font-weight:600;text-decoration:underline;min-height:24px}

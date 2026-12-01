@@ -596,30 +596,38 @@ export async function home(ctx) {
       <button type="button" class="btn q d wide" id="ip-clear">פנה את הביתן <kbd>Del</kbd></button></div>` : '<p class="muted">בחר תערוכה כאן, או גרור אותה מהמגש שבקיר האוצר אל הביתן.</p>'}`;
   }
   // ---- publish: what is edited here is a draft; the app reads only what is published ----
-  let PS = null, psRev = -1, psT = 0, pubBusy = false;                            // PS: the draft against what is live ({ dirty, planChanged, slots, published_at })
+  let PS = null, psErr = '', psRev = -1, psT = 0, pubBusy = false;                            // PS: the draft against what is live ({ dirty, planChanged, slots, published_at })
   const stampOf = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' · ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
   const changesOf = () => PS ? [PS.planChanged ? 'תוכנית הבניין' : '', PS.slots.length ? (PS.slots.length === 1 ? 'ביתן ' : 'ביתנים ') + PS.slots.join(', ') : ''].filter(Boolean).join(' · ') : '';
-  const pubBar = () => { const d = PS && PS.dirty, last = PS && PS.published_at ? 'פורסם לאחרונה ' + stampOf(PS.published_at) : 'עוד לא פורסם מהשולחן';
-    return `<div class="pb ${d ? 'dirty' : ''}" id="pubbar" role="region" aria-label="פרסום המוזיאון"><span class="pb-st"><i aria-hidden="true"></i><b>${!PS ? 'בודק מה פורסם…' : d ? 'יש שינויים שלא פורסמו' : 'הכול מפורסם'}</b></span>
+  // what stands in the way of publishing, in words that say which space, why, and what to do (shown in the bar until it is fixed; the live plan itself may be the one that is wrong)
+  const FIX = { 'על פודיום': ['עומד על פדסטל', 'הזז את הביתן או את הפדסטלים'], 'חורג מהבניין': ['יוצא מגבולות הבניין', 'הזז אותו פנימה'], 'נוגע במרחב אחר': ['נוגע במרחב אחר', 'הרחק אותו'], 'על הבריכה': ['עומד על הבריכה', 'הזז אותו מהבריכה'], 'על עמוד': ['עומד על עמוד', 'הזז אותו מהעמוד'], 'חוסם את הכניסה': ['חוסם את הכניסה', 'הזז אותו מהכניסה'], 'על נקודת ההגעה': ['עומד על נקודת ההגעה', 'הזז אותו משם'] };
+  const problems = () => { const P = planNow();  return P ? P.spaces.map(sp => [sp, whyNot(sp, P)]).filter(q => q[1]) : []; };
+  const problemText = ([sp, why]) => { const f = FIX[why] || (/קוליסה/.test(why) ? ['עומד על קוליסה', 'הזז את הביתן או את הקוליסה'] : [why, 'הזז את הביתן או את מה שחוסם אותו']); return nameOf(sp) + ' ' + f[0] + ': ' + f[1]; };
+  const pubBar = () => { const d = PS && PS.dirty, last = PS && PS.published_at ? 'פורסם לאחרונה ' + stampOf(PS.published_at) : 'עוד לא פורסם מהשולחן', pr = problems(), er = (api.draftError && api.draftError()) || '';
+    return `<div class="pb ${d ? 'dirty' : ''} ${pr.length || er || psErr ? 'bad' : ''}" id="pubbar" role="region" aria-label="פרסום המוזיאון"><span class="pb-st"><i aria-hidden="true"></i><b>${er ? 'השינוי האחרון לא נשמר' : pr.length ? 'אי אפשר לפרסם עד שתתוקן הבעיה' : psErr ? 'לא הצלחתי לבדוק מה פורסם' : !PS ? 'בודק מה פורסם…' : d ? 'יש שינויים שלא פורסמו' : 'הכול מפורסם'}</b></span>
       <span class="pb-d muted">${d ? esc(changesOf()) + ' · ' : ''}${esc(last)}</span><span class="grow"></span>
-      <button type="button" class="btn q pb-b" id="pb-revert" ${d && !pubBusy ? '' : 'disabled'}>בטל שינויים</button><button type="button" class="btn p pb-b" id="pb-go" ${d && !pubBusy ? '' : 'disabled'}>${pubBusy ? 'מפרסם…' : 'פרסם'}</button></div>`; };
+      <button type="button" class="btn q pb-b" id="pb-revert" ${d && !pubBusy ? '' : 'disabled'}>בטל שינויים</button><button type="button" class="btn p pb-b" id="pb-go" ${(d || psErr) && !pubBusy ? '' : 'disabled'}>${pubBusy ? 'מפרסם…' : psErr ? 'בדוק שוב' : 'פרסם'}</button>
+      ${er ? `<p class="pb-e" role="alert">לא נשמר בטיוטה: ${esc(er)}. מה שמופיע על המסך עדיין לא נשמר. נסה שוב, ואם זה חוזר התחבר מחדש.</p>` : ''}${psErr ? `<p class="pb-e" role="alert">${esc(psErr)}</p>` : ''}
+      ${pr.map((q, i) => `<p class="pb-e"><button type="button" class="pb-pr" data-pr="${i}">${esc(problemText(q))}</button></p>`).join('')}</div>`; };
   const paintBar = () => { const el = $('#pubbar'); if (!el) return; el.outerHTML = pubBar(); wirePub(); };
   async function refreshBar(force) {
     const r = api.museumRev ? api.museumRev() : 0; if (!force && r === psRev && PS) return;
-    try { PS = await api.draftState(); psRev = r; } catch (e) { PS = null; } paintBar(); }
+    try { PS = await api.draftState(); psRev = r; psErr = ''; } catch (e) { PS = null; psErr = 'לא הצלחתי לבדוק מה פורסם: ' + ((e && e.message) || e) + '. בדוק חיבור או התחבר מחדש.'; } paintBar(); }
   const schedBar = () => { clearTimeout(psT); psT = setTimeout(() => refreshBar(false), 350); };
+  const showProblem = i => { const q = problems()[i]; if (!q) return; const [sp] = q; if (sp.slot) sel = sp.slot; selSp = sp.id; selIt = null; draw(true); };
   async function publishAll() {
-    if (pubBusy || !PS || !PS.dirty) return; const P = planNow(), bad = P ? P.spaces.map(sp => [sp, whyNot(sp, P)]).filter(q => q[1]) : [];
-    if (bad.length) { toast(`אי אפשר לפרסם: ${bad.map(([sp, w]) => nameOf(sp) + ' ' + w).join(' · ')}`); sel = bad[0][0].slot || sel; selSp = bad[0][0].id; draw(true); return; }      // (an invalid place is never published: the same rule that colours it red)
+    if (pubBusy) return; if (!PS) await refreshBar(true);
+    if (!PS || !PS.dirty) return; const bad = problems();
+    if (bad.length) { toast('אי אפשר לפרסם: ' + bad.map(problemText).join(' · ')); showProblem(0); return; }      // (an invalid place is never published: the same rule that colours it red; the bar keeps saying it)
     pubBusy = true; paintBar();
-    try { await api.publishMuseum(); toast('פורסם. המבקרים יראו את המוזיאון כך בפתיחה הבאה'); } catch (e) { fail(e); }
+    try { await api.publishMuseum(); toast('פורסם ונבדק: המוזיאון באפליקציה עודכן. המבקרים יראו אותו בפתיחה הבאה'); } catch (e) { fail(e); }
     pubBusy = false; await refreshBar(true); }
   async function revertAll() {
     if (pubBusy || !PS || !PS.dirty) return;
     if (!await ask('לבטל את השינויים שלא פורסמו?', `${changesOf()} יחזרו למה שמוצג עכשיו למבקרים. אי אפשר לשחזר.`, 'בטל שינויים')) return;
     try { await api.revertMuseum(); toast('הטיוטה חזרה למה שפורסם'); } catch (e) { return fail(e); }
     psRev = -1; return home(ctx); }
-  function wirePub() { const g = $('#pb-go'), r = $('#pb-revert'); if (g) g.onclick = publishAll; if (r) r.onclick = revertAll; }
+  function wirePub() { const g = $('#pb-go'), r = $('#pb-revert'); if (g) g.onclick = () => psErr ? refreshBar(true) : publishAll(); if (r) r.onclick = revertAll; $$('[data-pr]').forEach(b => { b.onclick = () => showProblem(+b.dataset.pr); }); }
   function draw(keepIns) {
     sessionStorage.setItem('mu-sel', sel);
     const live = [...SL.values()].filter(s => s.live).length;
@@ -732,6 +740,7 @@ export async function home(ctx) {
     else if (k === 'n' || k === 'N') location.hash = '#/museum/ex/new';
   });
   selSp = (spOfSlot(sel) || {}).id || null;
-  try { PS = await api.draftState(); psRev = api.museumRev ? api.museumRev() : 0; } catch (e) { PS = null; }
+  try { PS = await api.draftState(); psRev = api.museumRev ? api.museumRev() : 0; psErr = ''; } catch (e) { PS = null; psErr = 'לא הצלחתי לבדוק מה פורסם: ' + ((e && e.message) || e) + '. בדוק חיבור או התחבר מחדש.'; }
+  if (api.onDraft) api.onDraft(() => { if ($('#pubbar')) schedBar(); });
   draw();
 }

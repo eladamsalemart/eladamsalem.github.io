@@ -27,20 +27,25 @@ const ok = ({ data, error }) => { if (error) throw error; return data; };
 // What the owner edits on the Desk's museum page (the building's plan, the slots, the art on coulisses and pedestals) is saved as a DRAFT
 // while he works. Visitors read museum_plan ('main') and museum_slots only, so nothing reaches the app until "publish" copies the draft
 // over them. One layer serves both bodies; `io` is the store (Supabase, or memory for ?guest).
+// the row the draft and the live plan are kept under: 'main'. A test (?mukey=test-xyz; only an admin can write anyway) keeps its own, never the owner's.
+const MUKEY = (/^test-[a-z0-9]{1,16}$/.exec(new URLSearchParams(location.search).get('mukey') || '') || ['main'])[0];
 const SLOT_COLS = ['exhibition_id', 'app_slug', 'live', 'from_date', 'to_date', 'colour', 'content'];
 const jclone = x => x == null ? x : JSON.parse(JSON.stringify(x));
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => p < q ? -1 : p > q ? 1 : 0)) : x);
 const slotSig = r => stable(SLOT_COLS.map(c => c === 'live' ? !!r[c] : (r[c] ?? null)));
 const blankSlot = slot => ({ slot, exhibition_id: null, app_slug: null, live: false, from_date: null, to_date: null, colour: null, content: null, published_at: null });
 function draftLayer(io) {
-  let D = null, rev = 0;                                            // the draft row; rev counts the writes (the Desk asks for the state only when it changed)
+  let D = null, rev = 0, L = null, Lt = 0, err = null, hook = null;   // the draft row; rev counts the writes (the Desk asks for the state only when it changed); L the live side, kept 30 s (the bar must answer at once); err the last failed write, until one succeeds
   const draft = async () => D || (D = (await io.readDraft()) || { plan: null, slots: null, published_at: null });
-  const guard = async f => { try { const r = await f(); rev++; return r; } catch (e) { D = null; throw e; } };
-  const slotsOfDraft = async d => d.slots || (d.slots = jclone((await io.readLive()).slots));
+  const note = () => { try { hook && hook(); } catch {} };
+  const live = async force => (force || !L || Date.now() - Lt > 30000) ? (L = await io.readLive(), Lt = Date.now(), L) : L;
+  const guard = async f => { try { const r = await f(); rev++; err = null; note(); return r; } catch (e) { D = null; err = (e && e.message) || String(e); note(); throw e; } };
+  const slotsOfDraft = async d => d.slots || (d.slots = jclone((await live()).slots));
   return {
+    on: f => { hook = f; }, err: () => err,
     rev: () => rev,
-    async slots() { const d = await draft(); return d.slots ? jclone(d.slots) : jclone((await io.readLive()).slots); },
-    async plan() { const d = await draft(); return d.plan ? jclone(d.plan) : (await io.readLive()).plan; },
+    async slots() { const d = await draft(); return d.slots ? jclone(d.slots) : jclone((await live()).slots); },
+    async plan() { const d = await draft(); return d.plan ? jclone(d.plan) : (await live()).plan; },
     saveSlot: (slot, patch) => guard(async () => {
       const d = await draft(), rows = await slotsOfDraft(d); let s = rows.find(q => q.slot === slot);
       if (!s) rows.push(s = blankSlot(slot));
@@ -50,25 +55,28 @@ function draftLayer(io) {
     savePlan: plan => guard(async () => { const d = await draft(); d.plan = jclone(plan); await io.writeDraft({ plan: d.plan }); }),
     // does the draft differ from what is live: which slots, and whether the building's plan
     async state() {
-      const d = await draft(), l = await io.readLive(), out = { has: !!(d.plan || d.slots), planChanged: false, slots: [], published_at: d.published_at || l.at || null };
+      const d = await draft(), l = await live(), out = { has: !!(d.plan || d.slots), planChanged: false, slots: [], published_at: d.published_at || l.at || null };
       if (d.plan) out.planChanged = stable(d.plan) !== stable(l.plan);
       if (d.slots) { const A = new Map(l.slots.map(r => [r.slot, slotSig(r)])), B = new Map(d.slots.map(r => [r.slot, slotSig(r)]));
         out.slots = [...new Set([...A.keys(), ...B.keys()])].filter(k => A.get(k) !== B.get(k)).sort((x, y) => x - y); }
       out.dirty = out.planChanged || out.slots.length > 0; return out; },
     // the draft over what is live. The draft row is cleared last, so a failure half way leaves it whole to publish again.
     publish: () => guard(async () => {
-      const d = await draft(), l = await io.readLive(); if (d.plan) await io.writeLivePlan(jclone(d.plan));
+      const d = await draft(), l = await live(true); if (d.plan) await io.writeLivePlan(jclone(d.plan));
       if (d.slots) await io.writeLiveSlots(jclone(d.slots), l.slots.map(r => r.slot).filter(k => !d.slots.some(q => q.slot === k)));
-      const at = new Date().toISOString(); await io.writeDraft({ plan: null, slots: null, published_at: at }); D = { plan: null, slots: null, published_at: at }; return at; }),
-    revert: () => guard(async () => { const d = await draft(); await io.writeDraft({ plan: null, slots: null }); D = { plan: null, slots: null, published_at: d.published_at }; }),
+      const v = await live(true);                                     // read it back: what visitors read must now be what was sent, or this says so
+      if (d.plan && stable(v.plan) !== stable(d.plan)) throw new Error('המוזיאון שהמבקרים רואים לא התעדכן (תוכנית הבניין). הטיוטה נשמרה, נסה לפרסם שוב.');
+      if (d.slots) { const A = d.slots.map(q => q.slot + ':' + !!q.live + ':' + (q.app_slug || '')).sort().join(), B = v.slots.map(q => q.slot + ':' + !!q.live + ':' + (q.app_slug || '')).sort().join(); if (A !== B) throw new Error('המוזיאון שהמבקרים רואים לא התעדכן (הביתנים). הטיוטה נשמרה, נסה לפרסם שוב.'); }
+      const at = new Date().toISOString(); await io.writeDraft({ plan: null, slots: null, published_at: at }); D = { plan: null, slots: null, published_at: at }; if (L) L.at = at; return at; }),
+    revert: () => guard(async () => { const d = await draft(); await live(true); await io.writeDraft({ plan: null, slots: null }); D = { plan: null, slots: null, published_at: d.published_at }; }),
   };
 }
 const realMu = draftLayer({
-  async readDraft() { const c = await client(), { data, error } = await c.from('museum_draft').select('plan,slots,published_at').eq('key', 'main').maybeSingle(); if (error) throw error; return data; },
-  async writeDraft(part) { const c = await client(); ok(await c.from('museum_draft').upsert({ key: 'main', ...part, updated_at: new Date().toISOString() })); },
-  async readLive() { const c = await client(), [s, p] = await Promise.all([c.from('museum_slots').select('*').order('slot'), c.from('museum_plan').select('plan,updated_at').eq('key', 'main').maybeSingle()]);
+  async readDraft() { const c = await client(), { data, error } = await c.from('museum_draft').select('plan,slots,published_at').eq('key', MUKEY).maybeSingle(); if (error) throw error; return data; },
+  async writeDraft(part) { const c = await client(); ok(await c.from('museum_draft').upsert({ key: MUKEY, ...part, updated_at: new Date().toISOString() })); },
+  async readLive() { const c = await client(), [s, p] = await Promise.all([c.from('museum_slots').select('*').order('slot'), c.from('museum_plan').select('plan,updated_at').eq('key', MUKEY).maybeSingle()]);
     return { slots: ok(s), plan: (ok(p) || {}).plan || null, at: (ok(p) || {}).updated_at || null }; },
-  async writeLivePlan(plan) { const c = await client(); ok(await c.from('museum_plan').upsert({ key: 'main', plan, updated_at: new Date().toISOString() })); },
+  async writeLivePlan(plan) { const c = await client(); ok(await c.from('museum_plan').upsert({ key: MUKEY, plan, updated_at: new Date().toISOString() })); },
   async writeLiveSlots(rows, removed) {
     const c = await client(), ex = new Set(ok(await c.from('museum_exhibitions').select('id')).map(r => r.id)), now = new Date().toISOString();
     if (rows.length) ok(await c.from('museum_slots').upsert(rows.map(r => ({ ...r, exhibition_id: r.exhibition_id && ex.has(r.exhibition_id) ? r.exhibition_id : null, updated_at: now }))));
@@ -146,7 +154,7 @@ const real = {
   // the museum's slots and plan are a DRAFT (see draftLayer above): the Desk writes the draft, "publish" copies it to what visitors read
   slots: () => realMu.slots(), saveSlot: (slot, patch) => realMu.saveSlot(slot, patch), clearSlot: slot => realMu.clearSlot(slot),
   plan: () => realMu.plan(), savePlan: plan => realMu.savePlan(plan),
-  draftState: () => realMu.state(), museumRev: () => realMu.rev(), publishMuseum: () => realMu.publish(), revertMuseum: () => realMu.revert(),
+  draftState: () => realMu.state(), draftError: () => realMu.err(), onDraft: f => realMu.on(f), museumRev: () => realMu.rev(), publishMuseum: () => realMu.publish(), revertMuseum: () => realMu.revert(),
   // the curator's colour for each exhibition's threshold in the museum street (public read; only an admin writes: RLS)
   async streetColours() { const c = await client(); return Object.fromEntries(ok(await c.from('museum_colours').select('slug,colour')).map(r => [r.slug, r.colour])); },
   async setStreetColour(slug, colour) { const c = await client(); if (colour) ok(await c.from('museum_colours').upsert({ slug, colour, updated_at: new Date().toISOString() })); else ok(await c.from('museum_colours').delete().eq('slug', slug)); },
@@ -278,7 +286,7 @@ const mock = {
   async deleteExhibition(id) { const m = await museum(); m.ex = m.ex.filter(x => x.id !== id); m.slots.forEach(s => { if (s.exhibition_id === id) s.exhibition_id = null; }); },
   slots: () => mockMu.slots(), saveSlot: (slot, patch) => mockMu.saveSlot(slot, patch), clearSlot: slot => mockMu.clearSlot(slot),
   plan: () => mockMu.plan(), savePlan: plan => mockMu.savePlan(plan),
-  draftState: () => mockMu.state(), museumRev: () => mockMu.rev(), publishMuseum: () => mockMu.publish(), revertMuseum: () => mockMu.revert(),
+  draftState: () => mockMu.state(), draftError: () => mockMu.err(), onDraft: f => mockMu.on(f), museumRev: () => mockMu.rev(), publishMuseum: () => mockMu.publish(), revertMuseum: () => mockMu.revert(),
   async streetColours() { await wait(); return { ...(mockStreet || (mockStreet = {})) }; },
   async setStreetColour(slug, colour) { await wait(); mockStreet = mockStreet || {}; if (colour) mockStreet[slug] = colour; else delete mockStreet[slug]; },
   async conversations() { const w = await world(); await wait(); return w.convs.map(c => ({ ...c, last: c.msgs[c.msgs.length - 1].body })).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)); },

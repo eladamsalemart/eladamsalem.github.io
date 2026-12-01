@@ -1334,6 +1334,17 @@ function render() {
   const rv = hash.match(/^#\/preview\/([^/]+)$/);
   const px = hash.match(/^#\/exhibition\/([^/]+)$/), pe = px && exhibitionOf(decodeURIComponent(px[1]));
   if (tourOnly(pe)) { location.replace(exHref(pe)); return; }      // (a shared link to the old page of an artist's virtual exhibition: straight into the tour)
+  // an artist's virtual exhibition has NO page: its tour opens over whatever is on screen (a bare veil, never the exhibition page, while the room is made)
+  const sx = hash.match(/^#\/exhibition\/([^/]+)\/space$/), se = sx && exhibitionOf(decodeURIComponent(sx[1]));
+  if (tourOnly(se) && se.space) {
+    if (openSpaceView) { openSpaceView.close(); openSpaceView = null; }
+    if (artMap) { artMap.remove(); artMap = null; }
+    if (!app.firstElementChild) app.innerHTML = '<div class="wrap gut"></div>';      // (opened from a link: an empty page behind the tour, so leaving it has somewhere to go)
+    const v = document.createElement('div'); v.id = 'tour-veil'; v.setAttribute('aria-hidden', 'true');
+    v.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;font:15px/1.4 system-ui,sans-serif;letter-spacing:.02em;' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'background:#171613;color:#b9b3a6' : 'background:#EFE9DD;color:#6f6a5e');
+    v.textContent = 'Opening the room…'; document.body.appendChild(v);
+    rememberHash(hash); enterSpace(sx[1]); return;
+  }
   if (rv && rv[1] === 'me') { location.replace('#/studio'); return; }       // (an artist's own page is their studio)
   if (rv) {
     app.innerHTML = '<div class="wrap gut loading"><p>Opening the page…</p></div>';
@@ -1417,8 +1428,11 @@ function render() {
 // the 3D room opens over the exhibition page; leaving it returns to the page
 let openSpaceView = null;
 async function enterSpace(slug) {
-  const e = exhibitionOf(slug);
-  if (!e || !e.space) return;
+  const e = exhibitionOf(slug), veil = () => { const v = document.getElementById('tour-veil'); if (v) v.remove(); };
+  if (!e || !e.space) return veil();
+  try { await enterSpace2(slug, e); } finally { veil(); }
+}
+async function enterSpace2(slug, e) {
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
   // a virtual room is drawn here, around the show's works, before it opens
   let spec = e.space, made = null;
