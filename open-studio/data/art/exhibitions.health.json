@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30",
+ "updated": "2026-12-01",
  "sources": [
   {
    "source": "haifa-museum",
@@ -39,7 +39,6 @@
    "source": "artists-house-tlv",
    "place": "tel-aviv-artists-house",
    "url": "https://www.artistshouse.org.il/",
-   "read": "browser",
    "via": "wordpress",
    "status": "ok",
    "shows": 7,
@@ -185,8 +184,8 @@
    "place": "artspace-tel-aviv",
    "url": "https://www.artspacetlv.org/",
    "auto": true,
-   "status": "ok",
-   "shows": 3,
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -266,7 +265,7 @@
    "place": "beit-hagefen",
    "url": "https://www.beit-hagefen.com/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: TimeoutError",
    "shows": 0,
    "events": 0
   },
@@ -365,7 +364,7 @@
    "place": "genia-schreiber-university-art-gallery",
    "url": "https://arts.tau.ac.il/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -438,7 +437,7 @@
    "url": "https://hezicohengallery.co.il/",
    "auto": true,
    "status": "ok",
-   "shows": 1,
+   "shows": 2,
    "events": 0
   },
   {
@@ -779,7 +778,7 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 76,
+   "messages": 80,
    "matched": 4,
    "unmatched": 3,
    "shows": 0,
@@ -788,8 +787,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 27,
-   "seconds": 853,
+   "calls": 28,
+   "seconds": 1142,
    "status": "ok"
   },
   {
@@ -797,7 +796,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 12
+   "events": 11
   }
  ]
 }
