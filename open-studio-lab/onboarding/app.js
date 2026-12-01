@@ -331,7 +331,7 @@ async function end(skipped, viaIris) {
   $('#hello').classList.add('out');
   // the empty place: a breath every 2.4 s; the words arrive 120 ms apart
   const y = $('#yours'); y.style.transform = `translate(${W() / 2}px,${H() * .36}px)`; y.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 150, fill: 'forwards', easing: 'ease-out' });
-  $('#yoursRing').setAttribute('d', ringD(50, 50, 36, 9));
+  $('#yoursRing').setAttribute('d', ringD(50, 50, 30, 9));
   show('room'); ['r1', 'r2', 'r3'].forEach((id, i) => { $(`#${id}`).classList.remove('on'); setTimeout(() => $(`#${id}`).classList.add('on'), 250 + i * 120); });
 }
 // hold to pause, tap for the next beat (the left quarter: back to this beat's start)
