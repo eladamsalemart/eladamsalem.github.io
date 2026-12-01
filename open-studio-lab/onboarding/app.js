@@ -284,11 +284,11 @@ function filmTick(dt) {
   if (P.phase === 'film') { const v = vids[P.k % 2]; if (P.k >= 0 && v) P.t = F.segs[P.k][0] + v.currentTime; }
   else if (!P.held) P.t += dt;
   const t = P.t;
-  // stills: the beat's picture, pushed in slowly (6% over the beat, linear); cuts through the same circles as the film
+  // stills: the beat's picture, held still; cuts through the same circles as the film
   if (P.phase === 'stills') {
     const b = Math.max(0, BEATS.findIndex(([a, e]) => t >= a && t < e));
     $$('#take .still').forEach((im, i) => { const on = i === b || (i === b - 1); im.classList.toggle('show', on && !!Load.still[i]);
-      im.style.zIndex = i === b ? 2 : 1; if (!RM) im.style.transform = `scale(${(1 + .06 * clamp((t - BEATS[i][0]) / (BEATS[i][1] - BEATS[i][0]), 0, 1)).toFixed(4)})`; });
+      im.style.zIndex = i === b ? 2 : 1; });   // (no push: a still is 1170 px, exactly 3x; pushed in it would be shown above its own pixels)
     const cur = $(`#st${b + 1}`), a = BEATS[b][0], ct = F.cuts[b];
     if (b > 0 && t - a < .9 && !RM) { const k = IRIS((t - a) / .9), x = ct[0], y = ct[1], R = Math.hypot(W(), H()); cur.style.clipPath = `circle(${(26 + k * R).toFixed(1)}px at ${x}px ${y}px)`; }
     else if (b > 0 && t - a < .6 && RM) { cur.style.clipPath = 'none'; cur.style.opacity = ((t - a) / .6).toFixed(3); }
