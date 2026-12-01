@@ -253,14 +253,14 @@ function iris(el, x, y, dur = 900, ink = false) {
 async function startFilm(t) {
   P.phase = 'film'; holdRing(false);
   const s = S && S.by.ritual.q, x = s ? s.x : W() * .7, y = s ? s.y : H() * .35;
-  $('#hello').classList.add('out');
+  $('#hello').getAnimations().forEach(a => a.cancel()); $('#hello').classList.add('out');
   P.k = -1; P.t = t; await playFrom(t);
   take.classList.add('on'); take.style.clipPath = `circle(26px at ${x}px ${y}px)`;
   iris(take, x, y);
   drift(0);
 }
 function startStills(t) {
-  P.phase = 'stills'; holdRing(false); $('#hello').classList.add('out');
+  P.phase = 'stills'; holdRing(false); $('#hello').getAnimations().forEach(a => a.cancel()); $('#hello').classList.add('out');      // (reduced motion faded the welcome in with fill:forwards, which would outrank .out and overprint the still)
   vids.forEach(v => { v.pause(); v.classList.remove('show'); });
   const s = S && S.by.ritual.q;
   P.t = t; take.classList.add('on');
@@ -305,14 +305,14 @@ function filmTick(dt) {
   if (t >= F.dur - .9 && P.phase !== 'end' && !P.endIris) { P.endIris = true; end(false, true); }
 }
 // the pencil notes on the map: live type in the hand, following the places as the camera falls (track.json, per frame)
-const NOTES = F.notes;                                      // [place, text, appears at, anchor 'l'|'r']
+const NOTES = F.notes;                                      // [place, text, appears at, dx, dy]: a fixed offset (pt) from the place's pin, found by src/notes_layout.py against the map's own labels
 function notes(t) {
-  const box = $('#notes'); if (!box.children.length) box.innerHTML = NOTES.map(([p, txt, , side]) => `<span class="note" data-p="${p}" data-s="${side}">${txt}</span>`).join('');
+  const box = $('#notes'); if (!box.children.length) box.innerHTML = NOTES.map(([p, txt]) => `<span class="note" data-p="${p}">${txt}</span>`).join('');
   const f = Math.min(F.track.length - 1, Math.round(t * 30)), sx = W() / 390, sy = H() / 844, cover = Math.max(sx, sy), ox = (W() - 390 * cover) / 2, oy = (H() - 844 * cover) / 2;
-  [...box.children].forEach((n, i) => { const [p, , a, side] = NOTES[i], q = F.track[P.phase === 'stills' ? F.track.length - 1 : f][p];
+  [...box.children].forEach((n, i) => { const [p, , a, dx, dy] = NOTES[i], q = F.track[P.phase === 'stills' ? F.track.length - 1 : f][p];
     const k = OUT(clamp((t - a) / .45, 0, 1)) * (1 - clamp((t - BEATS[0][1]) / .3, 0, 1));
     n.style.opacity = k.toFixed(3);
-    if (k > 0) { const x = ox + q[0] * cover, y = oy + q[1] * cover; n.style.transform = `translate(${(side === 'r' ? x - n.offsetWidth - 10 : x + 10).toFixed(1)}px,${(y - 34).toFixed(1)}px) scale(${(.94 + .06 * k).toFixed(3)})`; } });
+    if (k > 0) { const x = ox + q[0] * cover, y = oy + q[1] * cover; n.style.transform = `translate(${clamp(x + dx * cover, 14, W() - 14 - n.offsetWidth).toFixed(1)}px,${(y + dy * cover).toFixed(1)}px) scale(${(.94 + .06 * k).toFixed(3)})`; } });
 }
 async function end(skipped, viaIris) {
   if (P.phase === 'end') return;
@@ -331,7 +331,7 @@ async function end(skipped, viaIris) {
   $('#hello').classList.add('out');
   // the empty place: a breath every 2.4 s; the words arrive 120 ms apart
   const y = $('#yours'); y.style.transform = `translate(${W() / 2}px,${H() * .36}px)`; y.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 150, fill: 'forwards', easing: 'ease-out' });
-  $('#yoursRing').setAttribute('d', ringD(50, 50, 50, 9));
+  $('#yoursRing').setAttribute('d', ringD(50, 50, 36, 9));
   show('room'); ['r1', 'r2', 'r3'].forEach((id, i) => { $(`#${id}`).classList.remove('on'); setTimeout(() => $(`#${id}`).classList.add('on'), 250 + i * 120); });
 }
 // hold to pause, tap for the next beat (the left quarter: back to this beat's start)
