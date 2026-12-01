@@ -329,6 +329,8 @@ const im = (p, alt, attrs = '', sizes = '33vw') => {
   const t = M.thumbs[p], mid = M.mids[p], set = t ? ` srcset="${esc(t)} 640w, ${mid ? `${esc(mid)} 1200w, ` : ''}${esc(src(p))} 2000w" sizes="${sizes}"` : '';
   return `<img src="${esc(src(p))}"${set} alt="${esc(alt)}" loading="lazy" ${attrs}>`;
 };
+// the cover fills the screen's width (3x on a phone): always the picture itself; a landscape one gets a shorter box so it is never stretched past 3x
+const heroIm = (p, alt, pos) => !p ? '' : `<img src="${esc(src(p))}" alt="${esc(alt)}" loading="eager" decoding="async" onload="var h=this.naturalHeight/3,m=Math.min(innerHeight*.62,560);if(h<m)this.style.height=Math.max(280,Math.round(h))+'px'"${pos ? ` style="object-position:${esc(pos)}"` : ''}>`;
 const metaLine = w => [w.year, w.medium, w.size].filter(Boolean).join(' · ');
 const exOf = w => M.exhibitions.find(e => e.works.includes(w));
 const place = e => [e.city, e.dates || e.year].filter(Boolean).join(' · ');
@@ -847,7 +849,7 @@ function artistPage(slug) {
   const followed = following().includes(a.slug), own = a === M.artist;
   const hero = a.hero || (last && last.images[0]) || (works[0] && works[0].image);
   return `
-  <section class="hero" ${own && a.community ? 'data-hero' : ''}>${im(hero, last ? `Installation view, ${last.title}` : a.name, `loading="eager"${a.heroPos ? ` style="object-position:${esc(a.heroPos)}"` : ''}`, '100vw')}
+  <section class="hero" ${own && a.community ? 'data-hero' : ''}>${heroIm(hero, last ? `Installation view, ${last.title}` : a.name, a.heroPos)}
     <div class="ov gut"><div class="wrap"><h1>${esc(a.name)}</h1><div class="k">${esc(a.label)}</div></div></div></section>
   <div class="wrap gut">
     <div class="btns" style="padding-block:18px 0"><button type="button" class="btn ${followed ? 'g' : 'f'}" data-follow="${esc(a.slug)}" aria-pressed="${followed}">${followed ? 'Following' : 'Follow'}</button>${own ? '<a class="btn g" href="#/about">About & CV</a>' : a.bio || a.portrait || (a.cv && a.cv.length) ? `<a class="btn g" href="#/artist/${esc(a.slug)}/about">About & CV</a>` : ''}</div>

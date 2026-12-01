@@ -10,19 +10,21 @@ const mode = () => { try { return sessionStorage.getItem(MODE) === 'view' ? 'vie
 const setMode = m => { try { sessionStorage.setItem(MODE, m); } catch {} };
 
 const CSS = `
-.ed-bar{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;min-height:52px;padding:calc(env(safe-area-inset-top) + 4px) 12px 4px;background:color-mix(in srgb,var(--wall) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.ed-bar{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;min-height:52px;padding:calc(env(safe-area-inset-top) + 4px) 12px 4px;background:var(--wall);border-bottom:1px solid var(--line)}
 body.previewing .ed-bar{top:34px}
 .ed-bar .ed-back{width:44px;height:44px;display:grid;place-items:center;text-decoration:none;font-size:22px;margin-left:-8px}
 .ed-seg{justify-self:center;display:flex;background:var(--card);border-radius:12px;padding:3px}
 .ed-seg button{min-height:44px;min-width:84px;border:0;border-radius:10px;background:none;font:700 16px var(--sans);color:var(--muted);cursor:pointer}
 .ed-seg button[aria-pressed=true]{background:var(--ink);color:var(--wall)}
+.st-card .list{overflow-x:clip}
+.ed-bar{grid-template-columns:44px minmax(0,1fr) auto;gap:4px}.ed-seg{min-width:0;max-width:100%}.ed-seg button{min-width:56px}.ed-seg .ed-ex{padding:0 10px}@media (max-width:400px){.ed-chip{padding:6px 8px;font-size:12px}}
 .ed-seg button{min-width:64px}.ed-seg .ed-ex{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;font:700 16px var(--sans);color:var(--ink);text-decoration:none}.ed-seg .ed-ex::after{content:'';width:6px;height:6px;border-radius:50%;background:#D0261D}
 .ed-chip{font:700 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:99px;background:var(--card);color:var(--muted);white-space:nowrap}
 .ed-chip.ok{background:color-mix(in srgb,#2f7d4f 16%,transparent);color:#2f7d4f}.ed-chip.no{background:color-mix(in srgb,var(--dot) 14%,transparent);color:var(--dot)}
 .ed .hero:not(:has(img)){min-height:300px;background:var(--card)}
 .ed .hero>img{cursor:pointer}
 .ed-cover{position:absolute;top:14px;right:14px;z-index:3;min-height:48px;padding:0 18px;border:2px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font:700 16px var(--sans);display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.25)}
-.ed .hero:not(:has(img)) .ed-cover{top:50%;right:50%;transform:translate(50%,-50%);min-height:56px;font-size:18px}
+.ed .hero:not(:has(img)) .ed-cover{top:16px;right:auto;left:16px;transform:none;min-height:56px;font-size:18px}
 .ed-crop{position:relative;width:100%;aspect-ratio:3/4;max-height:46vh;overflow:hidden;background:var(--card);touch-action:none;cursor:grab;border:2px solid var(--edge)}
 .ed-crop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
 .ed-crop i{position:absolute;left:8px;bottom:8px;background:#fff;color:var(--ink);font:600 15px var(--sans);font-style:normal;padding:6px 10px;border-radius:8px}
@@ -49,8 +51,6 @@ body.previewing .ed-bar{top:34px}
 .ed .list .row>span:last-child::before{content:"\\2807\\2807"}
 .ed .list .row.drag{background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:5;position:relative}
 .ed .covers a{cursor:pointer}
-.ed-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;min-height:52px;padding:0 22px 0 18px;border:0;border-radius:99px;background:var(--ink);color:var(--wall);font:600 16px var(--sans);display:flex;align-items:center;gap:8px;box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:pointer}
-.ed-fab b{font-size:22px;line-height:1;font-weight:400}
 .ed-order{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:12px 12px 6px;background:var(--paper)}
 .ed-order-h{display:grid;gap:2px;margin:0 0 6px}.ed-order-h b{font:600 15px var(--sans)}.ed-order-h span{font-size:13px;color:var(--muted)}
 .ed-order ol{list-style:none;margin:0;padding:0}
@@ -123,6 +123,146 @@ body.sh-open{overflow:hidden}
 `;
 const hook = () => { if (!document.getElementById('edCss')) { const s = document.createElement('style'); s.id = 'edCss'; s.textContent = CSS; document.head.append(s); } };
 
+// --- the setup path (1.12): seven steps in order, each state read from the artist's real data, under five stars ----------
+// Nothing is ticked by hand: a step is done when the data is there. The card is on top of #/studio; the coach marks (a soft
+// pulse and a note in the studio's hand at the control of the NEXT step, one per screen) live here too, and artist.js asks for
+// one on the Exhibitions and Bring-work-in screens (coach()). Paused / off / folded is kept per account: profiles.onboarding.setup
+// (jsonb) when signed in, and on this phone either way (os-setup-v1:<id>).
+export const STATEMENT_MIN = 40;
+const STARS = ['Page', 'Works', 'Show', 'Review', 'Opening'];
+const TIPS = {
+  cover: 'Start with you: the photo people see first.', statement: 'A few lines, in your own voice.', cv: 'Add the lines you would put on a CV.',
+  works: 'Bring your work in: phone, website, Drive.', real: 'A show in a real place? Add it here.', virtual: 'Hang your works in a room of your own.', review: 'It is ready. Send it: we read it first.',
+};
+export function setupSteps(S) {
+  const A = S.artist || {}, nW = (S.works || []).length, vx = S.virtual || [], st = S.status;
+  const real = (S.exhibitions || []).length, virt = vx.filter(v => v.title || (v.works || []).length).length;
+  return [
+    { k: 'cover', star: 0, w: 10, t: 'Your cover photo', go: 'Add a photo', done: !!(A.hero || A.photo),
+      why: 'The first picture people see on your page.', how: 'A portrait of you, or you in your studio. Portrait or square, at least 1200 px wide (we keep it up to 1600), so it stays sharp on a full-width cover. You can drag it to choose what shows.' },
+    { k: 'statement', star: 0, w: 10, t: 'Your statement', go: 'Write it', done: (A.statement || '').trim().length >= STATEMENT_MIN,
+      why: 'Visitors read it first: what you make, and why.', how: `Three to five sentences, in your own voice. At least ${STATEMENT_MIN} characters. It does not have to be perfect; you can change it any time.` },
+    { k: 'cv', star: 0, w: 10, t: 'About & CV', go: 'Add your CV', done: (A.cv || []).length > 0,
+      why: 'Galleries and curators look for it.', how: 'Education, solo and group shows, awards, residencies: one line each, a year and a title. Add what you have; there is always more to add later.' },
+    { k: 'works', star: 1, w: 20, t: 'Bring your works in', go: 'Add works', done: nW >= 3, sub: nW && nW < 3 ? `${nW} of 3` : '',
+      why: 'The page is made of them. At least 3.', how: 'Photograph each work straight on, the whole work in the frame, at least 2000 px wide. Add its width and height in cm, so it can hang in a room. Bring them from your phone, your website, Google Drive or Instagram’s download file.' },
+    { k: 'real', star: 2, w: 15, t: 'A real exhibition', go: 'Add a real show', done: real > 0,
+      why: 'A show in a real place is what people come for.', how: 'Its title, the venue, the dates, and photos of the works as they hung (twelve or more from around the room) or a short walk-through video. With enough photos Open Studio can build a 3D walk of the room.' },
+    { k: 'virtual', star: 2, w: 20, t: 'Your virtual exhibition', go: 'Make one', done: virt > 0,
+      why: 'Your own open studio, in a room made for it.', how: 'Pick a room, then hang 6 to 20 works in it and walk through it yourself. It goes on your page once Open Studio approves it.' },
+    { k: 'review', star: 3, w: 15, t: 'Send for review', go: 'Send for review', done: st === 'pending' || st === 'approved',
+      why: 'We read your page first, then it goes live.', how: 'Needs a cover photo, a statement and 3 works. Open Studio writes back here if anything should change.' },
+  ];
+}
+export const setupPct = steps => steps.reduce((n, s) => n + (s.done ? s.w : 0), 0);
+export const setupReady = steps => ['cover', 'statement', 'works'].every(k => steps.find(s => s.k === k).done);
+export const starState = (steps, S, i) => {
+  if (i === 4) return S.status === 'approved' ? 'on' : '';
+  const g = steps.filter(s => s.star === i);
+  return g.every(s => s.done) ? 'on' : g.some(s => s.done) ? 'half' : '';
+};
+export const STAR_NAMES = STARS;
+const OPENING_HINT = 'Opening: the last star lights when Open Studio approves your page and it goes live.';
+
+// what the artist chose about the guide (paused, off, folded), kept per account
+const OKEY = id => 'os-setup-v1:' + id;
+const oid = S => (S && (S.uid || (S.preview ? 'preview' : 'demo'))) || 'demo';
+const cache = {};
+export function obGet(S) {
+  const id = oid(S);
+  if (!cache[id]) { try { cache[id] = JSON.parse(localStorage.getItem(OKEY(id)) || '{}') || {}; } catch { cache[id] = {}; } }
+  return cache[id];
+}
+export function obSet(S, patch, cloud) {
+  const id = oid(S), next = { ...obGet(S), ...patch }; cache[id] = next;
+  try { localStorage.setItem(OKEY(id), JSON.stringify(next)); } catch { /* private window: kept for this visit */ }
+  if (S.cloud && !S.preview && cloud) cloud().then(async m => {
+    const { c, user } = await m.session();
+    const { data } = await c.from('profiles').select('onboarding').eq('id', user.id).maybeSingle();
+    await c.from('profiles').upsert({ id: user.id, onboarding: { ...((data && data.onboarding) || {}), setup: next } });
+  }).catch(e => console.warn('guide state not saved', e));
+}
+export async function obLoad(S, cloud) {                      // the account's own copy wins over this phone's
+  if (!S.cloud || S.preview || !cloud) return false;
+  try {
+    const { c, user } = await (await cloud()).session();
+    const { data } = await c.from('profiles').select('onboarding').eq('id', user.id).maybeSingle();
+    const s = data && data.onboarding && data.onboarding.setup;
+    if (s && JSON.stringify(s) !== JSON.stringify(obGet(S))) { cache[oid(S)] = s; try { localStorage.setItem(OKEY(oid(S)), JSON.stringify(s)); } catch {} return true; }
+  } catch { /* offline: this phone's copy stands */ }
+  return false;
+}
+
+// the coach mark: one per screen, at the control of the next step, and only when the artist is not already looking at that
+// step's card. Pinned to the target's edge with a small tail, and only over empty space (never over a line of text); when no
+// edge is free it docks as a compact bar at the foot of the screen with an arrow towards the target. Never over the keyboard,
+// never blocking (the page stays tappable). Next = do it now, Later = pause the tips.
+let coachOff = null;
+const textRects = root => {                                // every line of text on screen, where a note must not land
+  const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), vh = innerHeight; let n;
+  while ((n = w.nextNode())) {
+    if (!n.nodeValue.trim() || n.parentElement.closest('.su-coach,script,style')) continue;
+    const g = document.createRange(); g.selectNodeContents(n);
+    for (const q of g.getClientRects()) if (q.width > 2 && q.height > 2 && q.bottom > 0 && q.top < vh) out.push(q);
+  }
+  return out;
+};
+export function coach(o) {
+  const { app, S, screen, cloud } = o;
+  if (coachOff) coachOff(); coachOff = null;
+  if (!S || S.status === 'approved' || S.status === 'pending') return;
+  const ob = obGet(S); if (ob.coach === 'later' || ob.coach === 'off') return;
+  const steps = setupSteps(S), next = steps.find(s => !s.done); if (!next) return;
+  const pick = {
+    page: { cover: '.ed-cover', statement: '.statement', cv: '[data-ed="sub-about"]', real: '.ed-room', virtual: '.ed-room', review: '#edCard [data-st="pending"]' },
+    about: { cv: '[data-ed="cv"]' },
+    exhibitions: { real: 'a[href="#/studio/exhibitions/new"]', virtual: 'a.btn[href="#/studio/onview"], a.btn[href="#/studio/virtual/new"]' },
+    import: { works: '.im-way label.btn' },
+  }[screen];
+  const sel = pick && pick[next.k]; if (!sel) return;
+  const target = app.querySelector(sel); if (!target) return;
+  const el = document.createElement('div'); el.className = 'su-coach'; el.setAttribute('role', 'note');
+  el.innerHTML = `<small>Step ${steps.indexOf(next) + 1} of 7</small><p class="lh">${TIPS[next.k]}</p><span class="su-pt" aria-hidden="true"></span><div class="su-cb"><button type="button" data-c="next">Next</button><button type="button" data-c="later">Later</button></div>`;
+  document.body.append(el); target.classList.add('su-pulse');
+  const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'file')); };
+  const hit = (a, b, pad = 6) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+  const place = () => {
+    const r = target.getBoundingClientRect(), vv = window.visualViewport, vh = vv ? vv.height : innerHeight, kb = vv && innerHeight - vv.height > 120;
+    const card = app.querySelector('#edCard .su-r.next'), cr = card && card.getBoundingClientRect();
+    const onCard = !!cr && cr.bottom > 52 && cr.top < vh - 8;              // already looking at this step's card: no second prompt
+    const seen = target.isConnected && r.width > 0 && r.bottom > 60 && r.top < vh - 8 && !typing() && !kb && !onCard && !document.body.classList.contains('sh-open');
+    el.classList.toggle('on', seen); if (!seen) { document.body.classList.remove('su-docked'); return; }
+    const w = el.offsetWidth || 300, h = el.offsetHeight || 110, T = 10;      // T: the tail's length
+    const rects = textRects(app).filter(q => !(q.left >= r.left - 1 && q.right <= r.right + 1 && q.top >= r.top - 1 && q.bottom <= r.bottom + 1));
+    const left = Math.round(Math.min(Math.max(12, r.left), innerWidth - w - 12));
+    const tries = [['below', r.bottom + T], ['above', r.top - T - h]];
+    let spot = null;
+    for (const [at, top] of tries) {
+      if (top < 58 || top + h > vh - 8) continue;
+      const box = { left, right: left + w, top, bottom: top + h };
+      if (!rects.some(q => hit(q, box))) { spot = { at, top }; break; }
+    }
+    document.body.classList.toggle('su-docked', !spot);
+    if (spot) {
+      el.dataset.at = spot.at; el.style.top = Math.round(spot.top) + 'px'; el.style.left = left + 'px'; el.style.bottom = '';
+      el.style.setProperty('--tx', Math.round(Math.min(Math.max(22, r.left + Math.min(r.width / 2, 40) - left), w - 22)) + 'px');
+    } else {                                                                 // docked: a compact bar, an arrow to the target
+      el.dataset.at = r.top > vh - 70 ? 'down' : 'up'; el.style.top = ''; el.style.left = ''; el.style.bottom = 'calc(10px + env(safe-area-inset-bottom))';
+    }
+  };
+  let raf = 0; const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+  const bye = () => { cancelAnimationFrame(raf); ['scroll', 'resize', 'focusin', 'focusout'].forEach(t => removeEventListener(t, again, true)); removeEventListener('hashchange', bye); if (window.visualViewport) visualViewport.removeEventListener('resize', again); el.remove(); document.body.classList.remove('su-docked'); target.classList.remove('su-pulse'); if (coachOff === bye) coachOff = null; };
+  coachOff = bye;
+  ['scroll', 'resize', 'focusin', 'focusout'].forEach(t => addEventListener(t, again, true));
+  addEventListener('hashchange', bye);
+  if (window.visualViewport) visualViewport.addEventListener('resize', again);
+  el.querySelector('[data-c=next]').onclick = () => { bye(); if (target.matches('.statement')) { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => target.focus(), 350); } else target.click(); };
+  el.querySelector('[data-c=later]').onclick = () => { bye(); obSet(S, { coach: 'later' }, cloud); o.onPause && o.onPause(); };
+  setTimeout(again, 450); setTimeout(again, 1400);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(again); ro.observe(el); const b0 = bye; coachOff = () => { ro.disconnect(); b0(); }; }                       // (the hand font arrives late and the note grows)
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+}
+
 export function mount(c) {
   const { app, S, tools, h, save, go, act } = c;
   const { esc, uid, asDataURL, checkImage, verdict, checks } = h;
@@ -144,24 +284,38 @@ export function mount(c) {
   window.removeEventListener('studio-save-failed', window.__edFail); window.__edFail = onFail; window.addEventListener('studio-save-failed', onFail);
 
   // --- the state of the page, in one chip ------------------------------------------------------------------
-  const STATE = { approved: ['Live', 'ok'], pending: ['In review', ''], changes: ['Changes asked', 'no'], hidden: ['Hidden', 'no'], draft: ['Draft', ''] };
+  const STATE = { approved: ['Live', 'ok'], pending: ['Review', ''], changes: ['Changes', 'no'], hidden: ['Hidden', 'no'], draft: ['Draft', ''] };
   const state = () => STATE[S.status] || STATE.draft;
-  const things = () => [
-    ['cover', 'Add your cover photo', !!(S.artist.hero || S.artist.photo)],
-    ['statement', 'Write a few lines about your work', (S.artist.statement || '').trim().length >= 20],
-    ['works', 'Add at least 3 works', S.works.length >= 3],
-  ];
-  const ready = () => things().every(t => t[2]);
-
+  const ready = () => setupReady(setupSteps(S));
+  const STEP_DONE = { cover: 'Change photo', statement: 'Edit', cv: 'Edit CV', works: 'Add more', real: 'Add another', virtual: 'Open', review: '' };
+  let rowOpen = null;                                       // the row open in the setup card: the next step, until the artist opens another
+  const vxPlace = () => { const vs = S.virtual || [], on = vs.find(v => v.onview); return on || !vs.length ? '#/studio/onview' : '#/studio/virtual/new'; };
+  const star = on => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.5l1.7 6.8 6.8 1.7-6.8 1.7L10 18.5l-1.7-6.8L1.5 10l6.8-1.7z" fill="${on === 'on' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>${on === 'half' ? '<circle cx="10" cy="10" r="2.2" fill="currentColor"/>' : ''}</svg>`;
+  let pretendNow = null;                                    // the demo's "nothing is sent" line: said once, while this visit lasts
+  const pretend = ob => { if (S.cloud) return false; if (pretendNow === null) { pretendNow = !ob.pretend; if (pretendNow) obSet(S, { pretend: 1 }, c.cloud); } return pretendNow; };
   const card = () => {
-    const t = things(), left = t.filter(x => !x[2]).length;
-    if (S.status === 'approved') return `<div class="ed-card live"><h2>Your page is live</h2><p>Visitors see this page. Every change you make here shows to them at once.</p><div class="ed-actions"><button class="btn f" type="button" data-share>Share your page</button></div></div>`;
-    if (S.status === 'pending') return `<div class="ed-card"><h2>In review</h2><p>Open Studio is looking at your page and will write here if anything should change. You can go on editing.</p><div class="ed-actions"><button class="btn g" data-st="draft">Take it back</button></div></div>`;
-    if (S.status === 'hidden') return `<div class="ed-card"><h2>Your page isn’t shown at the moment</h2><p>${esc(S.note || '')}</p></div>`;
-    const head = S.status === 'changes' ? `<h2>Open Studio asks for a few changes</h2><p>${esc(S.note || '')}</p>` : left ? `<h2>${left === 3 ? '3 things' : left === 1 ? '1 thing' : `${left} things`} before your page can go live</h2>` : '<h2>Your page is ready</h2><p>Open Studio looks at every new page before it goes live.</p>';
-    return `<div class="ed-card">${head}<ul class="ed-todo">${t.map(([k, label, ok]) => `<li class="${ok ? 'done' : ''}"><button type="button" data-todo="${k}"><span class="c">${ok ? '✓' : ''}</span><span>${esc(label)}</span><span aria-hidden="true">${ok ? '' : '→'}</span></button></li>`).join('')}</ul>
-      ${ready() ? `<div class="ed-actions"><button class="btn f" data-st="pending">${S.status === 'changes' ? 'Send again' : 'Send for review'}</button></div>` : ''}
-      ${S.cloud ? '' : '<p class="small">This is a pretend studio: nothing is sent.</p>'}</div>`;
+    const steps = setupSteps(S), pct = setupPct(steps), next = steps.find(x => !x.done), ob = obGet(S), st = S.status;
+    const folded = ob.fold === undefined ? true : !!ob.fold, open = rowOpen || (next && next.k), missing = steps.filter(x => !x.done).length;
+    const line = st === 'approved' ? 'Your page is live. Every change shows to visitors at once.' : st === 'pending' ? 'We read it first, then it goes live. We’ll write here if anything should change.'
+      : st === 'hidden' ? esc(S.note || 'Your page isn’t shown at the moment.') : st === 'changes' ? `Open Studio asks for a few changes: ${esc(S.note || '')}`
+      : next ? `${missing} ${missing === 1 ? 'step' : 'steps'} missing. Next: ${esc(next.t)}` : 'Everything is in.';
+    const wait = st === 'pending' && pct === 100, C = 2 * Math.PI * 22, ring = `<svg class="su-ring${pct === 100 && st === 'approved' ? ' full' : ''}" viewBox="0 0 52 52" width="52" height="52" role="img" aria-label="${pct} percent"><circle cx="26" cy="26" r="22" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="26" cy="26" r="22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 26 26)"/>${wait ? '<text x="26" y="31" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">…</text>' : ''}</svg>`;
+    const stars = `<ol class="su-stars" aria-label="Five stars">${STAR_NAMES.map((n, i) => `<li class="${starState(steps, S, i)}"${i === 4 ? ` title="${OPENING_HINT}"` : ''}>${star(starState(steps, S, i))}<span>${n}</span></li>`).join('')}</ol>`;
+    const need = steps.filter(s => ['cover', 'statement', 'works'].includes(s.k) && !s.done).map(s => ({ cover: 'the cover photo', statement: 'the statement', works: '3 works' })[s.k]);
+    const act = s => {
+      if (s.k === 'review') return st === 'pending' ? '<button class="btn g" type="button" data-st="draft">Take it back</button>' : st === 'approved' ? '<button class="btn g" type="button" data-share>Share your page</button>'
+        : ready() ? `<button class="btn f" type="button" data-st="pending">${st === 'changes' ? 'Send again' : 'Send for review'}</button>` : `<p class="su-need">First add ${need.join(', ').replace(/, ([^,]*)$/, ' and $1')}.</p>`;
+      const label = s.done ? STEP_DONE[s.k] : s.go; return `<button class="btn ${next && next.k === s.k ? 'f' : 'g'}" type="button" data-su="${s.k}">${label}</button>`;
+    };
+    let todoSaid = false;
+    const rows = steps.map((s, i) => {
+      if (folded && !(next && next.k === s.k)) return '';
+      const isNext = next && next.k === s.k, o = open === s.k, state = s.done ? 'Done' : isNext ? 'Next' : todoSaid ? '' : (todoSaid = true, 'To do');
+      return `<li class="su-r ${s.done ? 'done' : isNext ? 'next' : ''}${o ? ' open' : ''}"><button type="button" class="su-rh" data-suopen="${s.k}" aria-expanded="${o}"><span class="su-n" aria-hidden="true">${s.done ? '✓' : i + 1}</span><span class="su-t">${esc(s.t)}${s.sub ? ` <em>${s.sub}</em>` : ''}</span><span class="su-s">${state}</span></button>
+        ${o ? `<div class="su-rb"><p class="su-why">${esc(s.why)}</p><details class="su-hd"><summary>How</summary><p>${esc(s.how)}</p></details><div class="su-act">${act(s)}</div></div>` : ''}</li>`;
+    }).join('');
+    const tips = (st === 'draft' || st === 'changes') && ob.coach === 'later' ? '<p class="su-tips">Tips are paused. <button type="button" data-sutips>Resume</button><button type="button" data-suoff>Don’t show again</button></p>' : (st === 'draft' || st === 'changes') && ob.coach === 'off' ? '<p class="su-tips">Tips are off. <button type="button" data-sutips>Turn on</button></p>' : '';
+    return `<section class="su ${st === 'approved' ? 'live' : ''}" aria-label="Setting up your open studio"><div class="su-top">${ring}<div><h2${wait ? ' class="wait"' : ''}>${wait ? 'Done · waiting for review' : `Your open studio · ${pct}%`}</h2><p>${line}</p></div></div>${stars}${st === 'pending' || st === 'changes' || pct === 100 ? `<p class="su-hint">${OPENING_HINT}</p>` : ''}<ol class="su-list">${rows}</ol><div class="su-foot"><button type="button" class="su-fold" data-sufold aria-expanded="${!folded}">${folded ? 'All 7 steps' : 'Hide the steps'}</button>${(st === 'draft' || st === 'changes') && !ob.coach ? '<button type="button" class="su-fold" data-suway>I’ll find my way</button>' : ''}</div>${tips}${pretend(ob) ? '<p class="su-tips">This is a pretend studio: nothing is sent.</p>' : ''}</section>`;
   };
 
   const roomsCard = () => {
@@ -180,14 +334,40 @@ export function mount(c) {
     if (mode() === 'edit' && sub) return drawSub();
     const y = scrollY;
     a = tools.ownPage(S);
-    app.innerHTML = bar() + tools.artistPage(a) + (mode() === 'edit' ? '<button type="button" class="ed-fab" id="edAdd"><b>+</b> Add works</button>' : '');
+    app.innerHTML = bar() + tools.artistPage(a);
     tools.wire();
     app.querySelector('.ed-bar').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); draw(); scrollTo(0, 0); });
     if (mode() === 'edit') decorate(); else app.classList.remove('ed');
-    scrollTo(0, y);
+    scrollTo(0, y); coachNow(); fabSync(); celebrate();
   }
+  // the floating "Add works" is out of the way while it would cover something: typing, the Add-works step on screen, a docked note
+  const fabSync = () => {
+    const f = app.querySelector('#edAdd'); if (!f) return;
+    const a = document.activeElement, typ = !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+    const b = app.querySelector('#edCard [data-su="works"]'), br = b && b.getBoundingClientRect();
+    const onStep = !!br && br.bottom > 0 && br.top < innerHeight, vv = window.visualViewport, kb = vv && innerHeight - vv.height > 120;
+    f.classList.toggle('off', scrollY < 320 || typ || onStep || kb || document.body.classList.contains('su-docked') || document.body.classList.contains('sh-open'));
+  };
+  ['scroll', 'resize', 'focusin', 'focusout', 'transitionend'].forEach(t => { window.removeEventListener(t, window.__edFab, true); });
+  window.__edFab = () => requestAnimationFrame(() => { try { fabSync(); } catch {} });
+  ['scroll', 'resize', 'focusin', 'focusout'].forEach(t => window.addEventListener(t, window.__edFab, true));
+  if (window.visualViewport) { visualViewport.removeEventListener('resize', window.__edFab); visualViewport.addEventListener('resize', window.__edFab); }
+  if (!window.__edFabMO) { window.__edFabMO = new MutationObserver(() => window.__edFab && window.__edFab()); window.__edFabMO.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  // the last step ticks: a line in the studio's hand, once
+  const celebrate = () => {
+    const steps = setupSteps(S), ob = obGet(S);
+    if (setupPct(steps) < 100 || ob.cel || S.status === 'approved' || S.status === 'pending') return;
+    obSet(S, { cel: 1 }, c.cloud);
+    const e = document.createElement('div'); e.className = 'ed-toast su-cel'; e.setAttribute('role', 'status'); e.innerHTML = '<span class="lh">Everything is in. Now send it for review.</span>';
+    document.querySelectorAll('.ed-toast').forEach(x => x.remove()); document.body.append(e); setTimeout(() => e.remove(), 4800);
+  };
   const commit = () => { chip('Saving…'); Promise.resolve(save()).then(() => chip(), () => chip()); };
-  const refreshCard = () => { const c0 = app.querySelector('#edCard'); if (c0) { c0.innerHTML = card(); wireCard(); } };
+  const coachNow = () => coach({ app, S: mode() === 'edit' ? S : null, screen: sub === 'about' ? 'about' : 'page', cloud: c.cloud, onPause: () => refreshCard(true) });
+  const refreshCard = quiet => {
+    const c0 = app.querySelector('#edCard'); if (c0) { c0.innerHTML = card(); wireCard(); }
+    if (quiet !== true) coachNow();
+    celebrate(); fabSync();
+  };
 
   // real exhibitions on the page: shown in the app or hidden (an owner's switch: it is the same one as in the control room)
   const rxNorm = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -249,8 +429,14 @@ export function mount(c) {
     st.dataset.ph = 'Tap here and write a few sentences, in your own voice: what you make and why.';
     st.textContent = S.artist.statement || '';
     st.setAttribute('role', 'textbox'); st.setAttribute('aria-multiline', 'true'); st.setAttribute('aria-label', 'Your statement: a few sentences about your work');
-    st.onblur = () => { const v = st.innerText.trim(); st.textContent = v; if (v !== (S.artist.statement || '')) { S.artist.statement = v; commit(); refreshCard(); } };
-    st.insertAdjacentHTML('beforebegin', '<div id="edCard"></div>'); wrap.querySelector('#edCard').innerHTML = card(); wireCard();
+    // live: the % and the step's tick follow the typing (the card is redrawn only when the step turns, so nothing jumps)
+    let was = (S.artist.statement || '').trim().length >= STATEMENT_MIN, dirty = false;
+    st.oninput = () => {
+      const v = st.innerText.trim(); S.artist.statement = v; dirty = true;
+      const now = v.length >= STATEMENT_MIN; if (now !== was) { was = now; refreshCard(true); }
+    };
+    st.onblur = () => { const v = st.innerText.trim(); st.textContent = v; S.artist.statement = v; if (dirty) { dirty = false; commit(); } refreshCard(); };
+    app.querySelector('.ed-bar').insertAdjacentHTML('afterend', '<div class="wrap gut" id="edCard"></div>'); app.querySelector('#edCard').innerHTML = card(); wireCard();
     // the works: a list of their own (every work, by year; tap to edit, grip to reorder)
     let sec = wrap.querySelector('#works');
     if (!sec) { wrap.querySelector('.statement').closest('.wrap').insertAdjacentHTML('beforeend', '<section class="sec" id="works"></section>'); sec = wrap.querySelector('#works'); }
@@ -281,7 +467,6 @@ export function mount(c) {
     }
     wrap.insertAdjacentHTML('beforeend', `${roomsCard()}<div class="ed-foot"><button type="button" class="more" id="edSo">Sign out</button></div>`);
     wrap.querySelector('#edSo').onclick = () => c.signOut();
-    app.querySelector('#edAdd').onclick = addSheet;
     // taps
     app.onclick = onTap;
     app.onkeydown = keys;
@@ -302,28 +487,39 @@ export function mount(c) {
       ${sub === 'works' ? '<section class="sec" id="works"></section>' : `<section class="sec"><div class="sec-h"><h2>About</h2><span class="more">your About page</span></div>
       <div class="prose"><p id="edBio" contenteditable="plaintext-only" data-ph="Studies, shows, residencies: your story, as you would tell it."></p></div></section>
       <section class="sec"><div class="sec-h"><h2>CV</h2><button type="button" class="more" data-ed="cv">${(S.artist.cv || []).length ? 'Edit' : 'Add'}</button></div>
-      ${(S.artist.cv || []).length ? `<div class="cv">${cvHtml(S.artist.cv)}</div>` : '<p class="m">Education, exhibitions, awards. Add the lines you would put on a CV.</p>'}</section>`}</div>`
-      + (sub === 'works' ? '<button type="button" class="ed-fab" id="edAdd"><b>+</b> Add works</button>' : '');
+      ${(S.artist.cv || []).length ? `<div class="cv">${cvHtml(S.artist.cv)}</div>` : `<p class="m">Education, exhibitions, awards. Add the lines you would put on a CV.</p>`}</section>`}</div>`;
     app.classList.add('ed');
     app.querySelector('.ed-bar').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { sub = ''; setMode(b.dataset.mode); draw(); scrollTo(0, 0); });
-    if (sub === 'works') { drawWorks(); app.querySelector('#edAdd').onclick = addSheet; }
+    if (sub === 'works') { drawWorks(); }
     else {
       const bio = app.querySelector('#edBio'); bio.textContent = S.artist.bio || '';
       bio.setAttribute('role', 'textbox'); bio.setAttribute('aria-multiline', 'true'); bio.setAttribute('aria-label', 'Your story, for the About page');
       bio.onblur = () => { const v = bio.innerText.trim(); if (v !== (S.artist.bio || '')) { S.artist.bio = v; commit(); } };
     }
-    app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0);
+    app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0); coachNow();
   }
   const openSub = k => { sub = k; draw(); scrollTo(0, 0); };
   const cvHtml = cv => [...new Set(cv.map(l => l.group || ''))].map(g => `<section class="cv-g">${g ? `<h3>${esc(g)}</h3>` : ''}<dl>${cv.filter(l => (l.group || '') === g).map(l => `<div><dt>${esc(l.year)}</dt><dd>${esc(l.title)}${l.venue ? `<span>${esc(l.venue)}</span>` : ''}</dd></div>`).join('')}</dl></section>`).join('');
 
   function wireCard() {
-    app.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => {
-      const k = b.dataset.todo;
+    app.querySelectorAll('[data-suopen]').forEach(b => b.onclick = () => {
+      const k = b.dataset.suopen, was = rowOpen || (setupSteps(S).find(x => !x.done) || {}).k;
+      rowOpen = was === k ? '-' : k; const c0 = app.querySelector('#edCard'); c0.innerHTML = card(); wireCard();
+      const nb = c0.querySelector(`[data-suopen="${k}"]`); if (nb) nb.focus({ preventScroll: true });
+    });
+    app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => {
+      const k = b.dataset.su;
       if (k === 'cover') coverSheet();
       else if (k === 'statement') { const s = app.querySelector('.statement'); s.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => s.focus(), 350); }
-      else pickPhotos();
+      else if (k === 'cv') openSub('about');
+      else if (k === 'works') addSheet();
+      else if (k === 'real') go('#/studio/exhibition/new');
+      else if (k === 'virtual') go(vxPlace());
     });
+    app.querySelectorAll('[data-sufold]').forEach(b => b.onclick = () => { const was = obGet(S).fold === undefined ? true : !!obGet(S).fold; obSet(S, { fold: !was }, c.cloud); rowOpen = null; refreshCard(true); const f = app.querySelector('[data-sufold]'); if (f) f.focus({ preventScroll: true }); });
+    app.querySelectorAll('[data-suway]').forEach(b => b.onclick = () => { obSet(S, { coach: 'later', fold: true }, c.cloud); refreshCard(true); });
+    app.querySelectorAll('[data-suoff]').forEach(b => b.onclick = () => { obSet(S, { coach: 'off' }, c.cloud); refreshCard(true); });
+    app.querySelectorAll('[data-sutips]').forEach(b => b.onclick = () => { obSet(S, { coach: 'on' }, c.cloud); refreshCard(); });
     app.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
       const slug = (a && a.slug) || S.slug || '';
       const url = slug && window.shareLink ? await window.shareLink('by', slug, `/artist/${slug}`) : `${location.origin}${location.pathname}#/artist/${slug}`;
@@ -356,7 +552,7 @@ export function mount(c) {
     }
     const ed = t.closest('[data-ed]'), row = t.closest('a.row[data-slug]'), cv = t.closest('.covers a[data-slug], .walkbox .wc[data-slug]');
     if (t.closest('.row > span:last-child')) { e.preventDefault(); return; }
-    if (ed) { e.preventDefault(); ({ cover: coverSheet, profile: profileSheet, 'work-new': () => pickPhotos(), 'ex-new': () => go('#/studio/exhibition/new'), cv: cvSheet, 'sub-works': () => openSub('works'), 'sub-about': () => openSub('about'), 'sub-back': () => openSub('') })[ed.dataset.ed](); return; }
+    if (ed) { e.preventDefault(); ({ cover: coverSheet, profile: profileSheet, 'work-new': () => pickPhotos(), 'work-add': () => addSheet(), 'ex-new': () => go('#/studio/exhibition/new'), cv: cvSheet, 'sub-works': () => openSub('works'), 'sub-about': () => openSub('about'), 'sub-back': () => openSub('') })[ed.dataset.ed](); return; }
     const wk = t.closest('.wk');
     if (wk) { if (!t.closest('.wk-grip')) workSheet(wk.dataset.id); return; }
     if (t.closest('[data-pick]')) { e.preventDefault(); pickPhotos(); return; }
@@ -419,8 +615,10 @@ export function mount(c) {
         <button type="button" class="wk-grip" aria-label="Move ${esc(w.title || 'Untitled')}: drag, or use the up and down arrow keys"></button></div>`;
     };
     if (!sub) return `<div class="sec-h"><h2>Recent works</h2><span class="more">${n}</span></div><div class="wk-list wk-short">${S.works.slice(0, 5).map(row).join('')}</div>
-      <button type="button" class="ed-sec-add" data-ed="sub-works" style="margin-top:12px">${n > 5 ? `All ${n} works, by year` : 'Edit and reorder'}</button>`;
+      <button type="button" class="ed-sec-add" data-ed="work-add" style="margin-top:12px">+ Add works</button>
+      <button type="button" class="ed-sec-add" data-ed="sub-works" style="margin-top:6px">${n > 5 ? `All ${n} works, by year` : 'Edit and reorder'}</button>`;
     return `${head}<p class="wk-hint">Tap a work to edit. Drag the dots to reorder within a year. <a href="#/studio/import">Import from a website</a></p>
+      <button type="button" class="ed-sec-add" data-ed="work-add" style="margin:0 0 14px">+ Add works</button>
       ${groups.map(([g, l]) => `<div class="wk-g"><h3>${esc(g)}</h3><div class="wk-list" data-g="${esc(g)}">${l.map(row).join('')}</div></div>`).join('')}`;
   };
   function drawWorks() {
@@ -651,6 +849,7 @@ export function mount(c) {
   }
 
   draw();
+  obLoad(S, c.cloud).then(ch => { if (ch && app.isConnected) refreshCard(); });
   if (window.__pendingFiles) { const fs = window.__pendingFiles; window.__pendingFiles = null; setTimeout(() => addWorks(fs), 250); }
   if (act) ({ cover: coverSheet, portrait: coverSheet, profile: profileSheet, 'work-new': () => pickPhotos(), 'ex-new': () => go('#/studio/exhibition/new'), 'works': () => app.querySelector('#works') && app.querySelector('#works').scrollIntoView() }[act.split(':')[0]] || (() => {}))();
   if (act && act.startsWith('work:')) workSheet(act.slice(5));

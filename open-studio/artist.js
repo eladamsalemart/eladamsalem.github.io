@@ -997,5 +997,6 @@ export async function studio(hash, app, go, M, tools) {
     if (!out && !v.title) return go(`#/studio/virtual/${v.id}`);
     v.status = out ? 'draft' : ADMIN ? 'published' : 'pending'; save(); go('#/studio/exhibitions', true);
   });
+  if (m === 'exhibitions' || m === 'import') import('./studio-page.js').then(pg => pg.coach({ app, S, screen: m, go, cloud: async () => cloud || (cloud = await import('./studio-cloud.js')) })).catch(() => {});   // (the guide's note at the next step's control)
   if (restoreY != null) { const y = restoreY; restoreY = null; requestAnimationFrame(() => scrollTo({ top: y, behavior: 'instant' })); }
 }

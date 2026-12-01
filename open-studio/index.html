@@ -1304,6 +1304,68 @@ body:has(.sv) .fb-btn{bottom:auto;top:calc(50% + 40px)}
 .fb-rf{display:flex;gap:8px}.fb-rf input{flex:1;min-width:0;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--wall);color:var(--ink);font:16px var(--sans)}
 .install-steps{display:block;margin-top:2px}.install-steps svg{vertical-align:-3px;margin:0 1px}
 @media (prefers-reduced-motion:reduce){.fb-sheet,.fb-back,.fb-wrap.out .fb-sheet,.fb-wrap.out .fb-back{animation-duration:.01s}.fb-btn span{transition:none}}
+/* The artist's setup path (1.12, studio-page.js setupSteps/coach): a card on top of the page (ring, five stars, seven steps), soft
+   placeholders where a part is empty, and one note in the studio's hand at the control of the next step. Studio Paper; the hand
+   (.lh) is allowed here because it marks what is live for the artist now. Every control is 44 px or more. */
+.su{margin:14px 0 4px;padding:16px 16px 6px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.su-top{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:center}
+.su-top h2{margin:0;font:500 22px/1.15 var(--serif)}.su-top p{margin:3px 0 0;font-size:15px;line-height:1.35;color:var(--muted)}
+.su-top h2.wait{font-size:19px;white-space:nowrap}.su-ring{color:var(--ink)}.su-ring.full,.su.live .su-ring{color:var(--dot)}
+.su-stars{list-style:none;margin:14px 0 6px;padding:0;display:grid;grid-template-columns:repeat(5,1fr)}
+.su-stars li{position:relative;display:grid;justify-items:center;gap:3px;color:var(--muted);font:600 12.5px var(--sans)}
+.su-stars li::before{content:"";position:absolute;top:10px;right:50%;width:100%;border-top:1.5px dashed var(--line);z-index:0}
+.su-stars li:first-child::before{display:none}
+.su-stars svg{position:relative;z-index:1;background:var(--paper);padding:0 3px;box-sizing:content-box}
+.su-stars li.on,.su-stars li.half{color:var(--ink)}.su-stars li.on svg{color:var(--dot)}
+.su-list{list-style:none;margin:6px 0 0;padding:0}
+.su-r{border-top:1px solid var(--line)}
+.su-rh{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;width:100%;min-height:48px;padding:6px 0;border:0;background:none;text-align:left;font:500 16px var(--sans);color:var(--ink);cursor:pointer}
+.su-rh:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:8px}
+.su-n{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--muted);display:grid;place-items:center;font:600 13px var(--mono);color:var(--muted)}
+.su-r.done .su-n{background:var(--dot);border-color:var(--dot);color:var(--paper);font-size:14px}
+.su-r.next .su-n{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.su-r.done .su-t{color:var(--muted)}.su-t em{font-style:normal;font:600 13px var(--mono);color:#7A4300;margin-left:4px}
+.su-s{font:600 12.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.su-r.next .su-s{color:var(--ink)}.su-r.done .su-s{color:var(--dot)}
+.su-r.next{background:color-mix(in srgb,var(--dot) 8%,transparent);margin-inline:-16px;padding-inline:16px;border-left:3px solid var(--dot);padding-left:13px}
+.su-rb{display:grid;gap:4px;padding:0 0 12px 40px}
+.su-why{margin:0;font-size:16px;line-height:1.4}
+.su-hd summary{display:inline-flex;align-items:center;min-height:44px;min-width:44px;font:600 15px var(--sans);color:var(--ink);text-decoration:underline;cursor:pointer;list-style:none}
+.su-hd summary::-webkit-details-marker{display:none}.su-hd p{margin:0 0 8px;font-size:15px;line-height:1.45;color:var(--muted)}
+.su-act{display:flex;gap:8px;flex-wrap:wrap}.su-act .btn{min-height:48px}
+.su-fold{display:flex;align-items:center;min-height:48px;width:100%;margin:0;padding:0;border:0;border-top:1px solid var(--line);background:none;font:600 15px var(--sans);color:var(--ink);text-decoration:underline;cursor:pointer}
+.su-need{margin:0;font-size:15px;color:var(--muted)}
+.su-tips{margin:0;padding:6px 0 10px;border-top:1px solid var(--line);font-size:15px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.su-tips button{min-height:44px;padding:0 8px;border:0;background:none;font:700 15px var(--sans);color:var(--ink);text-decoration:underline;cursor:pointer}
+.su.live{background:color-mix(in srgb,var(--dot) 10%,var(--paper))}
+/* soft placeholders */
+.ed .hero:not(:has(img)) .ed-cover{white-space:nowrap;top:16px;right:auto;left:16px;transform:none}
+/* the coach: a pulse ring on the control, and a note beside it */
+.su-pulse{animation:su-ring 2.4s ease-out infinite}
+@keyframes su-ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--dot) 55%,transparent)}70%,100%{box-shadow:0 0 0 12px transparent}}
+.su-coach{position:fixed;z-index:60;width:min(300px,calc(100vw - 24px));padding:12px 14px 4px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:14px;box-shadow:0 8px 28px rgba(27,26,23,.22);opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .18s ease-out,transform .18s ease-out}
+.su-coach[data-at=above]{transform:translateY(-6px)}
+.su-coach.on{opacity:1;transform:none;pointer-events:auto}
+.su-coach small{font:600 12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.su-coach .lh{margin:2px 0 4px;font-size:21px}
+.su-pt{display:none}
+.su-coach[data-at=below] .su-pt,.su-coach[data-at=above] .su-pt{display:block;position:absolute;left:calc(var(--tx,30px) - 9px);width:18px;height:18px;background:var(--paper);border:1.5px solid var(--ink);transform:rotate(45deg)}
+.su-coach[data-at=below] .su-pt{top:-10px;border-right:0;border-bottom:0}
+.su-coach[data-at=above] .su-pt{bottom:-10px;border-left:0;border-top:0}
+.su-cb{display:flex;gap:6px;margin:0 -6px}
+.su-cb button{flex:1;min-height:44px;padding:0 10px;border:0;background:none;font:600 15px var(--sans);color:var(--ink);cursor:pointer}
+.su-cb button[data-c=next]{font-weight:700;text-decoration:underline}
+/* no room beside the target: a compact bar at the foot of the screen, an arrow towards it, and the page makes room for it */
+.su-coach[data-at=up],.su-coach[data-at=down]{left:12px;right:12px;width:auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 10px;padding:6px 6px 6px 14px;border-radius:16px;transform:none}
+.su-coach[data-at=up] small,.su-coach[data-at=down] small{display:none}
+.su-coach[data-at=up]::before,.su-coach[data-at=down]::before{content:"↑";font:700 20px var(--sans)}.su-coach[data-at=down]::before{content:"↓"}
+.su-coach[data-at=up] .lh,.su-coach[data-at=down] .lh{margin:0;font-size:18px;line-height:1.15}
+.su-coach[data-at=up] .su-cb,.su-coach[data-at=down] .su-cb{margin:0}.su-coach[data-at=up] .su-cb button,.su-coach[data-at=down] .su-cb button{flex:none;padding:0 8px}
+body.su-docked #app.ed{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+#app.ed{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.su-foot{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}.su-foot .su-fold{border-top:0;width:auto;justify-content:flex-start}.su-foot .su-fold+.su-fold{justify-content:flex-end}
+.su-hint{margin:2px 0 8px;font-size:14px;line-height:1.4;color:var(--muted)}
+.su-cel{background:var(--paper);color:var(--ink);border:1.5px solid var(--ink)}.su-cel .lh{font-size:22px}
+@media (prefers-reduced-motion:reduce){.su-pulse{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 45%,transparent)}.su-coach{transition:none}}
 </style>
 
 <!-- app:head-end -->
