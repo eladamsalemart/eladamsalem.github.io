@@ -414,13 +414,13 @@ function tipOn(sel, html, side) {
     const c = tip.querySelector('.tipc'), cr = c.getBoundingClientRect(), p = c.querySelector('p').getBoundingClientRect(), sv = c.querySelector('svg'), ap = sv.querySelector('path');
     const w = cr.width, h = cr.height;
     let x0, y0, x1, y1;
-    if (side === 'above') { x0 = Math.min(p.width, w - 40) - 20; y0 = h - 2; x1 = Math.min(cx - (cr.left - P0.left) + 30, w - 20); y1 = h + (r.top - cr.bottom) - 9; }
+    if (side === 'above') { x0 = Math.min(cx - (cr.left - P0.left) + 70, w - 30); y0 = p.bottom - cr.top - 26; x1 = x0 - 26; y1 = h + (r.top - cr.bottom) - 8; }
     else { x0 = Math.min(p.width * .5, w - 60); y0 = 4; x1 = (t.classList.contains('avatar') ? cx + 22 : Math.min(cx + 30, x + r.width - 40)) - (cr.left - P0.left); y1 = (r.bottom - cr.top) + 9; }
     const mx = (x0 + x1) / 2 + 22, my = (y0 + y1) / 2, ang = Math.atan2(y1 - my, x1 - mx), hx = s => (x1 - Math.cos(ang + s) * 9).toFixed(1), hy = s => (y1 - Math.sin(ang + s) * 9).toFixed(1);
     sv.setAttribute('style', `left:0;top:0;width:${w}px;height:${h}px`); sv.setAttribute('viewBox', `0 0 ${w} ${h}`);
     ap.setAttribute('d', `M${x0} ${y0} Q${mx} ${my} ${x1} ${y1} M${hx(.5)} ${hy(.5)} L${x1} ${y1} L${hx(-.5)} ${hy(-.5)}`); ap.style.setProperty('--len', ap.getTotalLength());
     tip.classList.add('on');
-  }, RM ? 30 : 330);
+  }, 330);
 }
 function tipOff(now) { const t = $('#tip'); $('#halo').classList.remove('on'); if (!t) return; t.id = ''; t.classList.remove('on', 'open'); setTimeout(() => t.remove(), now ? 0 : 320); }
 function sheet(html) { $('#bsCard').innerHTML = html; $('#veil').classList.add('on'); $('#bs').classList.add('on'); }
