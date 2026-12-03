@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01",
+ "updated": "2026-12-03",
  "sources": [
   {
    "source": "haifa-museum",
@@ -39,9 +39,8 @@
    "source": "artists-house-tlv",
    "place": "tel-aviv-artists-house",
    "url": "https://www.artistshouse.org.il/",
-   "via": "wordpress",
    "status": "ok",
-   "shows": 7,
+   "shows": 6,
    "events": 0
   },
   {
@@ -153,15 +152,6 @@
    "events": 0
   },
   {
-   "source": "site:alon-segev-gallery",
-   "place": "alon-segev-gallery",
-   "url": "http://www.alonsegev.com/",
-   "auto": true,
-   "status": "nothing found",
-   "shows": 0,
-   "events": 0
-  },
-  {
    "source": "site:art-shelter-gallery",
    "place": "art-shelter-gallery",
    "url": "https://asg.org.il/",
@@ -265,7 +255,7 @@
    "place": "beit-hagefen",
    "url": "https://www.beit-hagefen.com/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -369,15 +359,6 @@
    "events": 0
   },
   {
-   "source": "site:gordon-gallery",
-   "place": "gordon-gallery",
-   "url": "http://www.gordongallery.co.il",
-   "auto": true,
-   "status": "ok",
-   "shows": 6,
-   "events": 0
-  },
-  {
    "source": "site:hamidrasha-gallery",
    "place": "hamidrasha-gallery",
    "url": "https://www.beitberl.ac.il/academic/faculties/art/exhbitions_galleries/hayarkun",
@@ -474,7 +455,7 @@
    "auto": true,
    "status": "ok",
    "shows": 0,
-   "events": 2
+   "events": 3
   },
   {
    "source": "site:kabri-gallery",
@@ -526,8 +507,8 @@
    "place": "maya-gallery",
    "url": "https://www.mayagallerytlv.com/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -765,6 +746,15 @@
    "events": 0
   },
   {
+   "source": "site:zumu-kiryat-gat",
+   "place": "zumu-kiryat-gat",
+   "url": "https://zumu.org.il/home/",
+   "auto": true,
+   "status": "ok",
+   "shows": 1,
+   "events": 0
+  },
+  {
    "source": "site:zuzu-gallery",
    "place": "zuzu-gallery",
    "url": "https://www.zuzugallery.com/",
@@ -787,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 28,
-   "seconds": 1142,
+   "calls": 14,
+   "seconds": 1026,
    "status": "ok"
   },
   {
@@ -796,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 11
+   "events": 10
   }
  ]
 }
