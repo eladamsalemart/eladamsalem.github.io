@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03",
+ "updated": "2026-12-04",
  "sources": [
   {
    "source": "haifa-museum",
@@ -229,7 +229,7 @@
    "url": "https://www.bac.org.il",
    "auto": true,
    "status": "ok",
-   "shows": 2,
+   "shows": 1,
    "events": 0
   },
   {
@@ -525,9 +525,9 @@
    "place": "moby-museums-of-bat-yam",
    "url": "https://moby.org.il/",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
-   "events": 4
+   "status": "nothing found",
+   "shows": 0,
+   "events": 0
   },
   {
    "source": "site:municipal-art-gallery-rishon-lezion",
@@ -696,7 +696,7 @@
    "place": "umm-el-fahem-art-gallery",
    "url": "http://ummelfahemgallery.org/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: TimeoutError",
    "shows": 0,
    "events": 0
   },
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 14,
-   "seconds": 1026,
+   "calls": 34,
+   "seconds": 1762,
    "status": "ok"
   },
   {
@@ -786,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 10
+   "events": 9
   }
  ]
 }
