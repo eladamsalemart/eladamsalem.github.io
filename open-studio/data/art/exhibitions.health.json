@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-05",
  "sources": [
   {
    "source": "haifa-museum",
@@ -220,7 +220,7 @@
    "url": "https://gallerybeeri.co.il/",
    "auto": true,
    "status": "ok",
-   "shows": 2,
+   "shows": 3,
    "events": 0
   },
   {
@@ -382,7 +382,7 @@
    "url": "https://hansen.co.il/",
    "auto": true,
    "status": "ok",
-   "shows": 3,
+   "shows": 2,
    "events": 0
   },
   {
@@ -455,7 +455,7 @@
    "auto": true,
    "status": "ok",
    "shows": 0,
-   "events": 3
+   "events": 1
   },
   {
    "source": "site:kabri-gallery",
@@ -500,7 +500,7 @@
    "auto": true,
    "status": "ok",
    "shows": 7,
-   "events": 0
+   "events": 1
   },
   {
    "source": "site:maya-gallery",
@@ -696,7 +696,7 @@
    "place": "umm-el-fahem-art-gallery",
    "url": "http://ummelfahemgallery.org/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 34,
-   "seconds": 1762,
+   "calls": 19,
+   "seconds": 687,
    "status": "ok"
   },
   {
@@ -786,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 9
+   "events": 7
   }
  ]
 }
