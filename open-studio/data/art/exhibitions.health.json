@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05",
+ "updated": "2026-12-06",
  "sources": [
   {
    "source": "haifa-museum",
@@ -112,7 +112,7 @@
    "url": "https://www.tamuseum.org.il/he/exhibitions/",
    "read": "browser",
    "status": "ok",
-   "shows": 12,
+   "shows": 11,
    "events": 0
   },
   {
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 19,
-   "seconds": 687,
+   "calls": 18,
+   "seconds": 910,
    "status": "ok"
   },
   {
