@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "sources": [
   {
    "source": "haifa-museum",
@@ -382,7 +382,7 @@
    "url": "https://hansen.co.il/",
    "auto": true,
    "status": "ok",
-   "shows": 2,
+   "shows": 3,
    "events": 0
   },
   {
@@ -444,8 +444,8 @@
    "place": "janco-dada-museum",
    "url": "https://www.jancodada.co.il/en/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 5,
    "events": 0
   },
   {
@@ -723,8 +723,8 @@
    "place": "wikidata-Q135407831",
    "url": "https://tivon-lib.co.il/gallery/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 18,
-   "seconds": 910,
+   "calls": 22,
+   "seconds": 1515,
    "status": "ok"
   },
   {
@@ -786,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 7
+   "events": 11
   }
  ]
 }
