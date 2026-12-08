@@ -315,6 +315,7 @@ void main() {
   }
   for (const k in KINDS) { const rows = lists[k]; if (!rows.length) continue; instanced(cardGeo(k), leafMat, rows, (dm, rw) => { dm.position.set(rw[0], rw[1], rw[2]); dm.rotation.set(0, rw[4], 0); dm.scale.setScalar(rw[3]); }); }
   // trunks: tapered, ringed bark; one instanced mesh
+  let barkMat = null;
   {
     const c = canvas(barkTex ? 256 : 128, 512), y = c.getContext('2d'), rr = rng(3), CW = c.width; y.fillStyle = '#7d6c58'; y.fillRect(0, 0, CW, 512);
     if (barkTex) y.drawImage(barkTex.image, 0, 0, CW, 512);      // real bark (CC0, ambientCG Bark001), warmed; the procedural rings below are only the fallback
@@ -324,7 +325,7 @@ void main() {
     { const fg = y.createLinearGradient(0, 512, 0, 400); fg.addColorStop(0, 'rgba(14,20,8,0.75)'); fg.addColorStop(1, 'rgba(14,20,8,0)'); y.fillStyle = fg; y.fillRect(0, 400, CW, 112); }   // a dark mossy foot where the trunk meets the earth
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const geo = new THREE.CylinderGeometry(0.62, 1, 1, 8, 1, true); geo.translate(0, 0.5, 0);
-    const mat = hazy(new THREE.MeshBasicMaterial({ map: t, color: tint, toneMapped: false }), { lit: true });
+    const mat = hazy(new THREE.MeshBasicMaterial({ map: t, color: tint, toneMapped: false }), { lit: true }); barkMat = mat;
     instanced(geo, mat, barkL.map(b => [b[0], b[1], b[2], b[3], b[4], 1, 1, 1, b[5]]), (dm, b) => { dm.position.set(b[0], Hs(b[0], b[1]) - 0.15, b[1]); dm.rotation.set(b[8], 0, -b[4]); dm.scale.set(b[3], b[2], b[3]); });
   }
   // --- the forest beyond the garden: canopy trees (blender/tree_atlas.py) as crossed alpha cards in rings 45-150 m out; the haze takes them back layer by layer (the photo ring behind is only the far backdrop)
@@ -339,12 +340,15 @@ void main() {
           P.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); U.push(u0, v0, u1, v0, u1, v1, u0, v1); B.push(0, 0, 0.012, 0.012); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(B, 1)); g.setIndex(I); return g;
       };
+      // the trees seen through the glass (nearer than NEARR m) are real crowns: ~100 leaf-cluster cards each (blender/tree_clusters.py), standing in a crown volume on limbs of a bark trunk;
+      // the far ones stay single painted cards (the haze takes them)
+      const NEARR = 72, crowns = await loadTex(o.tropics.replace('tropics.webp', 'crowns.webp'));
       const rowsT = [[], [], [], []], NT = Math.round(300 * (phone ? 0.7 : 1));
       for (let n = 0, t = 0; n < NT && t < NT * 30; t++) {
         const a = r() * 6.2832, rr = 46 + Math.pow(r(), 0.8) * 100, px = CX + Math.cos(a) * rr * 1.25, pz = CZ + Math.sin(a) * rr; if (dist(px, pz) < 24 || clearPath(px, pz) || pondQ(px, pz) < 1.9 || Math.abs(px - CX) > 140 || Math.abs(pz - CZ) > 140) continue;
         if (fbm(px / 40 + 60, pz / 40) < 0.33) continue;
         const k = r() < 0.07 ? 3 : Math.floor(r() * 3), S = 1.6 * (17 + r() * 15 + rr * 0.05), g = 0.82 + r() * 0.28;
-        rowsT[k].push([px, Hs(px, pz) - 0.3, pz, S * (r() < 0.5 ? -1 : 1), r() * 6.28, k === 3 ? 1 : g, k === 3 ? 1 : g * (0.96 + r() * 0.08), k === 3 ? 1 : g * 0.92]); n++;
+        rowsT[k].push([px, Hs(px, pz) - 0.3, pz, S * (r() < 0.5 ? -1 : 1), r() * 6.28, k === 3 ? 1 : g, k === 3 ? 1 : g * (0.96 + r() * 0.08), k === 3 ? 1 : g * 0.92, crowns && rr < NEARR ? 1 : 0]); n++;
       }
       // the crowns' shadows lie on the lawn (painted once into the ground: no new texture, no per-frame work): thrown away from the sun by the hour's elevation, broken into
       // a few overlapping soft patches so the light comes through between the trees; palms throw a small one
@@ -353,7 +357,63 @@ void main() {
         rowsT.forEach((rows, k) => { if (k === 3) return; for (const rw of rows) { const S = Math.abs(rw[3]), hc = S * 0.55, cx = rw[0] + sx * hc, cz = rw[2] + sz * hc; for (let i = 0; i < 4; i++) patch(cx + (r() - 0.5) * S * 0.35, cz + (r() - 0.5) * S * 0.35, S * (0.16 + r() * 0.1), 0.26 * k0); } });
         for (const [px, pz, h] of palms) for (let i = 0; i < 2; i++) patch(px + sx * h + (r() - 0.5) * 2.5, pz + sz * h + (r() - 0.5) * 2.5, 3.2 + r() * 2, 0.34 * k0);
         macro.needsUpdate = true; }
-      rowsT.forEach((rows, k) => { if (rows.length) instanced(tgeo(k), fm, rows, (dm, rw) => { dm.position.set(rw[0], rw[1], rw[2]); dm.rotation.set(0, rw[4], 0); dm.scale.set(rw[3] * (0.82 + 0.4 * hash(rw[0], rw[2])), Math.abs(rw[3]) * (0.92 + 0.16 * hash(rw[2], rw[0])), Math.abs(rw[3])); }); });
+      rowsT.forEach((rows0, k) => { const rows = rows0.filter(rw => !rw[8]); if (rows.length) instanced(tgeo(k), fm, rows, (dm, rw) => { dm.position.set(rw[0], rw[1], rw[2]); dm.rotation.set(0, rw[4], 0); dm.scale.set(rw[3] * (0.82 + 0.4 * hash(rw[0], rw[2])), Math.abs(rw[3]) * (0.92 + 0.16 * hash(rw[2], rw[0])), Math.abs(rw[3])); }); });
+      if (crowns) {
+        crowns.anisotropy = phone ? 4 : 8; crowns.generateMipmaps = true; crowns.minFilter = THREE.LinearMipmapLinearFilter; crowns.needsUpdate = true;
+        const cm = hazy(new THREE.MeshBasicMaterial({ map: crowns, alphaTest: 0.38, side: THREE.DoubleSide, color: tint, toneMapped: false }), { wind: true, noAO: true, near: 36, far: 230 });
+        const cgeo = k => {   // one card (1 m square, the spray's centre at its centre) cut from cell k of the 2 x 2 atlas; only its right half sways
+          const u0 = (k % 2) * 0.5 + 0.002, u1 = u0 + 0.496, v1 = 1 - Math.floor(k / 2) * 0.5 - 0.002, v0 = v1 - 0.496, g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v1], 2));
+          g.setAttribute('aBend', new THREE.Float32BufferAttribute([0, 0.12, 0.12, 0], 1)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
+        };
+        const sunH = new THREE.Vector2(SUN.x, SUN.z).normalize(), cr = rng(77), V3 = THREE.Vector3, Q = THREE.Quaternion, ZZ = new V3(0, 0, 1);
+        const lists = [[], [], [], []], TP = [], TN = [], TU = [], TI = [];         // cluster rows per cell; trunk + limb mesh (merged for all near trees)
+        const tube = (pts, radii, sides, vscale) => {       // a tapered tube through points, bark uv
+          const base = TP.length / 3;
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], c0 = pts[Math.max(i - 1, 0)], ax = new V3().subVectors(b, c0).normalize(), s0 = Math.abs(ax.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0), u = new V3().crossVectors(ax, s0).normalize(), w = new V3().crossVectors(ax, u);
+            for (let j = 0; j <= sides; j++) { const th = j / sides * 6.2832, n = u.clone().multiplyScalar(Math.cos(th)).addScaledVector(w, Math.sin(th));
+              TP.push(a.x + n.x * radii[i], a.y + n.y * radii[i], a.z + n.z * radii[i]); TN.push(n.x, n.y, n.z); TU.push(j / sides * 2, i * vscale); }
+          }
+          for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) { const p = base + i * (sides + 1) + j, q = p + sides + 1; TI.push(p, q, p + 1, p + 1, q, q + 1); }
+        };
+        rowsT.forEach((rows, k) => { for (const rw of rows) {
+          if (!rw[8]) continue;
+          const H = Math.abs(rw[3]) * 0.62, px = rw[0], py = rw[1], pz = rw[2], gk = rw[5];
+          // crown volume by species: 0 rain tree (wide, flat umbrella), 1 round, 2 dense, 3 flowering (umbrella with red)
+          const cy = [0.74, 0.68, 0.66, 0.72][k] * H, R = [[0.50, 0.17], [0.34, 0.28], [0.29, 0.30], [0.42, 0.18]][k].map(v => v * H), mixc = [[0, 2, 0, 1], [0, 1, 0, 1], [1, 0, 1, 0], [3, 0, 3, 1]][k];
+          const n = Math.round((90 + 70 * Math.min(1, H / 28)) * (phone ? 0.5 : 1)), cs = 0.19 * H, ox = px + (cr() - 0.5) * 0.06 * H, oz = pz + (cr() - 0.5) * 0.06 * H;
+          const addCard = (x, y, z, dx, dy, dz, rl) => {
+            // the card faces outward (a leaf spray lies along the crown's skin) with some chaos, rolled at random
+            const nn = new V3(dx + (cr() - 0.5) * 0.9, dy * 1.3 + (cr() - 0.5) * 0.9 + 0.15, dz + (cr() - 0.5) * 0.9).normalize(), q = new Q().setFromUnitVectors(ZZ, nn).multiply(new Q().setFromAxisAngle(ZZ, cr() * 6.2832));
+            const s = cs * (0.8 + cr() * 0.55), cell = mixc[Math.floor(cr() * 4)];
+            // light: tops and the sunward skin are lit, the underside and the depth are dark; warmer green where the sun comes through the outer leaves
+            const up = clamp(dy * 0.5 + 0.5, 0, 1), sd = clamp((dx * sunH.x + dz * sunH.y) * 0.5 + 0.5, 0, 1), sh = (0.30 + 0.78 * Math.pow(up, 1.2)) * (0.72 + 0.28 * rl) * (0.86 + 0.28 * sd) * (0.92 + cr() * 0.16) * gk;
+            const wm = env.day * 0.10 * up * sd;
+            lists[cell].push({ x, y, z, q, s, c: [sh * (1 + wm * 1.1), sh * (1 + wm * 0.6), sh * (1 - wm * 0.8)] });
+          };
+          for (let i = 0; i < n; i++) {
+            // a point in the crown ellipsoid, most of them near its skin; the lower half is cut flatter (a canopy has a shadowed underside)
+            const th = cr() * 6.2832, ph = Math.acos(1 - 2 * cr()), rl = 0.4 + 0.6 * Math.pow(cr(), 0.5);
+            const dx = Math.sin(ph) * Math.cos(th), dz = Math.sin(ph) * Math.sin(th); let dy = Math.cos(ph); if (dy < 0) dy *= 0.55;
+            addCard(ox + dx * R[0] * rl, py + cy + dy * R[1] * rl, oz + dz * R[0] * rl, dx, dy, dz, rl);
+          }
+          // the trunk: a tapered column up to the first fork, three or four limbs from there to the crown's edge
+          const ft = (0.40 + cr() * 0.06) * H, rb = 0.019 * H, by = py - 0.4, bend = (cr() - 0.5) * 0.04 * H;
+          tube([new V3(px, by, pz), new V3(px + bend, by + ft * 0.5, pz + bend * 0.6), new V3(ox, by + ft, oz)], [rb * 1.7, rb, rb * 0.62], 8, 0.1 * H / 8);
+          for (let i = 0, nl = 3 + Math.floor(cr() * 2); i < nl; i++) { const a = i / nl * 6.2832 + cr(), tipD = R[0] * (0.5 + cr() * 0.3), tip = new V3(ox + Math.cos(a) * tipD, py + cy + R[1] * (-0.15 + cr() * 0.4), oz + Math.sin(a) * tipD), st = new V3(ox, by + ft, oz), mid = st.clone().lerp(tip, 0.5); mid.y -= 0.02 * H;
+            tube([st, mid, tip], [rb * 0.6, rb * 0.4, rb * 0.15], 5, 0.1 * H / 5);
+            // leaves grow along the outer half of every limb (so no limb ends bare in the air)
+            for (let j = 0; j < 8; j++) { const f = 0.2 + 0.8 * (j + cr()) / 8, p = st.clone().lerp(tip, f); addCard(p.x, p.y + 0.02 * H, p.z, Math.cos(a), 0.4, Math.sin(a), 0.6); } }
+        } });
+        const dm = new THREE.Object3D();
+        lists.forEach((rows, cell) => { if (!rows.length) return; const im = new THREE.InstancedMesh(cgeo(cell), cm, rows.length);
+          rows.forEach((rw, i) => { dm.position.set(rw.x, rw.y, rw.z); dm.quaternion.copy(rw.q); dm.scale.setScalar(rw.s); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); col.setRGB(rw.c[0], rw.c[1], rw.c[2]); im.setColorAt(i, col); });
+          im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.userData.kind = 'outside'; im.userData.crowns = rows.length; scene.add(im); });
+        window.__crowns = { trees: rowsT.reduce((n, rows) => n + rows.filter(rw => rw[8]).length, 0), cards: lists.reduce((n, l) => n + l.length, 0), trunkTris: TI.length / 3, far: rowsT.reduce((n, rows) => n + rows.filter(rw => !rw[8]).length, 0), nearest: Math.min(...rowsT.flat().filter(rw => rw[8]).map(rw => Math.hypot(rw[0] - CX, rw[2] - CZ))) };
+        if (TP.length && barkMat) { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(TP, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(TN, 3)); tg.setAttribute('uv', new THREE.Float32BufferAttribute(TU, 2)); tg.setIndex(TI);
+          const tm = new THREE.Mesh(tg, barkMat); tm.frustumCulled = false; tm.userData.kind = 'outside'; scene.add(tm); }
+      }
     }
   }
   // ground mist: soft low sheets over the pond and the hollows (more of it at dawn, dusk and night), drifting a little in the wind
