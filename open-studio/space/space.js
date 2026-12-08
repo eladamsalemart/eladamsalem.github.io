@@ -79,14 +79,14 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const im = t && t.image, w = im && (im.naturalWidth || im.width), h = im && (im.naturalHeight || im.height);
     if (!COARSE || !w || Math.max(w, h) <= max || t.isCompressedTexture) return t;      // (a compressed copy is already the size asked for)
     const k = max / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const g2 = c.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(im, 0, 0, c.width, c.height);
     const n = new THREE.CanvasTexture(c); n.colorSpace = t.colorSpace; n.anisotropy = t.anisotropy; t.dispose(); return n;
   };
   const shrinkTo = (t, max) => {                  // (a picture held at `max` px across, on any device; the source texture is freed)
     const im = t.image, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
     if (Math.max(w, h) <= max || t.isCompressedTexture) return t;
     const k = max / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const g2 = c.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(im, 0, 0, c.width, c.height);
     const n = new THREE.CanvasTexture(c); n.colorSpace = t.colorSpace; n.anisotropy = t.anisotropy; t.dispose(); return n;
   };
   const surfTex = s => { if (!held.has(s.texture)) held.set(s.texture, loadTex(s.texture, true, COARSE ? (s.maxPx || (s.kind === 'wall' ? 2048 : 1536)) : 0).then(t => fit(t, s.maxPx || (s.kind === 'wall' ? 2048 : 1536)))); return held.get(s.texture); };
@@ -757,7 +757,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // keeps in it is held to a budget
   const PHONE = matchMedia('(pointer: coarse)').matches && !inspecting;   // (true in the phone pass too)
   const FULL_AT_ONCE = PHONE ? 2 : 4;
-  const NATIVE = 4096, TIERS = [640, 1024, 1536, 2048], TIER_FAR = 16, TIER_MB = PHONE ? 110 : 320, LOADS = PHONE ? 2 : 3;      // (the pictures the works may hold: sizes, how far the eye is served, MB for the sharpened ones)
+  const NATIVE = 4096, TIERS = [640, 1024, 1536, 2048], TOP_HOLD = 2400, TIER_FAR = 16, TIER_MB = PHONE ? 110 : 320, LOADS = PHONE ? 2 : 3;      // (the pictures the works may hold: sizes, how far the eye is served, MB for the sharpened ones)
   let loading = 0, opened = performance.now(), nextFull = 0;
   function setFront(f, t) {
     f.front.emissiveMap = t; if (f.front.map) f.front.map = t; f.front.needsUpdate = true; dirty = true;
@@ -1511,7 +1511,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // is kept where nobody looks, inside a budget of picture memory (the paintings are the museum's point: memory is spent on them, where the visitor is)
   if (pendingFull.length && now > nextFull) {
     nextFull = now + 300;
-    const dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = Math.round(renderer.domElement.width * (boostOn ? boostBase / renderer.getPixelRatio() : 1));
+    let dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = Math.round(renderer.domElement.width * (boostOn ? boostBase / renderer.getPixelRatio() : 1)); if (!boostOff && !/[?&]walkpx/.test(location.search)) pxW = Math.max(pxW, Math.round(root.getBoundingClientRect().width * Math.min(devicePixelRatio, BOOST_MAX)));      // (sized for the sharpest frame this screen draws, the still one at its real pixels: sized for the walking canvas a work held 0.67 texel to a pixel when the camera stopped)
     let used = 0;
     if (zones === null && pendingFull.length) zoneInit();
     const zon = ZONE_ON && zones ? zones : null; let vz = -1;
@@ -1526,9 +1526,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       if (zon) { if (f.zone === vz) { if (f.want) f.want = Math.max(f.want, ZONE_MIN); } else if (!f.focus) f.want = 0; }      // (inside: the highest tier; outside: only the light picture)
       used += opt.bytes(f.fullTex || f.small) / 1048576;      // (what it really holds: a compressed picture a quarter or less)
     }
+    // the picture a work is served is the largest tier that fits what is left of the budget (a bigger one only waits for room it will never have: it would stay at the light picture)
+    for (const f of pendingFull) if (!f.focus && f.want > f.cur * 1.05 && TIERS.includes(f.want)) { let i = TIERS.indexOf(f.want); const left = (zon && f.zone === vz ? ZONE_MB : TIER_MB) - used; while (i > 0 && f.want * f.want * Math.min(1, f.ar || 1) * 5.36 / 1048576 > left && TIERS[i - 1] > f.cur * 1.05) f.want = TIERS[--i]; }
     // over the budget, or no longer looked at: the farthest sharp work goes back to its light image
-    const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && !f.focus && ((now - (f.at || 0) > 6000 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2) || (f.cur > TIERS[TIERS.length - 1] && now - (f.at || 0) > 2500))).sort((a, z) => z.d - a.d);
-    for (const f of back.slice(0, zon ? 4 : used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6 || f.cur > TIERS[TIERS.length - 1] || (zon && f.zone !== vz)) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
+    const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && !f.focus && ((now - (f.at || 0) > 6000 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2) || (f.cur > TOP_HOLD && now - (f.at || 0) > 2500))).sort((a, z) => z.d - a.d);
+    for (const f of back.slice(0, zon ? 4 : used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6 || f.cur > TOP_HOLD || (zon && f.zone !== vz)) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
     const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * 5.36 / 1048576 <= (zon && x.zone === vz ? ZONE_MB : TIER_MB)) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
     const f = ready[0] && (loading < LOADS || ready[0].focus) ? ready[0] : null;      // (the faced work does not wait for the others' downloads)
     if (f) {
@@ -1542,7 +1544,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         if (f.reach >= 1e8) { f.small = t; f.reach = 0; f.cur = Math.max(t.image.width, t.image.height); f.ar = t.image.height / t.image.width; setFront(f, t); return; }     // a work that had only its plain tone
         const nat = Math.max(t.image.naturalWidth || t.image.width, t.image.naturalHeight || t.image.height);
         if (srcU === f.mid) f.usedMid = true; else if (nat <= f.want * 1.05) f.top = true;      // (the largest picture there is: no further upgrade to try)
-        const tex = shrinkTo(t, f.want > TIERS[TIERS.length - 1] ? NATIVE : f.want >= 1536 ? TIERS[TIERS.length - 1] : Math.max(f.want, 1024));      // (up close, the sharpest tier: the original at its own size, up to 2048 px)
+        const tex = shrinkTo(t, f.want > TIERS[TIERS.length - 1] ? NATIVE : f.want >= TIERS[TIERS.length - 1] ? TOP_HOLD : f.want >= 1536 ? TIERS[TIERS.length - 1] : Math.max(f.want, 1024));      // (up close, the sharpest tier: the original at its own size, up to 2048 px)
         if (f.fullTex) f.fullTex.dispose();
         f.fullTex = tex; f.at = performance.now(); f.cur = Math.max(tex.image.width, tex.image.height); setFront(f, tex); dirty = true; logTier(f, tex);
       });
@@ -1667,7 +1669,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     failed,                                                  // works whose image never arrived
     ready: () => ibrReady(),                                 // the photos all in place on the room
     // each work as drawn now: its image's size (0: none), and whether it is in the scene and visible
-    works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && f.emissiveMap; let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], tex: t ? { aniso: t.anisotropy, min: t.minFilter, mips: !!(t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1)), srgb: t.colorSpace === THREE.SRGBColorSpace, ktx: !!t.isCompressedTexture } : null, visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent }; }); },
+    works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && f.emissiveMap; let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], tex: t ? { aniso: t.anisotropy, min: t.minFilter, mips: !!(t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1)), srgb: t.colorSpace === THREE.SRGBColorSpace, ktx: !!t.isCompressedTexture } : null, visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent, world: (() => { p.mesh.updateWorldMatrix(true, false); const m = p.mesh.matrixWorld; return { at: new THREE.Vector3().setFromMatrixPosition(m).toArray(), n: new THREE.Vector3().setFromMatrixColumn(m, 2).normalize().toArray() }; })() }; }); },
     // stand somewhere and look at something, as a visitor walking would (the room keeps running: for testing
     // what a phone does as one walks, unlike shot() below)
     openHot: id => { const h = HOT.find(q => q.spec.id === id); if (h) openHot(h.spec); return !!h; },
@@ -1680,6 +1682,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     pads: () => padList, hallMirror: () => hallMirrorCtl,
     lazy: (force) => { if (force !== undefined) { lazyForce = !!force; lazyTick(); } return lazyList.map(L => ({ name: L.s.name, held: !!L.real, loading: L.busy, mb: L.real ? +(opt.bytes(L.real) / 1048576).toFixed(2) : 0 })); },      // (the interiors built on demand: which are held; lazy(true) loads every one, for a shot of the whole building)
     zones: () => ({ on: ZONE_ON, list: zones || [], visitor: curZone, of: pendingFull.map(f => f.zone) }),
+    tiersFull: () => pendingFull.map(f => ({ title: f.title, full: String(f.full || '').replace(/#\d+$/, ''), mid: f.mid })),      // (each work's largest picture, for the texel check)
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
@@ -1690,6 +1693,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     screenPx(i) { const p = pieces[i], W = renderer.domElement.width, H = renderer.domElement.height; camera.updateMatrixWorld(); const dz = Math.max(0.05, -p.centre.clone().applyMatrix4(camera.matrixWorldInverse).z), ppm = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / dz, L = Math.max(p.size.w, p.size.h) / 100; return { ppm, long: L * ppm, canvas: [W, H], ratio: renderer.getPixelRatio(), dz }; },
     tierLog,
     tapWork(i) { setMode('works'); idx = i; show(); },
+    walkRatio(r) { nextAdapt = Infinity; if (boostOn) unboost(); renderer.setPixelRatio(r); resize(); dirty = true; },      // (a slow phone's walking resolution, the still-frame boost left on: the sharpness test)
     pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory: texMB,
