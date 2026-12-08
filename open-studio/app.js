@@ -1378,7 +1378,7 @@ function render() {
     const me = signedIn();
     if (!me) { location.replace('#/welcome'); return; }
     if (me.details === false) { location.replace('#/welcome/details'); return; }
-    if (!me.role) { location.replace('#/welcome/role'); return; }
+    if (!me.role) { location.replace(me.intro ? '#/welcome/role' : '#/welcome/intro'); return; }
     // (an artist sees the same app as everyone; their studio is a tap away, from their account)
   }
   // where people edit (the studio, the control room): always the light, high-contrast look, whatever the phone's setting
@@ -1678,7 +1678,7 @@ if ('serviceWorker' in navigator && !window.STUDIO_DATA && location.protocol ===
   let prompt = null;
   const show = () => {
     if (document.querySelector('.install')) return;
-    if (document.querySelector('.wl')) { setTimeout(show, 4000); return; }      // (not over the sign-in buttons: wait until the welcome screen is gone)
+    if (document.querySelector('.wl,#oi')) { setTimeout(show, 4000); return; }      // (not over the sign-in buttons: wait until the welcome screen is gone)
     const card = document.createElement('aside');
     card.className = 'install';
     card.innerHTML = `<img src="icons/icon-192.png" alt=""><div><b>Get Open Studio</b>${inApp ? 'Open this page in Safari to install.' : ios

@@ -72,6 +72,16 @@ export function wireTodo(root, c, rows, items, redraw) {
   });
 }
 // the pictures are in a private bucket: a signed link for an hour
+// Every place that shows a note (chat line, notes list) shows the same three things: the screenshot taken when it was sent
+// (thumbnail, tap opens it large), and its place (screen, window, viewport). No picture = a clear mark, never an empty gap.
+export const shotSlot = r => r.shot_path ? `<a class="nt-th" data-shot="${esc(r.shot_path)}" target="_blank" rel="noopener" aria-label="תמונת המסך"></a>`
+  : `<span class="nt-noshot" role="note">אין תמונת מסך</span>`;
+export const placeOf = r => `<bdi>${esc(r.screen)}</bdi>${r.window_name ? ' · <bdi>' + esc(r.window_name) + '</bdi>' : ''}${r.viewport ? ' · <bdi dir="ltr">' + esc(r.viewport) + '</bdi>' : ''}`;
+export const chatCard = f => f ? `<div class="nt-card" data-fb="${esc(f.id)}">${shotSlot(f)}<div class="nt-cp">${placeOf(f)}</div></div>` : '';
+export async function loadNoteMap(c, rows, have = new Map()) {   // feedback_id -> note row, for the chat lines that point at a note
+  const ids = [...new Set(rows.map(r => r.feedback_id).filter(x => x != null && !have.has(x)))]; if (!ids.length) return have;
+  const q = await c.from('feedback').select('id,screen,window_name,viewport,shot_path,kind').in('id', ids); (q.data || []).forEach(f => have.set(f.id, f)); return have;
+}
 export function loadShots(root, c, cache, selector = '[data-shot]') {
   root.querySelectorAll(selector).forEach(a => {
     const p = a.dataset.shot, put = u => { a.href = u; a.innerHTML = `<img src="${esc(u)}" alt="תמונת המסך" loading="lazy">`; };
@@ -79,7 +89,8 @@ export function loadShots(root, c, cache, selector = '[data-shot]') {
     c.storage.from('feedback').createSignedUrl(p, 3600).then(({ data }) => { if (data) { cache.set(p, data.signedUrl); put(data.signedUrl); } });
   });
 }
-export const NT_CSS = (v) => `.nt-do{display:flex;flex-direction:column;gap:6px;margin-top:8px}.nt-do textarea{width:100%;min-height:${v.h}px;resize:vertical;border:1px solid ${v.line};border-radius:8px;background:${v.field};color:${v.ink};padding:8px 10px;font:inherit;font-size:${v.fs}px;line-height:1.45}
+export const NT_CSS = (v) => `.nt-card{display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:12px;opacity:.95}.nt-card .nt-th{flex:none;width:64px;height:88px;border:1px solid rgba(128,128,128,.4);border-radius:8px;overflow:hidden;display:block;background:rgba(128,128,128,.15)}.nt-card .nt-th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}.nt-cp{min-width:0;overflow-wrap:anywhere;line-height:1.4}.nt-noshot{display:inline-block;padding:2px 8px;border:1px dashed rgba(128,128,128,.6);border-radius:99px;font-size:12px}
+.nt-do{display:flex;flex-direction:column;gap:6px;margin-top:8px}.nt-do textarea{width:100%;min-height:${v.h}px;resize:vertical;border:1px solid ${v.line};border-radius:8px;background:${v.field};color:${v.ink};padding:8px 10px;font:inherit;font-size:${v.fs}px;line-height:1.45}
 .nt-b{display:flex;gap:8px;flex-wrap:wrap}.nt-b button{min-height:${v.btn}px;padding:0 16px;border:1px solid ${v.line};border-radius:99px;background:${v.card};color:${v.ink};font:inherit;font-size:${v.fs}px;cursor:pointer}
 .nt-b .go{background:${v.ink};color:${v.card};border-color:${v.ink};font-weight:600}.nt-b button:disabled{opacity:.45;cursor:default}.nt-err{color:#9B2C2C;font-size:12.5px;min-height:0}.nt-err:empty{display:none}
 .nt-sent{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:3px 10px;border-radius:99px;background:#DCEBDD;color:#2B6A3A;font-size:12.5px}.nt-sent b{font-weight:600}

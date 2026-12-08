@@ -25,7 +25,7 @@ const ok = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); if (!v) process
   await p.goto('http://localhost:8197/studio/desk/chat/'); await p.waitForSelector('#tab-notes'); await p.click('#tab-notes');
   await p.waitForSelector(`.nt[data-id="${n1}"] .nt-th img`, { timeout: 15000 }); ok('phone shows the note with its screenshot thumbnail', true);
   const tap = await p.$$eval('.nt:first-of-type button, .nt:first-of-type .nt-pl a, #tab-notes', es => es.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })); console.log('touch boxes', tap.join(' '));
-  await p.waitForFunction(() => { const a = [...document.querySelectorAll('.nt-th')].slice(0, 2); return a.length >= 2 && a.every(x => x.querySelector('img') && x.querySelector('img').complete && x.querySelector('img').naturalWidth); }, null, { timeout: 15000 }); await p.screenshot({ path: SH + '/phone-notes-390.png' });
+  await p.waitForFunction(() => { const a = [...document.querySelectorAll('#nts .nt-th')].slice(0, 2); return a.length >= 2 && a.every(x => x.querySelector('img') && x.querySelector('img').complete && x.querySelector('img').naturalWidth); }, null, { timeout: 15000 }); await p.screenshot({ path: SH + '/phone-notes-390.png' });
   await p.fill(`.nt[data-id="${n1}"] textarea`, 'תגדיל את הכפתור ל-44 פיקסל ותבדוק בטלפון'); await p.screenshot({ path: SH + '/phone-notes-typed-390.png' });
   await p.click(`.nt[data-id="${n1}"] [data-nt=send]`); await p.waitForSelector(`.nt[data-id="${n1}"] .nt-sent`, { timeout: 10000 });
   ok('phone badge after send: ' + (await p.textContent(`.nt[data-id="${n1}"] .nt-sent`)).trim(), /נשלח לראשי · משימה #/.test(await p.textContent(`.nt[data-id="${n1}"] .nt-sent`)));
@@ -42,6 +42,12 @@ const ok = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); if (!v) process
   ok('work_item created (area museum, status new, details carry instruction + place + screenshot link)', db.w.length === 1 && w1.area === 'museum' && w1.status === 'new' && /הוראה: תגדיל/.test(w1.details) && /מקום: #\/museum/.test(w1.details) && /token=/.test(w1.details));
   ok('lead_chat row by owner references the note', db.m.length === 1 && db.m[0].feedback_id === n1 && db.m[0].item_id === w1.id);
   ok('skipped note archived with no task', db.f.find(x => x.id === n4).status === 'archived' && !db.f.find(x => x.id === n4).item_id);
+  // --- the chat LINE for that note shows its screenshot (loaded) and its place, on the phone and in the Lab
+  await p.click('#tab-chat'); const line = `#log .nt-card[data-fb="${n1}"]`; await p.waitForSelector(line + ' img', { timeout: 15000 });
+  await p.waitForFunction(s => { const i = document.querySelector(s + ' img'); return i && i.complete && i.naturalWidth > 0; }, line, { timeout: 15000 });
+  ok('phone chat line shows the note screenshot (naturalWidth>0)', true);
+  ok('phone chat line shows place incl. viewport', /museum/.test(await p.textContent(line)) && /390x844/.test(await p.textContent(line)));
+  await p.locator(line).screenshot({ path: SH + '/phone-chatline-390.png' });
   // --- lead-wait prints it (the live lead session may already have taken the chat line, so ask for the note by id)
   const out = execFileSync('node', ['studio/agent/lead-wait.mjs', '--note', String(n1)], { cwd: R, encoding: 'utf8' }); console.log(out.split('\n').filter(l => l.includes('#' + n1) || /place:|open here|screenshot:/.test(l)).join('\n'));
   const jpg = path.join(R, 'studio/agent/lead/shots', n1 + '.jpg'); ok('lead-wait printed the note, place, open-here and a local screenshot', out.includes(`NOTE #${n1}`) && /open here: https:\/\/eladamsalem\.com\/open-studio\/#\/museum/.test(out) && fs.existsSync(jpg) && fs.statSync(jpg).size > 2000);
@@ -50,6 +56,11 @@ const ok = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); if (!v) process
   await lab.goto('http://localhost:8197/studio/desk/dev/#/notes'); await lab.waitForSelector(`.fbk-n[data-id="${n2}"] .fbk-shot img`, { timeout: 20000 });
   await lab.waitForSelector(`.fbk-n[data-id="${n1}"] .nt-sent`); ok('Lab shows the phone-sent note with its badge', true);
   await lab.waitForFunction(() => { const a = [...document.querySelectorAll('.fbk-shot img')].slice(0, 2); return a.length >= 2 && a.every(x => x.complete && x.naturalWidth); }, null, { timeout: 15000 }); await lab.screenshot({ path: SH + '/lab-notes-1440.png' });
+  { const l2 = await ctx.newPage(); await l2.setViewportSize({ width: 1440, height: 900 }); l2.on('pageerror', e => errs.push(e.message)); await l2.goto('http://localhost:8197/studio/desk/dev/#/work');
+    await l2.waitForSelector(`#c-lg .nt-card[data-fb="${n1}"] img`, { timeout: 25000 });
+    await l2.waitForFunction(id => { const i = document.querySelector(`#c-lg .nt-card[data-fb="${id}"] img`); return i && i.complete && i.naturalWidth > 0; }, n1, { timeout: 15000 });
+    ok('Lab chat line shows the note screenshot (naturalWidth>0)', true); ok('Lab chat line shows place incl. viewport', /390x844/.test(await l2.textContent(`#c-lg .nt-card[data-fb="${n1}"]`)));
+    await l2.locator('#c-lg').screenshot({ path: SH + '/lab-chatline.png' }); await l2.close(); }
   await lab.fill(`.fbk-n[data-id="${n2}"] textarea`, 'להוסיף כותרת ברורה למסך הסטודיו'); await lab.click(`.fbk-n[data-id="${n2}"] [data-nt=send]`);
   await lab.waitForSelector(`.fbk-n[data-id="${n2}"] .nt-sent`, { timeout: 10000 }); ok('Lab send -> badge', true);
   await lab.click(`.fbk-n[data-id="${n3}"] [data-nt=skip]`); await lab.waitForSelector(`.fbk-n[data-id="${n3}"]`, { state: 'detached', timeout: 8000 }); ok('Lab "אין צורך" archives', true);

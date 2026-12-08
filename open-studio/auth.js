@@ -49,7 +49,7 @@ async function nextStep(c, user) {
   const intro = !!(ob.intro || mine.intro), promise = !!(ob.promise || mine.promise);
   keep(user, { details, role, intro, promise, name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
   profile = p;
-  return !details ? '#/welcome/details' : role ? '#/' : '#/welcome/role';   // the intro is off until it is redone to the owner's level (30.11)
+  return !details ? '#/welcome/details' : role ? '#/' : intro ? '#/welcome/role' : '#/welcome/intro';
 }
 let profile = null;
 
@@ -243,73 +243,23 @@ function guide(kind) {
 }
 
 // --- the first-run welcome (30.11) ----------------------------------------------------------------------------------
-// Stage 1, the intro: four full-screen films, shown once after sign-up (between the details and "who are you here"),
-// and again from the account page ("How it works"). Stage 2, the artist's promise: one screen after "I make art".
+// Stage 1, the intro (1.12, onboarding A "One Sky, one take": intro/intro.js): the live sky, one film, then "There's room for you" with the two
+// buttons that ARE the role choice. Shown once per account (profiles.onboarding.intro, and on this phone), after the details and before the role.
+// Stage 2, the artist's promise: one screen after "I make art".
 // What a person has seen is kept on their profile (profiles.onboarding, jsonb) and on this phone (os-user), so it shows once.
-const INTRO = [
-  { dir: 'data/museum/', hevc: false, eye: 'Welcome to Open Studio', h: 'A museum under one sky', t: 'Artists and art lovers in one building, lit by your own hour of the day.' },
-  { dir: 'data/spaces/ritual/', hevc: true, eye: 'Exhibitions', h: 'Walk through exhibitions', t: 'Rooms built around the works. Step in from your phone.' },
-  { still: 'icons/onboarding/sky.jpg', eye: 'On now', h: 'Find what’s on', t: 'Real shows on the map, near you, today.' },
-  { dir: 'data/spaces/green-hour/', hevc: true, eye: 'Together', h: 'Where artists and art lovers meet', t: 'Follow, visit, talk about the work. You’re next.' },
-];
-const introPoster = s => s.still || s.dir + 'preview.jpg';
-function intro() {
-  return `<section class="wl wl-in" aria-roledescription="carousel" aria-label="Welcome to Open Studio">
-    <div class="in-stage">${INTRO.map((s, i) => `<figure class="in-s" data-i="${i}" aria-hidden="${i ? 'true' : 'false'}">
-      <div class="in-m"><img src="${introPoster(s)}" alt="" ${i ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"'}></div><div class="in-shade"></div>
-      <figcaption class="in-c"><p class="in-eye">${s.eye}</p><h1 class="in-h">${s.h}</h1><p class="in-t">${s.t}</p></figcaption></figure>`).join('')}</div>
-    <div class="in-top"><div class="in-ticks" aria-hidden="true">${INTRO.map(() => '<i><b></b></i>').join('')}</div>
-      <div class="in-bar"><span class="in-brand">${LOGO_MARK}<span>Open Studio</span></span><button type="button" class="in-skip">Skip</button></div></div>
-    <div class="in-foot"><button type="button" class="in-next">Next</button></div>
-  </section>`;
-}
+let stopIntro = null;
 function wireIntro(app, go) {
-  const root = app.querySelector('.wl-in'); if (!root) return;
-  const slides = [...root.querySelectorAll('.in-s')], ticks = [...root.querySelectorAll('.in-ticks i')], btn = root.querySelector('.in-next');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, vids = {};
-  let cur = -1;
-  const film = n => {                                   // one video per slide, built when it is needed (the next one only loads its first bytes)
-    const s = INTRO[n]; if (calm || !s || !s.dir) return null;
-    if (vids[n]) return vids[n];
-    const v = document.createElement('video');
-    v.className = 'in-v'; v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata'; v.poster = introPoster(s);
-    v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.setAttribute('tabindex', '-1'); v.disablePictureInPicture = true;
-    v.innerHTML = (s.hevc ? `<source src="${s.dir}preview.hevc.mp4" type='video/mp4; codecs="hvc1"'>` : '') + `<source src="${s.dir}preview.webm" type='video/webm; codecs="vp9"'><source src="${s.dir}preview.mp4" type="video/mp4">`;
-    v.addEventListener('playing', () => v.classList.add('on'));
-    slides[n].querySelector('.in-m').appendChild(v);
-    return vids[n] = v;
-  };
-  const show = n => {
-    n = Math.max(0, Math.min(INTRO.length - 1, n)); if (n === cur) return;
-    cur = n;
-    slides.forEach((el, k) => { el.classList.toggle('on', k === n); el.setAttribute('aria-hidden', k === n ? 'false' : 'true'); });
-    ticks.forEach((el, k) => { el.className = k < n ? 'done' : k === n ? 'now' : ''; });
-    btn.textContent = n === INTRO.length - 1 ? 'Let’s begin' : 'Next';
-    root.classList.toggle('in-last', n === INTRO.length - 1);
-    Object.keys(vids).forEach(k => { if (+k !== n) vids[k].pause(); });
-    const v = film(n);
-    if (v) { v.preload = 'auto'; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-    film(n + 1);
-  };
-  const finish = () => { markSeen('intro'); const u = account(); go(u && u.role ? '#/account' : '#/welcome/role'); };
-  const step = d => show(cur + d);                      // (a tap or swipe never leaves the last slide: only its button does)
-  const next = () => cur >= INTRO.length - 1 ? finish() : show(cur + 1);
-  btn.onclick = next;
-  root.querySelector('.in-skip').onclick = finish;
-  root.querySelector('.in-ticks').addEventListener('animationend', e => { if (e.target.parentNode.className === 'now' && cur < INTRO.length - 1) show(cur + 1); });
-  const stage = root.querySelector('.in-stage'); let x0 = null, t0 = 0;       // swipe, tap (left third back, the rest forward), hold to pause
-  stage.addEventListener('pointerdown', e => { x0 = e.clientX; t0 = Date.now(); root.classList.add('in-hold'); });
-  const up = e => {
-    root.classList.remove('in-hold'); if (x0 == null) return;
-    const dx = e.clientX - x0, w = stage.getBoundingClientRect(); x0 = null;
-    if (e.type === 'pointercancel') return;
-    if (Math.abs(dx) > 40) return step(dx < 0 ? 1 : -1);
-    if (Date.now() - t0 < 450) step((e.clientX - w.left) < w.width * .3 ? -1 : 1);
-  };
-  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-  document.addEventListener('visibilitychange', () => { const v = vids[cur]; if (!v || !root.isConnected) return; document.hidden ? v.pause() : v.play().catch(() => {}); });
-  show(0);
+  const host = app.querySelector('[data-intro]'); if (!host) return;
+  if (stopIntro) stopIntro();
+  import('./intro/intro.js').then(m => {
+    if (!host.isConnected) return;
+    const u = account() || {};
+    stopIntro = m.mount(host, { name: u.name || (profile ? [profile.first_name, profile.last_name].filter(Boolean).join(' ') : ''),
+      onEnd: () => markSeen('intro'), onPick: r => pickRole(r, go) });
+  }).catch(e => { console.warn(e); markSeen('intro'); go('#/welcome/role'); });      // (if the welcome can't load, the plain choice is still there)
 }
+// warm the welcome's film while the person types their name (new accounts only: a returning person never needs it)
+const warmIntro = () => { import('./intro/intro.js').then(m => m.preload()).catch(() => {}); };
 // remember that a person has seen something (the intro, the promise): on this phone at once, on the profile when it can
 function markSeen(key) {
   const u = account(); if (!u) return;
@@ -319,7 +269,7 @@ function markSeen(key) {
   profile = { ...(profile || {}), onboarding: ob };
   client().then(c => c.from('profiles').upsert({ id: u.id, onboarding: ob })).catch(e => console.warn('onboarding not saved', e));
 }
-const afterDetails = () => { const u = account() || {}; return u.role ? '#/' : '#/welcome/role'; };
+const afterDetails = () => { const u = account() || {}; return u.role ? '#/' : u.intro ? '#/welcome/role' : '#/welcome/intro'; };
 
 // Stage 2: after "I make art", one screen: what is ahead, in order. Details are done; the page is next.
 const PROMISE = [
@@ -385,12 +335,13 @@ export async function screen(hash, app, go) {
   else if (step === 'sent') { if (!pending.email) return go('#/welcome/email'); app.innerHTML = sent(pending.email, err); }
   else if (step === 'details') {
     if (!u) return go('#/welcome');
+    if (!u.intro && !u.role) warmIntro();          // (only a new account gets here: its welcome film downloads while it types its name)
     app.innerHTML = details(profile, err, u.details === true);
     if (!profile) client().then(c => c.from('profiles').select('*').eq('id', u.id).maybeSingle()).then(({ data }) => {
       if (data && location.hash === '#/welcome/details' && !app.querySelector('#wl-first').value) { profile = data; app.innerHTML = details(data, '', u.details === true); wire(app, go); }
     }).catch(() => {});
   }
-  else if (step === 'intro') { if (!u) return go('#/welcome'); app.innerHTML = intro(); }
+  else if (step === 'intro') { if (!u && !/[?&](inspect|guest)(=|&|$)/.test(location.search)) return go('#/welcome'); app.innerHTML = '<div data-intro></div>'; }   // (?guest and ?inspect open it without an account, for checks)
   else if (step === 'role') { if (!u) return go('#/welcome'); app.innerHTML = role(u); }
   else if (step === 'artist' || step === 'tour') { if (!u) return go('#/welcome'); app.innerHTML = step === 'artist' ? promise() : guide('lover'); }
   else {
@@ -408,11 +359,29 @@ function busy(b, on, label) {
   else { b.textContent = b.dataset.label || b.textContent; b.disabled = false; b.removeAttribute('aria-busy'); }
 }
 
+// who a person is here (the choice screen, the account page, and the end of the welcome): saved on the account, then the artist's promise or the guide
+async function pickRole(r, go) {
+  const u = account() || {};
+  gi = 0;
+  if (previewing()) { pretend({ role: r }); return go(r === 'artist' ? '#/welcome/artist' : '#/welcome/tour'); }
+  try {
+    const c = await client();
+    const { data, error } = await c.auth.updateUser({ data: { role: r } });
+    if (error) throw error;
+    await c.from('profiles').upsert({ id: data.user.id, role: r });
+    keep(data.user, { role: r });
+  } catch (e) {                                          // kept on the phone meanwhile; saved to the account next time
+    console.warn(e);
+    try { localStorage.setItem(USER_KEY, JSON.stringify({ ...u, role: r })); } catch {}
+  }
+  go(r === 'artist' ? '#/welcome/artist' : '#/welcome/tour');
+}
+
 function wire(app, go) {
   app.querySelectorAll('[data-provider]').forEach(b => b.onclick = async () => {
     const k = b.dataset.provider;
     if (k === 'email') return go('#/welcome/email');
-    if (previewing()) { pretend({ email: 'someone@gmail.com', provider: k, name: 'Someone New', details: true }); return go('#/welcome/role'); }
+    if (previewing()) { pretend({ email: 'someone@gmail.com', provider: k, name: 'Someone New', details: true }); return go('#/welcome/intro'); }
     busy(b, true, 'Opening…');
     try {
       const c = await client();
@@ -492,23 +461,9 @@ function wire(app, go) {
       go(afterDetails());
     } catch (e) { console.warn(e); app.innerHTML = details(p, 'That didn\u2019t save. Check the connection and try again.', full); wire(app, go); }
   };
-  app.querySelectorAll('[data-role]').forEach(b => b.onclick = async () => {
-    const r = b.dataset.role;
+  app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     b.setAttribute('aria-busy', 'true'); app.querySelectorAll('[data-role]').forEach(x => { x.disabled = true; });
-    const u = account() || {};
-    gi = 0;
-    if (previewing()) { pretend({ role: r }); return go(r === 'artist' ? '#/welcome/artist' : '#/welcome/tour'); }
-    try {
-      const c = await client();
-      const { data, error } = await c.auth.updateUser({ data: { role: r } });
-      if (error) throw error;
-      await c.from('profiles').upsert({ id: data.user.id, role: r });
-      keep(data.user, { role: r });
-    } catch (e) {                                          // kept on the phone meanwhile; saved to the account next time
-      console.warn(e);
-      try { localStorage.setItem(USER_KEY, JSON.stringify({ ...u, role: r })); } catch {}
-    }
-    go(r === 'artist' ? '#/welcome/artist' : '#/welcome/tour');
+    pickRole(b.dataset.role, go);
   });
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {      // the guide: next, back, or out of it
     const k = app.querySelector('.wl-guide').dataset.kind, g = b.dataset.g;
@@ -639,13 +594,17 @@ function fbSheet(opener) {
   form.onsubmit = async e => {
     e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = 'Sending…'; err.hidden = true;
     try {
-      const c = await client(), got = await shot, uid = await fbUid();
-      let shot_path = null;
+      const c = await client(); let got = await shot; const uid = await fbUid();
+      if (!got.blob) got = { ...(await fbCapture()), cam: got.cam };           // the first try failed: try once more (the sheet is filtered out of the picture)
+      let shot_path = null, why = got.blob ? null : 'capture failed';
+      if (got.blob && !uid) why = 'no signed-in user';
       if (got.blob && uid) {
-        const p = `${uid}/${Date.now()}.jpg`, up = await c.storage.from('feedback').upload(p, got.blob, { contentType: 'image/jpeg' });
-        if (!up.error) shot_path = p; else console.warn('note picture upload', up.error);
+        const p = `${uid}/${Date.now()}.jpg`;
+        let up = await c.storage.from('feedback').upload(p, got.blob, { contentType: 'image/jpeg' });
+        if (up.error) up = await c.storage.from('feedback').upload(p, got.blob, { contentType: 'image/jpeg', upsert: true });   // one retry
+        if (!up.error) shot_path = p; else { why = 'upload failed: ' + String(up.error.message || up.error).slice(0, 80); console.warn('note picture upload', up.error); }
       }
-      const { error } = await c.from('feedback').insert({ kind, body: ta.value.trim(), screen, window_name: win || null, shot_path, cam: got.cam,
+      const { error } = await c.from('feedback').insert({ kind, body: ta.value.trim(), screen, window_name: win || null, shot_path, cam: why ? { ...(got.cam || {}), shot_error: why } : got.cam,
         viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio || 1}`, user_agent: navigator.userAgent.slice(0, 400), app_version: await fbVersion() });
       if (error) throw error;
       form.innerHTML = '<p class="fb-ok" role="status"><b>Thank you.</b> Noted. If we write back, a small dot appears on this button.</p>'; setTimeout(close, 1800);

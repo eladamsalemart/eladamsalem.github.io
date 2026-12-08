@@ -7,9 +7,9 @@ const q = new URLSearchParams(location.search), DEMO = q.has('guest');
 const $ = s => document.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
+import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, loadNoteMap, chatCard, shotSlot, placeOf, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
 { const st = document.getElementById('nt-css'); if (st) st.textContent = NT_CSS({ h: 64, line: 'var(--line)', field: '#fff', ink: 'var(--ink)', card: 'var(--paper)', mute: 'var(--mute)', fs: 16, btn: 44 }) + 'form.nt-do{padding:0;border:0;background:none}'; }
-let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = new Map(), TAB = 'chat';
+let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = new Map(), FB = new Map(), TAB = 'chat';
 
 async function client() {
   if (sb) return sb;
@@ -44,15 +44,17 @@ function status() {
 function draw(stick = true) {
   const lg = $('#log'); if (!lg) return;
   const near = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 120;
-  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small><span dir="auto">${esc(r.body)}</span></div>`).join('')
+  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small><span dir="auto">${esc(r.body)}</span>${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
     || '<p class="empty">כתוב כאן, וההודעה תגיע ישר לסשן הראשי. התשובה תופיע כאן.</p>';
+  if (sb) loadShots(lg, sb, SHOTS);
+  if (sb && ROWS.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) loadNoteMap(sb, ROWS, FB).then(() => draw(false)).catch(() => {});
   if (stick && near) lg.scrollTop = lg.scrollHeight;
 }
 const add = r => { if (!r || ROWS.some(x => x.id === r.id)) return; ROWS.push(r); ROWS.sort((a, b) => a.created_at < b.created_at ? -1 : 1); draw(); };
 
 const note = r => `<article class="nt" data-id="${r.id}"><div class="nt-m"><span class="nt-k ${escN(r.kind)}">${KIND[r.kind] || escN(r.kind)}</span><span class="nt-r ${escN(r.role || '')}">${ROLE[r.role] || 'לא ידוע'}</span><time>${whenN(r.created_at)}</time></div>
-  <div class="nt-top">${r.shot_path ? `<a class="nt-th" data-shot="${escN(r.shot_path)}" target="_blank" rel="noopener" aria-label="תמונת המסך"></a>` : ''}<p dir="auto">${escN(r.body)}</p></div>
-  <div class="nt-pl"><bdi>${escN(r.screen)}</bdi>${r.window_name ? ' · <bdi>' + escN(r.window_name) + '</bdi>' : ''} · <a href="${escN(openUrl(r))}" target="_blank" rel="noopener">פתח כאן</a></div>${todoBox(r, ITEMS)}</article>`;
+  <div class="nt-top">${shotSlot(r)}<p dir="auto">${escN(r.body)}</p></div>
+  <div class="nt-pl">${placeOf(r)} · <a href="${escN(openUrl(r))}" target="_blank" rel="noopener">פתח כאן</a></div>${todoBox(r, ITEMS)}</article>`;
 function drawNotes() {
   const el = $('#nts'); if (!el) return;
   if (el.contains(document.activeElement) && document.activeElement.matches('textarea') && document.activeElement.value) return;   // never redraw under a finger that is typing

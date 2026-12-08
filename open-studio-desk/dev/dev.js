@@ -5,6 +5,9 @@
 // channel; the lead listens with lead-wait.mjs and answers with lead-say.mjs). Signed in as an admin, like the Desk.
 // Keyboard first: Ctrl+K command bar, j/k, Enter, x, 1/2/3, c, /, g+letter, ? (see KEYS below).
 import { api, APP, guest } from '../data.js';
+import { loadShots, loadNoteMap, chatCard, NT_CSS } from '../notes-core.js';
+const FB = new Map(), SHOTS = new Map();
+{ const st = document.createElement('style'); st.textContent = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--soft)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13, btn: 34 }); document.head.appendChild(st); }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -74,17 +77,18 @@ const mergeLog = () => {                                          // cloud threa
 };
 async function poll() {
   if (guest) return;
-  const before = CLOUD.length + ':' + BLOG.length;
+  const before = CLOUD.length + ':' + BLOG.length + ':' + FB.size;
   try {
     const j = await api.leadChat(); CLOUD_ON = true; CSTAT = j.status;
-    CLOUD = j.rows.map(r => ({ at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id }));
+    CLOUD = j.rows.map(r => ({ at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id, fb: r.feedback_id }));
+    if (j.rows.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) { const c = await api.sb(); await loadNoteMap(c, j.rows, FB); }
   } catch { CLOUD_ON = false; }
   try {
     const r = await fetch(BRIDGE + '/lead/log?since=0', { headers: head() });
     BRIDGE_ON = r.status === 401 ? 'token' : r.ok;
     if (r.ok) { const j = await r.json(); LEAD_ON = j.lead; BLOG = j.lines; }
   } catch { BRIDGE_ON = false; LEAD_ON = false; }
-  mergeLog(); if (before !== CLOUD.length + ':' + BLOG.length) drawLog();
+  mergeLog(); if (before !== CLOUD.length + ':' + BLOG.length + ':' + FB.size) drawLog();
   drawState();
 }
 setInterval(() => { if (!document.hidden && me) poll(); }, 4000);
@@ -418,8 +422,9 @@ function chat() {
 function drawLog() {
   const lg = $('#c-lg'); if (!lg) return;
   const rows = LOG.filter(r => CUR === 'work' || r.section === CUR).slice(-60);
-  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small><span dir="auto">${esc(r.text)}</span></div>`).join('')
+  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small><span dir="auto">${esc(r.text)}</span>${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
     || '<p class="qe">כאן אתה כותב ישירות לשיחה הראשית. כל משימה שאתה מוסיף מגיעה אליה גם.</p>';
+  if (!guest) api.sb().then(c => loadShots(lg, c, SHOTS)).catch(() => {});
   lg.scrollTop = lg.scrollHeight;
 }
 function drawState() {

@@ -98,6 +98,7 @@ const real = {
 
   async workItems() { const c = await client(); return ok(await c.from('work_items').select('*').order('created_at', { ascending: false }).limit(500)); },
   async leadChat() { const c = await client(), r = ok(await c.from('lead_chat').select('*').order('created_at', { ascending: false }).limit(200)), s = ok(await c.from('lead_status').select('*').eq('id', 1).maybeSingle()); return { rows: r.reverse(), status: s }; },   // the one thread with the lead (the phone chat reads the same rows)
+  async sb() { return client(); },
   async leadSend(section, body, item_id) { const c = await client(); ok(await c.from('lead_chat').insert({ author: 'owner', section, body, ...(item_id ? { item_id } : {}) })); },
   async workNotes() { const c = await client(); return ok(await c.from('work_notes').select('*').order('created_at').limit(2000)); },
   async addWorkItem(row) { const c = await client(); return ok(await c.from('work_items').insert(row).select().single()); },

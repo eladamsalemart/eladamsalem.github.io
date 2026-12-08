@@ -3,7 +3,7 @@
 // and inside a 3D room the camera): "פתח כאן" opens the app there. The owner answers here (public.feedback_replies); the sender
 // sees the answer in the app and can write back. A note is open (פתוחה), done (בוצעה) or archived (בארכיון). Hebrew.
 import { db } from './data.js';
-import { ROLE, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, NT_CSS, openUrl, esc, when } from './notes-core.js';
+import { ROLE, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, shotSlot, NT_CSS, openUrl, esc, when } from './notes-core.js';
 
 const KIND = { improve: 'לשפר', keep: 'לשמר' };
 const CSS = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--wall)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13.5, btn: 34 }) + `.fbk-f{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;align-items:center}.fbk-f .lbl{font-size:12.5px;color:var(--muted);margin-inline-start:8px}.fbk-f .lbl:first-child{margin:0}
@@ -41,7 +41,7 @@ export async function notes(ctx) {
   const note = r => {
     const th = reps.filter(x => x.feedback_id === r.id);
     return `<div class="fbk-n" data-id="${r.id}"><div class="fbk-m"><span class="fbk-k ${esc(r.kind)}">${KIND[r.kind] || esc(r.kind)}</span><span>${ROLE[r.role] || 'לא ידוע'}</span>${r.window_name ? `<span>חלון: <bdi>${esc(r.window_name)}</bdi></span>` : ''}<span class="mo">${when(r.created_at)}</span><span class="dv" title="${esc(r.user_agent)}">${esc(r.viewport || '')} ${esc(r.app_version || '')}</span></div>
-      <p dir="auto">${esc(r.body)}</p>${r.shot_path ? `<a class="fbk-shot" data-shot="${esc(r.shot_path)}" target="_blank" rel="noopener" aria-label="תמונת המסך"></a>` : ''}
+      <p dir="auto">${esc(r.body)}</p>${r.shot_path ? `<a class="fbk-shot" data-shot="${esc(r.shot_path)}" target="_blank" rel="noopener" aria-label="תמונת המסך"></a>` : shotSlot(r)}
       ${th.map(x => `<div class="fbk-r ${x.author}"><small>${x.author === 'owner' ? 'אתה' : 'השולח'} · ${when(x.created_at)}</small><span dir="auto">${esc(x.body)}</span></div>`).join('')}
       <form class="fbk-rf"><input type="text" maxlength="2000" placeholder="תשובה לשולח" aria-label="תשובה לשולח" dir="auto"><button type="submit" disabled>שלח</button></form>
       ${todoBox(r, items)}
