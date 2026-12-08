@@ -1,6 +1,6 @@
 {
- "images": 380,
- "listed": 372,
+ "images": 392,
+ "listed": 384,
  "made_now": 0,
  "fails": [
   "data/museum/renaissance/works/botticelli-birth-of-venus-xl.jpg: 768px uastc: psnr 37.4 dE 0.668 shift 0.162",
@@ -12,5 +12,5 @@
   "media/works/img-5877-1780926453069.jpg: 768px uastc: psnr 37.81 dE 0.636 shift 0.089",
   "media/works/nature-of-man-1780926065258.jpg: 768px uastc: psnr 36.76 dE 0.756 shift 0.206"
  ],
- "seconds": 1
+ "seconds": 0
 }
