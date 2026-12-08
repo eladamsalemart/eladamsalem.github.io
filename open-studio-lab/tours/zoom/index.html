@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Look closer: Mona Lisa</title>
+<!-- Proof C (deep zoom), tours reset. Serve from the repo root: fonts come from studio/app/vendor/fonts. -->
+<link rel="stylesheet" href="../../../app/vendor/fonts/fonts.css">
+<style>
+:root{--wall:#EFE9DD;--paper:#F6F1E7;--ink:#1B1A17;--muted:#5E594F;--line:#CFC7B6;--dot:#2F6B4F;
+  --serif:"Fraunces","Times New Roman",serif;--sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9d2c3;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+
+/* the museum wall: stands in for the 3D view the visitor taps from */
+#wall{position:fixed;inset:0;display:grid;place-items:center;
+  background:
+   radial-gradient(120% 70% at 50% 0%,rgba(255,252,244,.95),rgba(255,252,244,0) 60%),
+   linear-gradient(#e4dccb,#d6cdbb 78%,#a89a82 78%,#8f8268);}
+#wall .skirt{position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(#b8a98e,#9c8e74);box-shadow:0 -2px 0 rgba(0,0,0,.12)}
+.hang{position:relative;display:block;border:0;padding:0;background:none;cursor:pointer;margin-top:-6vh;max-height:64vh;aspect-ratio:806/1200;height:min(64vh,calc((100vw - 72px)*1.4888))}
+.frame{display:block;width:100%;height:100%;padding:7px;background:linear-gradient(135deg,#3a2c1c,#1f170e);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 22px 34px -10px rgba(40,30,15,.55),0 3px 6px rgba(40,30,15,.35)}
+.frame img{display:block;width:100%;height:100%;object-fit:cover}
+.beam{position:absolute;left:-30%;right:-30%;top:-14%;height:12%;background:radial-gradient(closest-side,rgba(255,250,235,.7),transparent);pointer-events:none}
+.plaque{position:absolute;left:50%;bottom:-62px;transform:translateX(-50%);white-space:nowrap;font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:6px 10px}
+.plaque i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dot);margin-inline-end:8px;vertical-align:1px;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.tag{position:absolute;top:calc(18px + env(safe-area-inset-top));left:20px;font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* the viewer */
+#zoom{position:fixed;inset:0;z-index:5;visibility:hidden;background:rgba(246,241,231,0);transition:background .5s var(--ease)}
+#zoom.on{visibility:visible}
+#zoom.bg{background:var(--wall)}
+#osd{position:absolute !important;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .35s ease;touch-action:none}
+#osd.live{opacity:1}
+#osd .openseadragon-canvas{outline:0}
+#ghost{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;box-shadow:0 18px 40px -14px rgba(40,30,15,.5);background:#222}
+#ghost img{display:block;width:100%;height:100%;object-fit:cover}
+#close{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .3s .25s;color:var(--ink);padding:0}
+#zoom.ready #close{opacity:1}
+#close svg{width:16px;height:16px}
+#card{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);padding:16px 18px 14px;display:grid;gap:2px;opacity:0;transform:translateY(14px);transition:opacity .4s .2s var(--ease),transform .5s .2s var(--ease),padding .35s var(--ease)}
+#zoom.ready #card{opacity:1;transform:none}
+#card h1{margin:0;font:400 30px/1 var(--serif);letter-spacing:-.01em}
+#card .by{font:500 15px var(--sans);margin-top:6px}
+#card .meta{font:11px/1.5 var(--mono);letter-spacing:.06em;color:var(--muted);margin-top:8px}
+#card .hint{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dot);margin-top:10px;display:flex;align-items:center;gap:8px}
+#card .hint::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dot)}
+#card .more{display:grid;gap:2px;overflow:hidden;max-height:90px;transition:max-height .35s var(--ease),opacity .25s;opacity:1}
+#zoom.deep #card .more{max-height:0;opacity:0}
+#zoom.deep #card{padding-block:8px 9px;display:flex;align-items:baseline;gap:10px;flex-wrap:nowrap;background:color-mix(in srgb,var(--paper) 62%,transparent);border-color:transparent}
+#zoom.deep #card .by{display:none}
+#zoom.deep #card h1{font-size:16px;white-space:nowrap}
+#zoom.deep #card .hint{margin-top:0;font-size:9.5px;letter-spacing:.03em;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s !important;animation:none !important}}
+</style>
+</head>
+<body>
+<main id="wall">
+  <div class="skirt"></div>
+  <div class="tag">Renaissance · Room 6</div>
+  <button class="hang" id="open" aria-label="Look closer at Mona Lisa, Leonardo da Vinci">
+    <span class="beam"></span>
+    <span class="frame"><img id="thumb" src="wall.jpg" alt="Mona Lisa, Leonardo da Vinci"></span>
+    <span class="plaque"><i></i>Tap to look closer</span>
+  </button>
+</main>
+
+<section id="zoom" aria-label="Mona Lisa, deep zoom" aria-hidden="true">
+  <div id="osd"></div>
+  <div id="ghost" hidden><img src="wall.jpg" alt=""></div>
+  <button id="close" aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+  <div id="card">
+    <h1>Mona Lisa</h1>
+    <div class="by">Leonardo da Vinci, c. 1503–06</div>
+    <div class="more"><div class="meta">Oil on poplar · 77 × 53 cm · Louvre, Paris</div>
+    <div class="meta">Public domain. Scan: C2RMF, via Wikimedia Commons</div></div>
+    <div class="hint" id="hint">Pinch to look closer</div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"></script>
+<script>
+(function(){
+  var PX=7479, PY=11146, MM_PER_IMGPX=770/PY;   // 77 cm tall panel over 11146 px
+  var MARGIN={top:64,bottom:170,left:18,right:18};
+  var zoom=document.getElementById('zoom'), osdEl=document.getElementById('osd'), ghost=document.getElementById('ghost'),
+      hint=document.getElementById('hint'), thumb=document.getElementById('thumb'), v=null, opened=false, busy=false;
+  var touched=false,dragging=false;
+  var reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+  function frameRect(){ // where the picture sits when the viewer is at home
+    var W=innerWidth,H=innerHeight, aw=W-MARGIN.left-MARGIN.right, ah=H-MARGIN.top-MARGIN.bottom, a=PX/PY;
+    var w=Math.min(aw,ah*a), h=w/a;
+    return {x:(W-w)/2, y:MARGIN.top+(ah-h)/2, w:w, h:h};
+  }
+  function place(r){ghost.style.width=r.w+'px';ghost.style.height=r.h+'px';}
+  function tf(r,sc){return 'translate('+r.x+'px,'+r.y+'px)'+(sc?' scale('+sc+')':'');}
+
+  function ensureViewer(){
+    if(v) return;
+    v=OpenSeadragon({element:osdEl,prefixUrl:'',tileSources:'dz/mona.dzi',
+      showNavigationControl:false,showNavigator:false,showRotationControl:false,
+      animationTime:1.1,springStiffness:8,maxZoomPixelRatio:1,minZoomImageRatio:.9,visibilityRatio:.6,
+      constrainDuringPan:true,gestureSettingsTouch:{pinchToZoom:true,flickEnabled:true,clickToZoom:false,dblClickToZoom:true},
+      gestureSettingsMouse:{clickToZoom:false,dblClickToZoom:true},immediateRender:false,imageLoaderLimit:6,
+      crossOriginPolicy:false,homeFillsViewer:false});
+    v.addHandler('open',function(){ v.viewport.setMargins(MARGIN); v.viewport.goHome(true); });
+    osdEl.addEventListener('pointerdown',function(){touched=true;dragging=true;zoom.classList.add('deep');});
+    addEventListener('pointerup',function(){dragging=false;});
+    v.addHandler('zoom',onZoom);v.addHandler('animation',onZoom);v.addHandler('animation-finish',onZoom);
+    v.addHandler('tile-drawn',function once(){ v.removeHandler('tile-drawn',once); window.__tileDrawn=true; reveal(); });
+  }
+  var revealed=false;
+  function reveal(){ if(!opened||revealed||!ghostDone) return; revealed=true; osdEl.classList.add('live'); setTimeout(function(){ghost.hidden=true;},380); }
+  var ghostDone=false;
+  function onZoom(){
+    if(!v||!v.viewport) return;
+    var z=v.viewport.viewportToImageZoom(v.viewport.getZoom(true)); // image px per css px
+    window.__imgZoom=z;
+    if(z<1.15*(frameRect().w/PX)&&!dragging) touched=false;
+    zoom.classList.toggle('deep',touched||z>1.15*(frameRect().w/PX));
+    var fit=frameRect().w/PX;
+    if(z<fit*1.4) hint.textContent='Pinch to look closer';
+    else { var mm=MM_PER_IMGPX/z; hint.textContent='1 px = '+(mm<0.1?mm.toFixed(3):mm.toFixed(2))+' mm of paint'; }
+  }
+
+  function open(){
+    if(opened||busy) return; busy=true;
+    var b=thumb.getBoundingClientRect(), fr=frameRect();
+    ghost.hidden=false; revealed=false; ghostDone=false;
+    place({w:b.width,h:b.height}); ghost.style.transition='none'; ghost.style.transform=tf({x:b.left,y:b.top});
+    zoom.classList.add('on'); zoom.setAttribute('aria-hidden','false'); opened=true;
+    document.getElementById('open').style.visibility='hidden';
+    ensureViewer(); osdEl.classList.remove('live');
+    if(v&&v.world&&v.world.getItemCount()) v.viewport.goHome(true);
+    void ghost.offsetWidth;
+    var sc=fr.w/b.width;
+    zoom.classList.add('bg');
+    ghost.style.transition=reduce?'none':'transform .7s var(--ease)';
+    ghost.style.transform=tf({x:fr.x,y:fr.y},0)+'';
+    // animate position+size via transform scale from the thumb rect
+    ghost.style.transformOrigin='0 0';
+    ghost.style.transform='translate('+fr.x+'px,'+fr.y+'px) scale('+sc+')';
+    window.setTimeout(function(){ ghostDone=true; zoom.classList.add('ready'); busy=false; reveal(); },reduce?20:720);
+  }
+  function close(){
+    if(!opened||busy) return; busy=true;
+    var b=thumb.getBoundingClientRect(), fr=frameRect();
+    // snap the viewer home, then show the ghost and fly it back to the wall
+    if(v&&v.viewport){ v.viewport.goHome(true); v.forceRedraw(); }
+    touched=false;zoom.classList.remove('ready','deep'); hint.textContent='Pinch to look closer';
+    ghost.hidden=false; ghost.style.transition='none'; place({w:b.width,h:b.height});
+    ghost.style.transform='translate('+fr.x+'px,'+fr.y+'px) scale('+(fr.w/b.width)+')';
+    void ghost.offsetWidth;
+    osdEl.classList.remove('live'); zoom.classList.remove('bg');
+    ghost.style.transition=reduce?'none':'transform .6s var(--ease)';
+    ghost.style.transform='translate('+b.left+'px,'+b.top+'px) scale(1)';
+    setTimeout(function(){
+      zoom.classList.remove('on'); zoom.setAttribute('aria-hidden','true'); ghost.hidden=true;
+      document.getElementById('open').style.visibility=''; opened=false; busy=false; revealed=false;
+      document.getElementById('open').focus({preventScroll:true});
+    },reduce?20:620);
+  }
+  // the ghost is laid out at thumb size, then scaled up: set its base size once per open
+  document.getElementById('open').addEventListener('click',open);
+  document.getElementById('close').addEventListener('click',close);
+  addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+  // preload the viewer's first tiles while the visitor looks at the wall
+  var warm=function(){ if(!v) ensureViewer(); }; ('requestIdleCallback' in window?requestIdleCallback(warm,{timeout:1500}):setTimeout(warm,600));
+  window.__proof={open:open,close:close,viewer:function(){return v}};
+})();
+</script>
+</body>
+</html>

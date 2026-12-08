@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Ritual, lit: proof B</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+  html,body{margin:0;height:100%;background:#e9e4da;overflow:hidden;overscroll-behavior:none;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#2b2722}
+  canvas{display:block;width:100vw;height:100dvh;touch-action:none;outline:none}
+  .cap{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;
+       transition:opacity .5s;opacity:0;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.5)}
+  .cap.on{opacity:1}
+  .cap b{display:block;font-size:17px;font-weight:600;letter-spacing:.01em}
+  .cap span{display:block;font-size:13px;opacity:.9;margin-top:2px}
+  .dbg{position:fixed;top:8px;left:8px;font:11px/1.3 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.45);padding:3px 6px;border-radius:4px;pointer-events:none}
+  .load{position:fixed;inset:0;display:grid;place-items:center;background:#e9e4da;transition:opacity .6s;color:#6b645a;letter-spacing:.04em}
+  .load.off{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Ritual pavilion. Tap the floor to walk, drag to look, tap a painting to step up to it."></canvas>
+<div class="cap" id="cap"><b id="t1"></b><span id="t2"></span></div>
+<div class="load" id="load">Lighting the room</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f7fa);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
+const cap = document.getElementById('cap'), t1 = document.getElementById('t1'), t2 = document.getElementById('t2');
+
+// ---- state: where we stand and where we look
+const EYE = 1.6;
+const pos = new THREE.Vector3(), glide = { on: false };
+let yaw = 0, pitch = -0.04, stops = null, ring = null, bounds = null;
+const arts = [];
+
+function lookFrom(from, to) { const d = new THREE.Vector3().subVectors(to, from); return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) }; }
+function applyCamera() {
+  camera.position.copy(pos);
+  camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
+}
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = camera.aspect < 1 ? 74 : 62; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ---- load the baked room
+const loader = new GLTFLoader();
+const [stopsJson, gltf] = await Promise.all([
+  fetch('stops.json').then(r => r.json()),
+  loader.loadAsync('ritual.glb')
+]);
+stops = stopsJson;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  const old = o.material, map = old.map || null;
+  if (map) { map.anisotropy = maxAniso; map.colorSpace = THREE.SRGBColorSpace; }
+  o.material = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : old.color, toneMapped: false, side: THREE.DoubleSide });
+  if (/^art_/.test(o.name)) arts.push(o);
+});
+scene.add(gltf.scene);
+const R = stops.room;
+const CLEAR = 0.9;                       // never closer than this to a wall
+const BENCH_CLEAR = 1.5;                 // ... nor than this to the bench, which would fill the view
+bounds = { x0: R.x0 + CLEAR, x1: R.x1 - CLEAR, z0: R.z0 + CLEAR, z1: R.z1 - CLEAR };
+
+// the floor, a little mirror: the room drawn again upside down under a soft, blurred, low-opacity, grazing-angle-stronger veil
+const floorMirror = new Reflector(new THREE.PlaneGeometry(R.x1 - R.x0, R.z1 - R.z0), {
+  textureWidth: 768, textureHeight: 768, clipBias: 0.003, multisample: 0,
+  shader: {
+    name: 'SoftFloorMirror',
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, opacity: { value: 0.24 }, texel: { value: new THREE.Vector2(1 / 768, 1 / 768) } },
+    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
+      void main(){ vUv = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float opacity; uniform vec2 texel; varying vec4 vUv; varying vec3 vW;
+      void main(){
+        vec2 uv = vUv.xy / vUv.w; vec3 c = texture2D(tDiffuse, uv).rgb * 0.36;
+        c += texture2D(tDiffuse, uv + vec2( 2.5, 0.0) * texel).rgb * 0.16 + texture2D(tDiffuse, uv + vec2(-2.5, 0.0) * texel).rgb * 0.16;
+        c += texture2D(tDiffuse, uv + vec2(0.0,  5.0) * texel).rgb * 0.16 + texture2D(tDiffuse, uv + vec2(0.0, -5.0) * texel).rgb * 0.16;
+        float g = pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 2.5);
+        float a = clamp(opacity * (0.35 + 1.1 * g), 0.0, 0.6);
+        gl_FragColor = vec4(c, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }
+});
+floorMirror.material.transparent = true; floorMirror.material.depthWrite = false;
+if (q.get('refl')) floorMirror.material.uniforms.opacity.value = +q.get('refl');       // debug: ?refl=1 makes it a mirror
+floorMirror.position.set((R.x0 + R.x1) / 2, 0.004, (R.z0 + R.z1) / 2); floorMirror.renderOrder = 2;
+floorMirror.rotation.x = -Math.PI / 2; floorMirror.position.y = 0.02;          // above the baked floor (and its clip), so the mirror never sees the floor mesh itself
+scene.add(floorMirror);
+
+// a ring where you tapped
+ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.18, 40).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, toneMapped: false }));
+ring.renderOrder = 9; scene.add(ring);
+
+// start where a visitor walks in
+{
+  const s = stops.start; pos.set(s.pos[0], EYE, s.pos[2]);
+  const l = lookFrom(pos, new THREE.Vector3(...s.look)); yaw = l.yaw; pitch = l.pitch;
+}
+applyCamera();
+document.getElementById('load').classList.add('off');
+
+// ---- gliding (eased, with a gentle turn when stepping up to a work)
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function glideTo(target, look, secs) {
+  const from = pos.clone(), y0 = yaw, p0 = pitch; let y1 = y0, p1 = p0;
+  if (look) { const l = lookFrom(target, look); y1 = y0 + Math.atan2(Math.sin(l.yaw - y0), Math.cos(l.yaw - y0)); p1 = l.pitch; }
+  glide.on = true; glide.t0 = performance.now(); glide.d = secs * 1000;
+  glide.step = k => { const e = ease(k); pos.lerpVectors(from, target, e); yaw = y0 + (y1 - y0) * e; pitch = p0 + (p1 - p0) * e; };
+}
+function clampTarget(p) {
+  p.x = Math.min(bounds.x1, Math.max(bounds.x0, p.x)); p.z = Math.min(bounds.z1, Math.max(bounds.z0, p.z)); p.y = EYE;
+  // the bench: stay off it
+  const b = stops.bench, bx0 = b.x[0] - BENCH_CLEAR, bx1 = b.x[1] + BENCH_CLEAR;
+  if (p.x > bx0 && p.x < bx1 && p.z > b.z[0] - BENCH_CLEAR && p.z < b.z[1] + BENCH_CLEAR) {      // the bench spans the room's width: step off to the end it is nearer
+    const left = bx0 >= bounds.x0, right = bx1 <= bounds.x1;
+    p.x = left && (!right || p.x - bx0 < bx1 - p.x) ? bx0 : bx1;
+  }
+  return p;
+}
+// near the bench (within 3.4 m) the view turns to the nearest work on a wall facing us, so the bench never ends up filling the picture
+function facingAwayFromBench(p) {
+  const b = stops.bench, dx = Math.max(b.x[0] - p.x, 0, p.x - b.x[1]), dz = Math.max(b.z[0] - p.z, 0, p.z - b.z[1]);
+  if (Math.hypot(dx, dz) > 3.4) return null;
+  let best = null, bd = 1e9;
+  for (const w of stops.works) {
+    const c = new THREE.Vector3(...w.centre), n = new THREE.Vector3(...w.normal), d = c.clone().sub(p);
+    if (d.dot(n) > -0.3) continue;                                  // its wall must face us
+    const dist = Math.hypot(d.x, d.z), ang = Math.abs(Math.atan2(Math.sin(Math.atan2(-d.x, -d.z) - yaw), Math.cos(Math.atan2(-d.x, -d.z) - yaw)));
+    const score = dist + ang * 1.2;                                   // near, and not a half turn away
+    if (score < bd) { bd = score; best = c; }
+  }
+  return best ? new THREE.Vector3(best.x, 1.45, best.z) : new THREE.Vector3((R.x0 + R.x1) / 2, 1.4, (R.z0 + R.z1) / 2);
+}
+function showCaption(a, b) { t1.textContent = a || ''; t2.textContent = b || ''; cap.classList.toggle('on', !!a); }
+
+// ---- touch: tap = go / step up, drag = look, nothing else
+const pts = new Map(); let down = null;
+let hintOn = true;                       // the first touch ends the hint, for good
+canvas.addEventListener('pointerdown', e => { if (hintOn) { hintOn = false; if (t1.textContent === 'Ritual') showCaption(''); } canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; glide.on = false; });
+canvas.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !down) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.hypot(dx, dy));
+  const k = (camera.fov * Math.PI / 180) / innerHeight;           // radians per pixel: the picture follows the finger
+  yaw += (e.clientX - pts.get(e.pointerId).clientX) * k; pitch += (e.clientY - pts.get(e.pointerId).clientY) * k;
+  pitch = Math.max(-1.0, Math.min(0.9, pitch)); pts.set(e.pointerId, e); if (down.moved > 6) showCaption('');
+});
+function tap(x, y) {
+  const ndc = new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
+  const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, camera);
+  const hit = rc.intersectObjects(arts, false)[0];
+  if (hit) {
+    const i = +hit.object.name.split('_')[1], w = stops.works[i], n = new THREE.Vector3(...w.normal), c = new THREE.Vector3(...w.centre);
+    const dist = Math.max(1.9, Math.min(3.1, Math.max(w.size[0], w.size[1]) / 100 * 1.8));
+    const tgt = clampTarget(c.clone().addScaledVector(n, dist));
+    glideTo(tgt, new THREE.Vector3(c.x, Math.min(c.y, 1.5), c.z), 1.6);
+    showCaption(w.name, w.size[0] + ' x ' + w.size[1] + ' cm');
+    return;
+  }
+  const dir = rc.ray.direction;
+  if (dir.y >= -0.01) return;
+  const k = -rc.ray.origin.y / dir.y, p = rc.ray.origin.clone().addScaledVector(dir, k);
+  const tgt = clampTarget(p), dist = tgt.distanceTo(pos);
+  ring.position.set(tgt.x, 0.02, tgt.z); ring.userData.t0 = performance.now();
+  glideTo(tgt, facingAwayFromBench(tgt), Math.max(.8, Math.min(2.6, dist * .42))); showCaption('');
+}
+function up(e) {
+  if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+  if (down && down.moved < 7 && performance.now() - down.t < 450) tap(e.clientX, e.clientY);
+  down = null;
+}
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+
+// ---- first-open hint, then it goes away
+showCaption('Ritual', 'Tap the floor to walk · drag to look · tap a work');
+
+// ---- debug numbers (?debug)
+let dbg = null; if (q.has('debug')) { dbg = document.createElement('div'); dbg.className = 'dbg'; document.body.append(dbg); }
+let frames = 0, last = performance.now(), fps = 0;
+
+// test hook for the gate / shots: ?at=x,z&look=x,y,z
+window.__proof = { pos, renderer, floorMirror, project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, goto(x, z, lx, ly, lz) { pos.set(x, EYE, z); const l = lookFrom(pos, new THREE.Vector3(lx, ly, lz)); yaw = l.yaw; pitch = l.pitch; applyCamera(); renderer.render(scene, camera); } };
+if (q.get('at')) { const a = q.get('at').split(',').map(Number), l = (q.get('look') || '-4,1.3,1').split(',').map(Number); window.__proof.goto(a[0], a[1], l[0], l[1], l[2]); showCaption(''); }
+
+renderer.setAnimationLoop(now => {
+  if (glide.on) { const k = Math.min(1, (now - glide.t0) / glide.d); glide.step(k); if (k >= 1) glide.on = false; }
+  if (ring.userData.t0) { const a = (now - ring.userData.t0) / 900; ring.material.opacity = a < 1 ? 0.85 * (1 - a) : 0; ring.scale.setScalar(1 + a * .8); }
+  applyCamera(); renderer.render(scene, camera);
+  if (dbg) { frames++; if (now - last > 500) { fps = frames * 1000 / (now - last); frames = 0; last = now; const i = renderer.info; dbg.textContent = fps.toFixed(0) + ' fps · ' + i.render.calls + ' draws · ' + (i.render.triangles / 1000).toFixed(0) + 'k tris · ' + i.memory.textures + ' tex'; } }
+});
+</script>
+</body>
+</html>
