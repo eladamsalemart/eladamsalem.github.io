@@ -304,13 +304,13 @@ function filmTick(dt) {
   // the end: up through the roof's round opening, into the live sky (the iris begins 0.9 s before the film ends)
   if (t >= F.dur - .9 && P.phase !== 'end' && !P.endIris) { P.endIris = true; end(false, true); }
 }
-// the pencil notes on the map: live type in the hand, following the places as the camera falls (track.json, per frame)
+// the pencil notes on the map (they are gone by 5.0 s, before the circle into Ritual opens over them at 5.1 and its edge would cross a note): live type in the hand, following the places as the camera falls (track.json, per frame)
 const NOTES = F.notes;                                      // [place, text, appears at, dx, dy]: a fixed offset (pt) from the place's pin, found by src/notes_layout.py against the map's own labels
 function notes(t) {
   const box = $('#notes'); if (!box.children.length) box.innerHTML = NOTES.map(([p, txt]) => `<span class="note" data-p="${p}">${txt}</span>`).join('');
   const f = Math.min(F.track.length - 1, Math.round(t * 30)), sx = W() / 390, sy = H() / 844, cover = Math.max(sx, sy), ox = (W() - 390 * cover) / 2, oy = (H() - 844 * cover) / 2;
   [...box.children].forEach((n, i) => { const [p, , a, dx, dy] = NOTES[i], q = F.track[P.phase === 'stills' ? F.track.length - 1 : f][p];
-    const k = OUT(clamp((t - a) / .45, 0, 1)) * (1 - clamp((t - BEATS[0][1]) / .3, 0, 1));
+    const k = OUT(clamp((t - a) / .45, 0, 1)) * (1 - clamp((t - (BEATS[0][1] - .4)) / .3, 0, 1));
     n.style.opacity = k.toFixed(3);
     if (k > 0) { const x = ox + q[0] * cover, y = oy + q[1] * cover; n.style.transform = `translate(${clamp(x + dx * cover, 14, W() - 14 - n.offsetWidth).toFixed(1)}px,${(y + dy * cover).toFixed(1)}px) scale(${(.94 + .06 * k).toFixed(3)})`; } });
 }
