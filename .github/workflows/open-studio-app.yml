@@ -81,6 +81,7 @@ jobs:
           cp /tmp/studio/studio/desk/index.html /tmp/studio/studio/desk/*.css /tmp/studio/studio/desk/*.js /tmp/studio/studio/desk/manifest.webmanifest open-studio-desk/
           cp -r /tmp/studio/studio/desk/icons open-studio-desk/
           cp -r /tmp/studio/studio/desk/dev open-studio-desk/   # the Lab: the development platform (29.11)
+          cp -r /tmp/studio/studio/desk/chat open-studio-desk/   # the phone chat with the lead
           # a new cache name with every version, so an installed app drops what it kept from the last one
           sed -i "s/const VERSION = '[^']*'/const VERSION = 'open-studio-$(git -C /tmp/studio rev-parse --short HEAD)'/" open-studio/sw.js
       # the pictures' phone-friendly copies (studio/app/texopt/texopt.py: KTX2 with mipmaps, a work's 768 px copy and relief, a room's
