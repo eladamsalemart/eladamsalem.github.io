@@ -49,6 +49,7 @@ jobs:
           cp $src/index.html $src/privacy.html $src/data-deletion.html $src/app.js $src/sky.js $src/artist.js $src/studio-cloud.js $src/studio-page.js $src/admin.js $src/artmap.js $src/auth.js $src/sw.js $src/manifest.webmanifest open-studio/
           cp -r $src/vendor open-studio/
           cp -r $src/icons open-studio/
+          cp -r $src/intro open-studio/                        # the welcome (8.12): every file of studio/app/intro
           cp -r $src/data/demo open-studio/data/
           cp $src/data/spaces/*.status.json open-studio/data/spaces/ 2>/dev/null || true
           cp $src/space/*.js open-studio/space/                # every viewer module, so a new one is never left out (tropics.js was, 24.11)
