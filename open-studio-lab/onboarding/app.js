@@ -207,7 +207,7 @@ function welcome() {
   // the pencil writes the name: 1.4 s, linear (a hand's own speed); then the line, 450 ms ease-out
   const h1 = $('#hw1'), h2 = $('#hw2');
   if (RM) { h1.style.clipPath = h2.style.clipPath = 'none'; $('#hello').style.opacity = 0; $('#hello').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' }); }
-  $('#hello').classList.remove('out'); $('#hwLine').classList.remove('on');
+  $('#hello').classList.remove('out'); $('#hello').classList.add('go'); $('#hwLine').classList.remove('on');
   P.last = performance.now(); cancelAnimationFrame(P.raf); P.raf = requestAnimationFrame(tick);
 }
 function setProg(i, v) { prog.forEach((b, j) => { b.style.transform = `scaleX(${j < i ? 1 : j > i ? 0 : clamp(v, 0, 1)})`; }); }
