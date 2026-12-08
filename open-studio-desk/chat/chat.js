@@ -7,7 +7,9 @@ const q = new URLSearchParams(location.search), DEMO = q.has('guest');
 const $ = s => document.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-let sb = null, ROWS = [], STAT = null;
+import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
+{ const st = document.getElementById('nt-css'); if (st) st.textContent = NT_CSS({ h: 64, line: 'var(--line)', field: '#fff', ink: 'var(--ink)', card: 'var(--paper)', mute: 'var(--mute)', fs: 16, btn: 44 }) + 'form.nt-do{padding:0;border:0;background:none}'; }
+let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = new Map(), TAB = 'chat';
 
 async function client() {
   if (sb) return sb;
@@ -48,6 +50,27 @@ function draw(stick = true) {
 }
 const add = r => { if (!r || ROWS.some(x => x.id === r.id)) return; ROWS.push(r); ROWS.sort((a, b) => a.created_at < b.created_at ? -1 : 1); draw(); };
 
+const note = r => `<article class="nt" data-id="${r.id}"><div class="nt-m"><span class="nt-k ${escN(r.kind)}">${KIND[r.kind] || escN(r.kind)}</span><span class="nt-r ${escN(r.role || '')}">${ROLE[r.role] || 'לא ידוע'}</span><time>${whenN(r.created_at)}</time></div>
+  <div class="nt-top">${r.shot_path ? `<a class="nt-th" data-shot="${escN(r.shot_path)}" target="_blank" rel="noopener" aria-label="תמונת המסך"></a>` : ''}<p dir="auto">${escN(r.body)}</p></div>
+  <div class="nt-pl"><bdi>${escN(r.screen)}</bdi>${r.window_name ? ' · <bdi>' + escN(r.window_name) + '</bdi>' : ''} · <a href="${escN(openUrl(r))}" target="_blank" rel="noopener">פתח כאן</a></div>${todoBox(r, ITEMS)}</article>`;
+function drawNotes() {
+  const el = $('#nts'); if (!el) return;
+  if (el.contains(document.activeElement) && document.activeElement.matches('textarea') && document.activeElement.value) return;   // never redraw under a finger that is typing
+  const open = NOTES.filter(r => r.status === 'open');
+  el.innerHTML = open.map(note).join('') || '<p class="empty">אין הערות פתוחות. הן יגיעו מהכפתור הקטן שבכל מסך באפליקציה.</p>';
+  const unsent = open.filter(r => !r.item_id).length, nc = $('#nc'); if (nc) { nc.hidden = !unsent; nc.textContent = unsent; }
+  loadShots(el, sb, SHOTS); wireTodo(el, sb, NOTES, ITEMS, drawNotes);
+}
+async function loadNotes() {
+  const c = await client(), r = await c.from('feedback').select(NOTE_COLS).order('created_at', { ascending: false }).limit(60);
+  if (r.error) { const el = $('#nts'); if (el) el.innerHTML = '<p class="empty">ההערות לא נקראו: ' + escN(r.error.message) + '</p>'; return; }
+  NOTES = r.data; ITEMS = await loadItems(c, NOTES); drawNotes();
+}
+function tab(k) {
+  TAB = k; $('#tab-chat').setAttribute('aria-selected', k === 'chat'); $('#tab-notes').setAttribute('aria-selected', k === 'notes');
+  $('#log').hidden = k !== 'chat'; $('#f').hidden = k === 'notes'; $('#nts').hidden = k !== 'notes';
+  if (k === 'notes') loadNotes();
+}
 async function boot() {
   const c = await client();
   if (q.has('token_hash')) { try { await c.auth.verifyOtp({ token_hash: q.get('token_hash'), type: q.get('type') || 'email' }); history.replaceState(null, '', location.pathname); } catch {} }
@@ -66,13 +89,18 @@ async function boot() {
     const b = await c.from('lead_status').select('*').eq('id', 1).maybeSingle(); if (b.data) STAT = b.data;
   }, 6000);
   setInterval(status, 10000);
+  loadNotes();
+  setInterval(() => { if (!document.hidden) loadNotes(); }, 8000);   // new notes and the tasks' status, live
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { c.from('lead_chat').select('*').order('created_at', { ascending: false }).limit(30).then(a => (a.data || []).reverse().forEach(add)); } });
 }
 function shell() {
-  root.innerHTML = `<header><h1>הראשי</h1><div class="st" id="st"><i></i><span>בודק…</span></div></header><div id="log" aria-live="polite"></div>
+  root.innerHTML = `<header><h1>הראשי</h1><div class="st" id="st"><i></i><span>בודק…</span></div></header>
+    <nav class="tabs" role="tablist"><button type="button" role="tab" id="tab-chat" aria-selected="true">שיחה</button><button type="button" role="tab" id="tab-notes" aria-selected="false">הערות<b id="nc" hidden></b></button></nav>
+    <div id="log" aria-live="polite"></div><div id="nts" hidden></div>
     <form id="f"><textarea id="t" dir="auto" rows="1" aria-label="הודעה" placeholder="כתוב לראשי…" enterkeyhint="enter"></textarea><button class="send" type="submit" aria-label="שלח">שלח</button></form>`;
   const t = $('#t'), grow = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * .36) + 'px'; };
   t.oninput = grow;
+  $('#tab-chat').onclick = () => tab('chat'); $('#tab-notes').onclick = () => tab('notes');
   $('#f').onsubmit = async e => {
     e.preventDefault(); const body = t.value.trim(); if (!body) return; const b = $('#f .send'); b.disabled = true;
     try {
