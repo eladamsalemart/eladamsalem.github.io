@@ -59,17 +59,32 @@ if (location.origin === BRIDGE || location.origin === 'http://localhost:8799') {
   try { const j = await (await fetch('/local-token')).json(); if (j.token) { TOKEN = j.token; lsPut('os-agent-token', TOKEN); } } catch {}
 }
 const head = () => ({ authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' });
-async function tell(section, text, kind = 'msg', item) {         // a line for the lead session; quietly kept back if the bridge is off
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let CLOUD = [], BLOG = [], CSTAT = null, CLOUD_ON = null;
+// One thread (Supabase lead_chat, the same rows as the phone chat at ../chat/). The local bridge stays as the fallback for sending
+// and as a source of "the lead is listening" on this computer.
+async function tell(section, text, kind = 'msg', item) {         // a line for the lead session
   if (guest) { LOG.push({ at: new Date().toISOString(), from: 'owner', section, kind, text, item }); return true; }
+  try { await api.leadSend(section, text, UUID.test(String(item || '')) ? item : null); CLOUD_ON = true; return true; } catch { CLOUD_ON = false; }
   try { const r = await fetch(BRIDGE + '/lead', { method: 'POST', headers: head(), body: JSON.stringify({ section, text, kind, item }) }); return r.ok; } catch { return false; }
 }
+const mergeLog = () => {                                          // cloud thread + bridge lines the cloud does not have (old or fallback)
+  const seen = new Set(CLOUD.map(r => r.from + '|' + r.text));
+  LOG = CLOUD.concat(BLOG.filter(r => !seen.has(r.from + '|' + r.text))).sort((x, y) => x.at < y.at ? -1 : 1);
+};
 async function poll() {
   if (guest) return;
+  const before = CLOUD.length + ':' + BLOG.length;
   try {
-    const r = await fetch(BRIDGE + '/lead/log?since=' + LOG.length, { headers: head() });
+    const j = await api.leadChat(); CLOUD_ON = true; CSTAT = j.status;
+    CLOUD = j.rows.map(r => ({ at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id }));
+  } catch { CLOUD_ON = false; }
+  try {
+    const r = await fetch(BRIDGE + '/lead/log?since=0', { headers: head() });
     BRIDGE_ON = r.status === 401 ? 'token' : r.ok;
-    if (r.ok) { const j = await r.json(); LEAD_ON = j.lead; if (j.lines.length) { LOG = LOG.concat(j.lines); drawLog(); } }
+    if (r.ok) { const j = await r.json(); LEAD_ON = j.lead; BLOG = j.lines; }
   } catch { BRIDGE_ON = false; LEAD_ON = false; }
+  mergeLog(); if (before !== CLOUD.length + ':' + BLOG.length) drawLog();
   drawState();
 }
 setInterval(() => { if (!document.hidden && me) poll(); }, 4000);
@@ -377,7 +392,7 @@ function chat() {
     <div class="pane" id="c-task" hidden></div>`;
   $('#t-chat').onclick = () => setTab('chat'); $('#t-task').onclick = () => setTab('task');
   $('#c-f').onsubmit = async e => { e.preventDefault(); const t = $('#c-t').value.trim(); if (!t) return;
-    const ok = await tell(CUR, t); if (!ok) return toast('הגשר כבוי: ההודעה לא נשלחה'); $('#c-t').value = ''; poll(); if (guest) drawLog(); };
+    const ok = await tell(CUR, t); if (!ok) return toast('ההודעה לא נשלחה: אין חיבור'); $('#c-t').value = ''; poll(); if (guest) drawLog(); };
   $('#c-t').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#c-f').requestSubmit(); };
   const tk = $('#c-task');                                         // the peek: changes save on change, no Save button
   tk.addEventListener('change', e => { const f = e.target.dataset.f; if (!f || !PEEK) return; const it = byId(PEEK), v = e.target.value;
@@ -409,7 +424,8 @@ function drawLog() {
 }
 function drawState() {
   const st = $('#c-st'), tok = $('#c-tok'); if (!st) return;
-  const [cls, t] = guest ? ['on', 'מצב הדגמה'] : BRIDGE_ON === null ? ['', 'בודק…'] : BRIDGE_ON === false ? ['off', 'הגשר כבוי: הפעל את studio\\agent\\start-agent.cmd']
+  const cl = CSTAT && CSTAT.beat_at && Date.now() - new Date(CSTAT.beat_at) < 75e3 && CSTAT.state === 'listening';
+  const [cls, t] = guest ? ['on', 'מצב הדגמה'] : cl || (LEAD_ON && BRIDGE_ON === true) ? ['on', 'השיחה הראשית מקשיבה עכשיו'] : CLOUD_ON && BRIDGE_ON !== 'token' ? ['', 'השיחה הראשית לא מקשיבה כרגע. ההודעה תחכה לה'] : BRIDGE_ON === null ? ['', 'בודק…'] : BRIDGE_ON === false ? ['off', 'הגשר כבוי: הפעל את studio\\agent\\start-agent.cmd']
     : BRIDGE_ON === 'token' ? ['off', 'צריך להדביק את הקוד של הגשר פעם אחת'] : LEAD_ON ? ['on', 'השיחה הראשית מקשיבה עכשיו'] : ['', 'השיחה הראשית לא מקשיבה כרגע. ההודעה תחכה לה'];
   st.className = 'st ' + cls; $('span', st).textContent = t;
   if (BRIDGE_ON === 'token' && !$('#c-k')) { tok.innerHTML = '<label class="field">הקוד שמודפס בחלון הגשר<input id="c-k" dir="ltr" autocomplete="off"></label><button class="btn sm" type="button" id="c-kgo">שמור</button>';
