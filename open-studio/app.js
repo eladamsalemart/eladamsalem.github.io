@@ -1371,9 +1371,9 @@ function render() {
       .catch(e => { console.error(e); app.innerHTML = '<div class="wrap gut loading"><p>Signing in couldn\u2019t load. Check the connection and try again.</p></div>'; });
     return;
   }
-  // the app is for people with an account; a link someone shared (a show, an artist, a work, a place) opens for anyone,
+  // the app is for people with an account; a link someone shared (a show, an artist, a work, a place, the museum: owner 8.12) opens for anyone,
   // and so do the inspection and the checks (?inspect, ?guest)
-  const shared = /^#\/(exhibition|artist|work|map\/place|place|object|studio)\b/.test(hash) || /[?&](inspect|guest)(=|&|$)/.test(location.search);
+  const shared = /^#\/(exhibition|artist|work|map\/place|place|object|studio|museum)\b/.test(hash) || /[?&](inspect|guest)(=|&|$)/.test(location.search);
   if (!shared) {
     const me = signedIn();
     if (!me) { location.replace('#/welcome'); return; }
