@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EFE9DD">
+<title>Open Studio · App tour C · prototype</title>
+<!--
+  App tour, direction C: "Three stops, then the app hands over" (owner's pick, 9.12).
+  Prototype at 390 x 844. Real screens: the sky is drawn here with real content (Elad Amsalem -> Ritual ->
+  Jerusalem Artists House -> Gathering); everything below the sky, the Artists list, the Map and the artist page are
+  3x captures of the live app (img/, 1170 px wide). Relative paths only: works from a file and from
+  open-studio-lab/app-tour/c/.
+
+  MOTION SPEC (every value here is the one the builder ships)
+  Curves
+    --ease-out    cubic-bezier(0.23, 1, 0.32, 1)     entrances: label, ring, veil, dots
+    --ease-io     cubic-bezier(0.77, 0, 0.175, 1)    things moving on screen: the sky camera, the pencil chain
+    --ease-quart  cubic-bezier(0.25, 1, 0.5, 1)      page scroll between stops + the cut-out gliding with it
+  Veil          opacity 0 -> 1, 320 ms ease-out. Paper #EFE9DD at 84% (one element, box-shadow 0 0 0 2400px). No blur.
+  Cut-out       glides to the next target with the scroll: top/left/width/height/radius 600 ms ease-quart.
+  Ring          drawn by stroke-dashoffset (full length -> 0) 500 ms ease-out, starting when the scroll ends;
+                then breathes: opacity 1 <-> .55 and scale 1 <-> 1.035, 2.4 s ease-in-out, infinite.
+  Arrow         one pencil stroke label -> ring, drawn 260 ms ease-out, 120 ms after the ring.
+  Label         opacity 0 -> 1 and translateY 8px -> 0, 220 ms ease-out, after the ring (part 1 stop 1: at 280 ms).
+                Leaves: opacity -> 0, 140 ms ease-out (no movement).
+  Stop 1 chain  sky camera: scale 1 -> 1.03, y 0 -> -6 px, 900 ms ease-io; stars off the chain dim (saturate .55,
+                opacity .6) in 400 ms. Pencil: artist -> show -> place -> work, three strokes of 800 ms ease-io,
+                200 ms apart, the first at 700 ms. As the pencil arrives a star lights (halo 6 px in its own colour,
+                220 ms) and its words in the label go from muted to ink (200 ms). Whole chain: 3.5 s.
+                Next or a tap on the lit sky during the drawing finishes it at once, then moves on (interruptible).
+  Scroll        programmatic, 600 ms ease-quart (rAF on scrollTop). The page can't be dragged while the veil is up.
+  Hand-over     veil cut-out glides to the tab bar (600 ms ease-quart, radius -> 0); the two tab dots appear:
+                scale .4 -> 1 + opacity, 220 ms ease-out, 80 ms apart; then breathe opacity 1 <-> .55 2.4 s.
+  Tour ends     veil 1 -> 0, 240 ms ease-out. "Skip" ends it the same way and the note rises for 3.2 s
+                (opacity + 8 px, 220 ms ease-out in, 180 ms out).
+  Part 2 marks  no veil (the page stays lit and usable, TipKit-style). 600 ms after the screen settles: ring 500 ms,
+                arrow, label 220 ms. Done by the action itself: the ring and label fade 140 ms.
+  Follow tick   Follow -> Following (the app's own button), a pencil tick drawn 400 ms ease-out beside it.
+                Next Home: the artist's star gets its pencil ring drawn (600 ms ease-out) and his tie darkens.
+  Screens       cross-fade 200 ms ease-out between tabs; nothing slides, nothing bounces.
+  Press         every button scales to .97 on press, 120 ms ease-out (the app's own .wl-role uses .98).
+  Reduced motion (prefers-reduced-motion, or ?rm=1 here): no camera, no drawing, no breathing, no scroll animation.
+                The chain, ring and arrow appear whole with a 150 ms fade; the label fades without moving.
+-->
+<style>
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:400 500;font-display:swap;src:url(fonts/fraunces-latin-39ce20.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:italic;font-weight:400 500;font-display:swap;src:url(fonts/fraunces-latin-feced2.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400 600;font-display:swap;src:url(fonts/ibm-plex-sans-latin-a68a20.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-cf8d2b.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/figtree-latin-7e02f7.woff2) format('woff2')}
+@font-face{font-family:'Waiting for the Sunrise';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/waiting-for-the-sunrise-latin-8d5d80.woff2) format('woff2')}
+
+:root{
+  --wall:#EFE9DD;--paper:#F6F1E7;--ink:#1B1A17;--muted:#5E594F;--line:#CFC7B6;--card:#E6DFD0;--dot:#2F6B4F;
+  --serif:"Fraunces","Times New Roman",serif;--sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --hand:'Waiting for the Sunrise',cursive;
+  --hs-ink:#262A4F;--hs-muted:#5D6086;--hs-pencil:#5F6499;--hs-tie:#565B95;--hs-hand:#4C5290;--hs-shade:rgba(54,48,110,.42);
+  --hs-artist:#F5B3C4;--hs-show:#AEDCC4;--hs-tour:#C8BEF3;--hs-place:#FADB8E;--hs-work:#F8C3A6;
+  --ease-out:cubic-bezier(0.23,1,0.32,1);--ease-io:cubic-bezier(0.77,0,0.175,1);--ease-quart:cubic-bezier(0.25,1,0.5,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#DCD5C6;color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+img{display:block}
+[hidden]{display:none!important}
+
+/* ---------- the stage: a 390 x 844 phone, scaled to fit whatever opens it ---------- */
+.stage{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden}
+.fit{width:390px;height:844px;transform-origin:50% 50%}
+.phone{position:relative;width:390px;height:844px;overflow:hidden;background:var(--wall);border-radius:40px;box-shadow:0 0 0 10px #1B1A17,0 40px 80px -40px rgba(0,0,0,.6);isolation:isolate}
+.panel{position:fixed;left:24px;top:24px;width:260px;font-size:13px;line-height:1.4;color:var(--muted)}
+.panel h1{font:500 22px/1.1 var(--serif);color:var(--ink);margin:0 0 6px}
+.panel p{margin:0 0 12px}
+.panel .pb{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.panel .pb button{border:1px solid var(--line);background:var(--paper);border-radius:99px;padding:7px 12px;font-size:13px;color:var(--ink)}
+.panel ol{margin:0;padding-left:18px}.panel li.now{color:var(--ink);font-weight:600}
+.panel label{display:flex;gap:6px;align-items:center;margin-top:12px}
+@media (max-width:700px){.panel{display:none}.phone{border-radius:0;box-shadow:none}body{background:var(--wall)}}
+
+/* ---------- screens ---------- */
+.screen{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .2s var(--ease-out),visibility 0s .2s}
+.screen.on{opacity:1;visibility:visible;transition:opacity .2s var(--ease-out),visibility 0s}
+.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.locked .scr{overflow:hidden}
+.shot{width:390px;height:auto}
+.hot{position:absolute;display:block;z-index:3}
+.hot:focus-visible{outline:2px solid var(--hs-pencil);outline-offset:2px}
+
+/* ---------- the role choice (the app's own, auth.js role()) ---------- */
+.wl{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;padding:58px 20px 24px}
+.wl-brand{display:flex;align-items:center;gap:9px;font:700 20px/1 'Figtree',var(--sans);letter-spacing:-.01em}
+.wl-brand svg{width:30px;height:30px}
+.wl-mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.wl h1{font:400 40px/1.02 var(--serif);letter-spacing:-.02em;margin:0}
+.wl-lede{font-size:16px;line-height:1.45;color:var(--muted);margin:0}
+.wl-roles{display:grid;gap:12px;margin-top:10px}
+.wl-role{position:relative;overflow:hidden;display:grid;align-content:end;gap:4px;min-height:156px;padding:20px 22px;border-radius:28px;text-align:left;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.wl-role:active{transform:scale(.98)}
+.wl-role b{font:400 34px/1 var(--serif);position:relative}
+.wl-role>span:last-child{font-size:14px;line-height:1.35;max-width:22ch;position:relative}
+.wl-artist{background:#1F2A44;color:#F6F1E7}.wl-lover{background:#C4432E;color:#fff}
+.wl-ra{position:absolute;right:18px;top:18px;width:58px;height:78px;border-radius:29px 29px 0 0;background:#F5C9B8}
+.wl-lover .wl-ra::after{content:"";position:absolute;inset:18px 14px 0;border-radius:15px 15px 0 0;background:#1F2A44}
+
+/* ---------- Home: the sky (drawn here, in the app's own star style) ---------- */
+.hero{position:relative;height:656px;overflow:hidden;color:var(--hs-ink);
+  background:radial-gradient(60% 34% at 18% 30%,rgba(255,255,255,.55),transparent 70%),radial-gradient(50% 30% at 86% 62%,rgba(255,255,255,.4),transparent 70%),var(--sky,linear-gradient(180deg,#CFE6F5,#DDE3F7 40%,#EEE0F1 75%,#F8E6DF))}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(transparent,var(--wall));pointer-events:none;z-index:2}
+.cam{position:absolute;inset:0;transform-origin:50% 40%;z-index:1}
+.ties,.chain{position:absolute;inset:0;width:390px;height:656px;overflow:visible;pointer-events:none}
+.ties path{fill:none;stroke:#8F93C2;stroke-width:.8;opacity:.55;transition:stroke .6s var(--ease-out),opacity .6s var(--ease-out)}
+.ties path.mine{stroke:var(--hs-tie);opacity:.95;stroke-width:1.1}
+.chain path{fill:none;stroke:var(--hs-tie);stroke-width:1.5;stroke-linecap:round}
+.mote{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.8}
+.star{position:absolute;width:0;height:0;transition:filter .4s var(--ease-out)}
+.star>*{position:absolute;left:0;top:0}
+.star .wash{width:calc(var(--d)*2.2);height:calc(var(--d)*1.85);transform:translate(-50%,-48%);background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 85%,transparent),color-mix(in srgb,var(--c) 40%,transparent) 58%,transparent);border-radius:50%}
+.star .sp{width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;background:var(--c) center/cover no-repeat;box-shadow:0 0 0 3px #fff,0 12px 26px -12px var(--hs-shade);transition:box-shadow .22s var(--ease-out)}
+.star.k-show .sp{border-radius:999px 999px 9px 9px}
+.star.k-work .sp{width:var(--w);height:var(--h);border-radius:5px;box-shadow:0 0 0 4px #fff,0 10px 22px -12px var(--hs-shade)}
+.star.on .sp{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--c),0 16px 30px -12px var(--hs-shade)}
+.star.k-work.on .sp{box-shadow:0 0 0 4px #fff,0 0 0 7px var(--c),0 16px 30px -12px var(--hs-shade)}
+.star.dim{filter:saturate(.55) opacity(.6)}
+.star .lab{width:var(--lw,150px);transform:translate(-50%,calc(var(--lh0,var(--d))/2 + 7px));text-align:center;display:grid;justify-items:center}
+.star .lab b{font:500 14px/1.15 var(--serif);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 0 6px rgba(255,255,255,.9)}
+.star .lab small{font-size:11px;line-height:1.25;color:var(--hs-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 0 5px rgba(255,255,255,.9)}
+.star .pr{width:calc(var(--d) + 22px);height:calc(var(--d) + 22px);transform:translate(-50%,-50%);overflow:visible}
+.star .pr path{fill:none;stroke:var(--hs-pencil);stroke-width:.9;stroke-linecap:round;opacity:.9}
+.hs-top{position:absolute;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:14px 18px 0}
+.brand-h{display:flex;align-items:center;gap:8px;font:700 18px/1 'Figtree',var(--sans);letter-spacing:-.01em;color:var(--hs-ink)}
+.brand-h svg{width:26px;height:26px}
+.hs-day{margin-left:auto;font-size:13px;color:var(--hs-muted)}
+.me{position:relative;width:32px;height:32px;border-radius:50%;background:#F5B9C8;color:var(--hs-ink);display:grid;place-items:center;font:600 14px var(--sans)}
+.me::after{content:"";position:absolute;inset:-6px}
+.hint{position:absolute;z-index:3;left:18px;right:74px;bottom:66px;font:17px/1.05 var(--hand);color:var(--hs-hand);transition:opacity .4s ease}
+.down{position:absolute;z-index:3;left:0;right:0;bottom:6px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font:17px var(--hand);color:var(--hs-hand);transition:opacity .4s ease}
+.down svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.touring .hint,.touring .down,.touring .star.far .lab{opacity:0;visibility:hidden}
+.below{position:relative;margin-top:20px;padding-bottom:110px}
+
+/* ---------- the tab bar (the app's own, index.html .tabs) ---------- */
+.tabs{position:absolute;left:0;right:0;bottom:0;height:61px;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--wall) 94%,transparent);border-top:1px solid var(--line);transition:opacity .2s var(--ease-out)}
+.tabs.gone{opacity:0;pointer-events:none}
+.tabs a{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;padding:10px 4px 8px;min-height:52px;text-decoration:none;font-size:11px;color:var(--muted);cursor:pointer}
+.tabs a[aria-current]{color:var(--ink);font-weight:600}
+.tabs svg{width:22px;height:22px}
+.tdot{position:absolute;top:7px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:var(--hs-pencil);box-shadow:0 0 0 2px var(--wall);opacity:0;transform:scale(.4);transition:opacity .22s var(--ease-out),transform .22s var(--ease-out)}
+.tdot.on{opacity:1;transform:none;animation:breathe-o 2.4s ease-in-out .3s infinite}
+@keyframes breathe-o{50%{opacity:.55}}
+
+/* ---------- the tour: paper veil, cut-out, pencil ring, wall label ---------- */
+.tour{position:absolute;inset:0;z-index:20;pointer-events:none}
+.veil{position:absolute;inset:0;opacity:0;transition:opacity .32s var(--ease-out);pointer-events:none}
+.veil.on{opacity:1;pointer-events:auto}
+.veil.off{transition-duration:.24s}
+.cut{position:absolute;border-radius:14px;box-shadow:0 0 0 2400px rgba(239,233,221,.84);transition:top .6s var(--ease-quart),left .6s var(--ease-quart),width .6s var(--ease-quart),height .6s var(--ease-quart),border-radius .6s var(--ease-quart)}
+.cut.lit{cursor:pointer}
+.pen{position:absolute;inset:0;width:390px;height:844px;overflow:visible;pointer-events:none}
+.pen path{fill:none;stroke:var(--hs-pencil);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pen .ring{transform-box:fill-box;transform-origin:center}
+.pen .ring.breathe{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55;transform:scale(1.035)}}
+.tl{position:absolute;left:36px;width:min(318px,calc(100% - 48px));background:var(--paper);border:1px solid var(--line);padding:16px 18px 12px;pointer-events:auto;opacity:0;transform:translateY(8px);box-shadow:0 18px 40px -24px rgba(38,42,79,.35)}
+.tl.in{opacity:1;transform:none;transition:opacity .22s var(--ease-out),transform .22s var(--ease-out)}
+.tl.out{opacity:0;transform:none;transition:opacity .14s var(--ease-out)}
+.tl .n{font:11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl h2{font:500 22px/1.12 var(--serif);letter-spacing:-.01em;margin:8px 0 6px;text-wrap:balance}
+.tl p{margin:0;font-size:15px;line-height:1.45;color:var(--ink)}
+.tl p+p{margin-top:8px}
+.tl .w{color:var(--muted);transition:color .2s var(--ease-out)}
+.tl .w.lit{color:var(--ink)}
+.tl .yours{font:italic 400 17px/1.3 var(--serif);color:var(--ink)}
+.tl .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.tl .row.end{justify-content:flex-end}
+.lk{min-height:44px;padding:0 4px;display:inline-flex;align-items:center;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--muted) 50%,transparent)}
+.pill{min-height:44px;padding:0 20px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font:600 14px var(--sans);background:var(--ink);color:var(--wall);transition:transform .12s var(--ease-out)}
+.pill.g{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.pill:active,.lk:active{transform:scale(.97)}
+.lh{font:21px/1 var(--hand);color:var(--hs-hand);letter-spacing:.01em}
+.note{position:absolute;left:20px;right:20px;bottom:76px;z-index:25;background:var(--paper);border:1px solid var(--line);padding:12px 16px;font-size:14px;line-height:1.4;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .18s var(--ease-out),transform .18s var(--ease-out)}
+.note.in{opacity:1;transform:none;transition-duration:.22s}
+.tick{position:absolute;width:30px;height:30px;overflow:visible;pointer-events:none;z-index:4}
+.tick path{fill:none;stroke:var(--hs-pencil);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.follow-on{position:absolute;opacity:0;transition:opacity .2s var(--ease-out);pointer-events:none;z-index:2}
+.follow-on.on{opacity:1}
+.located{position:absolute;inset:0;opacity:0;transition:opacity .4s var(--ease-out);pointer-events:none}
+.located.on{opacity:1}
+
+/* ---------- account (the app's own account page, plus the new line) ---------- */
+.acc{position:absolute;inset:0;padding:58px 20px 24px;display:flex;flex-direction:column;gap:14px}
+.acc .back{font:600 15px var(--sans);min-height:44px;display:inline-flex;align-items:center;align-self:flex-start}
+.acc h1{font:400 40px/1.02 var(--serif);letter-spacing:-.02em;margin:0}
+.acc dl{display:grid;gap:10px;margin:14px 0 6px}
+.acc dl div{display:grid;grid-template-columns:90px 1fr;gap:10px}.acc dt{color:var(--muted)}.acc dd{margin:0;font-weight:600}
+.acc .btns{display:grid;gap:10px;margin-top:6px}
+.acc .go{min-height:54px;border-radius:999px;background:var(--ink);color:var(--wall);font:600 16px var(--sans);display:flex;align-items:center;justify-content:center}
+.acc .link{min-height:44px;font:600 15px var(--sans);text-decoration:underline;text-underline-offset:3px}
+.acc .around{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;border-radius:999px;border:1.5px solid var(--ink);font:600 16px var(--sans)}
+.acc .around svg{width:26px;height:22px;overflow:visible}.acc .around path{fill:none;stroke:var(--hs-pencil);stroke-width:1.4;stroke-linecap:round}
+.proto{margin-top:auto;border:1px dashed var(--line);padding:12px 14px;font:12px/1.45 var(--mono);color:var(--muted)}
+.proto button{text-decoration:underline;text-underline-offset:3px;color:var(--ink);font:12px var(--mono);min-height:32px}
+
+/* ---------- reduced motion: nothing travels, nothing draws, nothing breathes ---------- */
+.rm *{animation:none!important}
+.rm .cut{transition:none}
+.rm .tl{transform:none}
+.rm .tl.in{transition:opacity .15s linear}
+.rm .cam{transition:none!important}
+</style></head>
+<body>
+<div class="panel" aria-label="Prototype controls">
+  <h1>App tour · C</h1>
+  <p>Three stops on Home, then the app hands over. Prototype at 390 × 844 with the app's real screens.</p>
+  <div class="pb"><button type="button" data-restart="lover">Start as art lover</button><button type="button" data-restart="artist">Start as artist</button><button type="button" data-restart="replay">Show me around (6)</button></div>
+  <ol id="steps"></ol>
+  <label><input type="checkbox" id="rmBox"> Reduced motion</label>
+  <p style="margin-top:12px">On a phone: open this page alone; it fills the screen. Add <code>?rm=1</code> for reduced motion.</p>
+</div>
+
+<div class="stage"><div class="fit" id="fit"><div class="phone" id="phone">
+
+  <!-- 0. Who are you here? (auth.js role(): the screen just before the tour) -->
+  <section class="screen on" id="sRole" aria-label="Who are you here?">
+    <div class="wl">
+      <header class="wl-brand"><svg viewBox="0 0 132 132" aria-hidden="true"><rect x="8" y="8" width="116" height="116" rx="36" fill="#1F2A44"/><path d="M42 106 V62 a24 24 0 0 1 48 0 V106 Z" fill="#F5C9B8"/></svg><span>Open Studio</span></header>
+      <div class="wl-mid">
+        <h1>Who are you here?</h1>
+        <p class="wl-lede">You can change this later.</p>
+        <div class="wl-roles">
+          <button type="button" class="wl-role wl-artist" data-role="artist"><span class="wl-ra" aria-hidden="true"></span><b>I make art</b><span>Artist · open your studio, show your works at their real size</span></button>
+          <button type="button" class="wl-role wl-lover" data-role="lover"><span class="wl-ra" aria-hidden="true"></span><b>I love art</b><span>Art lover · follow artists, find what's on, walk shows in 3D</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. Home -->
+  <section class="screen" id="sHome" aria-label="Home">
+    <div class="scr" id="homeScr">
+      <div class="hero" id="hero">
+        <div class="hs-top">
+          <span class="brand-h"><svg viewBox="0 0 132 132" aria-hidden="true"><rect x="8" y="8" width="116" height="116" rx="36" fill="#1F2A44"/><path d="M42 106 V62 a24 24 0 0 1 48 0 V106 Z" fill="#F5C9B8"/></svg>Open Studio</span>
+          <span class="hs-day" id="day"></span>
+          <button type="button" class="me" id="me" aria-label="Your account">N</button>
+        </div>
+        <div class="cam" id="cam">
+          <svg class="ties" viewBox="0 0 390 656" aria-hidden="true" id="ties"></svg>
+          <svg class="chain" viewBox="0 0 390 656" aria-hidden="true" id="chain"></svg>
+          <div id="stars"></div>
+        </div>
+        <span class="hint">tap a face · pinch to zoom · drag sideways</span>
+        <button type="button" class="down"><span>your artists, shows and what’s near</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg></button>
+      </div>
+      <div class="below"><img class="shot" src="img/home-below.jpg" width="390" height="1224" alt="The Museum, open all night; My Open Studio; Real exhibitions, virtual tours"></div>
+    </div>
+  </section>
+
+  <!-- 2. Artists (live capture) -->
+  <section class="screen" id="sArtists" aria-label="Artists">
+    <div class="scr"><img class="shot" src="img/artists.jpg" width="390" height="844" alt="Artists: Elad Amsalem, Vincent van Gogh, Henri Matisse, Victor Hugo, Claude Monet"></div>
+    <button type="button" class="hot" id="firstArtist" style="left:16px;top:70px;width:358px;height:108px" aria-label="Elad Amsalem"></button>
+  </section>
+
+  <!-- 3. Artist page (live capture) -->
+  <section class="screen" id="sArtist" aria-label="Elad Amsalem">
+    <div class="scr"><img class="shot" src="img/artist.jpg" width="390" height="844" alt="Elad Amsalem, painter, Hof HaCarmel, Israel"></div>
+    <img class="follow-on" id="followOn" src="img/artist-following.png" width="390" height="56" style="left:0;top:464px" alt="">
+    <button type="button" class="hot" id="followBtn" style="left:16px;top:470px;width:81px;height:44px" aria-label="Follow" aria-pressed="false"></button>
+    <button type="button" class="hot" id="artistBack" style="left:8px;top:6px;width:96px;height:44px" aria-label="Back"></button>
+  </section>
+
+  <!-- 4. Map (live capture, before and after the locate tap) -->
+  <section class="screen" id="sMap" aria-label="Map">
+    <div class="scr" style="overflow:hidden"><img class="shot" src="img/map-off.jpg" width="390" height="844" alt="The art map of Tel Aviv">
+      <img class="located shot" id="located" src="img/map.jpg" width="390" height="844" alt="The map at where you are, with what's on around you"></div>
+    <button type="button" class="hot" id="locate" style="left:326px;top:414px;width:48px;height:48px" aria-label="Show where I am"></button>
+  </section>
+
+  <!-- 5. Account -->
+  <section class="screen" id="sAccount" aria-label="Your account">
+    <div class="acc">
+      <button type="button" class="back" data-go="home">← Home</button>
+      <h1>Your account</h1>
+      <dl><div><dt>Name</dt><dd>Noa</dd></div><div><dt>Here as</dt><dd id="hereAs">An art lover</dd></div></dl>
+      <div class="btns">
+        <button type="button" class="link">Change your details</button>
+        <button type="button" class="go" id="accStudio" hidden>Your studio</button>
+        <button type="button" class="around" id="around">Show me around</button>
+        <button type="button" class="link">How it works</button>
+        <button type="button" class="go">Sign out</button>
+      </div>
+      <div class="proto">Prototype · <button type="button" data-restart="role">back to “Who are you here?”</button></div>
+    </div>
+  </section>
+
+  <!-- 6. Studio (the artist's "Open my studio": leaves the tour for #/studio as it is) -->
+  <section class="screen" id="sStudio" aria-label="Your studio">
+    <div class="acc">
+      <h1>Your studio</h1>
+      <div class="proto" style="margin-top:8px">Prototype · here the app opens the studio (#/studio) as it is today: the tour ends on the artist's own first task. Part 2 waits on Home's tab bar for when they come back.<br><button type="button" data-go="home">Back to Home</button></div>
+    </div>
+  </section>
+
+  <nav class="tabs gone" id="tabs" aria-label="Main">
+    <a data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</a>
+    <a data-tab="artists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Artists<i class="tdot" id="dotArtists"></i></a>
+    <a data-tab="shows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="1"/><path d="M8 21h8M12 18v3"/><path d="m9 8 6 3-6 3z"/></svg>Shows</a>
+    <a data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Map<i class="tdot" id="dotMap"></i></a>
+    <a data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+  </nav>
+
+  <div class="tour" id="tour">
+    <div class="veil" id="veil"><div class="cut" id="cut"></div></div>
+    <svg class="pen" id="pen" viewBox="0 0 390 844" aria-hidden="true"></svg>
+    <div class="tl" id="tl" role="dialog" aria-live="polite" hidden></div>
+  </div>
+  <div class="note" id="note" role="status">Any time: your account, then <b>Show me around</b>.</div>
+
+</div></div></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search);
+const RM = () => document.documentElement.classList.contains('rm');
+if (Q.get('rm') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('rm');
+const wait = ms => new Promise(r => setTimeout(r, RM() ? Math.min(ms, 60) : ms));
+const SVGNS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+
+// ---------- fit the 390 x 844 phone to the window ----------
+function fit() {
+  const small = innerWidth <= 700, W = innerWidth, H = innerHeight;
+  const k = small ? Math.min(W / 390, H / 844) : Math.min(1, (H - 40) / 844, (W - 320) / 390);
+  $('#fit').style.transform = `scale(${k})`;
+}
+addEventListener('resize', fit); fit();
+
+// ---------- the sky: real content, the app's star style ----------
+const H0 = new Date().getHours();
+const SKIES = [[5, '#F9D9C9,#F4DCE6 38%,#DCDDF4 70%,#CFE2F2'], [11, '#CFE6F5,#DDE3F7 40%,#EEE0F1 75%,#F8E6DF'], [16, '#F8D3C6,#F2C9D8 40%,#D9CDEF 72%,#C9D4F0'], [20, '#D3CCEE,#C7CFEE 45%,#D9D2F0 75%,#EBDDF0']];
+const sk = [...SKIES].reverse().find(([h]) => H0 >= h) || SKIES[3];
+$('#hero').style.setProperty('--sky', `linear-gradient(180deg,${sk[1]})`);
+{ const d = new Date(); $('#day').textContent = `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`; }
+
+// the chain the first stop draws: an artist, the show she hung, the place that hung it, a work in it (all real)
+const STARS = [
+  { id: 'artist', k: 'artist', x: 104, y: 168, d: 76, img: 'img/star-artist.jpg', name: 'Elad Amsalem', sub: 'Artist · Painting · Hof HaCarmel', lw: 186 },
+  { id: 'show', k: 'show', x: 286, y: 146, d: 70, img: 'img/star-show.jpg', name: 'Ritual', sub: 'Show · Jerusalem, 2026' },
+  { id: 'place', k: 'place', x: 272, y: 322, d: 66, img: 'img/star-place.jpg', name: 'Jerusalem Artists House', sub: 'Place · Jerusalem', lw: 184 },
+  { id: 'work', k: 'work', x: 112, y: 372, w: 58, h: 70, d: 70, img: 'img/star-work.jpg', name: 'Gathering', sub: 'Work · Elad Amsalem, 2026' },
+  { id: 'vg', k: 'artist', x: 88, y: 486, d: 50, img: 'img/star-vangogh.jpg', name: 'Vincent van Gogh', sub: 'Artist · Painting · Arles', far: 1 },
+  { id: 'bm', k: 'artist', x: 298, y: 474, d: 46, img: 'img/star-morisot.jpg', name: 'Berthe Morisot', sub: 'Artist · Painting · Paris', far: 1 },
+  { id: 'hm', k: 'artist', x: 200, y: 272, d: 34, img: 'img/star-matisse.jpg', far: 1 },
+  { id: 'dn', k: 'work', x: 236, y: 456, w: 46, h: 31, d: 31, img: 'img/star-dance.jpg', far: 1 },
+  { id: 'cm', k: 'artist', x: 362, y: 252, d: 30, img: 'img/star-monet.jpg', far: 1 },
+];
+const CHAIN = ['artist', 'show', 'place', 'work'];
+const byId = Object.fromEntries(STARS.map(s => [s.id, s]));
+const COL = { artist: 'var(--hs-artist)', show: 'var(--hs-show)', place: 'var(--hs-place)', work: 'var(--hs-work)' };
+// a pencil loop gone round a little more than once, never quite closed (the app's pencilRing)
+function loopPath(cx, cy, rx, ry, seed = 1, turns = 1.07, n = 2) {
+  const r = i => { const x = Math.sin((i + seed) * 999.7) * 43758.5453; return x - Math.floor(x); };
+  const a0 = r(3) * 6, steps = 48; let d = '';
+  for (let k = 0; k <= steps; k++) {
+    const t = a0 + k / steps * Math.PI * 2 * turns, wob = 1 + Math.sin(k * .9 + seed) * .012 + k / steps * .045;
+    const c = Math.cos(t), s = Math.sin(t), p = 2 / n;
+    const x = cx + Math.sign(c) * Math.abs(c) ** p * rx * wob, y = cy + Math.sign(s) * Math.abs(s) ** p * ry * wob;
+    d += `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d;
+}
+const starsBox = $('#stars');
+for (const s of STARS) {
+  const e = document.createElement('div');
+  e.className = `star k-${s.k}${s.far ? ' far' : ''}`; e.dataset.id = s.id;
+  e.style.cssText = `left:${s.x}px;top:${s.y}px;--d:${s.d}px;--c:${COL[s.k]};${s.w ? `--w:${s.w}px;--h:${s.h}px;--lh0:${s.h}px;` : ''}${s.lw ? `--lw:${s.lw}px;` : ''}${s.far ? 'opacity:.82;' : ''}`;
+  e.innerHTML = `${s.far ? '' : '<span class="wash"></span>'}<span class="sp" style="background-image:url('${s.img}')"></span>${s.name ? `<span class="lab"><b>${s.name}</b><small>${s.sub}</small></span>` : ''}`;
+  starsBox.append(e); s.el = e;
+}
+// motes, so the sky has depth (the app draws ~70 on its canvas)
+for (let i = 0; i < 26; i++) { const m = document.createElement('i'); m.className = 'mote'; const r = v => { const x = Math.sin((i + v) * 999.7) * 43758.5453; return x - Math.floor(x); }; m.style.cssText = `left:${(r(1) * 390).toFixed(0)}px;top:${(60 + r(51) * 520).toFixed(0)}px;opacity:${(.35 + r(9) * .5).toFixed(2)};transform:scale(${(.5 + r(7)).toFixed(2)})`; $('#cam').append(m); }
+// a bowed line between two stars, trimmed to their edges
+function tie(a, b, bow = .12) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+  const ra = (a.w ? Math.max(a.w, a.h) / 2 : a.d / 2) + 9, rb = (b.w ? Math.max(b.w, b.h) / 2 : b.d / 2) + 9;
+  const x1 = a.x + ux * ra, y1 = a.y + uy * ra, x2 = b.x - ux * rb, y2 = b.y - uy * rb;
+  const mx = (x1 + x2) / 2 - uy * L * bow, my = (y1 + y2) / 2 + ux * L * bow;
+  return `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+// the sky's own faint ties (what the engine draws at rest)
+const TIES = [['artist', 'show'], ['show', 'place'], ['place', 'work'], ['artist', 'work'], ['vg', 'bm'], ['hm', 'dn'], ['hm', 'artist']];
+for (const [a, b] of TIES) el('path', { d: tie(byId[a], byId[b], .08), 'data-t': a + '-' + b }, $('#ties'));
+// the chain stop 1 draws, a little rougher and darker than the sky's own ties
+const chainPaths = [['artist', 'show'], ['show', 'place'], ['place', 'work']].map(([a, b]) => { const p = el('path', { d: tie(byId[a], byId[b], .14) }, $('#chain')); p.style.opacity = 0; return p; });
+
+// ---------- state ----------
+const S = { path: 'lover', screen: 'role', tour: null, i: 0, marks: { artists: false, map: false, follow: false }, followed: false, tiedNew: false, busy: null };
+const SCREENS = { role: '#sRole', home: '#sHome', artists: '#sArtists', artist: '#sArtist', map: '#sMap', account: '#sAccount', studio: '#sStudio' };
+const TABBED = ['home', 'artists', 'artist', 'map'];
+const homeScr = $('#homeScr');
+
+async function show(name) {
+  if (S.screen === name) return;
+  $(SCREENS[S.screen]).classList.remove('on');
+  $(SCREENS[name]).classList.add('on');
+  S.screen = name;
+  $('#tabs').classList.toggle('gone', !TABBED.includes(name));
+  for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.dataset.tab === (name === 'artist' ? 'artists' : name));
+  panel();
+  await wait(200);
+  if (!S.tour) arrive(name);
+}
+
+// ---------- the pencil (ring, arrow, tick) ----------
+const pen = $('#pen');
+function drawPath(p, ms, delay = 0, ease = 'cubic-bezier(0.23, 1, 0.32, 1)') {
+  const L = p.getTotalLength(); p.style.strokeDasharray = L;
+  if (RM()) { p.style.strokeDashoffset = 0; return p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay, fill: 'backwards' }).finished; }
+  p.style.strokeDashoffset = L;
+  const a = p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: ms, delay, easing: ease, fill: 'forwards' });
+  return a.finished.then(() => { p.style.strokeDashoffset = 0; a.cancel(); });
+}
+function clearPen() { pen.innerHTML = ''; }
+function ring(r, pad = 10, seed = 2) {
+  const [x, y, w, h] = r, big = w > 140 || h > 140, cx = x + w / 2, cy = y + h / 2;
+  const rx = Math.min(w / 2 + pad, (Math.min(cx, 390 - cx) - 3) / 1.06), ry = h / 2 + (big ? Math.min(pad, 6) : pad);
+  const p = el('path', { class: 'ring', d: loopPath(cx, cy, rx, ry, seed, 1.07, big ? 3.2 : 2) }, pen);
+  return drawPath(p, 500).then(() => { if (!RM()) p.classList.add('breathe'); return p; });
+}
+// one curved pencil stroke from the label to the target, with an open hand-drawn head
+function arrow(from, to) {
+  if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 36) return Promise.resolve();
+  const [x1, y1] = from, [x2, y2] = to, mx = (x1 + x2) / 2 + (y2 - y1) * .25, my = (y1 + y2) / 2 - (x2 - x1) * .25;
+  const g = el('g', {}, pen);
+  const p = el('path', { d: `M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}` }, g);
+  const ang = Math.atan2(y2 - my, x2 - mx), hl = 8;
+  const h = el('path', { d: `M${(x2 - hl * Math.cos(ang - .5)).toFixed(1)} ${(y2 - hl * Math.sin(ang - .5)).toFixed(1)}L${x2} ${y2}L${(x2 - hl * Math.cos(ang + .5)).toFixed(1)} ${(y2 - hl * Math.sin(ang + .5)).toFixed(1)}` }, g);
+  return drawPath(p, 260, 120).then(() => drawPath(h, 120));
+}
+
+// ---------- the wall label ----------
+const tl = $('#tl');
+function label(html, place) {
+  tl.className = 'tl'; tl.innerHTML = html; tl.hidden = false;
+  const h = tl.offsetHeight;
+  let top;
+  if (place.top != null) top = place.top;
+  else { const [, y, , rh] = place.near, below = y + rh + 26, limit = place.limit || 844 - 72; top = below + h <= limit ? below : Math.max(56, y - 26 - h); }
+  tl.style.top = top + 'px';
+  tl.getBoundingClientRect();
+  requestAnimationFrame(() => tl.classList.add('in'));
+  return { top, h };
+}
+async function unlabel() { if (tl.hidden) return; tl.classList.remove('in'); tl.classList.add('out'); await wait(140); tl.hidden = true; }
+const tlEdge = (r, L) => { const cx = Math.min(Math.max(r[0] + r[2] / 2, 60), 330), above = L.top > r[1]; return { from: [cx + (above ? 0 : 0), above ? L.top - 4 : L.top + L.h + 4], to: [cx + 6, above ? r[1] + r[3] + 14 : r[1] - 14] }; };
+
+// ---------- the veil ----------
+const veil = $('#veil'), cut = $('#cut');
+function cutTo(r, rad = 14, instant) {
+  if (instant || RM()) cut.style.transition = 'none';
+  Object.assign(cut.style, { left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px', borderRadius: rad + 'px' });
+  if (instant || RM()) { cut.getBoundingClientRect(); cut.style.transition = ''; }
+}
+function veilOn() { veil.classList.remove('off'); veil.classList.add('on'); $('#phone').classList.add('locked'); $('#hero').classList.add('touring'); }
+async function veilOff() { veil.classList.add('off'); veil.classList.remove('on'); $('#phone').classList.remove('locked'); $('#hero').classList.remove('touring'); await wait(240); }
+cut.addEventListener('click', () => { if (S.tour && cut.classList.contains('lit')) next(); });
+
+// page scroll between stops: 600 ms ease-out-quart
+function scrollHome(y) {
+  if (RM()) { homeScr.scrollTop = y; return Promise.resolve(); }
+  const y0 = homeScr.scrollTop, t0 = performance.now(), D = 600, q = t => 1 - (1 - t) ** 4;
+  return new Promise(res => { const f = now => { const t = Math.min(1, (now - t0) / D); homeScr.scrollTop = y0 + (y - y0) * q(t); t < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+}
+
+// ---------- the walk (part 1) and the full replay (Show me around) ----------
+const B = {
+  next: (t = 'Next') => `<button type="button" class="pill" data-a="next">${t}</button>`,
+  skip: '<button type="button" class="lk" data-a="skip">Skip</button>',
+};
+const W = {
+  sky: { screen: 'home', scroll: 0, cut: [14, 58, 362, 416], title: 'Everything here is connected',
+    body: '<p>' + [['Artists', ','], ['their shows', ','], ['the places that hang them', ','], ['the works', '.']].map(([t, p], i) => t.split(' ').map((w, j, a) => `<span class="w" data-w="${i}">${w}${j === a.length - 1 ? p : ''}</span>`).join(' ')).join(' ') + '</p><p>Tap any face and follow the line.</p>' },
+  museum: { screen: 'home', scroll: 608, cut: [10, 84, 370, 394], target: [18, 175, 354, 295], title: 'The Museum',
+    body: '<p>Pavilions of real and virtual exhibitions, and wings that walk through art history.</p>' },
+  studios: { screen: 'home', scroll: 976, cut: [10, 138, 370, 230], target: [130, 222, 130, 140], title: 'Open studios',
+    body: '<p>Every artist here keeps one: a room they hang themselves and change from time to time. Step in, it’s open.</p>', artist: '<p class="yours">Yours will hang here too.</p>' },
+  artists: { screen: 'artists', cut: [8, 64, 374, 120], target: [16, 70, 358, 108], title: 'The artists', body: '<p>Everyone showing on Open Studio. Tap a name for their work and their shows.</p>' },
+  map: { screen: 'map', cut: [318, 406, 64, 64], target: [326, 414, 48, 48], rad: 18, title: 'What’s on, around you', body: '<p>Galleries and museums near you, and what’s on <span class="lh">today</span>. Updated every day. Tap the arrow to see where you are.</p>' },
+  follow: { screen: 'artist', cut: [8, 462, 97, 60], target: [16, 470, 81, 44], rad: 30, title: 'Follow someone', body: '<p>Tap Follow. Their new work and shows come to your Home.</p>' },
+};
+const WALKS = { first: ['sky', 'museum', 'studios'], replay: ['sky', 'museum', 'studios', 'artists', 'map', 'follow'] };
+
+async function startTour(kind) {
+  S.tour = kind; S.i = 0;
+  homeScr.scrollTop = 0;
+  if (S.screen !== 'home') { await show('home'); }
+  resetSky();
+  veilOn();
+  await stop();
+}
+let chainRun = null;
+async function stop() {
+  const list = WALKS[S.tour], id = list[S.i], st = W[id], n = list.length, token = {}; S.busy = token;
+  clearPen(); await unlabel(); cut.classList.remove('lit');
+  if (S.screen !== st.screen) { await show(st.screen); }
+  if (st.screen === 'home') { const sc = scrollHome(st.scroll); cutTo(st.cut, st.rad || 14, S.i === 0); await sc; }
+  else cutTo(st.cut, st.rad || 14);
+  if (S.busy !== token) return;
+  if (S.i > 0 && !RM()) await wait(st.screen === 'home' ? 0 : 600);
+  cut.classList.add('lit');
+  const html = `<span class="n">${S.i + 1} / ${n}</span><h2>${st.title}</h2>${st.body}${S.path === 'artist' && st.artist ? st.artist : ''}<div class="row">${B.skip}${B.next(S.i === n - 1 ? 'Next' : 'Next')}</div>`;
+  if (id === 'sky') {
+    await wait(280);
+    if (S.busy !== token) return;
+    label(html, { top: 494 });
+    chainRun = drawChain(token);
+    return;
+  }
+  await ring(st.target || st.cut, st.target ? 10 : 0, S.i + 3);
+  if (S.busy !== token) return;
+  const L = label(html, { near: st.cut });
+  const e = tlEdge(st.cut, L); arrow(e.from, e.to);
+}
+// stop 1: the camera settles on the artist, then the pencil goes artist -> show -> place -> work
+async function drawChain(token) {
+  const cam = $('#cam');
+  for (const s of STARS) s.el.classList.toggle('dim', !CHAIN.includes(s.id));
+  if (!RM()) cam.animate([{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.03)' }], { duration: 900, easing: 'cubic-bezier(0.77, 0, 0.175, 1)', fill: 'forwards' });
+  const light = i => { byId[CHAIN[i]].el.classList.add('on'); tl.querySelectorAll(`[data-w="${i}"]`).forEach(w => w.classList.add('lit')); };
+  await wait(700); if (S.busy !== token) return;
+  light(0);
+  for (let i = 0; i < 3; i++) {
+    const p = chainPaths[i]; p.style.opacity = 1;
+    await drawPath(p, 800, 0, 'cubic-bezier(0.77, 0, 0.175, 1)');
+    if (S.busy !== token) return;
+    light(i + 1);
+    if (i < 2) await wait(200);
+  }
+}
+function finishChain() { for (const p of chainPaths) { p.getAnimations().forEach(a => a.finish()); p.style.opacity = 1; p.style.strokeDashoffset = 0; } CHAIN.forEach((id, i) => { byId[id].el.classList.add('on'); tl.querySelectorAll(`[data-w="${i}"]`).forEach(w => w.classList.add('lit')); }); }
+function resetSky() {
+  for (const p of chainPaths) { p.getAnimations().forEach(a => a.cancel()); p.style.opacity = 0; }
+  for (const s of STARS) s.el.classList.remove('on', 'dim');
+  $('#cam').getAnimations().forEach(a => a.cancel());
+}
+async function next() {
+  const list = WALKS[S.tour];
+  if (list[S.i] === 'sky') finishChain();
+  if (S.i < list.length - 1) { S.i++; await stop(); return; }
+  if (S.tour === 'first') return handover();
+  return replayEnd();
+}
+// after stop 3: the veil lifts off the tab bar, and two quiet dots say where the rest waits
+async function handover() {
+  const token = {}; S.busy = token; S.tour = 'handover';
+  clearPen(); await unlabel(); cut.classList.remove('lit');
+  const sc = scrollHome(0); cutTo([0, 783, 390, 61], 0); await sc;
+  resetSkyLight();
+  if (S.busy !== token) return;
+  S.marks = { artists: true, map: true, follow: true };
+  $('#dotArtists').classList.add('on'); await wait(80); $('#dotMap').classList.add('on');
+  const btns = S.path === 'artist'
+    ? `<div class="row"><button type="button" class="lk" data-a="end">Look around</button><button type="button" class="pill" data-a="studio">Open my studio</button></div>`
+    : `<div class="row end"><button type="button" class="pill" data-a="end">Look around</button></div>`;
+  const L = label(`<h2>Three more, when you want them</h2><p>Artists, the Map, and the people you follow. A dot shows where.</p>${btns}`, { top: 783 - 40 - 0 - 200 });
+  // place it just above the tab bar, whatever its height
+  const top = 783 - 36 - tl.offsetHeight; tl.style.top = top + 'px';
+  arrow([150, top + tl.offsetHeight + 4], [126, 784]); await wait(80); arrow([250, top + tl.offsetHeight + 4], [280, 784]);
+}
+function resetSkyLight() { for (const s of STARS) s.el.classList.remove('dim'); $('#cam').getAnimations().forEach(a => a.reverse()); }
+async function replayEnd() {
+  const token = {}; S.busy = token; S.tour = 'end';
+  clearPen(); await unlabel(); cut.classList.remove('lit'); cutTo([195, 330, 0, 0], 0, true);
+  if (S.screen !== 'home') await show('home'); homeScr.scrollTop = 0; resetSkyLight();
+  const btns = S.path === 'artist'
+    ? `<div class="row"><button type="button" class="lk" data-a="end">Later</button><button type="button" class="pill" data-a="studio">Open my studio</button></div>`
+    : `<div class="row end"><button type="button" class="pill" data-a="end">Start</button></div>`;
+  label(`<h2>${S.path === 'artist' ? 'Now, your studio.' : 'That’s the place. Look around.'}</h2>${btns}`, { top: 330 });
+}
+async function endTour(skipped) {
+  S.busy = {}; clearPen(); await unlabel();
+  if (skipped) { S.marks = { artists: false, map: false, follow: false }; $('#dotArtists').classList.remove('on'); $('#dotMap').classList.remove('on'); }
+  resetSky(); S.tour = null; await veilOff();
+  if (S.screen !== 'home') await show('home');
+  if (skipped) { const n = $('#note'); n.classList.add('in'); await wait(3200); n.classList.remove('in'); }
+  panel();
+}
+tl.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]'); if (!a) return;
+  const k = a.dataset.a;
+  if (k === 'next') next();
+  else if (k === 'skip') endTour(true);
+  else if (k === 'end') endTour(false);
+  else if (k === 'studio') { endTour(false).then(() => show('studio')); }
+  else if (k === 'got') doneMark(a.dataset.m, false);
+  else if (k === 'nomore') { for (const m in S.marks) S.marks[m] = false; $('#dotArtists').classList.remove('on'); $('#dotMap').classList.remove('on'); doneMark(a.dataset.m, false); }
+});
+
+// ---------- part 2: one mark where it is used, gone when it is done ----------
+const MARK = {
+  artists: { screen: 'artists', target: [16, 70, 358, 108], title: 'The artists', body: '<p>Tap a name for their work and their shows.</p>' },
+  follow: { screen: 'artist', target: [16, 470, 81, 44], title: 'Follow someone', body: '<p>Their new work and shows come to your Home.</p>' },
+  map: { screen: 'map', target: [326, 414, 48, 48], title: 'What’s on, around you', body: '<p>Tap to see where you are and what’s on <span class="lh">today</span>. Updated every day.</p>' },
+};
+let markOn = null;
+async function arrive(name) {
+  // opening the tab is what the dot asked for: the dot goes
+  if (name === 'artists') $('#dotArtists').classList.remove('on');
+  if (name === 'map') $('#dotMap').classList.remove('on');
+  if (name === 'home' && S.followed && !S.tiedNew) tieNew();
+  const m = Object.keys(MARK).find(k => MARK[k].screen === name && S.marks[k]);
+  if (!m) return;
+  const token = {}; S.busy = token;
+  await wait(600); if (S.busy !== token || S.screen !== name) return;
+  markOn = m; const st = MARK[m];
+  await ring(st.target, 10, 7);
+  if (S.busy !== token) return;
+  const L = label(`<h2>${st.title}</h2>${st.body}<div class="row"><button type="button" class="lk" data-a="nomore" data-m="${m}">No more tips</button><button type="button" class="pill g" data-a="got" data-m="${m}">Got it</button></div>`, { near: st.target });
+  const e = tlEdge(st.target, L); arrow(e.from, e.to);
+}
+async function doneMark(m, byDoing) {
+  if (!m) return;
+  S.marks[m] = false; if (markOn === m) markOn = null;
+  S.busy = {}; clearPen(); await unlabel();
+  panel();
+}
+// the following, as it happens: Follow -> Following, a pencil tick beside it
+async function follow() {
+  const b = $('#followBtn'), on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', on); $('#followOn').classList.toggle('on', on); S.followed = on;
+  b.style.width = (on ? 120 : 81) + 'px'; b.setAttribute('aria-label', on ? 'Following' : 'Follow');
+  if (S.tour) { next(); return; }
+  if (markOn === 'follow') await doneMark('follow', true);
+  if (on) {
+    const t = el('svg', { class: 'tick', viewBox: '0 0 30 30' });
+    t.style.cssText = 'left:266px;top:476px'; el('path', { d: 'M5 16c2.4 1.8 4.4 4.2 6 7 3.2-7.4 7.6-13.2 14-18' }, t);
+    $('#sArtist').append(t); drawPath(t.firstChild, 400);
+    S.tiedNew = false;
+  } else document.querySelectorAll('#sArtist .tick').forEach(x => x.remove());
+}
+// next Home: the one you followed is tied into your sky (drawn, not written)
+async function tieNew() {
+  S.tiedNew = true; await wait(400);
+  const a = byId.artist, e = a.el;
+  if (!e.querySelector('.pr')) {
+    const svg = el('svg', { class: 'pr', viewBox: `0 0 ${a.d + 22} ${a.d + 22}` }); e.insertBefore(svg, e.querySelector('.lab'));
+    const p = el('path', { d: loopPath((a.d + 22) / 2, (a.d + 22) / 2, (a.d + 18) / 2, (a.d + 18) / 2, 5) }, svg);
+    drawPath(p, 600);
+  }
+  $('#ties').querySelector('[data-t="artist-show"]').classList.add('mine');
+  $('#ties').querySelector('[data-t="artist-work"]').classList.add('mine');
+}
+
+// ---------- wiring ----------
+for (const b of document.querySelectorAll('[data-role]')) b.onclick = () => { S.path = b.dataset.role; begin(); };
+async function begin() {
+  $('#hereAs').textContent = S.path === 'artist' ? 'An artist' : 'An art lover'; $('#accStudio').hidden = S.path !== 'artist';
+  await show('home'); await wait(500); startTour('first');
+}
+for (const a of document.querySelectorAll('.tabs a')) a.onclick = () => { if (S.tour) return; const t = a.dataset.tab; if (SCREENS[t]) { if (t === 'home') homeScr.scrollTop = 0; show(t); } };
+$('#me').onclick = () => { if (!S.tour) show('account'); };
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+$('#firstArtist').onclick = async () => { if (S.tour) { next(); return; } if (markOn === 'artists') await doneMark('artists', true); S.marks.artists = false; show('artist'); };
+$('#artistBack').onclick = () => { if (!S.tour) show('artists'); };
+$('#followBtn').onclick = follow;
+$('#locate').onclick = async () => { if (S.tour) { next(); return; } if (markOn === 'map') await doneMark('map', true); S.marks.map = false; $('#located').classList.add('on'); };
+$('#around').onclick = () => { unfollow(); startTour('replay'); };
+function unfollow() { const b = $('#followBtn'); b.setAttribute('aria-pressed', 'false'); $('#followOn').classList.remove('on'); b.style.width = '81px'; document.querySelectorAll('#sArtist .tick').forEach(x => x.remove()); }
+document.querySelectorAll('[data-restart]').forEach(b => b.onclick = () => restart(b.dataset.restart));
+function restart(k) {
+  S.busy = {}; clearPen(); tl.hidden = true; veil.classList.remove('on'); $('#phone').classList.remove('locked'); $('#hero').classList.remove('touring');
+  resetSky(); S.tour = null; S.marks = { artists: false, map: false, follow: false }; $('#dotArtists').classList.remove('on'); $('#dotMap').classList.remove('on');
+  $('#located').classList.remove('on'); if ($('#followBtn').getAttribute('aria-pressed') === 'true') { $('#followBtn').setAttribute('aria-pressed', 'false'); $('#followOn').classList.remove('on'); $('#followBtn').style.width = '81px'; }
+  document.querySelectorAll('.tick,.star .pr').forEach(x => x.remove()); document.querySelectorAll('#ties .mine').forEach(x => x.classList.remove('mine'));
+  S.followed = false; S.tiedNew = false;
+  if (k === 'role') { show('role'); return; }
+  if (k === 'replay') { if (S.screen === 'role') S.path = 'lover'; show('home').then(() => startTour('replay')); return; }
+  S.path = k; begin();
+}
+const rmBox = $('#rmBox'); rmBox.checked = RM(); rmBox.onchange = () => document.documentElement.classList.toggle('rm', rmBox.checked);
+function panel() {
+  const L = [['role', 'Who are you here?'], ['sky', '1 / 3 Everything here is connected'], ['museum', '2 / 3 The Museum'], ['studios', '3 / 3 Open studios'], ['handover', 'Hand-over: three more'], ['artists', 'Artists: ring on the first name'], ['follow', 'Artist page: ring on Follow'], ['map', 'Map: ring on the locate arrow'], ['account', 'Account: Show me around']];
+  const now = S.tour === 'handover' ? 'handover' : S.tour ? WALKS[S.tour === 'end' ? 'replay' : S.tour]?.[S.i] : S.screen === 'artist' ? 'follow' : S.screen;
+  $('#steps').innerHTML = L.map(([k, t]) => `<li class="${k === now ? 'now' : ''}">${t}</li>`).join('');
+}
+panel();
+// a deep link straight into the tour, for checks: ?path=artist|lover&go=1
+if (Q.get('go')) { S.path = Q.get('path') === 'artist' ? 'artist' : 'lover'; begin(); }
+</script>
+</body></html>
