@@ -371,7 +371,7 @@ function setup(u) {
     <form class="st-form" id="setup">
       <label>Your name, as an artist, in English letters (the app is in English)<input name="name" required value="${esc(/^[\x00-\u024f\s'.-]+$/.test(u.name || '') ? u.name : '')}" autocomplete="name" placeholder="e.g. Maya Cohen"></label>
       <div class="st-row"><label>You make<input name="discipline" placeholder="Painting"></label><label>City<input name="city" placeholder="Tel Aviv"></label></div>
-      <div class="st-row"><label>Instagram<input name="instagram" placeholder="@yourname" autocapitalize="off"></label><label>Website<input name="link" type="url" placeholder="https://" inputmode="url"></label></div>
+      <div class="st-row"><label>Instagram<input name="instagram" placeholder="@yourname" autocapitalize="off"></label><label>Website<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yoursite.com"></label></div>
       <p class="err m small" role="alert"></p>
       <div class="btns"><button class="btn f" type="submit">Make my page</button></div>
     </form>
@@ -795,7 +795,7 @@ function wire(app, go) {
   const su = $('#setup');
   if (su) su.onsubmit = async e => {
     e.preventDefault();
-    const f = Object.fromEntries(new FormData(su)), b = su.querySelector('button[type=submit]');
+    const f = Object.fromEntries(new FormData(su)), b = su.querySelector('button[type=submit]'); f.link = (f.link || '').trim(); if (f.link && !/^[a-z][a-z0-9+.-]*:\/\//i.test(f.link)) f.link = 'https://' + f.link;
     b.disabled = true; b.textContent = 'Making your page…';
     if (previewing()) {
       S = { preview: true, cloud: false, status: 'draft', note: '', artist: { name: f.name, discipline: f.discipline || '', city: f.city || '', photo: '', statement: '', bio: '', link: f.link || '', instagram: f.instagram || '', cover: '' }, works: [], exhibitions: [], virtual: [] };

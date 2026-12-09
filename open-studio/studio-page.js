@@ -774,10 +774,10 @@ export function mount(c) {
     const p = S.artist;
     sheet('About you', `<form class="st-form"><label>Name<input name="name" required value="${esc(p.name)}"></label>
       <div class="st-row"><label>You make<input name="discipline" placeholder="Painter" value="${esc(p.discipline)}"></label><label>City<input name="city" value="${esc(p.city)}"></label></div>
-      <div class="st-row"><label>Instagram<input name="instagram" autocapitalize="off" placeholder="@yourname" value="${esc(p.instagram)}"></label><label>Website<input name="link" type="url" inputmode="url" placeholder="https://" value="${esc(p.link)}"></label></div>
+      <div class="st-row"><label>Instagram<input name="instagram" autocapitalize="off" placeholder="@yourname" value="${esc(p.instagram)}"></label><label>Website<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yoursite.com" value="${esc(p.link)}"></label></div>
       <div class="btns"><button class="btn f" type="submit">Done</button></div></form>`, (b, close) => {
       const f = b.querySelector('form');
-      f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); Object.assign(S.artist, { name: d.get('name').trim() || p.name, discipline: d.get('discipline').trim(), city: d.get('city').trim(), instagram: d.get('instagram').trim(), link: d.get('link').trim() }); commit(); close(); draw(); };
+      f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); Object.assign(S.artist, { name: d.get('name').trim() || p.name, discipline: d.get('discipline').trim(), city: d.get('city').trim(), instagram: d.get('instagram').trim(), link: ((l) => l && !/^[a-z][a-z0-9+.-]*:\/\//i.test(l) ? 'https://' + l : l)(d.get('link').trim()) }); commit(); close(); draw(); };
     });
   }
 
