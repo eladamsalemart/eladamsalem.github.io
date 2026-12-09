@@ -41,6 +41,7 @@ body.previewing .ed-bar{top:34px}
 .ed-todo button{display:grid;grid-template-columns:28px 1fr 16px;gap:10px;align-items:center;width:100%;min-height:48px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;font-size:16px;color:var(--ink);cursor:pointer}
 .ed-todo li:last-child button{border-bottom:0}
 .ed-todo .c{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--muted);display:grid;place-items:center;font-size:13px;color:#fff}
+.su-mark{display:inline-flex;align-items:center;min-height:44px;margin-left:14px;padding:0 4px;border:0;background:none;font:600 15px var(--sans);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ed-todo .done .c{background:#2f7d4f;border-color:#2f7d4f}.ed-todo .done button{color:var(--muted)}
 .ed-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ed-sec-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:52px;margin:0 0 6px;border:2px dashed var(--edge);border-radius:12px;background:none;font:700 16px var(--sans);color:var(--ink);cursor:pointer}
@@ -134,7 +135,7 @@ const TIPS = {
   cover: 'Start with you: the photo people see first.', statement: 'A few lines, in your own voice.', cv: 'Add the lines you would put on a CV.',
   works: 'Bring your work in: phone, website, Drive.', real: 'A show in a real place? Add it here.', virtual: 'Hang your works in a room of your own.', review: 'It is ready. Send it: we read it first.',
 };
-export function setupSteps(S) {
+function setupStepsRaw(S) {
   const A = S.artist || {}, nW = (S.works || []).length, vx = S.virtual || [], st = S.status;
   const real = (S.exhibitions || []).length, virt = vx.filter(v => v.title || (v.works || []).length).length;
   return [
@@ -153,6 +154,11 @@ export function setupSteps(S) {
     { k: 'review', star: 3, w: 15, t: 'Send for review', go: 'Send for review', done: st === 'pending' || st === 'approved',
       why: 'We read your page first, then it goes live.', how: 'Needs a cover photo, a statement and 3 works. Open Studio writes back here if anything should change.' },
   ];
+}
+// The artist may mark a step done by hand (owner, 9.12): kept in the onboarding state; never the review step.
+export function setupSteps(S) {
+  const M = (obGet(S) || {}).marked || {};
+  return setupStepsRaw(S).map(s => (!s.done && s.k !== 'review' && M[s.k] ? { ...s, done: true, marked: true } : s));
 }
 export const setupPct = steps => steps.reduce((n, s) => n + (s.done ? s.w : 0), 0);
 export const setupReady = steps => ['cover', 'statement', 'works'].every(k => steps.find(s => s.k === k).done);
@@ -305,7 +311,7 @@ export function mount(c) {
     const act = s => {
       if (s.k === 'review') return st === 'pending' ? '<button class="btn g" type="button" data-st="draft">Take it back</button>' : st === 'approved' ? '<button class="btn g" type="button" data-share>Share your page</button>'
         : ready() ? `<button class="btn f" type="button" data-st="pending">${st === 'changes' ? 'Send again' : 'Send for review'}</button>` : `<p class="su-need">First add ${need.join(', ').replace(/, ([^,]*)$/, ' and $1')}.</p>`;
-      const label = s.done ? STEP_DONE[s.k] : s.go; return `<button class="btn ${next && next.k === s.k ? 'f' : 'g'}" type="button" data-su="${s.k}">${label}</button>`;
+      const label = s.done ? STEP_DONE[s.k] : s.go, mark = s.marked ? `<button class="su-mark" type="button" data-sumark="${s.k}" data-off>Not done yet</button>` : !s.done ? `<button class="su-mark" type="button" data-sumark="${s.k}">Mark as done</button>` : ''; return `<button class="btn ${next && next.k === s.k ? 'f' : 'g'}" type="button" data-su="${s.k}">${label}</button>${mark}`;
     };
     let todoSaid = false;
     const rows = steps.map((s, i) => {
@@ -507,6 +513,7 @@ export function mount(c) {
       rowOpen = was === k ? '-' : k; const c0 = app.querySelector('#edCard'); c0.innerHTML = card(); wireCard();
       const nb = c0.querySelector(`[data-suopen="${k}"]`); if (nb) nb.focus({ preventScroll: true });
     });
+    app.querySelectorAll('[data-sumark]').forEach(b => b.onclick = () => { const m = { ...((obGet(S) || {}).marked || {}) }; if (b.hasAttribute('data-off')) delete m[b.dataset.sumark]; else m[b.dataset.sumark] = true; obSet(S, { marked: m }, c.cloud); rowOpen = null; refreshCard(true); });
     app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => {
       const k = b.dataset.su;
       if (k === 'cover') coverSheet();
