@@ -412,8 +412,18 @@ function layout() {
   // stop 1 needs the four stars and their names above its label: a short screen draws them closer together
   const maxWorkY = H - 12 - LABEL1 - 20 - 86;
   f = Math.min(1, (heroH - 176) / 480, (maxWorkY - 56) / 316, (heroH - 318) / 316);
-  for (const s of STARS) { s.Y = s.low ? heroH - s.low : 56 + (s.y - 56) * f;   // the far ones stay low, just over the hint
-    s.el.style.left = s.x + 'px'; s.el.style.top = s.Y + 'px'; }
+  // three rows, spaced so nothing comes within 12 pt of anything else (overlap.cjs checks it at 844, 740 and 664):
+  // row A artist + show, row B work + place, row C the far artists over the hint; the slack is shared out.
+  const e = Math.max(0, heroH - 163 - 337), yA = 99 + e * .3, yB = 225 + e * .6, yC = 337 + e;
+  const showY = Math.max(96, yA - 22), at = {
+    artist: [104, yA], show: [276, showY], place: [282, Math.max(showY + 120, yB - 36)], work: [112, yB],
+    vg: [88, yC], bm: [298, yC], dn: [192, yC - 20], hm: [190, Math.max(80, yA - 32)], cm: [196, yB - 45],
+  };
+  for (const s of STARS) {
+    [s.x, s.Y] = at[s.id];
+    s.el.hidden = s.id === 'cm' && e < 90;                   // a short sky shows one far star fewer, as the engine culls
+    s.el.style.left = s.x + 'px'; s.el.style.top = s.Y + 'px';
+  }
   for (const m of motes) { m.style.left = (m.r[0] * 390).toFixed(0) + 'px'; m.style.top = (60 + m.r[1] * (heroH - 140)).toFixed(0) + 'px'; }
   for (const k in ROUTES) faint[k].setAttribute('d', ROUTES[k]());
   for (const p of chainPaths) p.setAttribute('d', ROUTES[p.dataset.t]());
@@ -557,7 +567,7 @@ async function stop() {
   let box = st.box, target = st.target;
   if (id === 'sky') {
     const w = byId.work, bottom = w.Y + w.h / 2 + 7 + 32 + 10;
-    box = [14, 56, 362, Math.min(heroH - 4, bottom) - 56];
+    box = [14, 48, 362, Math.min(heroH - 4, bottom) - 48];
     homeScr.scrollTop = 0; cutTo(box, 14, true);
   } else if (st.screen === 'home') {
     const hs = homeStop(st); box = hs.box; target = hs.target;
