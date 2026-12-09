@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App tour: three directions (sketch)</title>
+<style>
+:root{--wall:#EFE9DD;--paper:#F6F1E7;--ink:#1B1A17;--muted:#5E594F;--line:#CFC7B6;--pencil:#5F6499;--a:#F5B3C4;--s:#AEDCC4;--t:#C8BEF3;--p:#FADB8E;--w:#F8C3A6}
+*{box-sizing:border-box}body{margin:0;background:#dcd5c6;font:15px/1.45 "IBM Plex Sans",Helvetica,Arial,sans-serif;color:var(--ink)}
+h1{font:500 26px/1.1 Fraunces,"Times New Roman",serif;margin:28px 20px 6px}p.i{margin:0 20px 24px;color:var(--muted);max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:28px;padding:0 20px 40px;justify-content:center}
+.col{width:390px}.col h2{font:500 20px/1.1 Fraunces,serif;margin:0 0 4px}.col .k{font:11px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.ph{position:relative;width:390px;height:844px;background:linear-gradient(180deg,#f9e6e8 0%,#eef0fb 46%,var(--wall) 62%);border-radius:44px;overflow:hidden;box-shadow:0 0 0 10px #1b1a17,0 30px 60px -30px #000}
+.top{position:absolute;top:58px;left:20px;right:20px;display:flex;justify-content:space-between;font:12px "IBM Plex Mono",monospace;color:var(--muted)}
+.star{position:absolute;width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.sec{position:absolute;left:20px;right:20px;font:500 22px Fraunces,serif}
+.gate{position:absolute;left:20px;right:20px;height:170px;border-radius:150px 150px 14px 14px;background:linear-gradient(#e9e3f6,#f6f3ec);box-shadow:0 0 0 1px #5f649955}
+.win{position:absolute;width:76px;height:76px;border-radius:50%;background:#e8dccb;box-shadow:0 0 0 1px #5f649955}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:84px;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-top:12px;font:11px "IBM Plex Sans";color:var(--muted)}
+.tabs span{display:grid;justify-items:center;gap:4px;position:relative}.tabs i{width:22px;height:22px;border:1.6px solid currentColor;border-radius:6px}
+.veil{position:absolute;inset:0;pointer-events:none}
+.cut{position:absolute;border-radius:14px;box-shadow:0 0 0 2000px rgba(239,233,221,.84)}
+.ring{position:absolute;overflow:visible}.ring path{fill:none;stroke:var(--pencil);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:700;stroke-dashoffset:700;animation:draw .5s ease-out .2s forwards,breathe 2.4s ease-in-out .9s infinite}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes breathe{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.ring path{animation:none;stroke-dashoffset:0}}
+.lab{position:absolute;left:24px;right:24px;background:var(--paper);border:1px solid var(--line);padding:16px 18px;max-width:320px;opacity:0;transform:translateY(8px);animation:up .22s ease-out .75s forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.lab .n{font:11px "IBM Plex Mono",monospace;letter-spacing:.12em;color:var(--muted)}.lab b{display:block;font:500 22px/1.1 Fraunces,serif;margin:4px 0 6px}
+.lab .r{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.lab .sk{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.lab .nx{background:var(--ink);color:var(--wall);border-radius:99px;padding:11px 20px;font-weight:600;font-size:14px}
+.chain{position:absolute;inset:0;overflow:visible}.chain path{fill:none;stroke:var(--pencil);stroke-width:1.4;stroke-dasharray:500;stroke-dashoffset:500;animation:draw 2.6s ease-in-out .3s forwards}
+.dot{position:absolute;top:-4px;right:-6px;width:9px;height:9px;border-radius:50%;background:var(--pencil);animation:breathe 2.4s infinite}
+.hand{font-family:"Waiting for the Sunrise",cursive;color:#4C5290;font-size:20px}
+</style></head><body>
+<h1>App tour: three directions</h1>
+<p class="i">Sketches at 390 × 844, schematic: the real app's sky, museum gate and tabs stand behind them. Paper veil, pencil ring, a wall label. Details in DIRECTIONS.md.</p>
+<div class="row">
+
+<div class="col"><h2>A · The walk-through</h2><div class="k">six stops up front · step 5 of 6 shown</div>
+<div class="ph">
+  <div class="top"><span>Open Studio</span><span>Wed 9 Dec</span></div>
+  <div style="position:absolute;inset:0;background:repeating-linear-gradient(35deg,#e9e1cf 0 1px,transparent 1px 26px),#f1ecdf"></div>
+  <div class="star" style="left:120px;top:300px;background:var(--p)"></div><div class="star" style="left:230px;top:380px;background:var(--p)"></div><div class="star" style="left:300px;top:250px;background:var(--p)"></div>
+  <div style="position:absolute;right:20px;top:600px;width:48px;height:48px;border-radius:50%;background:var(--paper);box-shadow:0 2px 8px #0003"></div>
+  <div class="tabs"><span><i></i>Home</span><span><i></i>Artists</span><span><i></i>Shows</span><span style="color:var(--ink)"><i></i>Map</span><span><i></i>Search</span></div>
+  <div class="veil"><div class="cut" style="right:14px;top:594px;width:60px;height:60px;border-radius:30px"></div>
+  <svg class="ring" style="right:6px;top:586px" width="76" height="76"><path d="M40 4C60 5 72 20 71 39 70 58 55 72 37 71 18 70 5 56 5 37 6 19 20 5 44 6"/></svg></div>
+  <div class="lab" style="top:380px"><span class="n">5 / 6</span><b>What's on, around you</b>Galleries and museums near you, with the shows on <span class="hand">today</span>. Updated every day. Tap the arrow to see where you are.
+  <div class="r"><span class="sk">Skip</span><span class="nx">Next</span></div></div>
+</div></div>
+
+<div class="col"><h2>B · First time here</h2><div class="k">no tour · one mark per place, gone when used</div>
+<div class="ph" style="background:var(--wall)">
+  <div class="top"><span>‹ Artists</span><span></span></div>
+  <div style="position:absolute;left:20px;right:20px;top:100px;height:260px;background:#d9cfbd"></div>
+  <div class="sec" style="top:380px;font-size:40px;line-height:1">Mira Adler</div>
+  <div style="position:absolute;left:20px;top:432px;color:var(--muted)">Painting · Tel Aviv</div>
+  <div style="position:absolute;left:20px;top:476px;height:44px;width:110px;border-radius:99px;background:var(--ink);color:var(--wall);display:grid;place-items:center;font-weight:600;font-size:14px">Follow</div>
+  <div style="position:absolute;left:140px;top:476px;height:44px;width:120px;border-radius:99px;border:1.5px solid var(--ink);display:grid;place-items:center;font-weight:600;font-size:14px">About & CV</div>
+  <svg class="ring" style="left:8px;top:464px" width="136" height="70"><path d="M70 4C104 4 131 15 131 34 131 54 102 66 68 66 33 66 5 55 5 35 5 16 34 4 80 6"/></svg>
+  <svg class="ring" style="left:60px;top:532px" width="40" height="56"><path d="M30 52C14 40 10 24 16 6M16 6l-7 9M16 6l8 8"/></svg>
+  <div class="lab" style="top:592px"><b>Follow someone</b>Their new work and shows come to your Home.
+  <div class="r"><span></span><span class="sk">Got it</span></div></div>
+  <div class="tabs"><span><i></i>Home</span><span style="color:var(--ink)"><i></i>Artists</span><span><i></i>Shows</span><span><i></i>Map</span><span><i></i>Search</span></div>
+</div></div>
+
+<div class="col"><h2>C · Three stops, then hand over</h2><div class="k">recommended · stop 1 of 3, the sky draws its chain</div>
+<div class="ph">
+  <div class="top"><span>Open Studio</span><span>Wed 9 Dec</span></div>
+  <div class="star" style="left:70px;top:150px;background:var(--a)"></div>
+  <div class="star" style="left:190px;top:120px;background:var(--s)"></div>
+  <div class="star" style="left:290px;top:200px;background:var(--p)"></div>
+  <div class="star" style="left:210px;top:290px;background:var(--w)"></div>
+  <div class="star" style="left:40px;top:330px;background:var(--t);opacity:.5"></div><div class="star" style="left:320px;top:360px;background:var(--a);opacity:.5"></div>
+  <svg class="chain" width="390" height="844"><path d="M87 167C120 130 160 130 207 137S280 180 307 217 250 290 227 307"/></svg>
+  <div style="position:absolute;left:64px;top:188px" class="k">artist</div><div style="position:absolute;left:186px;top:98px" class="k">show</div><div style="position:absolute;left:300px;top:238px" class="k">place</div><div style="position:absolute;left:206px;top:328px" class="k">work</div>
+  <div class="gate" style="top:470px"></div><div class="sec" style="top:440px;font-size:18px">The Museum</div>
+  <div class="tabs"><span><i></i>Home</span><span><i></i>Artists<em class="dot"></em></span><span><i></i>Shows</span><span><i></i>Map<em class="dot"></em></span><span><i></i>Search</span></div>
+  <div class="veil"><div class="cut" style="left:20px;top:84px;width:350px;height:300px;border-radius:18px"></div></div>
+  <div class="lab" style="top:400px;animation-delay:2.9s"><span class="n">1 / 3</span><b>Everything here is connected</b>Artists, their shows, the places that hang them, the works. Tap any face and follow the line.
+  <div class="r"><span class="sk">Skip</span><span class="nx">Next</span></div></div>
+</div>
+<p style="font-size:13px;color:var(--muted);margin-top:14px">After stop 3, the veil lifts off the tab bar: "Three more, when you want them". Artists and Map carry a quiet pencil dot; Follow is taught on the first artist page, and the mark goes away once you've done it.</p>
+</div>
+
+</div></body></html>
