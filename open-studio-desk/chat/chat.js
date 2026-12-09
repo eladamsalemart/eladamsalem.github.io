@@ -15,7 +15,7 @@ let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = ne
 async function client() {
   if (sb) return sb;
   await new Promise((ok, no) => { if (window.supabase) return ok(); const s = document.createElement('script'); s.src = APP + 'vendor/supabase/supabase.js'; s.onload = ok; s.onerror = () => no(new Error('שירות ההתחברות לא נטען')); document.head.appendChild(s); });
-  return sb = window.supabase.createClient(SUPABASE, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'os-auth' } });
+  return sb = window.supabase.createClient(SUPABASE, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'os-desk-auth' } });
 }
 
 function gate(msg = '', email = '') {
@@ -81,7 +81,7 @@ async function boot() {
   const { data } = await c.auth.getSession();
   if (!data.session) return gate();
   const { data: adm } = await c.rpc('is_admin');
-  if (!adm) { root.innerHTML = `<div class="gate"><h1>הראשי</h1><p class="err">החשבון ${esc(data.session.user.email)} אינו מנהל.</p><button class="link" id="so">יציאה</button></div>`; $('#so').onclick = async () => { await c.auth.signOut(); gate(); }; return; }
+  if (!adm) { root.innerHTML = `<div class="gate"><h1>הראשי</h1><p class="err">החשבון ${esc(data.session.user.email)} אינו מנהל.</p><button class="link" id="so">כניסה עם חשבון אחר</button></div>`; $('#so').onclick = async () => { await c.auth.signOut({ scope: 'local' }); gate(); }; return; }
   shell();
   const r = await c.from('lead_chat').select('*').order('created_at', { ascending: false }).limit(200); ROWS = (r.data || []).reverse(); draw();
   const s = await c.from('lead_status').select('*').eq('id', 1).maybeSingle(); STAT = s.data; status();

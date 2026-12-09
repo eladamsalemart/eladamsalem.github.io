@@ -20,7 +20,7 @@ const client = () => cp || (cp = new Promise((ok, no) => {
   const s = document.createElement('script');
   s.src = APP + 'vendor/supabase/supabase.js'; s.onload = ok; s.onerror = () => no(new Error('שירות ההתחברות לא נטען. בדוק חיבור.'));
   document.head.appendChild(s);
-}).then(() => window.supabase.createClient(SUPABASE, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'os-auth' } })));   // the same storage key as the phone app: signed in there, signed in here
+}).then(() => window.supabase.createClient(SUPABASE, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'os-desk-auth' } })));   // its own storage key (9.12): a test sign-up in the phone app must not sign the owner out of the Desk (sharing one refresh token between two clients would revoke it)
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 
 // --- the museum's draft -----------------------------------------------------------------------------------------------
@@ -93,7 +93,7 @@ const real = {
   },
   async sendCode(email) { const c = await client(); const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; },
   async verify(email, token) { const c = await client(); const { error } = await c.auth.verifyOtp({ email, token, type: 'email' }); if (error) throw error; },
-  async signOut() { const c = await client(); await c.auth.signOut(); },
+  async signOut() { const c = await client(); await c.auth.signOut({ scope: 'local' }); },
   async isAdmin() { const c = await client(); return !!ok(await c.rpc('is_admin')); },
 
   async workItems() { const c = await client(); return ok(await c.from('work_items').select('*').order('created_at', { ascending: false }).limit(500)); },
