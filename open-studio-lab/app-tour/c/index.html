@@ -142,7 +142,7 @@ img{display:block}
 .below{position:relative;margin-top:20px;padding-bottom:110px}
 
 /* ---------- the tab bar (the app's own, index.html .tabs) ---------- */
-.tabs{position:absolute;left:0;right:0;bottom:0;height:61px;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--wall) 94%,transparent);border-top:1px solid var(--line);transition:opacity .2s var(--ease-out)}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:61px;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--wall) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);transition:opacity .2s var(--ease-out)}
 .tabs.gone{opacity:0;pointer-events:none}
 .tabs a{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;padding:10px 4px 8px;min-height:52px;text-decoration:none;font-size:11px;color:var(--muted);cursor:pointer}
 .tabs a[aria-current]{color:var(--ink);font-weight:600}
@@ -367,9 +367,9 @@ const STARS = [
   { id: 'show', k: 'show', x: 276, y: 146, d: 70, img: 'img/star-show.jpg', name: 'Ritual', sub: 'Show · Jerusalem, 2026', lw: 140 },
   { id: 'place', k: 'place', x: 272, y: 322, d: 66, img: 'img/star-place.jpg', name: 'Jerusalem Artists House', sub: 'Place · Jerusalem', lw: 184 },
   { id: 'work', k: 'work', x: 112, y: 372, w: 58, h: 70, d: 70, img: 'img/star-work.jpg', name: 'Gathering', sub: 'Work · Elad Amsalem, 2026' },
-  { id: 'vg', k: 'artist', x: 88, y: 486, low: 147, d: 50, img: 'img/star-vangogh.jpg', name: 'Vincent van Gogh', sub: 'Artist · Painting · Arles', far: 1 },
-  { id: 'bm', k: 'artist', x: 298, y: 474, low: 147, d: 46, img: 'img/star-morisot.jpg', name: 'Berthe Morisot', sub: 'Artist · Painting · Paris', far: 1 },
-  { id: 'hm', k: 'artist', x: 216, y: 262, d: 34, img: 'img/star-matisse.jpg', far: 1 },
+  { id: 'vg', k: 'artist', x: 88, y: 486, low: 154, d: 50, img: 'img/star-vangogh.jpg', name: 'Vincent van Gogh', sub: 'Artist · Painting · Arles', far: 1 },
+  { id: 'bm', k: 'artist', x: 298, y: 474, low: 154, d: 46, img: 'img/star-morisot.jpg', name: 'Berthe Morisot', sub: 'Artist · Painting · Paris', far: 1 },
+  { id: 'hm', k: 'artist', x: 216, y: 290, d: 34, img: 'img/star-matisse.jpg', far: 1 },
   { id: 'dn', k: 'work', x: 236, y: 456, low: 170, w: 46, h: 31, d: 31, img: 'img/star-dance.jpg', far: 1 },
   { id: 'cm', k: 'artist', x: 28, y: 292, d: 30, img: 'img/star-monet.jpg', far: 1 },
 ];
@@ -411,7 +411,7 @@ function layout() {
   document.documentElement.style.setProperty('--heroH', heroH + 'px');
   // stop 1 needs the four stars and their names above its label: a short screen draws them closer together
   const maxWorkY = H - 12 - LABEL1 - 20 - 86;
-  f = Math.min(1, (heroH - 176) / 480, (maxWorkY - 56) / 316);
+  f = Math.min(1, (heroH - 176) / 480, (maxWorkY - 56) / 316, (heroH - 318) / 316);
   for (const s of STARS) { s.Y = s.low ? heroH - s.low : 56 + (s.y - 56) * f;   // the far ones stay low, just over the hint
     s.el.style.left = s.x + 'px'; s.el.style.top = s.Y + 'px'; }
   for (const m of motes) { m.style.left = (m.r[0] * 390).toFixed(0) + 'px'; m.style.top = (60 + m.r[1] * (heroH - 140)).toFixed(0) + 'px'; }
@@ -430,6 +430,7 @@ const homeScr = $('#homeScr'), phone = $('#phone');
 
 async function show(name) {
   if (S.screen === name) return;
+  if (!S.tour) { S.busy = {}; markOn = null; clearPen(); tl.hidden = true; tl.className = 'tl'; }   // an open tip goes with its screen, unseen: it comes back next visit
   $(SCREENS[S.screen]).classList.remove('on');
   $(SCREENS[name]).classList.add('on');
   S.screen = name;
