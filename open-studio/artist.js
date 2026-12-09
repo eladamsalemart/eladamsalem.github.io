@@ -1,3 +1,4 @@
+import { cvMerge } from './cv.js';
 // Open Studio for Artists: the artist's side of the app. Sign in, a profile (photo, statement, bio), works
 // (added with an instant check of the image and the details), exhibitions (with what a walkable tour still
 // needs, in plain words, and the room's details the artist can add), and a preview as visitors see it.
@@ -570,7 +571,7 @@ function bringRest(x) {
   const fill = (k, v) => { if (v && !a[k]) { a[k] = v; return true; } return false; };
   if (ab.name && !/^[\x00-\u024f\s'.-]+$/.test(a.name || '')) { a.name = ab.name; said.push('your name as your website writes it'); }
   if ([fill('statement', (ab.statement || '').replace(/^["“]|["”]$/g, '')), fill('bio', ab.bio), fill('photo', ab.photo), fill('discipline', ab.discipline), fill('city', ab.city), fill('instagram', ab.instagram)].some(Boolean)) said.push('your profile');
-  if (x.cv.length) { a.cv = x.cv; said.push(`your CV (${x.cv.length} lines)`); }
+  if (x.cv.length) { a.cv = cvMerge(a.cv, x.cv); said.push(`your CV (${x.cv.length} lines)`); }
   let n = 0;
   const ids = titles => (titles || []).map(t => (S.works.find(w => same(w.title, t)) || {}).id).filter(Boolean);
   for (const e of x.exhibitions) {

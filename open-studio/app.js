@@ -2,6 +2,8 @@
 // Content comes from the site's own /content/*.json plus studio/app/data/studio.json (Studio-only data),
 // or from window.STUDIO_DATA in a baked preview.
 
+import { cvDoc, cvHas } from './cv.js';
+
 const app = document.getElementById('app');
 
 async function loadData() {
@@ -852,7 +854,7 @@ function artistPage(slug) {
   <section class="hero" ${own && a.community ? 'data-hero' : ''}>${heroIm(hero, last ? `Installation view, ${last.title}` : a.name, a.heroPos)}
     <div class="ov gut"><div class="wrap"><h1>${esc(a.name)}</h1><div class="k">${esc(a.label)}</div></div></div></section>
   <div class="wrap gut">
-    <div class="btns" style="padding-block:18px 0"><button type="button" class="btn ${followed ? 'g' : 'f'}" data-follow="${esc(a.slug)}" aria-pressed="${followed}">${followed ? 'Following' : 'Follow'}</button>${own ? '<a class="btn g" href="#/about">About & CV</a>' : a.bio || a.portrait || (a.cv && a.cv.length) ? `<a class="btn g" href="#/artist/${esc(a.slug)}/about">About & CV</a>` : ''}</div>
+    <div class="btns" style="padding-block:18px 0"><button type="button" class="btn ${followed ? 'g' : 'f'}" data-follow="${esc(a.slug)}" aria-pressed="${followed}">${followed ? 'Following' : 'Follow'}</button>${own ? '<a class="btn g" href="#/about">About & CV</a>' : a.bio || a.portrait || cvHas(a.cv) ? `<a class="btn g" href="#/artist/${esc(a.slug)}/about">About & CV</a>` : ''}</div>
     <p class="statement">${esc(curly(a.statement))}</p>
     ${virt.length ? openStudioBlock(virt) : ''}
     ${a.demo ? '<p class="note" style="margin-top:14px">A real artist from art history, shown to see Open Studio full: the works are in the public domain (images from Wikimedia Commons). Most of the galleries and shows they appear in here are made up; the exhibitions of history (the Impressionists in 1874, the Armory Show) are real.</p>' : ''}
@@ -1026,12 +1028,11 @@ function aboutOf(slug) {
   const a = M.artists.find(x => x.slug === slug);
   if (!a) return notFound();
   if (a === M.artist) return about();
-  const cv = a.cv || [], groups = [...new Set(cv.map(c => c.group))];
   return `<div class="wrap gut"><div class="about">
     ${a.portrait ? `<div style="display:grid;gap:10px">${im(a.portrait, a.name)}<div class="k">${esc([a.name, a.city].filter(Boolean).join(' · '))}</div></div>` : ''}
     <div class="ex-head" style="padding:0"><h1>${esc(a.name)}</h1><div class="k">About</div></div>
     <div class="prose">${(a.bio || '').split(/\n\s*\n|\n/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>
-    ${cv.length ? `<div class="cv">${groups.map(g => `<div><h3>${esc(g)}</h3><dl>${cv.filter(c => c.group === g).map(c => `<dt>${esc(c.year)}</dt><dd>${esc(c.title)}${c.venue ? `<br><span>${esc(c.venue)}</span>` : ''}</dd>`).join('')}</dl></div>`).join('')}</div>` : ''}
+    ${cvHas(a.cv) ? `<div class="cv">${cvDoc(a.cv)}</div>` : ''}
     ${a.instagram || a.link ? `<div class="contact"><div class="k">Contact</div>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Website</a>` : ''}${a.instagram ? `<a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>` : ''}
   </div></div>`;
 }

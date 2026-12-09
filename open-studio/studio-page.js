@@ -1,3 +1,4 @@
+import { cvNorm, cvStore, cvCount, cvHas, cvDoc, CV_SECTIONS } from './cv.js';
 // Your page is your studio. The artist's own public page (app.js's artistPage, untouched in look) with an edit mode on
 // top: tap the portrait to change it, tap the statement or the About text to write in place, tap a work or an
 // exhibition to change it in a light sheet, drag a work by its grip to reorder, and a short checklist says what the
@@ -132,7 +133,7 @@ const hook = () => { if (!document.getElementById('edCss')) { const s = document
 export const STATEMENT_MIN = 40;
 const STARS = ['Page', 'Works', 'Show', 'Review', 'Opening'];
 const TIPS = {
-  cover: 'Start with you: the photo people see first.', statement: 'A few lines, in your own voice.', cv: 'Add the lines you would put on a CV.',
+  cover: 'Start with you: the photo people see first.', statement: 'A few lines, in your own voice.', cv: 'Fill in your CV: where you studied, your shows, awards.',
   works: 'Bring your work in: phone, website, Drive.', real: 'A show in a real place? Add it here.', virtual: 'Hang your works in a room of your own.', review: 'It is ready. Send it: we read it first.',
 };
 function setupStepsRaw(S) {
@@ -143,7 +144,7 @@ function setupStepsRaw(S) {
       why: 'The first picture people see on your page.', how: 'A portrait of you, or you in your studio. Portrait or square, at least 1200 px wide (we keep it up to 1600), so it stays sharp on a full-width cover. You can drag it to choose what shows.' },
     { k: 'statement', star: 0, w: 10, t: 'Your statement', go: 'Write it', done: (A.statement || '').trim().length >= STATEMENT_MIN,
       why: 'Visitors read it first: what you make, and why.', how: `One short paragraph for the top of your page, in your own voice: three to five sentences, at least ${STATEMENT_MIN} characters. Your full statement goes in About. It does not have to be perfect; you can change it any time.` },
-    { k: 'cv', star: 0, w: 10, t: 'About & CV', go: 'Add your CV', done: (A.cv || []).length > 0,
+    { k: 'cv', star: 0, w: 10, t: 'About & CV', go: 'Add your CV', done: cvCount(A.cv) > 0,
       why: 'Galleries and curators look for it.', how: 'Education, solo and group shows, awards, residencies: one line each, a year and a title. Add what you have; there is always more to add later.' },
     { k: 'works', star: 1, w: 20, t: 'Bring your works in', go: 'Add works', done: nW >= 3, sub: nW && nW < 3 ? `${nW} of 3` : '',
       why: 'The page is made of them. At least 3.', how: 'Photograph each work straight on, the whole work in the frame, at least 2000 px wide. Add its width and height in cm, so it can hang in a room. Bring them from your phone, your website, Google Drive or Instagram’s download file.' },
@@ -493,8 +494,8 @@ export function mount(c) {
       ${sub === 'works' ? '<section class="sec" id="works"></section>' : `<section class="sec"><div class="sec-h"><h2>About</h2><span class="more">your About page</span></div>
       <p class="m">Your full artist statement, as long as you like. The short paragraph on your page stays as it is.</p>
       <div class="prose"><p id="edBio" contenteditable="plaintext-only" data-ph="Tap here and write your full statement: what you make, why, how you work, where it comes from. Studies, shows and residencies can go here too."></p></div></section>
-      <section class="sec"><div class="sec-h"><h2>CV</h2><button type="button" class="more" data-ed="cv">${(S.artist.cv || []).length ? 'Edit' : 'Add'}</button></div>
-      ${(S.artist.cv || []).length ? `<div class="cv">${cvHtml(S.artist.cv)}</div>` : `<p class="m">Education, exhibitions, awards. Add the lines you would put on a CV.</p>`}</section>`}</div>`;
+      <section class="sec"><div class="sec-h"><h2>CV</h2><button type="button" class="more" data-ed="cv">${cvHas(S.artist.cv) ? 'Edit' : 'Add'}</button></div>
+      ${cvHas(S.artist.cv) ? `<div class="cv">${cvDoc(S.artist.cv)}</div>` : `<p class="m">Education, exhibitions, awards. Add the lines you would put on a CV.</p>`}</section>`}</div>`;
     app.classList.add('ed');
     app.querySelector('.ed-bar').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { sub = ''; setMode(b.dataset.mode); draw(); scrollTo(0, 0); });
     if (sub === 'works') { drawWorks(); }
@@ -506,7 +507,6 @@ export function mount(c) {
     app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0); coachNow();
   }
   const openSub = k => { sub = k; draw(); scrollTo(0, 0); };
-  const cvHtml = cv => [...new Set(cv.map(l => l.group || ''))].map(g => `<section class="cv-g">${g ? `<h3>${esc(g)}</h3>` : ''}<dl>${cv.filter(l => (l.group || '') === g).map(l => `<div><dt>${esc(l.year)}</dt><dd>${esc(l.title)}${l.venue ? `<span>${esc(l.venue)}</span>` : ''}</dd></div>`).join('')}</dl></section>`).join('');
 
   function wireCard() {
     app.querySelectorAll('[data-suopen]').forEach(b => b.onclick = () => {
@@ -842,17 +842,32 @@ export function mount(c) {
   }
 
   function cvSheet() {
-    const rows = (S.artist.cv || []).map(l => ({ ...l }));
-    const line = (l, i) => `<div class="sh-cv" data-i="${i}"><div class="st-row" style="grid-template-columns:90px 1fr"><input name="year" inputmode="numeric" placeholder="Year" aria-label="Year" value="${esc(l.year)}"><input name="title" placeholder="What" aria-label="What" value="${esc(l.title)}"></div>
-      <div class="st-row"><input name="venue" placeholder="Where" aria-label="Where" value="${esc(l.venue)}"><input name="group" placeholder="Section: Education, Solo exhibitions…" aria-label="Section" list="cvGroups" value="${esc(l.group)}"></div><button type="button" data-rm>Remove</button></div>`;
-    sheet('Your CV', `<form class="st-form"><datalist id="cvGroups">${['Education', 'Solo exhibitions', 'Group exhibitions', 'Awards', 'Residencies'].map(g => `<option value="${g}">`).join('')}</datalist><div id="cvRows"></div>
-      <button type="button" class="ed-sec-add" data-add>+ Add a line</button><div class="btns"><button class="btn f" type="submit">Done</button></div></form>`, (b, close) => {
-      const box = b.querySelector('#cvRows');
-      const read = () => [...box.querySelectorAll('.sh-cv')].map(r => ({ year: r.querySelector('[name=year]').value.trim(), title: r.querySelector('[name=title]').value.trim(), venue: r.querySelector('[name=venue]').value.trim(), group: r.querySelector('[name=group]').value.trim() }));
-      const draw2 = list => { box.innerHTML = list.map(line).join(''); box.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { const cur = read(); cur.splice(+x.closest('.sh-cv').dataset.i, 1); draw2(cur); }); };
-      draw2(rows.length ? rows : [{}]);
-      b.querySelector('[data-add]').onclick = () => { const cur = read(); const last = cur[cur.length - 1]; cur.push({ group: last ? last.group : '' }); draw2(cur); box.lastElementChild.querySelector('[name=year]').focus(); };
-      b.querySelector('form').onsubmit = e => { e.preventDefault(); S.artist.cv = read().filter(l => l.title || l.year); commit(); close(); draw(); };
+    let m = cvNorm(S.artist.cv);
+    const save = () => { S.artist.cv = cvStore(m); commit(); };
+    const field = (n, label, v, extra = '') => `<label>${label}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
+    sheet('Your CV', `<div id="cvBody"></div><div class="btns"><button class="btn f" type="button" data-done>Done</button></div>`, (b, close) => {
+      const body = b.querySelector('#cvBody');
+      const list = () => {
+        const d = m.details;
+        body.innerHTML = `<div class="cvd-det"><div class="two">${field('born', 'Born', d.born, 'inputmode="numeric" placeholder="1988" autocomplete="off"')}${field('birthplace', 'Place of birth', d.birthplace, 'placeholder="Haifa, Israel" autocomplete="off"')}</div>
+          ${field('lives', 'Lives and works in', d.lives, 'placeholder="Tel Aviv, Israel" autocomplete="off"')}${field('website', 'Website (shown only if you add it)', d.website, 'inputmode="url" autocapitalize="off" autocomplete="off"')}${field('email', 'Email (shown only if you add it)', d.email, 'inputmode="email" autocapitalize="off" autocomplete="off"')}</div>${cvDoc(cvStore(m), true)}`;
+        body.querySelectorAll('.cvd-det input').forEach(i => i.onchange = () => { m.details[i.name] = i.value.trim(); save(); });
+        body.querySelectorAll('[data-add]').forEach(x => x.onclick = () => item(x.dataset.add, -1));
+        body.querySelectorAll('.cvd-l').forEach(x => x.onclick = () => item(x.dataset.k, +x.dataset.i));
+      };
+      const item = (k, i) => {
+        const def = CV_SECTIONS.find(s => s.k === k), sec = m.sections.find(s => s.k === k), it = i >= 0 ? sec.items[i] : { year: '', title: '', place: '', city: '' };
+        body.innerHTML = `<form class="cvf"><h3 style="margin:0">${esc(def.t)}</h3><div class="two">${field('year', 'Year', it.year, 'placeholder="2024" autocomplete="off"')}${field('title', 'Title', it.title, `placeholder="${esc(def.ph.title)}" autocomplete="off"`)}</div>
+          ${field('place', 'Place or institution', it.place, `placeholder="${esc(def.ph.place)}" autocomplete="off"`)}${field('city', 'City, country', it.city, 'placeholder="Berlin, Germany" autocomplete="off"')}
+          <div class="btns"><button class="btn f" type="submit">Save</button><button class="btn g" type="button" data-back>Cancel</button>${i >= 0 ? '<button type="button" class="cvf-rm" data-rm>Delete</button>' : ''}</div></form>`;
+        const f = body.querySelector('form'); f.querySelector(i >= 0 ? '[name=title]' : '[name=year]').focus({ preventScroll: true });
+        f.querySelector('[data-back]').onclick = list;
+        if (i >= 0) f.querySelector('[data-rm]').onclick = () => { sec.items.splice(i, 1); save(); list(); };
+        f.onsubmit = e => { e.preventDefault(); const v = n => f.querySelector(`[name=${n}]`).value.trim(); const nx = { ...it, year: v('year'), title: v('title'), place: v('place'), city: v('city') };
+          if (nx.title || nx.year) { if (i >= 0) sec.items[i] = nx; else sec.items.push(nx); save(); } list(); };
+      };
+      list();
+      b.querySelector('[data-done]').onclick = () => { close(); draw(); };
     });
   }
 
