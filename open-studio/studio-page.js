@@ -142,7 +142,7 @@ function setupStepsRaw(S) {
     { k: 'cover', star: 0, w: 10, t: 'Your cover photo', go: 'Add a photo', done: !!(A.hero || A.photo),
       why: 'The first picture people see on your page.', how: 'A portrait of you, or you in your studio. Portrait or square, at least 1200 px wide (we keep it up to 1600), so it stays sharp on a full-width cover. You can drag it to choose what shows.' },
     { k: 'statement', star: 0, w: 10, t: 'Your statement', go: 'Write it', done: (A.statement || '').trim().length >= STATEMENT_MIN,
-      why: 'Visitors read it first: what you make, and why.', how: `Three to five sentences, in your own voice. At least ${STATEMENT_MIN} characters. It does not have to be perfect; you can change it any time.` },
+      why: 'Visitors read it first: what you make, and why.', how: `One short paragraph for the top of your page, in your own voice: three to five sentences, at least ${STATEMENT_MIN} characters. Your full statement goes in About. It does not have to be perfect; you can change it any time.` },
     { k: 'cv', star: 0, w: 10, t: 'About & CV', go: 'Add your CV', done: (A.cv || []).length > 0,
       why: 'Galleries and curators look for it.', how: 'Education, solo and group shows, awards, residencies: one line each, a year and a title. Add what you have; there is always more to add later.' },
     { k: 'works', star: 1, w: 20, t: 'Bring your works in', go: 'Add works', done: nW >= 3, sub: nW && nW < 3 ? `${nW} of 3` : '',
@@ -432,9 +432,9 @@ export function mount(c) {
     // the statement, written in place
     const st = wrap.querySelector('.statement');
     st.contentEditable = 'plaintext-only'; if (st.contentEditable !== 'plaintext-only') st.contentEditable = 'true';
-    st.dataset.ph = 'Tap here and write a few sentences, in your own voice: what you make and why.';
+    st.dataset.ph = 'Your statement, short: one paragraph, in your own voice, on what you make and why. The full statement goes in About.';
     st.textContent = S.artist.statement || '';
-    st.setAttribute('role', 'textbox'); st.setAttribute('aria-multiline', 'true'); st.setAttribute('aria-label', 'Your statement: a few sentences about your work');
+    st.setAttribute('role', 'textbox'); st.setAttribute('aria-multiline', 'true'); st.setAttribute('aria-label', 'Your short statement: one paragraph for the top of your page');
     // live: the % and the step's tick follow the typing (the card is redrawn only when the step turns, so nothing jumps)
     let was = (S.artist.statement || '').trim().length >= STATEMENT_MIN, dirty = false;
     st.oninput = () => {
@@ -491,7 +491,8 @@ export function mount(c) {
   function drawSub() {
     app.innerHTML = bar() + `<div class="wrap gut ed-subp"><button type="button" class="ed-subback" data-ed="sub-back">← Your page</button>
       ${sub === 'works' ? '<section class="sec" id="works"></section>' : `<section class="sec"><div class="sec-h"><h2>About</h2><span class="more">your About page</span></div>
-      <div class="prose"><p id="edBio" contenteditable="plaintext-only" data-ph="Studies, shows, residencies: your story, as you would tell it."></p></div></section>
+      <p class="m">Your full artist statement, as long as you like. The short paragraph on your page stays as it is.</p>
+      <div class="prose"><p id="edBio" contenteditable="plaintext-only" data-ph="Tap here and write your full statement: what you make, why, how you work, where it comes from. Studies, shows and residencies can go here too."></p></div></section>
       <section class="sec"><div class="sec-h"><h2>CV</h2><button type="button" class="more" data-ed="cv">${(S.artist.cv || []).length ? 'Edit' : 'Add'}</button></div>
       ${(S.artist.cv || []).length ? `<div class="cv">${cvHtml(S.artist.cv)}</div>` : `<p class="m">Education, exhibitions, awards. Add the lines you would put on a CV.</p>`}</section>`}</div>`;
     app.classList.add('ed');
@@ -499,7 +500,7 @@ export function mount(c) {
     if (sub === 'works') { drawWorks(); }
     else {
       const bio = app.querySelector('#edBio'); bio.textContent = S.artist.bio || '';
-      bio.setAttribute('role', 'textbox'); bio.setAttribute('aria-multiline', 'true'); bio.setAttribute('aria-label', 'Your story, for the About page');
+      bio.setAttribute('role', 'textbox'); bio.setAttribute('aria-multiline', 'true'); bio.setAttribute('aria-label', 'Your full artist statement, for the About page');
       bio.onblur = () => { const v = bio.innerText.trim(); if (v !== (S.artist.bio || '')) { S.artist.bio = v; commit(); } };
     }
     app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0); coachNow();
