@@ -11,6 +11,7 @@ const FB = new Map(), SHOTS = new Map(), ATTS = new Map(); let PK = null;
 { const st = document.createElement('style'); st.textContent = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--soft)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13, btn: 34 }) + AT_CSS({ clip: 32, r: 6, line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', mute: 'var(--muted)' }); document.head.appendChild(st); }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => { const c = u.replace(/[.,;:!?)\]]+$/, ''); return `<a href="${c}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;word-break:break-all">${c}</a>${u.slice(c.length)}`; });   // links the lead sends open with a tap (owner 9.12)
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const when = t => t ? new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const age = t => { if (!t) return ''; const m = (Date.now() - new Date(t)) / 6e4;           // short relative age for rows: 5 ד׳, 3 ש׳, 2 י׳
@@ -382,7 +383,7 @@ function peek() {
     <label class="fl">פרטים<textarea data-f="details" dir="auto" rows="3">${esc(it.details)}</textarea></label>
     <div class="meta"><span class="mo">${esc(when(it.created_at))}</span><span>${it.seen_by_lead_at ? 'השיחה הראשית ראתה' : 'השיחה הראשית עוד לא ראתה'}</span></div>
     <h3>הערות${th.length ? ` (${th.length})` : ''}</h3>
-    ${th.map(n => `<div class="nt ${n.author === 'lead' ? 'lead' : ''}"><small>${n.author === 'lead' ? 'השיחה הראשית' : 'אתה'} · <span class="mo">${when(n.created_at)}</span></small><span dir="auto">${esc(n.body)}</span></div>`).join('')}
+    ${th.map(n => `<div class="nt ${n.author === 'lead' ? 'lead' : ''}"><small>${n.author === 'lead' ? 'השיחה הראשית' : 'אתה'} · <span class="mo">${when(n.created_at)}</span></small><span dir="auto">${linkify(n.body)}</span></div>`).join('')}
     <textarea class="nb" data-note dir="auto" rows="2" aria-label="הערה" placeholder="הערה לשיחה הראשית. Ctrl+Enter לשליחה"></textarea><div class="acts"><button class="btn p sm" type="button" data-a="note">שלח הערה</button></div></div>`;
 }
 function peekSync() {                                              // after an optimistic change: refresh the pills without losing a caret
@@ -427,7 +428,7 @@ function chat() {
 function drawLog() {
   const lg = $('#c-lg'); if (!lg) return;
   const rows = LOG.filter(r => CUR === 'work' || r.section === CUR).slice(-60);
-  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small>${Array.isArray(r.att) && r.att.length && /^📎 /.test(r.text) ? '' : `<span dir="auto">${esc(r.text)}</span>`}${attsHTML(r.att)}${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
+  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small>${Array.isArray(r.att) && r.att.length && /^📎 /.test(r.text) ? '' : `<span dir="auto">${linkify(r.text)}</span>`}${attsHTML(r.att)}${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
     || '<p class="qe">כאן אתה כותב ישירות לשיחה הראשית. כל משימה שאתה מוסיף מגיעה אליה גם.</p>';
   if (!guest) api.sb().then(c => { loadShots(lg, c, SHOTS); loadAtts(lg, c, ATTS); }).catch(() => {});
   lg.scrollTop = lg.scrollHeight;

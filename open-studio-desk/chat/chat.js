@@ -6,6 +6,7 @@ const APP = location.pathname.startsWith('/studio/') ? '/studio/app/' : '/open-s
 const q = new URLSearchParams(location.search), DEMO = q.has('guest');
 const $ = s => document.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => { const c = u.replace(/[.,;:!?)\]]+$/, ''); return `<a href="${c}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;word-break:break-all">${c}</a>${u.slice(c.length)}`; });   // links the lead sends open with a tap (owner 9.12)
 const when = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 import { picker, upload, bodyFor, attsHTML, loadAtts, AT_CSS } from '../chat-attach.js';
 import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, loadNoteMap, chatCard, shotSlot, placeOf, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
@@ -46,7 +47,7 @@ const hasAtt = r => Array.isArray(r.attachments) && r.attachments.length > 0;
 function draw(stick = true) {
   const lg = $('#log'); if (!lg) return;
   const near = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 120;
-  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small>${hasAtt(r) && /^📎 /.test(r.body) ? '' : `<span dir="auto">${esc(r.body)}</span>`}${attsHTML(r.attachments)}${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
+  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small>${hasAtt(r) && /^📎 /.test(r.body) ? '' : `<span dir="auto">${linkify(r.body)}</span>`}${attsHTML(r.attachments)}${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
     || '<p class="empty">כתוב כאן, וההודעה תגיע ישר לסשן הראשי. התשובה תופיע כאן.</p>';
   if (sb) { loadShots(lg, sb, SHOTS); loadAtts(lg, sb, ATTS); }
   if (sb && ROWS.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) loadNoteMap(sb, ROWS, FB).then(() => draw(false)).catch(() => {});
