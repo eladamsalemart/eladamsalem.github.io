@@ -112,7 +112,7 @@ button.si{cursor:pointer}button.si:hover span,button.si.on span{color:var(--ink)
 .m{padding:7px 10px;border-radius:var(--r-s);white-space:pre-wrap;font-size:13px;max-width:92%;line-height:1.45}
 .m small{display:block;font-size:11.5px;color:var(--muted)}
 .m.owner{background:var(--soft);justify-self:start}.m.lead{background:#E3EEE8;justify-self:end}.m.task{border:1px dashed var(--line);background:none}
-#c-chat form{display:grid;gap:6px}
+#c-chat form{display:grid;gap:6px}#c-at{display:grid;gap:4px}#c-at:empty{display:none}#c-clip{display:inline-flex}
 .lab textarea,.lab input:not([type=checkbox]),.lab select{font-size:13px}
 #c-chat textarea{min-height:56px;border:1px solid var(--line);border-radius:var(--r-s);padding:7px 10px;resize:none;width:100%;background:#fff}
 #c-chat textarea:focus,.pk textarea:focus,.pk input:focus{outline:0;border-color:var(--accent)}

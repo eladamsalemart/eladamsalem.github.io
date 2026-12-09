@@ -468,7 +468,7 @@ function wire(app, go) {
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {      // the guide: next, back, or out of it
     const k = app.querySelector('.wl-guide').dataset.kind, g = b.dataset.g;
     if (g === 'end') { gi = 0; return go(GUIDES[k].end); }
-    gi += +g; app.innerHTML = guide(k); wire(app, go); if (fbBtn) fbBtn.hidden = true; const h = app.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    gi += +g; app.innerHTML = guide(k); wire(app, go); const h = app.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   });
   wireIntro(app, go);
   app.querySelectorAll('[data-promise]').forEach(b => b.onclick = () => { markSeen('promise'); go(b.dataset.promise === 'start' ? '#/studio' : '#/'); });
@@ -487,7 +487,33 @@ function wire(app, go) {
 // Only for a signed-in person, never in an inspection (?inspect) and never inside the control room's preview. A note goes to
 // public.feedback (insert only, for yourself; the Lab reads them). The role is filled in by the database from the profile.
 let fbBtn = null;
-const fbOn = () => !!account() && !previewing() && !/[?&]inspect(=|&|$)/.test(location.search) && !location.hash.startsWith('#/welcome') && !document.querySelector('.wl');   // never over sign-up or the guide (it covered Next)
+// (9.12, the owner could not send a note from the sign-up steps): the control shows on every sign-up step too, even before an account exists
+// (a note then goes in anonymously, with a device id). It used to hide there because it covered Next: on those steps fbPlace() puts it in
+// the first free 44x44 spot at a screen edge, measured against every visible control, and re-measures when the screen changes.
+const onWelcome = () => location.hash.startsWith('#/welcome');
+const fbOn = () => !previewing() && !/[?&]inspect(=|&|$)/.test(location.search) && (onWelcome() || !!account());
+const fbDevice = () => { try { let d = localStorage.getItem('os-device'); if (!d || !/^[a-z0-9-]{8,64}$/.test(d)) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).toLowerCase(); localStorage.setItem('os-device', d); } return d; } catch { return 'nodevice-' + Date.now().toString(36); } };
+let fbPlaceT = 0, fbProbe = null;
+function fbPlace() {
+  if (!fbBtn) return;
+  if (!onWelcome()) { fbBtn.classList.remove('fb-wl'); fbBtn.style.top = fbBtn.style.left = fbBtn.style.right = fbBtn.style.bottom = ''; return; }
+  fbBtn.classList.add('fb-wl');
+  const S = 44, M = 2, W = document.documentElement.clientWidth, H = innerHeight;
+  if (!fbProbe) { fbProbe = document.createElement('i'); fbProbe.setAttribute('aria-hidden', 'true'); fbProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);pointer-events:none;visibility:hidden'; document.body.appendChild(fbProbe); }
+  const sat = fbProbe.getBoundingClientRect().height;
+  const boxes = [...document.querySelectorAll('a[href],button,input,select,textarea,summary,[role=button],[tabindex]:not([tabindex="-1"])')]
+    .filter(e => e !== fbBtn && !e.closest('.fb-wrap') && e.checkVisibility && e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height && r.bottom > 0 && r.top < H);
+  const free = (x, y) => !boxes.some(r => x < r.right && x + S > r.left && y < r.bottom && y + S > r.top);
+  let at = null;
+  for (const side of ['right', 'left']) {
+    const x = side === 'right' ? W - S - M : M;
+    for (let y = M + sat; y + S <= H - M; y += 4) if (free(x, y)) { at = { y, side }; break; }
+    if (at) break;
+  }
+  if (!at) at = { y: M + sat, side: 'right' };
+  fbBtn.style.top = at.y + 'px'; fbBtn.style.bottom = 'auto'; fbBtn.style.left = at.side === 'left' ? M + 'px' : 'auto'; fbBtn.style.right = at.side === 'right' ? M + 'px' : 'auto';
+}
+function fbReplace() { clearTimeout(fbPlaceT); fbPlaceT = setTimeout(fbPlace, 120); }
 function fbWindow() {          // the name of the topmost open window, sheet or viewer, if any
   const seen = [...document.querySelectorAll('[role=dialog]:not([hidden]),.sh,.zoom,.log-view,.he-pop,.am-sheet,.sv')].filter(e => !e.closest('.fb-sheet') && e.checkVisibility && e.checkVisibility());
   const top = seen.pop(); if (!top) return '';
@@ -579,7 +605,7 @@ function fbSheet(opener) {
     <p class="fb-hint">A picture of this screen goes with your note, so we see what you saw.</p>
     <p class="fb-err" role="alert" hidden></p>
     <div class="fb-row"><span class="fb-where">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>Send</button></div>
-    <button type="button" class="fb-mine">Your notes and replies</button></form>`;
+    <button type="button" class="fb-mine"${account() ? '' : ' hidden'}>Your notes and replies</button></form>`;
   document.body.appendChild(wrap); document.documentElement.classList.add('fb-open');
   const form = wrap.querySelector('form'), ta = wrap.querySelector('textarea'), send = wrap.querySelector('.fb-send'), err = wrap.querySelector('.fb-err');
   let kind = '';
@@ -597,17 +623,17 @@ function fbSheet(opener) {
       const c = await client(); let got = await shot; const uid = await fbUid();
       if (!got.blob) got = { ...(await fbCapture()), cam: got.cam };           // the first try failed: try once more (the sheet is filtered out of the picture)
       let shot_path = null, why = got.blob ? null : 'capture failed';
-      if (got.blob && !uid) why = 'no signed-in user';
-      if (got.blob && uid) {
-        const p = `${uid}/${Date.now()}.jpg`;
+      const dev = uid ? null : fbDevice();
+      if (got.blob) {
+        const p = uid ? `${uid}/${Date.now()}.jpg` : `anon/${dev}/${Date.now()}.jpg`;
         let up = await c.storage.from('feedback').upload(p, got.blob, { contentType: 'image/jpeg' });
         if (up.error) up = await c.storage.from('feedback').upload(p, got.blob, { contentType: 'image/jpeg', upsert: true });   // one retry
         if (!up.error) shot_path = p; else { why = 'upload failed: ' + String(up.error.message || up.error).slice(0, 80); console.warn('note picture upload', up.error); }
       }
-      const { error } = await c.from('feedback').insert({ kind, body: ta.value.trim(), screen, window_name: win || null, shot_path, cam: why ? { ...(got.cam || {}), shot_error: why } : got.cam,
+      const { error } = await c.from('feedback').insert({ ...(uid ? {} : { device_id: dev }), kind, body: ta.value.trim(), screen, window_name: win || null, shot_path, cam: why ? { ...(got.cam || {}), shot_error: why } : got.cam,
         viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio || 1}`, user_agent: navigator.userAgent.slice(0, 400), app_version: await fbVersion() });
       if (error) throw error;
-      form.innerHTML = '<p class="fb-ok" role="status"><b>Thank you.</b> Noted. If we write back, a small dot appears on this button.</p>'; setTimeout(close, 1800);
+      form.innerHTML = `<p class="fb-ok" role="status"><b>Thank you.</b> Noted.${uid ? ' If we write back, a small dot appears on this button.' : ''}</p>`; setTimeout(close, 1800);
     } catch (x) {
       err.textContent = 'Couldn’t send. Check the connection, or sign in again, and try once more.'; err.hidden = false; send.textContent = 'Send'; sync(); console.warn(x);
     }
@@ -621,9 +647,11 @@ export function mountFeedback() {
     fbBtn.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v8.5H9l-3.5 3v-3h-2z"/></svg></span>';
     fbBtn.onclick = () => fbSheet(fbBtn);
     document.body.appendChild(fbBtn);
-    addEventListener('hashchange', () => mountFeedback());
+    addEventListener('hashchange', () => { mountFeedback(); fbReplace(); });
+    addEventListener('resize', fbReplace); addEventListener('scroll', fbReplace, { passive: true });
+    new MutationObserver(fbReplace).observe(document.body, { childList: true, subtree: true });
   }
-  fbBtn.hidden = !fbOn();
+  fbBtn.hidden = !fbOn(); if (!fbBtn.hidden) { fbPlace(); fbReplace(); }
   const h = location.hash || '#/'; fbBtn.classList.toggle('fb-home', h === '#/' || h === '#');
   if (!fbBtn.hidden && Date.now() - fbDotAt > 60000) { fbDotAt = Date.now(); fbDot(); }
 }

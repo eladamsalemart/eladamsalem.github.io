@@ -1230,7 +1230,7 @@ body.previewing{padding-top:calc(56px + env(safe-area-inset-top,0px))}
 /* Notes: "Improve / Keep" on every screen (auth.js mountFeedback, 29.11). The button is itself 44x44 (the touch area); only a 30px
    quiet circle shows. Sits just above the tab bar on the right, never over the 3D viewer's own controls (there: right edge, mid-height). */
 .fb-btn{position:fixed;z-index:150;right:calc(max(0px,(100vw - 430px)/2) + 2px);bottom:calc(58px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
-.fb-btn[hidden],body:has(.wl) .fb-btn{display:none}
+.fb-btn[hidden]{display:none}
 .fb-btn span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--paper) 88%,transparent);border:1px solid var(--line);opacity:.78;transition:opacity .15s,transform .15s}
 .fb-btn.fb-home span{opacity:.45}
 .fb-btn:active span{transform:scale(.94);opacity:1}

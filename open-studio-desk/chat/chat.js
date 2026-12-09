@@ -7,9 +7,10 @@ const q = new URLSearchParams(location.search), DEMO = q.has('guest');
 const $ = s => document.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+import { picker, upload, bodyFor, attsHTML, loadAtts, AT_CSS } from '../chat-attach.js';
 import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, loadNoteMap, chatCard, shotSlot, placeOf, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
-{ const st = document.getElementById('nt-css'); if (st) st.textContent = NT_CSS({ h: 64, line: 'var(--line)', field: '#fff', ink: 'var(--ink)', card: 'var(--paper)', mute: 'var(--mute)', fs: 16, btn: 44 }) + 'form.nt-do{padding:0;border:0;background:none}'; }
-let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = new Map(), FB = new Map(), TAB = 'chat';
+{ const st = document.getElementById('nt-css'); if (st) st.textContent = NT_CSS({ h: 64, line: 'var(--line)', field: '#fff', ink: 'var(--ink)', card: 'var(--paper)', mute: 'var(--mute)', fs: 16, btn: 44 }) + 'form.nt-do{padding:0;border:0;background:none}' + AT_CSS({ clip: 44, r: 14, line: 'var(--line)', card: '#fff', ink: 'var(--ink)', mute: 'var(--mute)' }); }
+let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = new Map(), ATTS = new Map(), PK = null, FB = new Map(), TAB = 'chat';
 
 async function client() {
   if (sb) return sb;
@@ -41,12 +42,13 @@ function status() {
   const [cls, t] = DEMO ? ['on', 'הראשי מקשיב'] : s === 'listening' && age < 75e3 ? ['on', 'הראשי מקשיב'] : s === 'busy' && age < 20 * 6e4 ? ['busy', 'הראשי עובד על זה'] : ['', 'המחשב לא מחובר'];
   el.className = 'st ' + cls; el.querySelector('span').textContent = t;
 }
+const hasAtt = r => Array.isArray(r.attachments) && r.attachments.length > 0;
 function draw(stick = true) {
   const lg = $('#log'); if (!lg) return;
   const near = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 120;
-  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small><span dir="auto">${esc(r.body)}</span>${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
+  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small>${hasAtt(r) && /^📎 /.test(r.body) ? '' : `<span dir="auto">${esc(r.body)}</span>`}${attsHTML(r.attachments)}${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
     || '<p class="empty">כתוב כאן, וההודעה תגיע ישר לסשן הראשי. התשובה תופיע כאן.</p>';
-  if (sb) loadShots(lg, sb, SHOTS);
+  if (sb) { loadShots(lg, sb, SHOTS); loadAtts(lg, sb, ATTS); }
   if (sb && ROWS.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) loadNoteMap(sb, ROWS, FB).then(() => draw(false)).catch(() => {});
   if (stick && near) lg.scrollTop = lg.scrollHeight;
 }
@@ -99,17 +101,19 @@ function shell() {
   root.innerHTML = `<header><h1>הראשי</h1><div class="st" id="st"><i></i><span>בודק…</span></div></header>
     <nav class="tabs" role="tablist"><button type="button" role="tab" id="tab-chat" aria-selected="true">שיחה</button><button type="button" role="tab" id="tab-notes" aria-selected="false">הערות<b id="nc" hidden></b></button></nav>
     <div id="log" aria-live="polite"></div><div id="nts" hidden></div>
-    <form id="f"><textarea id="t" dir="auto" rows="1" aria-label="הודעה" placeholder="כתוב לראשי…" enterkeyhint="enter"></textarea><button class="send" type="submit" aria-label="שלח">שלח</button></form>`;
+    <form id="f"><div id="at-top"></div><textarea id="t" dir="auto" rows="1" aria-label="הודעה" placeholder="כתוב לראשי…" enterkeyhint="enter"></textarea><button class="send" type="submit" aria-label="שלח">שלח</button></form>`;
   const t = $('#t'), grow = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * .36) + 'px'; };
   t.oninput = grow;
+  PK = picker(() => { $('#f .send').disabled = false; });
+  $('#at-top').append(PK.strip, PK.err); $('#f').insertBefore(PK.clip, t);
   $('#tab-chat').onclick = () => tab('chat'); $('#tab-notes').onclick = () => tab('notes');
   $('#f').onsubmit = async e => {
-    e.preventDefault(); const body = t.value.trim(); if (!body) return; const b = $('#f .send'); b.disabled = true;
+    e.preventDefault(); const text = t.value.trim(), picked = PK.files(); if (!text && !picked.length) return; const b = $('#f .send'); b.disabled = true; PK.disable(true);
     try {
-      if (DEMO) { add({ id: 'd' + Date.now(), created_at: new Date().toISOString(), author: 'owner', body }); }
-      else { const c = await client(); const { data, error } = await c.from('lead_chat').insert({ author: 'owner', section: 'work', body }).select().single(); if (error) throw error; add(data); }
-      t.value = ''; grow();
-    } catch (x) { alert('לא נשלח: ' + (x.message || x)); } b.disabled = false; t.focus();
+      if (DEMO) { add({ id: 'd' + Date.now(), created_at: new Date().toISOString(), author: 'owner', body: bodyFor(text, picked.map(f => ({ name: f.name }))) }); }
+      else { const c = await client(); const attachments = picked.length ? await upload(c, picked) : []; const { data, error } = await c.from('lead_chat').insert({ author: 'owner', section: 'work', body: bodyFor(text, attachments), attachments }).select().single(); if (error) throw error; add(data); }
+      t.value = ''; grow(); PK.clear();
+    } catch (x) { alert('לא נשלח: ' + (x.message || x)); } b.disabled = false; PK.disable(false); t.focus();
   };
 }
 if (DEMO) { shell(); ROWS = [{ id: 'a', created_at: new Date().toISOString(), author: 'lead', body: 'שלום, אני כאן.' }]; draw(); STAT = { state: 'listening', beat_at: new Date().toISOString() }; status(); } else boot();

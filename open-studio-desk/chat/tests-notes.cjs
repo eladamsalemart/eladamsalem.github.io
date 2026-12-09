@@ -73,7 +73,7 @@ const ok = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); if (!v) process
     const c = window.supabase.createClient(U, K, { auth: { storageKey: 'os-auth', persistSession: true } });
     const f = (await c.from('feedback').select('id,item_id,shot_path').in('id', ids)).data;
     await c.from('lead_chat').delete().in('feedback_id', ids); await c.from('work_items').delete().in('id', f.map(x => x.item_id).filter(Boolean));
-    await c.storage.from('feedback').remove(f.map(x => x.shot_path).filter(Boolean)); return 'pictures removed; feedback rows have no delete policy (by design): delete them with SQL where body like ' + ids.join(',');
+    await c.from('feedback').delete().in('id', ids); await c.storage.from('feedback').remove(f.map(x => x.shot_path).filter(Boolean)); return 'rows and pictures removed (admin delete policy, migration 2026-12-09: a note must never outlive its picture, the 404 NoSuchKey of note 11)';
   }, [U, K, made.map(x => x.id)]); console.log('cleanup:', clean);
   console.log('page errors:', errs.length, errs.slice(0, 3)); await ctx.close();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

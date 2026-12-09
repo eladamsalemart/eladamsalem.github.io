@@ -6,8 +6,9 @@
 // Keyboard first: Ctrl+K command bar, j/k, Enter, x, 1/2/3, c, /, g+letter, ? (see KEYS below).
 import { api, APP, guest } from '../data.js';
 import { loadShots, loadNoteMap, chatCard, NT_CSS } from '../notes-core.js';
-const FB = new Map(), SHOTS = new Map();
-{ const st = document.createElement('style'); st.textContent = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--soft)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13, btn: 34 }); document.head.appendChild(st); }
+import { picker, upload, bodyFor, attsHTML, loadAtts, AT_CSS } from '../chat-attach.js';
+const FB = new Map(), SHOTS = new Map(), ATTS = new Map(); let PK = null;
+{ const st = document.createElement('style'); st.textContent = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--soft)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13, btn: 34 }) + AT_CSS({ clip: 32, r: 6, line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', mute: 'var(--muted)' }); document.head.appendChild(st); }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -66,9 +67,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let CLOUD = [], BLOG = [], CSTAT = null, CLOUD_ON = null;
 // One thread (Supabase lead_chat, the same rows as the phone chat at ../chat/). The local bridge stays as the fallback for sending
 // and as a source of "the lead is listening" on this computer.
-async function tell(section, text, kind = 'msg', item) {         // a line for the lead session
-  if (guest) { LOG.push({ at: new Date().toISOString(), from: 'owner', section, kind, text, item }); return true; }
-  try { await api.leadSend(section, text, UUID.test(String(item || '')) ? item : null); CLOUD_ON = true; return true; } catch { CLOUD_ON = false; }
+async function tell(section, text, kind = 'msg', item, attachments = []) {         // a line for the lead session
+  if (guest) { LOG.push({ at: new Date().toISOString(), from: 'owner', section, kind, text, item, att: attachments }); return true; }
+  try { await api.leadSend(section, text, UUID.test(String(item || '')) ? item : null, attachments); CLOUD_ON = true; return true; } catch { CLOUD_ON = false; }
+  if (attachments.length) return false;                           // files only travel through the cloud thread
   try { const r = await fetch(BRIDGE + '/lead', { method: 'POST', headers: head(), body: JSON.stringify({ section, text, kind, item }) }); return r.ok; } catch { return false; }
 }
 const mergeLog = () => {                                          // cloud thread + bridge lines the cloud does not have (old or fallback)
@@ -80,7 +82,7 @@ async function poll() {
   const before = CLOUD.length + ':' + BLOG.length + ':' + FB.size;
   try {
     const j = await api.leadChat(); CLOUD_ON = true; CSTAT = j.status;
-    CLOUD = j.rows.map(r => ({ at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id, fb: r.feedback_id }));
+    CLOUD = j.rows.map(r => ({ at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id, fb: r.feedback_id, att: r.attachments }));
     if (j.rows.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) { const c = await api.sb(); await loadNoteMap(c, j.rows, FB); }
   } catch { CLOUD_ON = false; }
   try {
@@ -392,11 +394,14 @@ function chat() {
   const el = $('#ch');
   el.innerHTML = `<div class="tabs" role="tablist"><button role="tab" id="t-chat" type="button" aria-selected="true">שיחה</button><button role="tab" id="t-task" type="button" aria-selected="false" hidden>משימה</button></div>
     <div class="pane" id="c-chat"><p class="st" id="c-st"><i></i><span>בודק…</span></p><div class="lg" id="c-lg" aria-live="polite"></div>
-      <div><form id="c-f"><textarea id="c-t" dir="auto" aria-label="הודעה" placeholder="כתוב לי על ${esc(SEC[CUR][1])}"></textarea><div class="fm"><span>Ctrl+Enter לשליחה</span><button class="btn p sm" type="submit">שלח</button></div></form><div id="c-tok"></div></div></div>
+      <div><form id="c-f"><div id="c-at"></div><textarea id="c-t" dir="auto" aria-label="הודעה" placeholder="כתוב לי על ${esc(SEC[CUR][1])}"></textarea><div class="fm"><span id="c-clip"></span><span>Ctrl+Enter לשליחה</span><button class="btn p sm" type="submit">שלח</button></div></form><div id="c-tok"></div></div></div>
     <div class="pane" id="c-task" hidden></div>`;
   $('#t-chat').onclick = () => setTab('chat'); $('#t-task').onclick = () => setTab('task');
-  $('#c-f').onsubmit = async e => { e.preventDefault(); const t = $('#c-t').value.trim(); if (!t) return;
-    const ok = await tell(CUR, t); if (!ok) return toast('ההודעה לא נשלחה: אין חיבור'); $('#c-t').value = ''; poll(); if (guest) drawLog(); };
+  PK = picker(); $('#c-at').append(PK.strip, PK.err); $('#c-clip').append(PK.clip);
+  $('#c-f').onsubmit = async e => { e.preventDefault(); const t = $('#c-t').value.trim(), picked = PK.files(); if (!t && !picked.length) return;
+    PK.disable(true); let atts = [];
+    try { if (picked.length && !guest) atts = await upload(await api.sb(), picked); else atts = picked.map(f => ({ name: f.name, type: f.type, size: f.size, path: '' })); } catch (x) { PK.disable(false); return toast(x.message || 'ההעלאה נכשלה'); }
+    const ok = await tell(CUR, bodyFor(t, atts), 'msg', null, atts); PK.disable(false); if (!ok) return toast('ההודעה לא נשלחה: אין חיבור'); $('#c-t').value = ''; PK.clear(); poll(); if (guest) drawLog(); };
   $('#c-t').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#c-f').requestSubmit(); };
   const tk = $('#c-task');                                         // the peek: changes save on change, no Save button
   tk.addEventListener('change', e => { const f = e.target.dataset.f; if (!f || !PEEK) return; const it = byId(PEEK), v = e.target.value;
@@ -422,9 +427,9 @@ function chat() {
 function drawLog() {
   const lg = $('#c-lg'); if (!lg) return;
   const rows = LOG.filter(r => CUR === 'work' || r.section === CUR).slice(-60);
-  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small><span dir="auto">${esc(r.text)}</span>${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
+  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small>${Array.isArray(r.att) && r.att.length && /^📎 /.test(r.text) ? '' : `<span dir="auto">${esc(r.text)}</span>`}${attsHTML(r.att)}${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
     || '<p class="qe">כאן אתה כותב ישירות לשיחה הראשית. כל משימה שאתה מוסיף מגיעה אליה גם.</p>';
-  if (!guest) api.sb().then(c => loadShots(lg, c, SHOTS)).catch(() => {});
+  if (!guest) api.sb().then(c => { loadShots(lg, c, SHOTS); loadAtts(lg, c, ATTS); }).catch(() => {});
   lg.scrollTop = lg.scrollHeight;
 }
 function drawState() {
