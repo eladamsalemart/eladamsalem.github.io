@@ -127,7 +127,7 @@ const MARKUP = (first) => `
     <div class="sheet"><div class="fade" style="top:-70px"></div>
       <p class="lede in-up" id="r1">Artists and the people who love their work, in one place.</p>
       <h1 class="in-up" id="r2">There’s room for you.</h1>
-      <div class="btns in-up" id="r3"><button class="btn" id="bArtist" type="button" data-pick="artist">I make art</button><button class="btn text" id="bLook" type="button" data-pick="lover">I’m here to look</button></div>
+      <div class="btns in-up" id="r3"><button class="btn pill" id="bArtist" type="button" data-pick="artist">I make art</button><button class="btn ghost pill" id="bLook" type="button" data-pick="lover">I’m an art lover</button></div>
     </div>
   </section>`;
 
