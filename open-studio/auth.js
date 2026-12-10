@@ -326,8 +326,9 @@ export async function screen(hash, app, go) {
   if (hash.startsWith('#/account')) {
     if (!u) return go('#/welcome');
     app.innerHTML = accountPage(u);
-    // the people who run Open Studio find their control room here (the database answers who they are)
-    if (!previewing()) client().then(c => c.rpc('is_admin')).then(({ data }) => {
+    // the people who run Open Studio find their control room here (the database answers who they are); on a computer only
+    // (owner, 10.12, note #62: no control room on the phone for now; #/admin itself still opens by its address)
+    if (!previewing() && matchMedia('(hover: hover) and (pointer: fine)').matches) client().then(c => c.rpc('is_admin')).then(({ data }) => {
       const b = app.querySelector('.wl-btns');
       if (data === true && b && location.hash.startsWith('#/account') && !b.querySelector('[href="#/admin"]')) b.insertAdjacentHTML('afterbegin', '<a class="wl-go" href="#/admin">Control room</a>');
     }).catch(() => {});
