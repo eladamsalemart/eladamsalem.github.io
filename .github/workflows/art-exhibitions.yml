@@ -57,11 +57,18 @@ jobs:
           ART_MAIL_USER: ooopenstudio@gmail.com
           ART_MAIL_PASSWORD: ${{ secrets.ART_MAIL_PASSWORD }}
         run: python3 studio/app/artmap/exhibitions.py ${{ inputs.part == 'mail' && '--mail-only' || inputs.part == 'links' && '--links-only' || '' }}
+      - name: Open calls and residencies (artists only)
+        # the same model translates new Hebrew titles into calls_en.tsv; a failure here never stops the shows
+        continue-on-error: true
+        env:
+          OLLAMA_MODEL: qwen2.5:7b
+        run: python3 studio/app/artmap/calls.py
       - name: Commit to studio
         run: |
           git config user.name "open-studio"
           git config user.email "open-studio@users.noreply.github.com"
           git add studio/app/data/art/exhibitions.json studio/app/data/art/exhibitions.health.json
+          git add studio/app/data/art/calls.json studio/app/data/art/calls.health.json studio/app/artmap/calls_en.tsv 2>/dev/null || true
           git add studio/app/artmap/cache 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Art map: what's on, $(date -u +%Y-%m-%d)"
