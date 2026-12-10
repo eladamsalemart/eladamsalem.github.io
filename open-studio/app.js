@@ -546,7 +546,9 @@ function home() {
 
 // the art map's places and shows, read once and kept (Home's far stars and "near you" use them)
 let artData = null;
-const loadArt = () => artData || (artData = Promise.all(['places', 'exhibitions', 'places.hours'].map(n => fetch(`data/art/${n}.json`).then(r => r.ok ? r.json() : null).catch(() => null)))
+// each of data/art's files is fetched once for the whole app: Home and the map (artmap.js) share it through window.__artJson
+const artJson = window.__artJson = n => ((window.__artRaw = window.__artRaw || {})[n] = window.__artRaw[n] || fetch(`data/art/${n}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+const loadArt = () => artData || (artData = Promise.all(['places', 'exhibitions', 'places.hours'].map(artJson))
   .then(([pl, ex, hh]) => ({ places: new Map((pl && pl.places || []).map(p => [p.id, p])), shows: ex && ex.shows || [], events: ex && ex.events || [], hours: hh && hh.hours || {} })));
 const km = (a, b) => { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r; return Math.hypot(x, y) * 6371; };
 const far = d => d < 1.6 ? `${Math.max(1, Math.round(d * 1.3 / 4.8 * 60))} min walk` : `${d.toFixed(1)} km`;
@@ -1261,7 +1263,7 @@ function mapPage(focus) {
 let artMap = null;
 function openArtMap(el) {
   import('./artmap.js').then(m => m.mountArtMap(el, {
-    M, focus: mapFocus, here: myPlace,
+    M, focus: mapFocus, here: myPlace, user: signedIn,
     setHere: p => { try { localStorage.setItem(PLACE_KEY, JSON.stringify(p)); } catch {} },
     remember: p => remember({ k: 'artplace', id: p.id, name: p.name, c: p.c, t: Date.now() }),
   })).then(() => { artMap = el.__map || null; }).catch(e => {

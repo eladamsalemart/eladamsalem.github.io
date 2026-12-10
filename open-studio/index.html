@@ -541,7 +541,7 @@ main .pr-gb .wl-btn.pr-later{flex:0 0 auto;width:auto;background:none;color:var(
 @keyframes prIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){main .pr-arch,.pr-h,.pr-steps li{animation:none}}
 /* square, like prints pinned to a board: no rounded corners in the pages (the walk keeps its own controls) */
-main *:not(.hs):not(.hs *):not(.walkbox):not(.walkbox *):not(.mos):not(.mos *):not(.am-os):not(.am-os *),.install,.install *{border-radius:0 !important}
+main *:not(.hs):not(.hs *):not(.walkbox):not(.walkbox *):not(.mos):not(.mos *):not(.am-os):not(.am-os *):not(.oc-round),.install,.install *{border-radius:0 !important}
 main *{box-shadow:none !important}
 main .person img,main .person .ring,main .album .by img,main .dot{border-radius:50% !important}
 main .btn,.install .btn{border-radius:14px !important}
@@ -777,6 +777,102 @@ main .am-livedot{display:inline-block;width:8px;height:8px;border-radius:50% !im
 main .am-here{background:var(--paper);border:1px solid var(--line);border-inline-start:4px solid var(--c);border-radius:16px !important;padding:14px 16px 16px;margin:20px 0 0}
 .am-here h2{font:400 26px/1.1 var(--serif);margin:4px 0 6px}
 .am-k2{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+/* Open calls and residencies, for artists only (artcalls.js): black tags on organisers' places, counts at the map's edge, Abroad, the call card */
+.oc-layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.oc-layer[hidden]{display:none}
+.oc-g{position:absolute;left:0;top:0;pointer-events:none}
+.oc-g[hidden]{display:none}
+.oc-pin{position:absolute;left:-10px;top:-10px;width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:var(--c,#E2553B);border:3px solid #fff;box-shadow:0 0 0 2.5px var(--ink)}
+.oc-pin.dia{left:-8px;top:-8px;width:16px;height:16px;border-radius:2px;background:var(--ink);border:0;box-shadow:0 0 0 2px #fff;transform:rotate(45deg)}
+main .oc-tag,main .oc-dia{position:absolute;pointer-events:auto;height:28px;display:flex;align-items:center;margin:0;border:0;cursor:pointer;font:600 11px var(--mono);letter-spacing:.1em;white-space:nowrap}
+main .oc-tag{left:14px;top:-14px;transform:translateX(var(--sx,0));max-width:230px;background:none;color:var(--paper)}
+.oc-tag .oc-t{display:flex;align-items:center;height:28px;padding:0 17px 0 10px;background:var(--ink);border-radius:3px 0 0 3px;
+  clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
+.oc-g.flip .oc-tag{left:auto;right:14px}
+.oc-g.flip .oc-tag .oc-t{padding:0 10px 0 17px;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);border-radius:0 3px 3px 0}
+main .oc-dia{left:12px;top:-12px;height:24px;padding:0 6px;background:rgba(246,241,231,.88);color:var(--ink);border-radius:2px !important}
+.oc-g.flip .oc-dia{left:auto;right:12px}
+.oc-dia .oc-t{display:block}
+.oc-tt{display:block;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.oc-tag .oc-t::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--paper);margin-inline-end:8px;flex:none}
+.oc-tag::after,.oc-dia::after,.oc-edge::after{content:"";position:absolute;left:0;width:100%;top:calc(50% - 22px);height:44px}
+.oc-g:not(.oc-ab) .oc-tag{animation:ocDrop .3s cubic-bezier(.23,1,.32,1) both;animation-delay:calc(var(--i,0)*30ms)}
+@keyframes ocDrop{from{opacity:0;margin-top:-6px}to{opacity:1;margin-top:0}}
+@media (prefers-reduced-motion:reduce){.oc-g .oc-tag{animation:none!important}}
+main .oc-edge{position:absolute;pointer-events:auto;height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0;background:var(--paper);border:1.5px solid var(--ink);color:var(--ink);
+  border-radius:2px !important;font:600 11px var(--mono);letter-spacing:.1em;white-space:nowrap;cursor:pointer}
+main .oc-edge[hidden]{display:none}
+.oc-edge i{font-style:normal;font-size:13px}
+main .oc-abroad{position:absolute;left:16px;bottom:92px;z-index:3;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:999px !important;background:rgba(255,253,248,.94);color:var(--ink);font:600 15px var(--sans);cursor:pointer;box-shadow:0 8px 22px -10px rgba(27,26,23,.4)}
+main .oc-abroad[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+main .oc-abroad[hidden]{display:none}
+.oc-me{width:18px;height:18px;border-radius:50%;background:#1E6FFF;border:3px solid #fff;box-shadow:0 0 0 7px rgba(30,111,255,.22)}
+.oc-world-on .am-os{display:none}
+.oc-world-on .am-stage{background:#CFE0DD}
+/* the chip (first in the kinds row) and the sheet */
+main .am-kinds .oc-chip{gap:7px;border-color:var(--ink)}
+.oc-glyph{width:17px;height:17px;flex:none}
+main .am-kinds .oc-chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+main .am-kinds .oc-chip[aria-pressed="true"] span{color:inherit;opacity:.7}
+main .am-kinds .oc-chip[aria-pressed="false"]{opacity:1}
+.am-kinds.oc-on button:not(.oc-chip){opacity:.42}
+.oc-head .am-title{margin-top:6px}
+.oc-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px;border-top:1px solid var(--line)}
+main .oc-open{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;text-align:start;background:none;border:0;padding:12px 0;min-height:44px;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.oc-open .am-rt{gap:2px}
+.oc-open .am-rt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+.oc-open .am-m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main .am-date.oc-d.soon{background:var(--ink);border-color:var(--ink);color:rgba(246,241,231,.8)}
+.oc-d.soon b{color:var(--paper)}
+.oc-soon{font-size:19px;line-height:1.1}
+main .oc-save{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--ink);padding:0;cursor:pointer}
+.oc-save svg{width:22px;height:22px}
+.oc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);margin:18px 0 6px}
+main .oc-seg button{min-height:44px;border:0;border-radius:999px !important;background:none;color:var(--muted);font:500 15px var(--sans);cursor:pointer}
+main .oc-seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.oc-filter{font-size:14px;color:var(--muted);margin:8px 0 0}
+main .oc-link{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;display:inline}
+.oc-cn{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:22px 0 2px}.oc-cn span{opacity:.6}
+main .oc-world{margin-top:18px}
+.oc-kind{color:var(--ink)}
+.oc-card h2{margin-top:14px}
+.oc-org{font-size:15px;margin:2px 0 0}
+.oc-span{height:2px;background:var(--line);margin:24px 0 8px;position:relative}
+.oc-span:before{content:"";position:absolute;left:0;top:0;height:2px;width:var(--p,0);background:var(--ink)}
+.oc-span i{position:absolute;left:var(--p,0);top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--wall);border:2px solid var(--ink)}
+.oc-span:after{content:"";position:absolute;right:0;top:-6px;width:2px;height:14px;background:var(--ink)}
+.oc-span-k{display:flex;justify-content:space-between;gap:12px;font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.oc-date{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 0}
+.oc-hand{font-size:24px;line-height:1.1;margin:8px 0 0}
+.oc-dl{margin:20px 0 0;display:grid;gap:0;border-top:1px solid var(--line)}
+.oc-dl div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.oc-dl dt{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.oc-dl dd{margin:0;font-size:15px;line-height:1.4}
+.oc-int{display:grid;gap:0}.oc-int a{color:var(--ink);text-underline-offset:3px;display:flex;align-items:center;min-height:44px}
+.oc-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 0}
+main .oc-acts>*{min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px !important;font:600 16px var(--sans);text-decoration:none;cursor:pointer;border:1.5px solid var(--ink)}
+main .oc-read{background:var(--ink);color:var(--paper)}
+main .oc-savebig{background:none;color:var(--ink)}
+.oc-savebig svg{width:20px;height:20px}
+main .oc-savebig[aria-pressed="true"]{background:var(--paper)}
+.oc-note{font-size:14px;line-height:1.5;color:var(--muted);margin:14px 0 0}
+.oc-note .oc-link{color:var(--ink)}
+/* (the app squares every corner under main, and so does the call layer; only the dots on the map are round: .oc-round) */
+main .oc-gc{outline:0}
+/* the guide card, the first time an artist opens the map */
+.oc-guide{position:fixed;inset:0;z-index:70;display:grid;align-items:end;background:rgba(27,26,23,.42);opacity:0;transition:opacity .2s cubic-bezier(.23,1,.32,1)}
+.oc-guide.in{opacity:1}.oc-guide.out{opacity:0}
+.oc-gc{background:var(--wall);border-radius:28px 28px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:92svh;overflow:auto;transform:translateY(24px);transition:transform .3s cubic-bezier(.23,1,.32,1)}
+.oc-guide.in .oc-gc{transform:none}
+.oc-gc figure{margin:0 0 16px;border-radius:16px;overflow:hidden;aspect-ratio:480/330;background:#E9E1D2}
+.oc-gc img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
+.oc-gc h2{font:400 30px/1.08 var(--serif);margin:8px 0 8px;letter-spacing:-.01em}
+.oc-gc p:not(.am-k2){font-size:16px;line-height:1.5;margin:0}
+.oc-gb{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px}
+main .oc-gb button{min-height:52px;border-radius:999px !important;font:600 16px var(--sans);cursor:pointer;border:1.5px solid var(--ink)}
+main .oc-gno{background:none;color:var(--ink)}
+main .oc-gyes{background:var(--ink);color:var(--paper)}
+@media (prefers-reduced-motion:reduce){.oc-guide,.oc-gc{transition:none}}
 .am-art{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .am-eta{margin:10px 0 0;font-size:15px;color:var(--muted)}.am-eta b{font:400 30px var(--serif);color:#1E6FFF;margin-inline-end:6px}
 .am-modes{display:flex;gap:6px;margin:14px 0 0}
@@ -962,9 +1058,9 @@ body[data-look="night"]{--lh-ink:#D8D3FF}
    how it looks: a transparent area round its centre takes the touch. The gaps to the next control leave room for it
    (measured). health.cjs taps each control at 21 px from its centre, on every page, and fails a miss. */
 :is(.hs-more, .seg button, .am-mark, .am-x, .am-kinds button, .am-follow, .am-go, .am-links a, .am-links button, .am-dlinks a,
-  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .hs-top .me){position:relative}
+  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .hs-top .me, .oc-link, .oc-filter button){position:relative}
 :is(.hs-more, .seg button, .am-mark, .am-x, .am-kinds button, .am-follow, .am-go, .am-links a, .am-links button, .am-dlinks a,
-  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .hs-top .me, .maplibregl-ctrl-attrib-button)::after{
+  .bar .brand, .sec-h a.more, .nx-sh a.more, .sv-wide, .sec.mos .mos-go, .by, .visit a, .chip, .contact a, .hs-top .me, .oc-link, .oc-filter button, .maplibregl-ctrl-attrib-button)::after{
   content:"";position:absolute;left:calc(50% - max(50%,22px));top:calc(50% - max(50%,22px));width:max(100%,44px);height:max(100%,44px);z-index:1;
   background:none!important;border:0!important;box-shadow:none!important;pointer-events:auto}
 .seg button{min-width:46px}                    /* (side by side, no room round them: the one that changes how it looks, by a few px) */

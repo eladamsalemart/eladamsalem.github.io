@@ -37,11 +37,12 @@ function loadLib() {
   return lib;
 }
 
-let data = null;
-async function loadData() {
+let data = null, asked = null;                       // (asked: the files are read once, even when two maps are opened in the same breath)
+const loadData = () => asked = asked || readData();
+async function readData() {
   if (data) return data;
-  const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
-  const [p, x, h] = await Promise.all([get('data/art/places.json'), get('data/art/exhibitions.json'), get('data/art/exhibitions.health.json')]);
+  const get = n => window.__artJson ? window.__artJson(n) : fetch(`data/art/${n}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [p, x, h] = await Promise.all([get('places'), get('exhibitions'), get('exhibitions.health')]);
   data = { places: (p && p.places || []).filter(q => q.status !== 'closed'), updated: p && p.updated,
     shows: x && x.shows || [], events: x && x.events || [], links: x && x.links || {}, showsUpdated: x && x.updated,
     read: new Map((h && h.sources || []).filter(r => r.place).map(r => [r.place, r.status || ''])) };
@@ -288,6 +289,9 @@ export async function mountArtMap(root, ctx) {
   const follow = following();
   let me = here(), sel = focus ? places.find(p => p.id === focus) || null : null;
   let live = null, watch = null, tracking = false, compass = null, area = '', lastPaintAt = null;
+  // Open calls and residencies: a layer only an artist has (artcalls.js, loaded for them alone; an art lover's map is exactly as before)
+  const isArtist = !!(ctx.user && (ctx.user() || {}).role === 'artist');
+  let calls = null;
   let trip = null;                                     // directions: {dest, mode, route, coords, cum, steps, done, nav, off}
   if (!sel && focus && focus.startsWith('os-')) sel = places.find(p => p.shows.some(s => [`#/exhibition/${focus.slice(3)}`, `#/exhibition/${focus.slice(3)}/space`].includes(s.href))) || null;
   if (sel && ctx.remember) ctx.remember({ id: sel.id, name: sel.name, c: KINDS[sel.kind].c });   // opened from a link
@@ -310,6 +314,10 @@ export async function mountArtMap(root, ctx) {
     return [group.reduce((s, q) => s + q.at[0], 0) / group.length, group.reduce((s, q) => s + q.at[1], 0) / group.length];
   };
   const near = () => places.map(p => ({ p, d: km(me.at, p.at) })).filter(x => kinds.has(x.p.kind)).sort((a, b) => a.d - b.d);
+  const count = k => places.filter(p => p.kind === k).length;
+  const kindsRow = () => `<div class="am-kinds${calls && calls.isOn() ? ' oc-on' : ''}" role="group" aria-label="Kinds of places">${calls ? calls.chip() : ''}${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${kinds.has(k)}" style="--c:${v.c}"><i></i>${esc(v.label)} <span>${count(k)}</span></button>`).join('')}</div>`;
+  if (isArtist) calls = await import('./artcalls.js').then(m => m.init({ root, places, km, away, repaint: () => paint(), choose: id => choose(id), me: () => me,
+    deselect: () => { if (sel) choose(null); }, colour: p => KINDS[p.kind].c, kindsRow })).catch(e => { console.warn('open calls: not loaded', e); return null; });
 
   function row({ p, d: dist }) {
     const c = KINDS[p.kind].c, s = p.on[0];
@@ -326,14 +334,13 @@ export async function mountArtMap(root, ctx) {
     const onNow = inReach.filter(x => x.p.on.length), quiet = inReach.filter(x => !x.p.on.length);
     const followed = all.filter(x => follow.has(x.p.id));
     const evs = inReach.flatMap(x => x.p.soonEvents.map(e => ({ e, x }))).sort((a, b) => a.e.at - b.e.at).slice(0, 6);
-    const count = k => places.filter(p => p.kind === k).length;
     const nOn = places.filter(p => p.on.length).reduce((s, p) => s + p.on.length, 0);
     return `<header class="am-head">
         <h1 class="am-title" dir="auto">${esc(live ? area || 'Around you' : me.name === 'Near me' ? 'Around you' : me.name)}</h1>
         ${live ? '<p class="k am-here-k"><i class="am-livedot"></i>Live · where you are</p>' : ''}
         <p class="am-sum"><b>${places.length}</b> art spaces <span>·</span> <b>${nOn}</b> shows on${d.showsUpdated ? ` <span>·</span> updated ${esc(dm(day(d.showsUpdated)))}` : ''}</p>
       </header>
-      <div class="am-kinds" role="group" aria-label="Kinds of places">${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${kinds.has(k)}" style="--c:${v.c}"><i></i>${esc(v.label)} <span>${count(k)}</span></button>`).join('')}</div>
+      ${kindsRow()}
       <div class="am-live">${live ? around() : ''}</div>
       ${followed.length ? `<section class="am-sec"><h2>Places you follow</h2>${followed.map(row).join('')}</section>` : ''}
       <section class="am-sec"><h2>${live ? 'On now, further out' : `On now${me.name === 'Near me' ? ' near you' : ''}`}</h2>${onNow.filter(x => !live || x.d >= WALK).length ? onNow.filter(x => !live || x.d >= WALK).slice(0, 12).map(row).join('') : '<p class="am-empty">Nothing listed yet for these places. We read their own sites every morning.</p>'}</section>
@@ -447,8 +454,9 @@ export async function mountArtMap(root, ctx) {
   }
 
   function paint() {
-    sheet.innerHTML = trip ? tripPanel() : sel ? card(sel) : list();
+    sheet.innerHTML = trip ? tripPanel() : sel ? card(sel) : (calls && calls.html()) || list();
     wireSheet();
+    if (calls) calls.wire(sheet);
   }
 
   // --- the map ---
@@ -557,6 +565,7 @@ export async function mountArtMap(root, ctx) {
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     });
     if (sel) orbit();
+    if (calls) calls.attach(map, GL);
   });
 
   function orbit() {                                   // a slow turn round the chosen building
@@ -581,6 +590,7 @@ export async function mountArtMap(root, ctx) {
     sheet.querySelectorAll('[data-place]').forEach(b => b.onclick = () => { choose(b.dataset.place); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     sheet.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => {
       const k = b.dataset.kind;
+      if (calls && calls.on()) calls.off();                                                  // a kind chosen: the calls step aside
       if (kinds.size === Object.keys(KINDS).length) { kinds.clear(); kinds.add(k); }         // the first tap picks one kind
       else if (kinds.has(k)) { kinds.delete(k); if (!kinds.size) Object.keys(KINDS).forEach(x => kinds.add(x)); }
       else kinds.add(k);
@@ -876,4 +886,5 @@ export async function mountArtMap(root, ctx) {
     tilt.textContent = flat ? '3D' : '2D';
   };
   paint();
+  if (calls) setTimeout(() => { if (root.isConnected) calls.guide(); }, 900);         // the artist's first visit to the map: the card that says calls are theirs
 }
