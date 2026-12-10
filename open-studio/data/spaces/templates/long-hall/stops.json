@@ -1,0 +1,283 @@
+{
+ "template": "long-hall",
+ "name": "Long Hall",
+ "room": {
+  "w": 18,
+  "d": 6.5,
+  "h": 5.2
+ },
+ "eye": 1.6,
+ "start": {
+  "pos": [
+   16.4,
+   1.6,
+   3.25
+  ],
+  "look": [
+   3.6,
+   1.45,
+   3.25
+  ]
+ },
+ "door": {
+  "wall": "wall-x1",
+  "from": 2.15,
+  "to": 4.35,
+  "height": 3.2,
+  "x": 18,
+  "thickness": 0.32
+ },
+ "bounds": {
+  "x0": 1,
+  "x1": 17,
+  "z0": 1,
+  "z1": 5.5,
+  "wallClear": 1
+ },
+ "stops": [
+  {
+   "id": "entry",
+   "kind": "entry",
+   "pos": [
+    16.4,
+    1.6,
+    3.25
+   ],
+   "look": [
+    3.6,
+    1.45,
+    3.25
+   ],
+   "slots": []
+  },
+  {
+   "id": "stop-1",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    15.64,
+    1.6,
+    3
+   ],
+   "look": [
+    15.64,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-01"
+   ]
+  },
+  {
+   "id": "stop-2",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    12.32,
+    1.6,
+    3
+   ],
+   "look": [
+    12.32,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-02"
+   ]
+  },
+  {
+   "id": "stop-3",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    9,
+    1.6,
+    3
+   ],
+   "look": [
+    9,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-03"
+   ]
+  },
+  {
+   "id": "stop-4",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    5.68,
+    1.6,
+    3
+   ],
+   "look": [
+    5.68,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-04"
+   ]
+  },
+  {
+   "id": "stop-5",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    2.36,
+    1.6,
+    3
+   ],
+   "look": [
+    2.36,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-05"
+   ]
+  },
+  {
+   "id": "stop-6",
+   "kind": "wall",
+   "wall": "wall-x0",
+   "zone": "z1",
+   "pos": [
+    3,
+    1.6,
+    3.25
+   ],
+   "look": [
+    0,
+    1.5,
+    3.25
+   ],
+   "slots": [
+    "slot-06"
+   ]
+  },
+  {
+   "id": "stop-7",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    2.36,
+    1.6,
+    3.5
+   ],
+   "look": [
+    2.36,
+    1.5,
+    6.5
+   ],
+   "slots": [
+    "slot-07"
+   ]
+  },
+  {
+   "id": "stop-8",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    5.68,
+    1.6,
+    3.5
+   ],
+   "look": [
+    5.68,
+    1.5,
+    6.5
+   ],
+   "slots": [
+    "slot-08"
+   ]
+  },
+  {
+   "id": "stop-9",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    9,
+    1.6,
+    3.5
+   ],
+   "look": [
+    9,
+    1.5,
+    6.5
+   ],
+   "slots": [
+    "slot-09"
+   ]
+  },
+  {
+   "id": "stop-10",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    12.32,
+    1.6,
+    3.5
+   ],
+   "look": [
+    12.32,
+    1.5,
+    6.5
+   ],
+   "slots": [
+    "slot-10"
+   ]
+  },
+  {
+   "id": "stop-11",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    15.64,
+    1.6,
+    3.5
+   ],
+   "look": [
+    15.64,
+    1.5,
+    6.5
+   ],
+   "slots": [
+    "slot-11"
+   ]
+  },
+  {
+   "id": "stop-12",
+   "kind": "wall",
+   "wall": "wall-x1",
+   "zone": "z3",
+   "pos": [
+    15,
+    1.6,
+    1.5
+   ],
+   "look": [
+    18,
+    1.5,
+    1.175
+   ],
+   "slots": [
+    "slot-12"
+   ]
+  }
+ ],
+ "wallGain": 0.78
+}

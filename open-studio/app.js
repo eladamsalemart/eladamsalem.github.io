@@ -1479,7 +1479,11 @@ async function enterSpace2(slug, e) {
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
   // a virtual room is drawn here, around the show's works, before it opens
   let spec = e.space, made = null;
-  if (e.space.virtual) { await freshShow(e); made = await (await import('./space/synth.js')).buildRoom({ ...e.space.virtual, works: e.works }, src); spec = made.spec; }
+  if (e.space.virtual) {
+    await freshShow(e);
+    const bk = /[?&]synth(?:=|&|#|$)/.test(location.search) ? null : await (await import('./space/baked.js')).bakedSpec(e.space.virtual, (e.works || []).filter(w => w && w.image).length);      // a room with a bake opens baked (owner, 10.12); ?synth: the drawn room
+    if (bk) spec = bk; else { made = await (await import('./space/synth.js')).buildRoom({ ...e.space.virtual, works: e.works }, src); spec = made.spec; }
+  }
   openSpaceView = await openSpace({
     spec, works: e.space.virtual ? e.works : M.works, src,
     // leaving the space goes back to where it was entered from, without leaving the space in the history

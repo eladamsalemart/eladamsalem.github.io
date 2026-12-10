@@ -1,0 +1,248 @@
+{
+ "template": "vault",
+ "name": "The Vault",
+ "room": {
+  "w": 9,
+  "d": 9,
+  "h": 4.4
+ },
+ "eye": 1.6,
+ "start": {
+  "pos": [
+   7.4,
+   1.6,
+   4.5
+  ],
+  "look": [
+   1.8,
+   1.45,
+   4.5
+  ]
+ },
+ "door": {
+  "wall": "wall-x1",
+  "from": 3.75,
+  "to": 5.25,
+  "height": 2.4,
+  "x": 9,
+  "thickness": 0.32
+ },
+ "bounds": {
+  "x0": 1,
+  "x1": 8,
+  "z0": 1,
+  "z1": 8,
+  "wallClear": 1
+ },
+ "stops": [
+  {
+   "id": "entry",
+   "kind": "entry",
+   "pos": [
+    7.4,
+    1.6,
+    4.5
+   ],
+   "look": [
+    1.8,
+    1.45,
+    4.5
+   ],
+   "slots": []
+  },
+  {
+   "id": "stop-1",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    7.033,
+    1.6,
+    3
+   ],
+   "look": [
+    7.033,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-01"
+   ]
+  },
+  {
+   "id": "stop-2",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    4.5,
+    1.6,
+    3
+   ],
+   "look": [
+    4.5,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-02"
+   ]
+  },
+  {
+   "id": "stop-3",
+   "kind": "wall",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "pos": [
+    1.967,
+    1.6,
+    3
+   ],
+   "look": [
+    1.967,
+    1.5,
+    0
+   ],
+   "slots": [
+    "slot-03"
+   ]
+  },
+  {
+   "id": "stop-4",
+   "kind": "wall",
+   "wall": "wall-x0",
+   "zone": "z1",
+   "pos": [
+    3,
+    1.6,
+    1.967
+   ],
+   "look": [
+    0,
+    1.5,
+    1.967
+   ],
+   "slots": [
+    "slot-04"
+   ]
+  },
+  {
+   "id": "stop-5",
+   "kind": "wall",
+   "wall": "wall-x0",
+   "zone": "z1",
+   "pos": [
+    3,
+    1.6,
+    4.5
+   ],
+   "look": [
+    0,
+    1.5,
+    4.5
+   ],
+   "slots": [
+    "slot-05"
+   ]
+  },
+  {
+   "id": "stop-6",
+   "kind": "wall",
+   "wall": "wall-x0",
+   "zone": "z1",
+   "pos": [
+    3,
+    1.6,
+    7.033
+   ],
+   "look": [
+    0,
+    1.5,
+    7.033
+   ],
+   "slots": [
+    "slot-06"
+   ]
+  },
+  {
+   "id": "stop-7",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    1.967,
+    1.6,
+    6
+   ],
+   "look": [
+    1.967,
+    1.5,
+    9
+   ],
+   "slots": [
+    "slot-07"
+   ]
+  },
+  {
+   "id": "stop-8",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    4.5,
+    1.6,
+    6
+   ],
+   "look": [
+    4.5,
+    1.5,
+    9
+   ],
+   "slots": [
+    "slot-08"
+   ]
+  },
+  {
+   "id": "stop-9",
+   "kind": "wall",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "pos": [
+    7.033,
+    1.6,
+    6
+   ],
+   "look": [
+    7.033,
+    1.5,
+    9
+   ],
+   "slots": [
+    "slot-09"
+   ]
+  },
+  {
+   "id": "stop-10",
+   "kind": "wall",
+   "wall": "wall-x1",
+   "zone": "z3",
+   "pos": [
+    6,
+    1.6,
+    1.975
+   ],
+   "look": [
+    9,
+    1.5,
+    1.975
+   ],
+   "slots": [
+    "slot-10"
+   ]
+  }
+ ],
+ "hide": [
+  "fittings"
+ ],
+ "pools": "baked"
+}

@@ -13,6 +13,7 @@ const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i
 const EYE = 1.6, WALK = 1.9, MARGIN = 0.3;     // WALK: metres a second (was 1.3: too slow in a 24 m hall; a stroll through a gallery)
 
 export async function openSpace({ spec, works, src, onClose, onOpenWork, choose, editor, exitLabel, onHotspot, follow }) {
+  if (spec.bakedTemplate) return (await import('./baked.js')).openBaked({ spec, works, src, onClose, onOpenWork });      // a room baked in real light (?baked): its own viewer, loaded only here
   const THREE = await import('three');
   const { Reflector } = await import('three/addons/objects/Reflector.js');
   const { addPlinths } = await import('./plinths.js');

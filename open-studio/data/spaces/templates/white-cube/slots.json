@@ -1,0 +1,261 @@
+{
+ "template": "white-cube",
+ "units": "m",
+ "hangCentre": 1.5,
+ "maskSize": 64,
+ "slots": [
+  {
+   "id": "slot-01",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "centre": [
+    9.1,
+    1.5,
+    0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "u": [
+    1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-01.png"
+  },
+  {
+   "id": "slot-02",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "centre": [
+    6.7,
+    1.5,
+    0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "u": [
+    1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-02.png"
+  },
+  {
+   "id": "slot-03",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "centre": [
+    4.3,
+    1.5,
+    0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "u": [
+    1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-03.png"
+  },
+  {
+   "id": "slot-04",
+   "wall": "wall-z0",
+   "zone": "z0",
+   "centre": [
+    1.9,
+    1.5,
+    0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "u": [
+    1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-04.png"
+  },
+  {
+   "id": "slot-05",
+   "wall": "wall-x0",
+   "zone": "z1",
+   "centre": [
+    0,
+    1.5,
+    2.1
+   ],
+   "normal": [
+    1,
+    0,
+    0
+   ],
+   "u": [
+    0,
+    0,
+    -1
+   ],
+   "maxW": 2.4,
+   "maxH": 2.3,
+   "mask": "masks/slot-05.png"
+  },
+  {
+   "id": "slot-06",
+   "wall": "wall-x0",
+   "zone": "z1",
+   "centre": [
+    0,
+    1.5,
+    4.9
+   ],
+   "normal": [
+    1,
+    0,
+    0
+   ],
+   "u": [
+    0,
+    0,
+    -1
+   ],
+   "maxW": 2.4,
+   "maxH": 2.3,
+   "mask": "masks/slot-06.png"
+  },
+  {
+   "id": "slot-07",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "centre": [
+    1.9,
+    1.5,
+    7
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "u": [
+    -1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-07.png"
+  },
+  {
+   "id": "slot-08",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "centre": [
+    4.3,
+    1.5,
+    7
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "u": [
+    -1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-08.png"
+  },
+  {
+   "id": "slot-09",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "centre": [
+    6.7,
+    1.5,
+    7
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "u": [
+    -1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-09.png"
+  },
+  {
+   "id": "slot-10",
+   "wall": "wall-z1",
+   "zone": "z2",
+   "centre": [
+    9.1,
+    1.5,
+    7
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "u": [
+    -1,
+    0,
+    0
+   ],
+   "maxW": 2,
+   "maxH": 2.3,
+   "mask": "masks/slot-10.png"
+  },
+  {
+   "id": "slot-11",
+   "wall": "wall-x1",
+   "zone": "z3",
+   "centre": [
+    11,
+    1.5,
+    1.425
+   ],
+   "normal": [
+    -1,
+    0,
+    0
+   ],
+   "u": [
+    0,
+    0,
+    1
+   ],
+   "maxW": 1.05,
+   "maxH": 2.3,
+   "mask": "masks/slot-11.png"
+  }
+ ]
+}
