@@ -56,6 +56,7 @@ jobs:
           cp $src/data/studio.json $src/data/virtual.json open-studio/data/
           cp -r $src/data/art open-studio/data/ 2>/dev/null || true
           cp $src/data/spaces/index.json open-studio/data/spaces/
+          cp -r $src/data/spaces/templates open-studio/data/spaces/ 2>/dev/null || true   # baked rooms (10.12): room.glb, slots, stops, masks
           # only the spaces that passed their checks (the ones index.json lists)
           for k in $(python3 -c "import json;print(' '.join(json.load(open('$src/data/spaces/index.json'))))"); do
             cp $src/data/spaces/$k.json open-studio/data/spaces/
