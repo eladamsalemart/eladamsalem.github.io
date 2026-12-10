@@ -46,7 +46,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/_src" /tmp/studio          # the rest of the job reads the source at /tmp/studio
           src=/tmp/studio/studio/app
           rm -rf open-studio && mkdir -p open-studio/space open-studio/data/spaces
-          cp $src/index.html $src/privacy.html $src/data-deletion.html $src/app.js $src/sky.js $src/tour.js $src/artist.js $src/studio-cloud.js $src/studio-page.js $src/cv.js $src/admin.js $src/artmap.js $src/auth.js $src/sw.js $src/manifest.webmanifest open-studio/
+          cp $src/index.html $src/privacy.html $src/data-deletion.html $src/app.js $src/sky.js $src/tour.js $src/artist.js $src/studio-cloud.js $src/studio-page.js $src/cv.js $src/admin.js $src/artmap.js $src/artcalls.js $src/auth.js $src/sw.js $src/manifest.webmanifest open-studio/
           cp -r $src/vendor open-studio/
           cp -r $src/icons open-studio/
           cp -r $src/intro open-studio/                        # the welcome (8.12): every file of studio/app/intro
