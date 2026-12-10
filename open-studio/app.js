@@ -637,6 +637,45 @@ async function mountHome(root) {
   fillNear(root.querySelector('#hsNear'));
 }
 
+// === the first-run tour (tour.js; loaded only when one is due) ============================================================
+// Direction C: three stops on Home, a hand-over to the tab bar, then tips in place (studio/design/app-tour/c). It keeps its state
+// on this phone (os-tour) and on the account (flags tour, tour-artists, tour-map, tour-follow in profiles.onboarding).
+const tourDue = () => {
+  try {
+    const t = JSON.parse(localStorage.getItem('os-tour')) || {}, me = signedIn() || {}, f = k => t[k] || me[k];
+    if (sessionStorage.getItem('os-tour-go') || t.tie) return true;
+    if (t.start && !f('tour')) return true;
+    return !!f('tour') && !(f('tour-artists') && f('tour-map') && f('tour-follow'));
+  } catch { return false; }
+};
+// stop 1's chain, made of the sky's own stars: an artist (Elad Amsalem, who a new visitor follows to start with), a show of theirs, the place that hung it, a work of theirs.
+// The artist is already in the far sky; the other three are added for the tour (placed beside the artist) and hidden when it ends.
+function tourChain() {
+  const S = homeSky; if (!S || !M) return null;
+  for (const a of [M.artists.find(x => x.slug === 'elad-amsalem'), ...M.artists.filter(x => !x.alias)]) {
+    if (!a) continue;
+    const c = S.by['a:' + a.slug]; if (!c) continue;
+    const e = showsOf(a).find(x => x.kind !== 'online' && (x.images || []).length > 1 && /\bat\s+\S/i.test(x.venue || '')), place = e && String(e.venue).split(' — ')[0].replace(/^.*?\bat\s+/i, '').trim();
+    const w = worksOf(a).find(x => x.image && x.title === 'Gathering') || worksOf(a).find(x => x.image && !(e && e.images.includes(x.image)));
+    if (!e || !place || !w) continue;
+    const at = (dx, dy) => ({ x: c.x + dx, y: c.y + dy, z: c.z + 10 });
+    const mk = (id, kind, name, sub, img, p) => ({ id, kind, ring: c.ring, kindName: KIND_NAME[kind], name, sub, img: pic(img), d: SIZE[kind][c.ring], lw: Math.min(150, 28 + Math.max(name.length * 7.4, sub.length * 5.6)), chainOnly: true, ...p });
+    const stars = [mk('tc:show', 'show', cleanTitle(e.title), byOf(e), e.images[0], at(125, -30)),
+      mk('tc:place', 'place', place, e.city || 'Place', e.images[e.images.length - 1], at(35, 170)),
+      mk('tc:work', 'work', w.title, [a.name, w.year].filter(Boolean).join(', '), w.image, at(-120, 100))];
+    return { ids: ['a:' + a.slug, ...stars.map(x => x.id)], add: stars.filter(x => !S.by[x.id]) };
+  }
+  return null;
+}
+const TOUR_CTX = {
+  sky: () => homeSky, me: () => signedIn(), following, go: h => { location.hash = h; }, chain: tourChain,
+  firstUnfollowed: () => { const fol = following(), a = M.artists.find(x => !x.alias && !fol.includes(x.slug)); return a ? '#/artist/' + a.slug : '#/artists'; },
+};
+function tourHook(hash) {
+  if (!tourDue()) return;
+  import('./tour.js').then(t => { t.init(TOUR_CTX); t.onRender(hash); }).catch(e => console.warn('tour:', e));
+}
+
 // === the museum on Home ====================================================================================================
 // What the owner publishes on the Desk (museum_slots: live, inside its dates) is asked for afresh every time Home or the museum
 // opens, past every cache, so a publish shows on the next opening. The last answer is kept on the phone: Home draws it at once
@@ -1423,6 +1462,7 @@ function render() {
   document.title = name && tab !== 'home' ? `${name} · Open Studio` : 'Open Studio';
   window.scrollTo(0, 0);
   wire();
+  tourHook(hash);
   const sm = hash.match(/^#\/exhibition\/([^/]+)\/space$/);
   if (sm) enterSpace(sm[1]);
   else if (hash === '#/museum') enterStreet();

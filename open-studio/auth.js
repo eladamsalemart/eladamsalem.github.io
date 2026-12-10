@@ -27,13 +27,15 @@ function pretend(patch) {
   pv.user = { ...(pv.user || { id: 'preview', email: '', provider: 'email', role: '', name: '', details: false }), ...patch };
   try { sessionStorage.setItem(PV, JSON.stringify(pv)); } catch {}
 }
+const TOUR_FLAGS = ['tour', 'tour-artists', 'tour-map', 'tour-follow'];   // what the first-run tour has done (tour.js), kept on the profile like the intro
 function keep(user, extra = {}) {
   try {
     if (!user) return localStorage.removeItem(USER_KEY);
     const was = account(), same = was && was.id === user.id ? was : {}, meta = user.user_metadata || {};
     localStorage.setItem(USER_KEY, JSON.stringify({ id: user.id, email: user.email || '', provider: (user.app_metadata || {}).provider || 'email',
       role: extra.role ?? same.role ?? meta.role ?? '', name: extra.name || same.name || meta.full_name || meta.name || '',
-      details: extra.details ?? same.details, intro: extra.intro ?? same.intro, promise: extra.promise ?? same.promise }));
+      details: extra.details ?? same.details, intro: extra.intro ?? same.intro, promise: extra.promise ?? same.promise,
+      ...Object.fromEntries(TOUR_FLAGS.map(k => [k, extra[k] ?? same[k]])) }));
   } catch {}
 }
 
@@ -47,7 +49,7 @@ async function nextStep(c, user) {
   const role = (p && p.role) || (user.user_metadata || {}).role || '';
   const ob = (p && p.onboarding) || {}, was = account(), mine = was && was.id === user.id ? was : {};
   const intro = !!(ob.intro || mine.intro), promise = !!(ob.promise || mine.promise);
-  keep(user, { details, role, intro, promise, name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
+  keep(user, { details, role, intro, promise, ...Object.fromEntries(TOUR_FLAGS.map(k => [k, !!(ob[k] || mine[k])])), name: p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '' });
   profile = p;
   return !details ? '#/welcome/details' : role ? '#/' : intro ? '#/welcome/role' : '#/welcome/intro';
 }
@@ -261,7 +263,7 @@ function wireIntro(app, go) {
 // warm the welcome's film while the person types their name (new accounts only: a returning person never needs it)
 const warmIntro = () => { import('./intro/intro.js').then(m => m.preload()).catch(() => {}); };
 // remember that a person has seen something (the intro, the promise): on this phone at once, on the profile when it can
-function markSeen(key) {
+export function markSeen(key) {
   const u = account(); if (!u) return;
   if (previewing()) return pretend({ [key]: true });
   try { const raw = JSON.parse(localStorage.getItem(USER_KEY)); if (raw && raw.id) { raw[key] = true; localStorage.setItem(USER_KEY, JSON.stringify(raw)); } } catch {}
@@ -298,6 +300,7 @@ function accountPage(u) {
     <dl class="wl-dl">${u.name ? `<div><dt>Name</dt><dd>${esc(u.name)}</dd></div>` : ''}<div><dt>Email</dt><dd>${esc(u.email || '—')}</dd></div><div><dt>Here as</dt><dd>${u.role === 'artist' ? 'An artist' : 'An art lover'}</dd></div></dl>
     <div class="wl-btns">
       <a class="wl-link" href="#/welcome/details">Change your details</a>
+      <button type="button" class="wl-link" data-around>Show me around</button>
       ${u.role === 'artist' ? '<a class="wl-go" href="#/studio">Your studio</a>' : ''}<button type="button" class="wl-link" data-role="${u.role === 'artist' ? 'lover' : 'artist'}">${u.role === 'artist' ? 'I’m here as an art lover' : 'I make art'}</button>
       <button type="button" class="wl-go wl-out" data-signout>Sign out</button>
       <a class="wl-link" href="privacy.html">Privacy, and deleting your account</a>
@@ -344,7 +347,8 @@ export async function screen(hash, app, go) {
   }
   else if (step === 'intro') { if (!u && !/[?&](inspect|guest)(=|&|$)/.test(location.search)) return go('#/welcome'); app.innerHTML = '<div data-intro></div>'; }   // (?guest and ?inspect open it without an account, for checks)
   else if (step === 'role') { if (!u) return go('#/welcome'); app.innerHTML = role(u); }
-  else if (step === 'artist' || step === 'tour') { if (!u) return go('#/welcome'); app.innerHTML = step === 'artist' ? promise() : guide('lover'); }
+  else if (step === 'tour') return go('#/');          // (the four-card guide is gone: the first-run tour on Home, tour.js, took its place)
+  else if (step === 'artist') { if (!u) return go('#/welcome'); app.innerHTML = promise(); }
   else {
     if (u && u.role) return go('#/');
     app.innerHTML = welcome({ email: true }, err);
@@ -364,7 +368,8 @@ function busy(b, on, label) {
 async function pickRole(r, go) {
   const u = account() || {};
   gi = 0;
-  if (previewing()) { pretend({ role: r }); return go(r === 'artist' ? '#/welcome/artist' : '#/welcome/tour'); }
+  if (!u.role) tourStarts(r);
+  if (previewing()) { pretend({ role: r }); return go(r === 'artist' ? '#/welcome/artist' : '#/'); }
   try {
     const c = await client();
     const { data, error } = await c.auth.updateUser({ data: { role: r } });
@@ -375,10 +380,13 @@ async function pickRole(r, go) {
     console.warn(e);
     try { localStorage.setItem(USER_KEY, JSON.stringify({ ...u, role: r })); } catch {}
   }
-  go(r === 'artist' ? '#/welcome/artist' : '#/welcome/tour');
+  go(r === 'artist' ? '#/welcome/artist' : '#/');
 }
+// the first-run tour (tour.js) starts on Home once the role is chosen for the first time
+function tourStarts(r) { try { const t = JSON.parse(localStorage.getItem('os-tour')) || {}; t.start = r; localStorage.setItem('os-tour', JSON.stringify(t)); } catch {} }
 
 function wire(app, go) {
+  app.querySelectorAll('[data-around]').forEach(b => b.onclick = () => { try { sessionStorage.setItem('os-tour-go', 'replay'); } catch {} go('#/'); });   // the whole tour again (tour.js)
   app.querySelectorAll('[data-provider]').forEach(b => b.onclick = async () => {
     const k = b.dataset.provider;
     if (k === 'email') return go('#/welcome/email');
