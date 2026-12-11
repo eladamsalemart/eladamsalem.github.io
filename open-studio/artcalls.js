@@ -1,9 +1,9 @@
 // Open calls and residencies on the art map, for artists only (10.12, direction A: studio/design/open-calls/DIRECTIONS.md).
 // Loaded by artmap.js ONLY when the signed-in person is an artist: an art lover's phone never downloads this file or data/art/calls.json.
-// 11.12 (owner: "separate them, it gets swallowed"): the map shows only galleries and art institutions. Calls and residencies are NOT on
-// the map any more (no tags, no pins, no world view): they have their own tab under it, "For artists", designed for artists: deadline first,
-// what it offers, where, a link; nearest deadline first, past ones gone; Israel / Abroad as two lists; a call card with Save
-// (a calendar file with alerts 7 days and 1 day before). A call with no place is simply listed.
+// 11.12 (owner, second word): a smaller second row under the kinds row, "For artists only", with two chips: Open calls (ink) and Residencies
+// (umber), off by default, each its own colour, never mixed with the galleries. A chip on = its markers on the map in its colour (off-screen
+// ones counted at the map's edge) and its list under the rows (deadline first, nearest first, past ones gone); a call card with Save
+// (a calendar file with alerts 7 days and 1 day before). A call with no place is listed, never given a made-up pin.
 // Data: data/art/calls.json, written daily by artmap/calls.py.
 
 const DAY = 864e5;
@@ -15,8 +15,9 @@ const SRC = { 'erev-rav': 'Erev Rav', igud: 'The Artists’ Association', artpor
 const TAG = '<svg class="oc-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h11.4c.5 0 1 .2 1.3.6L21.5 12l-4.3 6.4c-.3.4-.8.6-1.3.6H4.5A1.5 1.5 0 0 1 3 17.5z" fill="currentColor"/></svg>';
 const MARK = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V4.5a1 1 0 0 1 1-1z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+const CHIP = { call: { label: 'Open calls', c: '#1B1A17' }, res: { label: 'Residencies', c: '#8A4B14' } };
 const SAVED_KEY = 'os-saved-calls', GUIDE_KEY = 'os-calls-guide';
-const GUIDE = { title: 'Calls, only for artists', text: 'Open calls for group and solo shows in Israel, and residencies around the world. They have their own tab under the map, by deadline, and change every day. Art lovers never see them.' };
+const GUIDE = { title: 'Calls, only for artists', text: 'Open calls for group and solo shows in Israel, and residencies around the world. They sit under the kinds row as two chips, Open calls and Residencies, each in its own colour on the map, and change every day. Art lovers never see them.' };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const iso = d => d.toLocaleDateString('en-CA');
@@ -43,7 +44,11 @@ export async function init(ctx) {
   const home = calls.filter(c => !isAbroad(c)), abroad = calls.filter(isAbroad);
   const readTxt = j.read === today() ? 'read today' : j.read ? `read ${at(j.read).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
   const saved = new Set(lsGet(SAVED_KEY, []));
-  const st = { on: false, view: 'list', id: null, seg: 'closing', country: null, more: 20 };
+  const st = { on: { call: false, res: false }, view: 'list', id: null, more: { call: 12, res: 12 } };
+  let map = null, GL = null, layer = null, nodes = [], edges = [], raf = 0;
+  const stage = root.querySelector('.am-stage');
+  const LIST = { call: home, res: abroad };
+  const anyOn = () => st.on.call || st.on.res;
 
   // --- words ---------------------------------------------------------------------------------------------------------
   const whenOf = c => {
@@ -76,38 +81,23 @@ export async function init(ctx) {
   };
   const sub = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
 
-  // --- the tabs under the map, the artists' section ------------------------------------------------------------------------------
-  const tabs = () => `<div class="oc-tabs" role="group" aria-label="Under the map"><button type="button" data-oc-tab="places" aria-pressed="${!st.on}">Near you</button><button type="button" data-oc-tab="calls" aria-pressed="${st.on}">${TAG}For artists only <span>${home.length + abroad.length}</span></button></div>`;
+  // --- the artists' row, and what a chip on lists under the rows ------------------------------------------------------------
+  const strip = () => `<div class="oc-strip" role="group" aria-label="For artists only"><span class="oc-lab">For artists only</span>${Object.entries(CHIP).map(([k, v]) =>
+    `<button type="button" data-oc-chip="${k}" aria-pressed="${st.on[k]}" style="--c:${v.c}"><i></i>${v.label} <span>${LIST[k].length}</span></button>`).join('')}</div>`;
 
-  function sheetHtml() {
-    if (!st.on) return null;
+  function sheetHtml() {                              // only a call's own card replaces the sheet
     if (st.view === 'call') { const c = calls.find(x => x.id === st.id); if (c) return card(c); st.view = 'list'; }
-    return board();
+    return null;
   }
 
-  // one section, two lists: in Israel and abroad, each by the nearest deadline
-  function board() {
-    const ab = st.view === 'abroad';
-    let rows = ab ? abroad : home, body;
-    if (ab) {
-      const online = abroad.filter(c => c.country === 'Online');
-      rows = st.seg === 'online' ? online : abroad;
-      if (st.country) rows = rows.filter(c => st.country.includes(c.country));
-      if (st.seg === 'country') {
-        const g = new Map(); rows.forEach(c => { const k = c.country || 'Elsewhere'; g.set(k, [...(g.get(k) || []), c]); });
-        body = [...g.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `<h3 class="oc-cn">${esc(k)} <span>${v.length}</span></h3>${v.map(row).join('')}`).join('');
-      } else body = rows.slice(0, st.more).map(row).join('') + (rows.length > st.more ? `<button type="button" class="am-more" data-oc-more>Show more</button>` : '');
-    } else body = rows.map(row).join('');
-    return `${tabs()}<div class="oc-board">
-      <header class="oc-head"><p class="am-k2">Only artists see this</p><h1 class="am-title">Open calls &amp; residencies</h1>
-        <p class="am-sum">Nearest deadline first${readTxt ? ` <span>·</span> ${readTxt}` : ''}</p></header>
-      <div class="oc-seg oc-where" role="group" aria-label="Where">
-        <button type="button" data-abroad="off" aria-pressed="${!ab}">In Israel <span>${home.length}</span></button>
-        <button type="button" data-abroad="on" aria-pressed="${ab}">Abroad <span>${abroad.length}</span></button></div>
-      ${ab ? `<div class="oc-seg" role="group" aria-label="Order">${[['closing', 'Closing first'], ['country', 'By country'], ['online', 'Online']].map(([k, t]) => `<button type="button" data-seg="${k}" aria-pressed="${st.seg === k}">${t}</button>`).join('')}</div>` : ''}
-      ${st.country ? `<p class="oc-filter">Showing ${esc(st.country.join(', '))} <button type="button" data-country="">Show all</button></p>` : ''}
-      <section class="am-sec">${body || `<p class="am-empty">${ab ? 'Nothing here right now.' : 'Nothing open in Israel right now. We read the calls every morning.'}</p>`}</section>
-      <p class="am-credit">Read each morning from Erev Rav, the Artists’ Association, Artport and Res Artis. Facts and a link only; every call is read on its organiser’s page.</p></div>`;
+  function section() {
+    return ['call', 'res'].filter(k => st.on[k]).map(k => {
+      const rows = LIST[k], n = st.more[k];
+      return `<section class="am-sec oc-sec" style="--c:${CHIP[k].c}"><h2 class="oc-kh"><i></i>${CHIP[k].label}<span>${rows.length} open${readTxt ? ' · ' + readTxt : ''}</span></h2>
+        ${rows.length ? rows.slice(0, n).map(row).join('') + (rows.length > n ? `<button type="button" class="am-more" data-oc-more="${k}">Show more</button>` : '')
+          : `<p class="am-empty">${k === 'call' ? 'Nothing open in Israel right now.' : 'No residencies open right now.'} We read them every morning.</p>`}
+        <p class="am-credit">Nearest deadline first. ${k === 'call' ? 'Open calls from Erev Rav, the Artists’ Association and Artport.' : 'Residencies from Res Artis.'} Only a link to each organiser’s page.</p></section>`;
+    }).join('');
   }
 
   function card(c) {
@@ -156,24 +146,136 @@ export async function init(ctx) {
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  // --- opening and closing the section ---------------------------------------------------------------------------------------
-  function setOn(v) {
-    if (st.on === v) return;
-    st.on = v; root.classList.toggle('oc-on', v);
-    st.view = 'list';
+  // --- the map: markers in each chip's colour; the ones out of the view counted at the edge ---------------------------------
+  // items: {kind, key, at:[lat,lng], calls:[...], edge}
+  const regionOf = (lat, lng) => lng < -30 ? 'Americas' : lng > 100 && lat < -10 ? 'Oceania' : lng > 55 ? 'Asia' : lat < 20 ? 'Africa' : lng < -9 || lat > 66 ? 'Far north' : 'Europe';
+  const short = s => { const t = String(s || '').replace(/\b(gallery|museum|the)\b/ig, '').replace(/\s+/g, ' ').trim() || String(s || ''); return t.length > 16 ? t.slice(0, 15).trim() + '…' : t; };
+  function items() {
+    const out = [];
+    if (st.on.call) {
+      const g = new Map();
+      home.filter(c => c.place).forEach(c => { (g.get(c.place.id) || g.set(c.place.id, { kind: 'call', key: 'call:' + c.place.id, at: c.place.at, place: c.place, calls: [], edge: c.place.city || 'Israel' }).get(c.place.id)).calls.push(c); });
+      out.push(...g.values());
+    }
+    if (st.on.res) {
+      const g = new Map();
+      abroad.filter(c => c.lat != null && c.lng != null).forEach(c => { (g.get(c.country) || g.set(c.country, { kind: 'res', key: 'res:' + c.country, at: [c.lat, c.lng], calls: [], edge: regionOf(c.lat, c.lng), name: c.country }).get(c.country)).calls.push(c); });
+      out.push(...g.values());
+    }
+    return out;
   }
-  function open(id) {
+  function tagText(it) {
+    const first = it.calls[0], w = whenOf(first), more = it.calls.length > 1 ? ' +' + (it.calls.length - 1) : '';
+    if (it.kind === 'res') return `${it.name}${it.calls.length > 1 ? ' ' + it.calls.length : ''}`;
+    return `${first.deadline ? w.block[0] + ' ' + w.block[1] : 'OPEN'} · ${short(orgOf(first) || it.place.name)}${more}`.toUpperCase();
+  }
+  function build() {
+    if (!layer) return;
+    layer.replaceChildren(); nodes = []; edges = [];
+    if (!anyOn() || !map) { layer.hidden = true; return; }
+    layer.hidden = false;
+    const list = items();
+    list.forEach((it, i) => {
+      const el = document.createElement('div'), c = CHIP[it.kind].c, res = it.kind === 'res';
+      el.className = res ? 'oc-g oc-ab' : 'oc-g';
+      el.style.setProperty('--c', c);
+      if (!reduced()) el.style.setProperty('--i', Math.min(i, 12));
+      el.innerHTML = res
+        ? `<i class="oc-pin dia" aria-hidden="true"></i><button type="button" class="oc-dia" data-oc-pin="${esc(it.key)}" aria-label="Residencies in ${esc(it.name)}: ${it.calls.length}"><span class="oc-t"><span class="oc-tt">${esc(tagText(it))}</span></span></button>`
+        : `<i class="oc-pin oc-round" aria-hidden="true"></i><button type="button" class="oc-tag" data-oc-pin="${esc(it.key)}" aria-label="Open call: ${esc(it.calls[0].title)}"><span class="oc-t"><span class="oc-tt">${esc(tagText(it))}</span></span></button>`;
+      layer.append(el); nodes.push({ it, el, btn: el.querySelector('button'), w: 0 });
+    });
+    [...new Set(list.map(i => i.kind + '|' + i.edge))].forEach(key => {
+      const [kind, name] = key.split('|'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'oc-edge'; b.dataset.edge = name; b.dataset.kind = kind; b.hidden = true; b.style.setProperty('--c', CHIP[kind].c);
+      layer.append(b); edges.push({ name, kind, el: b, pts: [], n: 0 });
+    });
+    place();
+  }
+  const label = e => e.names.size === 1 && e.kind === 'call' ? `${short([...e.names][0])}${e.n > 1 ? ' ' + e.n : ''}` : `${e.name} ${e.n}`;
+  function place() {
+    if (!layer || layer.hidden || !map) return;
+    const W = stage.clientWidth, H = stage.clientHeight, L = 8, R = W - 8, T = 64, B = H - 66;
+    edges.forEach(e => { e.pts = []; e.n = 0; e.names = new Set(); });
+    nodes.forEach(n => {
+      const raw = map.project([n.it.at[1], n.it.at[0]]);
+      const inside = raw.x >= 0 && raw.x <= W && raw.y >= 0 && raw.y <= H - 28;
+      const p = { x: clamp(raw.x, L + 10, R - 10), y: clamp(raw.y, T, B) };
+      n.el.hidden = !inside;
+      if (!inside) { const e = edges.find(e => e.name === n.it.edge && e.kind === n.it.kind); if (e) { e.pts.push(raw); e.n += n.it.calls.length; e.names.add(n.it.place ? n.it.place.name : n.it.name); } return; }
+      if (!n.w) n.w = n.btn.offsetWidth || 150;
+      n.pt = p;
+      const flip = p.x + 14 + n.w > R, left = flip ? p.x - 14 - n.w : p.x + 14;
+      n.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+      n.el.style.setProperty('--sx', (clamp(left, L, R - n.w) - left).toFixed(1) + 'px');
+      n.el.classList.toggle('flip', flip);
+    });
+    const cx = W / 2, cy = (T + B) / 2, used = [];
+    nodes.forEach(n => { if (!n.el.hidden && n.pt) used.push({ l: n.el.classList.contains('flip') ? n.pt.x - n.w - 26 : n.pt.x - 24, t: n.pt.y - 14, w: n.w + 50 }); });
+    [root.querySelector('#amLocate')].forEach(b => { if (b && !b.hidden) used.push({ l: b.offsetLeft, t: b.offsetTop, w: b.offsetWidth }); });
+    edges.forEach(e => {
+      if (!e.n) { e.el.hidden = true; return; }
+      const avg = e.pts.reduce((s, p) => ({ x: s.x + p.x / e.pts.length, y: s.y + p.y / e.pts.length }), { x: 0, y: 0 });
+      const dx = avg.x - cx, dy = avg.y - cy;
+      const s = Math.min(dx ? ((dx > 0 ? R : L) - cx) / dx : 9e9, dy ? ((dy > 0 ? B : T) - cy) / dy : 9e9);
+      const x = cx + dx * s, y = cy + dy * s;
+      const ang = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, arrow = ARROWS[Math.round(ang / 45) % 8];
+      e.el.innerHTML = `<span>${esc(label(e).toUpperCase())}</span> <i aria-hidden="true">${arrow}</i>`;
+      e.el.hidden = false;
+      const w = e.el.offsetWidth || 120, h = e.el.offsetHeight || 30;
+      let l = clamp(x - w / 2, L, R - w), t = clamp(y - h / 2, T, B - h);
+      const free = tt => used.every(u => Math.abs(u.t - tt) >= 46 || l >= u.l + u.w + 8 || l + w + 8 <= u.l);
+      t = Array.from({ length: Math.max(1, Math.floor((B - h - T) / 6) + 1) }, (_, i) => T + i * 6).sort((a, b) => Math.abs(a - t) - Math.abs(b - t)).find(free);
+      if (t === undefined) { e.el.hidden = true; return; }
+      t = clamp(t, T, B - h); used.push({ l, t, w });
+      e.el.style.left = l.toFixed(0) + 'px'; e.el.style.top = t.toFixed(0) + 'px';
+    });
+  }
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
+  const fly = (o, quick) => map && (reduced() || quick ? map.jumpTo(o) : map.flyTo({ ...o, duration: 1200, essential: false }));
+
+  function attach(m, gl) {
+    map = m; GL = gl;
+    layer = document.createElement('div'); layer.className = 'oc-layer'; layer.hidden = true;
+    stage.append(layer);
+    layer.addEventListener('click', e => {
+      const edge = e.target.closest('.oc-edge'), pin = e.target.closest('[data-oc-pin]');
+      if (pin) {
+        const n = nodes.find(n => n.it.key === pin.dataset.ocPin);
+        if (!n) return;
+        if (n.it.kind === 'res') { st.on.res = true; root.querySelector('.am-sheet').scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); open(n.it.calls[0].id, false); }
+        else open(n.it.calls[0].id, false);
+      } else if (edge) {
+        const its = nodes.filter(n => n.it.edge === edge.dataset.edge && n.it.kind === edge.dataset.kind);
+        if (!its.length) return;
+        if (edge.dataset.kind === 'res') {
+          let w = 180, s = 90, ea = -180, n = -90; its.forEach(({ it }) => { w = Math.min(w, it.at[1]); ea = Math.max(ea, it.at[1]); s = Math.min(s, it.at[0]); n = Math.max(n, it.at[0]); });
+          map.fitBounds([[w - 6, s - 6], [ea + 6, Math.max(n, s + 4) + 6]], { padding: { top: 80, bottom: 60, left: 20, right: 20 }, duration: reduced() ? 0 : 1200, maxZoom: 5 });
+        } else {
+          const lat = its.reduce((a, n) => a + n.it.at[0], 0) / its.length, lng = its.reduce((a, n) => a + n.it.at[1], 0) / its.length;
+          fly({ center: [lng, lat], zoom: Math.max(map.getZoom(), 14.4) });
+        }
+      }
+    });
+    map.on('move', schedule); map.on('resize', schedule);
+    new ResizeObserver(schedule).observe(stage);
+    if (anyOn()) build();
+  }
+
+  // --- the chips, the card -------------------------------------------------------------------------------------------------------
+  function setChip(k, v) { st.on[k] = v; st.view = 'list'; root.classList.toggle('oc-on', anyOn()); build(); }
+  function open(id, flyTo = true) {
     const c = calls.find(x => x.id === id); if (!c) return;
     deselect();
-    st.on = true; st.view = 'call'; st.id = id; root.classList.add('oc-on');
+    st.view = 'call'; st.id = id;
+    if (flyTo && map && c.place && !isAbroad(c)) fly({ center: [c.place.at[1], c.place.at[0]], zoom: Math.max(map.getZoom(), 15.2) });
     repaint();
     root.querySelector('.am-sheet').scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
   }
-  function backToList() { st.view = isAbroad(calls.find(x => x.id === st.id) || {}) ? 'abroad' : 'list'; repaint(); }
+  function backToList() { st.view = 'list'; repaint(); }
 
-  // --- the sheet's controls ------------------------------------------------------------------------------------------------
   function wire(sheet) {
-    sheet.querySelectorAll('[data-oc-tab]').forEach(b => b.onclick = () => { setOn(b.dataset.ocTab === 'calls'); repaint(); });
+    sheet.querySelectorAll('[data-oc-chip]').forEach(b => b.onclick = () => { setChip(b.dataset.ocChip, !st.on[b.dataset.ocChip]); repaint(); });
     sheet.querySelectorAll('[data-call]').forEach(b => b.onclick = () => open(b.dataset.call));
     sheet.querySelectorAll('[data-save]').forEach(b => b.onclick = e => {
       e.stopPropagation();
@@ -181,16 +283,13 @@ export async function init(ctx) {
       const was = saved.has(c.id);
       if (was) saved.delete(c.id); else saved.add(c.id);
       lsSet(SAVED_KEY, [...saved]);
-      if (!was) download(c);                       // Save also hands over the calendar file: the alerts live there
+      if (!was) download(c);
       repaint();
     });
     sheet.querySelectorAll('[data-ics]').forEach(b => b.onclick = () => { const c = calls.find(x => x.id === b.dataset.ics); if (c) download(c); });
-    sheet.querySelectorAll('[data-abroad]').forEach(b => b.onclick = () => { st.view = b.dataset.abroad === 'off' ? 'list' : 'abroad'; st.seg = 'closing'; st.country = null; st.more = 20; repaint(); });
-    sheet.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { st.seg = b.dataset.seg; st.more = 20; repaint(); });
-    sheet.querySelectorAll('[data-country]').forEach(b => b.onclick = () => { st.country = b.dataset.country || null; repaint(); });
-    sheet.querySelectorAll('[data-oc-more]').forEach(b => b.onclick = () => { st.more += 20; repaint(); });
+    sheet.querySelectorAll('[data-oc-more]').forEach(b => b.onclick = () => { st.more[b.dataset.ocMore] += 12; repaint(); });
     sheet.querySelectorAll('[data-oc-close]').forEach(b => b.onclick = backToList);
-    sheet.querySelectorAll('[data-oc-place]').forEach(b => b.onclick = () => { setOn(false); choose(b.dataset.ocPlace); });
+    sheet.querySelectorAll('[data-oc-place]').forEach(b => b.onclick = () => { choose(b.dataset.ocPlace); });
   }
 
   // --- the guide card: the first time an artist opens the map ---------------------------------------------------------------
@@ -205,7 +304,7 @@ export async function init(ctx) {
       lsSet(GUIDE_KEY, true);
       import('./auth.js').then(m => m.markSeen && m.markSeen('calls-guide')).catch(() => {});
       g.classList.add('out'); setTimeout(() => g.remove(), reduced() ? 0 : 200);
-      if (show) { setOn(true); repaint(); }
+      if (show) { setChip('call', true); repaint(); }
     };
     g.querySelector('[data-g=later]').onclick = () => done(false);
     g.querySelector('[data-g=show]').onclick = () => done(true);
@@ -214,5 +313,5 @@ export async function init(ctx) {
     requestAnimationFrame(() => { g.classList.add('in'); const c = g.querySelector('.oc-gc'); c.tabIndex = -1; c.focus({ preventScroll: true }); });
   }
 
-  return { tabs, html: sheetHtml, wire, guide, on: () => st.on, off: () => setOn(false), open, count: home.length, abroadCount: abroad.length, isOn: () => st.on };
+  return { strip, section, html: sheetHtml, wire, attach, guide, on: anyOn, count: home.length, abroadCount: abroad.length, isOn: anyOn, items: () => nodes.length };
 }

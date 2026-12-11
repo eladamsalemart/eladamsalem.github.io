@@ -790,29 +790,48 @@ main .oc-open{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;ali
 main .am-date.oc-d.soon{background:var(--ink);border-color:var(--ink);color:rgba(246,241,231,.8)}
 .oc-d.soon b{color:var(--paper)}
 .oc-soon{font-size:19px;line-height:1.1}
-main .oc-tabs{display:inline-grid;grid-auto-flow:column;gap:2px;padding:3px;margin:0 0 14px;border:1px solid var(--line);border-radius:999px !important;background:var(--paper)}
-main .oc-tabs button{position:relative;min-height:32px;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:999px !important;background:none;color:var(--muted);font:500 13px var(--sans);cursor:pointer;padding:0 13px}
-main .oc-tabs button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
-main .oc-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
-.oc-tabs span{font:500 11px var(--mono);opacity:.7}
+/* the artists' row under the kinds row: smaller, one line, off by default; each chip has its own colour (open calls ink, residencies umber) */
+.oc-strip{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:2px -16px -1px;padding:7px 16px;position:relative;z-index:1;scrollbar-width:none}
+.oc-strip::-webkit-scrollbar{display:none}
+.oc-lab{flex:none;font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-inline-end:2px}
+main .oc-strip button{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:30px;padding:0 11px;border:1.5px solid var(--c);border-radius:999px !important;background:var(--paper);color:var(--ink);font:500 12.5px var(--sans);cursor:pointer}
+main .oc-strip button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+main .oc-strip button[aria-pressed="true"]{background:var(--c);color:#fff}
+.oc-strip i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.oc-strip button[aria-pressed="true"] i{background:#fff}
+.oc-strip span{font:500 11px var(--mono);opacity:.7}
+.oc-layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.oc-layer[hidden]{display:none}
+.oc-g{position:absolute;left:0;top:0;pointer-events:none}
+.oc-g[hidden]{display:none}
+.oc-pin{position:absolute;left:-10px;top:-10px;width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:var(--c,#1B1A17);border:3px solid #fff;box-shadow:0 0 0 2.5px var(--ink)}
+.oc-pin.dia{left:-8px;top:-8px;width:16px;height:16px;border-radius:2px;background:var(--c,var(--ink));border:0;box-shadow:0 0 0 2px #fff;transform:rotate(45deg)}
+main .oc-tag,main .oc-dia{position:absolute;pointer-events:auto;height:28px;display:flex;align-items:center;margin:0;border:0;cursor:pointer;font:600 11px var(--mono);letter-spacing:.1em;white-space:nowrap}
+main .oc-tag{left:14px;top:-14px;transform:translateX(var(--sx,0));max-width:230px;background:none;color:var(--paper)}
+.oc-tag .oc-t{display:flex;align-items:center;height:28px;padding:0 17px 0 10px;background:var(--c,var(--ink));border-radius:3px 0 0 3px;
+  clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
+.oc-g.flip .oc-tag{left:auto;right:14px}
+.oc-g.flip .oc-tag .oc-t{padding:0 10px 0 17px;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);border-radius:0 3px 3px 0}
+main .oc-dia{left:12px;top:-12px;height:24px;padding:0 7px;background:var(--c,var(--ink));color:#fff;border-radius:2px !important}
+.oc-g.flip .oc-dia{left:auto;right:12px}
+.oc-dia .oc-t{display:block}
+.oc-tt{display:block;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.oc-tag .oc-t::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--paper);margin-inline-end:8px;flex:none}
+.oc-tag::after,.oc-dia::after,.oc-edge::after{content:"";position:absolute;left:0;width:100%;top:calc(50% - 22px);height:44px}
+.oc-g:not(.oc-ab) .oc-tag{animation:ocDrop .3s cubic-bezier(.23,1,.32,1) both;animation-delay:calc(var(--i,0)*30ms)}
+@keyframes ocDrop{from{opacity:0;margin-top:-6px}to{opacity:1;margin-top:0}}
+@media (prefers-reduced-motion:reduce){.oc-g .oc-tag{animation:none!important}}
+main .oc-edge{position:absolute;pointer-events:auto;height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0;background:var(--paper);border:1.5px solid var(--c,var(--ink));color:var(--ink);
+  border-radius:2px !important;font:600 11px var(--mono);letter-spacing:.1em;white-space:nowrap;cursor:pointer}
+main .oc-edge[hidden]{display:none}
+.oc-edge i{font-style:normal;font-size:13px}
 .oc-glyph{width:14px;height:14px;flex:none}
-/* the artists' section: its own board, a darker paper with a ruled head, not the places' list */
-main .oc-board{background:var(--paper);border:1.5px solid var(--ink);border-radius:18px !important;padding:18px 16px 14px;margin:0 0 8px}
-.oc-board .oc-head{padding-bottom:12px;border-bottom:1.5px dashed var(--ink);margin-bottom:14px}
-.oc-board .oc-head .am-title{font-size:28px;line-height:1.1}
-.oc-board .am-sum{margin:6px 0 0}
-.oc-board .am-sec h2{margin-top:18px}
-.oc-board .oc-row{border-top:1px dashed var(--line);grid-template-columns:minmax(0,1fr) 44px 44px;gap:0}
-.oc-board .oc-row:first-child{border-top:0}
-main .oc-board .am-date.oc-d{width:54px;height:60px;border:1.5px solid var(--ink);background:var(--wall);color:var(--ink)}
-.oc-board .oc-d b{font-size:25px}
-main .oc-board .oc-open{grid-template-columns:54px minmax(0,1fr);align-items:start}
-main .oc-board .am-date.oc-d.soon{background:var(--ink);color:rgba(246,241,231,.85)}
+.oc-kh{display:flex;align-items:center;gap:8px;font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:22px 0 4px}
+.oc-kh i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.oc-kh span{margin-inline-start:auto;letter-spacing:.06em}
+.oc-row{grid-template-columns:minmax(0,1fr) 44px 44px}
+main .oc-go{width:44px;height:44px;display:grid;place-items:center;align-self:start;margin-top:4px;color:var(--ink);font:400 24px var(--sans);text-decoration:none}
 .oc-fee{color:var(--ink);font-weight:600}
-main .oc-go{width:44px;height:44px;display:grid;place-items:center;align-self:start;margin-top:8px;color:var(--ink);font:400 24px var(--sans);text-decoration:none}
-.oc-board .oc-save{align-self:start;margin-top:8px}
-.oc-where{grid-template-columns:1fr 1fr;margin:0 0 4px}
-.oc-where span{font:500 12px var(--mono);opacity:.7}
 .oc-guide{position:fixed;inset:0;z-index:70;display:grid;align-items:end;background:rgba(27,26,23,.42);opacity:0;transition:opacity .2s cubic-bezier(.23,1,.32,1)}
 .oc-guide.in{opacity:1}.oc-guide.out{opacity:0}
 .oc-gc{background:var(--wall);border-radius:28px 28px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:92svh;overflow:auto;transform:translateY(24px);transition:transform .3s cubic-bezier(.23,1,.32,1)}
