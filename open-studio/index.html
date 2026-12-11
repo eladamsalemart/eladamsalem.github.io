@@ -778,44 +778,9 @@ main .am-here{background:var(--paper);border:1px solid var(--line);border-inline
 .am-here h2{font:400 26px/1.1 var(--serif);margin:4px 0 6px}
 .am-k2{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
 /* Open calls and residencies, for artists only (artcalls.js): black tags on organisers' places, counts at the map's edge, Abroad, the call card */
-.oc-layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-.oc-layer[hidden]{display:none}
-.oc-g{position:absolute;left:0;top:0;pointer-events:none}
-.oc-g[hidden]{display:none}
-.oc-pin{position:absolute;left:-10px;top:-10px;width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:var(--c,#E2553B);border:3px solid #fff;box-shadow:0 0 0 2.5px var(--ink)}
-.oc-pin.dia{left:-8px;top:-8px;width:16px;height:16px;border-radius:2px;background:var(--ink);border:0;box-shadow:0 0 0 2px #fff;transform:rotate(45deg)}
-main .oc-tag,main .oc-dia{position:absolute;pointer-events:auto;height:28px;display:flex;align-items:center;margin:0;border:0;cursor:pointer;font:600 11px var(--mono);letter-spacing:.1em;white-space:nowrap}
-main .oc-tag{left:14px;top:-14px;transform:translateX(var(--sx,0));max-width:230px;background:none;color:var(--paper)}
-.oc-tag .oc-t{display:flex;align-items:center;height:28px;padding:0 17px 0 10px;background:var(--ink);border-radius:3px 0 0 3px;
   clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
-.oc-g.flip .oc-tag{left:auto;right:14px}
-.oc-g.flip .oc-tag .oc-t{padding:0 10px 0 17px;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);border-radius:0 3px 3px 0}
-main .oc-dia{left:12px;top:-12px;height:24px;padding:0 6px;background:rgba(246,241,231,.88);color:var(--ink);border-radius:2px !important}
-.oc-g.flip .oc-dia{left:auto;right:12px}
-.oc-dia .oc-t{display:block}
-.oc-tt{display:block;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.oc-tag .oc-t::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--paper);margin-inline-end:8px;flex:none}
-.oc-tag::after,.oc-dia::after,.oc-edge::after{content:"";position:absolute;left:0;width:100%;top:calc(50% - 22px);height:44px}
-.oc-g:not(.oc-ab) .oc-tag{animation:ocDrop .3s cubic-bezier(.23,1,.32,1) both;animation-delay:calc(var(--i,0)*30ms)}
-@keyframes ocDrop{from{opacity:0;margin-top:-6px}to{opacity:1;margin-top:0}}
-@media (prefers-reduced-motion:reduce){.oc-g .oc-tag{animation:none!important}}
-main .oc-edge{position:absolute;pointer-events:auto;height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0;background:var(--paper);border:1.5px solid var(--ink);color:var(--ink);
   border-radius:2px !important;font:600 11px var(--mono);letter-spacing:.1em;white-space:nowrap;cursor:pointer}
-main .oc-edge[hidden]{display:none}
-.oc-edge i{font-style:normal;font-size:13px}
-main .oc-abroad{position:absolute;left:16px;bottom:92px;z-index:3;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:999px !important;background:rgba(255,253,248,.94);color:var(--ink);font:600 15px var(--sans);cursor:pointer;box-shadow:0 8px 22px -10px rgba(27,26,23,.4)}
-main .oc-abroad[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
-main .oc-abroad[hidden]{display:none}
-.oc-me{width:18px;height:18px;border-radius:50%;background:#1E6FFF;border:3px solid #fff;box-shadow:0 0 0 7px rgba(30,111,255,.22)}
-.oc-world-on .am-os{display:none}
-.oc-world-on .am-stage{background:#CFE0DD}
 /* the chip (first in the kinds row) and the sheet */
-main .am-kinds .oc-chip{gap:7px;border-color:var(--ink)}
-.oc-glyph{width:17px;height:17px;flex:none}
-main .am-kinds .oc-chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
-main .am-kinds .oc-chip[aria-pressed="true"] span{color:inherit;opacity:.7}
-main .am-kinds .oc-chip[aria-pressed="false"]{opacity:1}
-.am-kinds.oc-on button:not(.oc-chip){opacity:.42}
 .oc-head .am-title{margin-top:6px}
 .oc-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px;border-top:1px solid var(--line)}
 main .oc-open{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;text-align:start;background:none;border:0;padding:12px 0;min-height:44px;color:inherit;font:inherit;cursor:pointer;min-width:0}
@@ -825,6 +790,39 @@ main .oc-open{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;ali
 main .am-date.oc-d.soon{background:var(--ink);border-color:var(--ink);color:rgba(246,241,231,.8)}
 .oc-d.soon b{color:var(--paper)}
 .oc-soon{font-size:19px;line-height:1.1}
+main .oc-tabs{display:inline-grid;grid-auto-flow:column;gap:2px;padding:3px;margin:0 0 14px;border:1px solid var(--line);border-radius:999px !important;background:var(--paper)}
+main .oc-tabs button{position:relative;min-height:32px;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:999px !important;background:none;color:var(--muted);font:500 13px var(--sans);cursor:pointer;padding:0 13px}
+main .oc-tabs button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+main .oc-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.oc-tabs span{font:500 11px var(--mono);opacity:.7}
+.oc-glyph{width:14px;height:14px;flex:none}
+/* the artists' section: its own board, a darker paper with a ruled head, not the places' list */
+main .oc-board{background:var(--paper);border:1.5px solid var(--ink);border-radius:18px !important;padding:18px 16px 14px;margin:0 0 8px}
+.oc-board .oc-head{padding-bottom:12px;border-bottom:1.5px dashed var(--ink);margin-bottom:14px}
+.oc-board .oc-head .am-title{font-size:28px;line-height:1.1}
+.oc-board .am-sum{margin:6px 0 0}
+.oc-board .am-sec h2{margin-top:18px}
+.oc-board .oc-row{border-top:1px dashed var(--line);grid-template-columns:minmax(0,1fr) 44px 44px;gap:0}
+.oc-board .oc-row:first-child{border-top:0}
+main .oc-board .am-date.oc-d{width:54px;height:60px;border:1.5px solid var(--ink);background:var(--wall);color:var(--ink)}
+.oc-board .oc-d b{font-size:25px}
+main .oc-board .oc-open{grid-template-columns:54px minmax(0,1fr);align-items:start}
+main .oc-board .am-date.oc-d.soon{background:var(--ink);color:rgba(246,241,231,.85)}
+.oc-fee{color:var(--ink);font-weight:600}
+main .oc-go{width:44px;height:44px;display:grid;place-items:center;align-self:start;margin-top:8px;color:var(--ink);font:400 24px var(--sans);text-decoration:none}
+.oc-board .oc-save{align-self:start;margin-top:8px}
+.oc-where{grid-template-columns:1fr 1fr;margin:0 0 4px}
+.oc-where span{font:500 12px var(--mono);opacity:.7}
+.oc-guide{position:fixed;inset:0;z-index:70;display:grid;align-items:end;background:rgba(27,26,23,.42);opacity:0;transition:opacity .2s cubic-bezier(.23,1,.32,1)}
+.oc-guide.in{opacity:1}.oc-guide.out{opacity:0}
+.oc-gc{background:var(--wall);border-radius:28px 28px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:92svh;overflow:auto;transform:translateY(24px);transition:transform .3s cubic-bezier(.23,1,.32,1)}
+.oc-guide.in .oc-gc{transform:none}
+.oc-gc figure{margin:0 0 16px;border-radius:16px;overflow:hidden;aspect-ratio:480/330;background:#E9E1D2}
+.oc-gc img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
+.oc-gc h2{font:400 30px/1.08 var(--serif);margin:8px 0 8px;letter-spacing:-.01em}
+.oc-gc p:not(.am-k2){font-size:16px;line-height:1.5;margin:0}
+.oc-gb{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px}
+@media (prefers-reduced-motion:reduce){.oc-guide,.oc-gc{transition:none}}
 main .oc-save{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--ink);padding:0;cursor:pointer}
 .oc-save svg{width:22px;height:22px}
 .oc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);margin:18px 0 6px}
@@ -833,7 +831,6 @@ main .oc-seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper
 .oc-filter{font-size:14px;color:var(--muted);margin:8px 0 0}
 main .oc-link{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;display:inline}
 .oc-cn{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:22px 0 2px}.oc-cn span{opacity:.6}
-main .oc-world{margin-top:18px}
 .oc-kind{color:var(--ink)}
 .oc-card h2{margin-top:14px}
 .oc-org{font-size:15px;margin:2px 0 0}
@@ -860,19 +857,9 @@ main .oc-savebig[aria-pressed="true"]{background:var(--paper)}
 /* (the app squares every corner under main, and so does the call layer; only the dots on the map are round: .oc-round) */
 main .oc-gc{outline:0}
 /* the guide card, the first time an artist opens the map */
-.oc-guide{position:fixed;inset:0;z-index:70;display:grid;align-items:end;background:rgba(27,26,23,.42);opacity:0;transition:opacity .2s cubic-bezier(.23,1,.32,1)}
-.oc-guide.in{opacity:1}.oc-guide.out{opacity:0}
-.oc-gc{background:var(--wall);border-radius:28px 28px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:92svh;overflow:auto;transform:translateY(24px);transition:transform .3s cubic-bezier(.23,1,.32,1)}
-.oc-guide.in .oc-gc{transform:none}
-.oc-gc figure{margin:0 0 16px;border-radius:16px;overflow:hidden;aspect-ratio:480/330;background:#E9E1D2}
-.oc-gc img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
-.oc-gc h2{font:400 30px/1.08 var(--serif);margin:8px 0 8px;letter-spacing:-.01em}
-.oc-gc p:not(.am-k2){font-size:16px;line-height:1.5;margin:0}
-.oc-gb{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px}
 main .oc-gb button{min-height:52px;border-radius:999px !important;font:600 16px var(--sans);cursor:pointer;border:1.5px solid var(--ink)}
 main .oc-gno{background:none;color:var(--ink)}
 main .oc-gyes{background:var(--ink);color:var(--paper)}
-@media (prefers-reduced-motion:reduce){.oc-guide,.oc-gc{transition:none}}
 .am-art{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .am-eta{margin:10px 0 0;font-size:15px;color:var(--muted)}.am-eta b{font:400 30px var(--serif);color:#1E6FFF;margin-inline-end:6px}
 .am-modes{display:flex;gap:6px;margin:14px 0 0}

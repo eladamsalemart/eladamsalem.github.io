@@ -289,7 +289,7 @@ export async function mountArtMap(root, ctx) {
   const follow = following();
   let me = here(), sel = focus ? places.find(p => p.id === focus) || null : null;
   let live = null, watch = null, tracking = false, compass = null, area = '', lastPaintAt = null;
-  // Open calls and residencies: a layer only an artist has (artcalls.js, loaded for them alone; an art lover's map is exactly as before)
+  // Open calls and residencies: a tab under the map, only an artist has (not on the map itself) (artcalls.js, loaded for them alone; an art lover's map is exactly as before)
   const isArtist = !!(ctx.user && (ctx.user() || {}).role === 'artist');
   let calls = null;
   let trip = null;                                     // directions: {dest, mode, route, coords, cum, steps, done, nav, off}
@@ -315,7 +315,7 @@ export async function mountArtMap(root, ctx) {
   };
   const near = () => places.map(p => ({ p, d: km(me.at, p.at) })).filter(x => kinds.has(x.p.kind)).sort((a, b) => a.d - b.d);
   const count = k => places.filter(p => p.kind === k).length;
-  const kindsRow = () => `<div class="am-kinds${calls && calls.isOn() ? ' oc-on' : ''}" role="group" aria-label="Kinds of places">${calls ? calls.chip() : ''}${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${kinds.has(k)}" style="--c:${v.c}"><i></i>${esc(v.label)} <span>${count(k)}</span></button>`).join('')}</div>`;
+  const kindsRow = () => `<div class="am-kinds" role="group" aria-label="Kinds of places">${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${kinds.has(k)}" style="--c:${v.c}"><i></i>${esc(v.label)} <span>${count(k)}</span></button>`).join('')}</div>`;
   if (isArtist) calls = await import('./artcalls.js').then(m => m.init({ root, places, km, away, repaint: () => paint(), choose: id => choose(id), me: () => me,
     deselect: () => { if (sel) choose(null); }, colour: p => KINDS[p.kind].c, kindsRow })).catch(e => { console.warn('open calls: not loaded', e); return null; });
 
@@ -335,7 +335,7 @@ export async function mountArtMap(root, ctx) {
     const followed = all.filter(x => follow.has(x.p.id));
     const evs = inReach.flatMap(x => x.p.soonEvents.map(e => ({ e, x }))).sort((a, b) => a.e.at - b.e.at).slice(0, 6);
     const nOn = places.filter(p => p.on.length).reduce((s, p) => s + p.on.length, 0);
-    return `<header class="am-head">
+    return `${calls ? calls.tabs() : ''}<header class="am-head">
         <h1 class="am-title" dir="auto">${esc(live ? area || 'Around you' : me.name === 'Near me' ? 'Around you' : me.name)}</h1>
         ${live ? '<p class="k am-here-k"><i class="am-livedot"></i>Live · where you are</p>' : ''}
         <p class="am-sum"><b>${places.length}</b> art spaces <span>·</span> <b>${nOn}</b> shows on${d.showsUpdated ? ` <span>·</span> updated ${esc(dm(day(d.showsUpdated)))}` : ''}</p>
@@ -565,7 +565,6 @@ export async function mountArtMap(root, ctx) {
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     });
     if (sel) orbit();
-    if (calls) calls.attach(map, GL);
   });
 
   function orbit() {                                   // a slow turn round the chosen building
