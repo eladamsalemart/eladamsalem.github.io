@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-10",
+ "updated": "2026-12-11",
  "sources": {
   "erev-rav": {
-   "read": "2026-12-10",
+   "read": "2026-12-11",
    "found": 10,
    "kept": 9,
    "with_deadline": 8,
@@ -10,7 +10,7 @@
    "error": null
   },
   "igud": {
-   "read": "2026-12-10",
+   "read": "2026-12-11",
    "found": 20,
    "kept": 0,
    "with_deadline": 0,
@@ -18,7 +18,7 @@
    "error": null
   },
   "artport": {
-   "read": "2026-12-10",
+   "read": "2026-12-11",
    "found": 1,
    "kept": 0,
    "with_deadline": 0,
@@ -26,7 +26,7 @@
    "error": null
   },
   "resartis": {
-   "read": "2026-12-10",
+   "read": "2026-12-11",
    "found": 300,
    "kept": 300,
    "with_deadline": 300,

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-10",
+ "updated": "2026-12-11",
  "sources": [
   {
    "source": "haifa-museum",
@@ -327,8 +327,8 @@
    "place": "dvir-gallery",
    "url": "http://www.dvirgallery.com",
    "auto": true,
-   "status": "ok",
-   "shows": 2,
+   "status": "unreachable: TimeoutError",
+   "shows": 0,
    "events": 0
   },
   {
@@ -382,7 +382,7 @@
    "url": "https://hansen.co.il/",
    "auto": true,
    "status": "ok",
-   "shows": 3,
+   "shows": 2,
    "events": 0
   },
   {
@@ -507,8 +507,8 @@
    "place": "maya-gallery",
    "url": "https://www.mayagallerytlv.com/",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -768,7 +768,7 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 85,
+   "messages": 86,
    "matched": 4,
    "unmatched": 3,
    "shows": 0,
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 16,
-   "seconds": 832,
+   "calls": 17,
+   "seconds": 723,
    "status": "ok"
   },
   {
