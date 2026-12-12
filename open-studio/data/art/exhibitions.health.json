@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11",
+ "updated": "2026-12-12",
  "sources": [
   {
    "source": "haifa-museum",
@@ -327,8 +327,8 @@
    "place": "dvir-gallery",
    "url": "http://www.dvirgallery.com",
    "auto": true,
-   "status": "unreachable: TimeoutError",
-   "shows": 0,
+   "status": "ok",
+   "shows": 2,
    "events": 0
   },
   {
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 17,
-   "seconds": 723,
+   "calls": 10,
+   "seconds": 990,
    "status": "ok"
   },
   {
