@@ -6,7 +6,7 @@ const APP = location.pathname.startsWith('/studio/') ? '/studio/app/' : '/open-s
 const q = new URLSearchParams(location.search), DEMO = q.has('guest');
 const $ = s => document.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => { const c = u.replace(/[.,;:!?)\]]+$/, ''); return `<a href="${c}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;word-break:break-all">${c}</a>${u.slice(c.length)}`; });   // links the lead sends open with a tap (owner 9.12)
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+|(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, u => { const c = u.replace(/[.,;:!?)\]]+$/, ''); const mail = !/^https?:/i.test(c), href = mail ? 'mailto:' + c.replace(/^mailto:/i, '') : c, txt = mail ? c.replace(/^mailto:/i, '') : c; return `<a href="${href}"${mail ? '' : ' target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${txt}</a>${u.slice(c.length)}`; });   // links and email addresses the lead sends open with a tap (owner 9.12, emails 12.12)
 const when = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 import { picker, upload, bodyFor, attsHTML, loadAtts, AT_CSS } from '../chat-attach.js';
 import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, loadNoteMap, chatCard, shotSlot, placeOf, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
