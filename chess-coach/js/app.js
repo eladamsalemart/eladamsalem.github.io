@@ -310,7 +310,9 @@
     const aware = [], flags = { threat: null, tactic: null, motif: null };
     const reply = line.pv && line.pv[1];
     const dangerSqs = (I.danger || []).map(x => x.sq);
-    if (pre.threat || dangerSqs.length) {
+    const lastBot = G.moves[ply - 1];
+    const recapture = lastBot && lastBot.by === 'it' && /x/.test(lastBot.san) && uci.slice(2, 4) === lastBot.uci.slice(2, 4);
+    if ((pre.threat || dangerSqs.length) && !recapture) {
       const what = pre.threat ? `המחשב איים ב-${sanH(pre.threat.san)}${pre.threat.desc ? ' (' + pre.threat.desc + ')' : ''}` : `${I.danger[0].name} היה מותקף`;
       if (good) { flags.threat = 'seen'; aware.push({ t: `שמת לב לסכנה: ${what} — והמהלך שלך מטפל בזה.`, c: pre.threat ? pre.threat.c : 'hanging-pieces', k: 'good' }); }
       else if (reply && ((pre.threat && reply === pre.threat.move) || dangerSqs.includes(reply.slice(2, 4)))) flags.threat = 'missed', aware.push({ t: `פספסת סכנה: ${what}, והמהלך שלך לא טיפל בזה. לפני כל מהלך שאל: על מה המהלך האחרון של המחשב תוקף?`, c: 'blunder-check', k: 'bad' });
@@ -875,7 +877,7 @@
   const FIRST_NAMES = { e4: '1.e4', d4: '1.d4', c4: '1.c4', Nf3: '1.Nf3' };
   function opRow(o) {
     const sc = o.score, col = sc >= 60 ? 'var(--acc)' : sc <= 35 ? 'var(--bad)' : 'var(--text)';
-    return `<button class="oprow" ${o.f ? `data-l="${o.f}"` : ''}><span class="on">${bt(o.name)}</span><span class="small muted">${plural(o.n, 'משחק אחד', 'משחקים')}${o.acc != null ? ` · דיוק בפתיחה ${o.acc}%` : ''}${o.left ? ` · יצאת מהתיאוריה במהלך ${o.left}` : ''}</span><b style="color:${col}">${sc}%</b></button>`;
+    return `<button class="oprow" ${o.f ? `data-l="${o.f}"` : ''}><span class="on">${bt(o.name)}</span><span class="small muted">${plural(o.n, 'משחק אחד', 'משחקים')}${o.acc != null ? ` · דיוק בפתיחה ${o.acc}%` : ''}${o.left ? ` · יצאת מהתיאוריה במהלך ${o.left}` : ''}</span><b style="color:${col}">${sc}%<small class="muted" style="display:block;font-size:10.5px;font-weight:400">מהנקודות</small></b></button>`;
   }
   function bar(v) { return `<span class="bar"><i style="width:${clamp(v || 0, 0, 100)}%"></i></span>`; }
 
@@ -898,7 +900,8 @@
         h += `<div class="phrow"><span>איומים של המחשב</span>${thrT ? `${bar(100 * P.thr[0] / thrT)}<span class="small">זיהית ${P.thr[0]} מתוך ${thrT}</span>` : '<span class="small muted">עוד לא היו</span>'}</div>`;
         h += `<div class="phrow"><span>הזדמנויות טקטיות</span>${tacT ? `${bar(100 * P.tac[0] / tacT)}<span class="small">מצאת ${P.tac[0]} מתוך ${tacT}</span>` : '<span class="small muted">עוד לא היו</span>'}</div>`;
         h += `<p class="small muted">רמזים: ${P.hpm.toFixed(1)} לכל מהלך${P.firstErr ? ` · הטעות הראשונה מגיעה בממוצע במהלך ${P.firstErr}` : ''}</p>`;
-        h += `<h3>♔ הפתיחות שלך כלבן</h3>` + (P.white.length ? P.white.map(opRow).join('') : '<p class="small muted">עוד לא שיחקת כלבן.</p>');
+        const wk = Object.keys(P.white);
+        h += `<h3>♔ הפתיחות שלך כלבן</h3>` + (wk.length ? wk.map(k => `<div class="small muted" style="margin:6px 0 2px">פתחת ב-<bdi>${esc(FIRST_NAMES[k] || '1.' + k)}</bdi></div>` + P.white[k].map(opRow).join('')).join('') : '<p class="small muted">עוד לא שיחקת כלבן.</p>');
         const bk = Object.keys(P.black);
         h += `<h3>♚ ההגנות שלך כשחור</h3>` + (bk.length ? bk.map(k => `<div class="small muted" style="margin:6px 0 2px">מול <bdi>${esc(FIRST_NAMES[k] || '1.' + k)}</bdi></div>` + P.black[k].map(opRow).join('')).join('') : '<p class="small muted">עוד לא שיחקת כשחור.</p>');
         const c0 = P.color[0], c1 = P.color[1];

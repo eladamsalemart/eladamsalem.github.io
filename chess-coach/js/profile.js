@@ -8,7 +8,7 @@
   const PHASE_NAME = { open: 'פתיחה', mid: 'משחק אמצע', end: 'סיום' };
   const PHASE_LESSONS = { open: ['development', 'center', 'opening-repertoire'], mid: ['plans-which-side', 'piece-activity', 'checks-captures-threats'], end: ['king-activity', 'passed-pawn', 'opposition'] };
   // Good habits worth naming when they come up often
-  const HABITS = ['development', 'castling', 'center', 'fork', 'pin', 'skewer', 'discovered-attack', 'hanging-pieces', 'open-files', 'outposts', 'passed-pawn', 'king-activity', 'trades', 'mate-patterns', 'queen-harassment', 'attack-the-king'];
+  const HABITS = { development: 'פיתוח כלים', castling: 'הצרחה בזמן', center: 'שליטה במרכז', fork: 'מזלגות', pin: 'ריתוקים', skewer: 'שיפודים', 'discovered-attack': 'התקפות מגולות', 'hanging-pieces': 'שמירה על הכלים ולקיחת חומר חופשי', 'open-files': 'צריחים בטורים פתוחים', outposts: 'נקודות משען לפרשים', 'passed-pawn': 'רגלים חופשיים', 'king-activity': 'הפעלת המלך בסיום', trades: 'החלפות בזמן הנכון', 'mate-patterns': 'לסגור מט', 'queen-harassment': 'רדיפה אחרי מלכת היריב', 'attack-the-king': 'התקפה על המלך', gambits: 'הקרבות נכונות' };
 
   // One finished game -> compact record. `game` = {you, moves:[{san, by, note}], result}, `Book` = opening book API.
   function record(game, Book, result) {
@@ -64,12 +64,14 @@
       if (r.firstErr != null) { firstErrSum += r.firstErr; firstErrN++; }
       const openAcc = r.ph.open[0] ? r.ph.open[1] / r.ph.open[0] : null;
       const name = r.op || 'פתיחה ללא שם';
-      const bucket = r.you === 0 ? opsW : (opsB[r.first || '?'] = opsB[r.first || '?'] || {});
+      const grp = r.you === 0 ? opsW : opsB;
+      const bucket = grp[r.first || '?'] = grp[r.first || '?'] || {};
       const o = bucket[name] = bucket[name] || { name, f: r.f, n: 0, s: 0, acc: 0, accN: 0, left: 0, leftN: 0 };
       o.n++; o.s += s; if (openAcc != null) { o.acc += openAcc; o.accN++; } if (r.bookLeft) { o.left += r.bookLeft; o.leftN++; }
     }
     const finish = o => ({ name: o.name, f: o.f, n: o.n, score: pct(o.s, o.n), acc: o.accN ? Math.round(o.acc / o.accN) : null, left: o.leftN ? Math.round(o.left / o.leftN) : null });
-    P.white = Object.values(opsW).map(finish).sort((a, b) => b.n - a.n);
+    P.white = {};
+    for (const k in opsW) P.white[k] = Object.values(opsW[k]).map(finish).sort((a, b) => b.n - a.n);
     for (const k in opsB) P.black[k] = Object.values(opsB[k]).map(finish).sort((a, b) => b.n - a.n);
     PHASES.forEach(p => { const [n, a, e] = ph[p]; P.phases[p] = { n, acc: n ? Math.round(a / n) : null, err10: n ? Math.round(100 * e / n) / 10 : null }; });
     P.hpm = P.moves ? P.hints / P.moves : 0;
@@ -92,16 +94,16 @@
     const thrSeen = pct(P.thr[0], thrT), tacFound = pct(P.tac[0], tacT);
     if (thrT >= 4 && thrSeen >= 70) S.push({ t: `אתה מזהה טוב איומים של היריב: ${P.thr[0]} מתוך ${thrT} (${thrSeen}%).`, c: 'blunder-check' });
     if (thrT >= 3 && thrSeen < 60) W.push({ t: `איומים של היריב: זיהית ${P.thr[0]} מתוך ${thrT} (${thrSeen}%).`, c: 'blunder-check' });
-    if (tacT >= 3 && tacFound >= 50) S.push({ t: `יש לך עין טקטית: מצאת ${P.tac[0]} מתוך ${tacT} הזדמנויות (${tacFound}%).`, c: 'checks-captures-threats' });
+    if (tacT >= 3 && tacFound >= 60) S.push({ t: `יש לך עין טקטית: מצאת ${P.tac[0]} מתוך ${tacT} הזדמנויות (${tacFound}%).`, c: 'checks-captures-threats' });
     if (tacT >= 3 && tacFound < 50) W.push({ t: `הזדמנויות טקטיות: מצאת ${P.tac[0]} מתוך ${tacT} (${tacFound}%).`, c: 'checks-captures-threats' });
-    top(P.good, 3).filter(([k]) => HABITS.includes(k)).slice(0, 3).forEach(([k, v]) => S.push({ t: `<b>${T(k)}</b> — עשית את זה נכון ${v} פעמים.`, c: k }));
+    top(P.good, 3).filter(([k]) => HABITS[k]).slice(0, 3).forEach(([k, v]) => S.push({ t: `<b>${HABITS[k]}</b> — הופיע ב-${v} מהמהלכים הטובים שלך.`, c: k }));
     top(P.bad, 2).slice(0, 3).forEach(([k, v]) => W.push({ t: `<b>${T(k)}</b> — הופיע ב-${v} מהטעויות שלך.`, c: k }));
     const col = P.color.map(c => (c.n ? pct(c.s, c.n) : null));
     if (P.color[0].n >= 3 && P.color[1].n >= 3 && Math.abs(col[0] - col[1]) >= 20) {
       const bw = col[0] > col[1] ? 0 : 1;
       S.push({ t: `אתה מצליח יותר כ<b>${bw ? 'שחור' : 'לבן'}</b> (${col[bw]}% מהנקודות מול ${col[1 - bw]}%).`, c: bw ? 'op-e4' : 'opening-repertoire' });
     }
-    const allOps = P.white.concat(...Object.values(P.black)).filter(o => o.n >= 2 && o.name !== 'פתיחה ללא שם');
+    const allOps = [].concat(...Object.values(P.white), ...Object.values(P.black)).filter(o => o.n >= 2 && o.name !== 'פתיחה ללא שם');
     const bestOp = allOps.filter(o => o.score >= 60).sort((a, b) => b.score - a.score)[0];
     const worstOp = allOps.filter(o => o.score <= 35).sort((a, b) => a.score - b.score)[0];
     if (bestOp) S.push({ t: `פתיחה שעובדת לך: <b>${bestOp.name}</b> (${bestOp.score}% מהנקודות ב-${bestOp.n} משחקים).`, c: bestOp.f });
@@ -114,7 +116,7 @@
       const mot = top(P.motifs, 1)[0];
       work.push({ k: 'tactics', w: (100 - tacFound), title: 'למצוא את הטקטיקה', why: `החמצת ${P.tac[1]} מתוך ${tacT} הזדמנויות לזכות בחומר או לתת מט${mot ? ` (הכי הרבה: ${T(mot[0])})` : ''}.`, todo: 'בכל מהלך סרוק קודם את השחים, ההכאות והאיומים שלך — לפני מהלכים שקטים.', ls: ['checks-captures-threats'].concat(mot ? [mot[0]] : ['fork']), tip: 'אתה נוטה להחמיץ טקטיקות — חפש קודם שחים, הכאות ואיומים שלך.' });
     }
-    const tb = top(P.bad, 2)[0];
+    const tb = top(P.bad, 2).find(([k]) => !['blunder-check', 'checks-captures-threats'].includes(k));
     if (tb && !['blunder-check', 'checks-captures-threats'].includes(tb[0])) work.push({ k: 'tag', w: 40 + tb[1] * 8, title: T(tb[0]), why: `הנושא הזה חוזר ב-${tb[1]} מהטעויות שלך.`, todo: 'קרא את השיעור, ובמשחק הבא שים לב במיוחד לרגעים כאלה.', ls: [tb[0]].concat((L[tb[0]] && L[tb[0]].rel || []).slice(0, 1)), tip: `שים לב לדפוס שחוזר אצלך: ${T(tb[0])}.` });
     if (phs.length >= 2) {
       const worst = phs.reduce((a, b) => (P.phases[b].acc < P.phases[a].acc ? b : a));
