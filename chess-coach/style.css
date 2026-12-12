@@ -159,3 +159,24 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;z-index:10;pointer-e
 .verdict{margin:0 0 2px;font-weight:700;font-size:14px}
 .hintsused{margin:8px 0 0;font-size:12.5px;color:var(--mute)}
 .card.mine{border-color:#3a5a46}
+/* note levels */
+.levels{display:flex;align-items:center;gap:6px;margin-top:9px;padding-top:7px;border-top:1px dashed var(--line);flex-wrap:wrap}
+.levels .lv{padding:3px 10px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--mute)}
+.levels .lv.on{color:var(--acc);border-color:var(--acc2)}
+.alert.teach{background:rgba(201,167,106,.1);border:1px solid rgba(201,167,106,.35)}
+.alert.repeat{background:rgba(233,178,76,.1);border:1px solid rgba(233,178,76,.35)}
+.status.arch{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:13.5px}
+/* profile */
+.work{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin:6px 0}
+.work .chips{margin-top:6px}
+.oprow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:0 10px;width:100%;text-align:start;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin:5px 0}
+.oprow .on{font-weight:700}
+.oprow b{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:16px}
+.phrow{display:grid;grid-template-columns:110px 1fr;grid-template-rows:auto auto;gap:2px 10px;align-items:center;margin:6px 0;font-size:14px}
+.phrow > span:first-child{grid-row:1 / span 2;font-weight:700}
+.bar{display:block;height:8px;border-radius:5px;background:var(--card2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc2);border-radius:5px}
+.seg.wrap{flex-wrap:wrap}
+.seg.wrap button{flex:1 0 28%;display:flex;flex-direction:column;align-items:center}
+.seg button small{font-size:11px;color:var(--mute);font-weight:400}
+.list button[disabled]{opacity:.55}
