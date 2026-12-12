@@ -1,5 +1,5 @@
 /* Offline support: app files are cached; online, a fresh copy is fetched in the background. Bump VERSION on each release. */
-const VERSION = 'chess-coach-v1';
+const VERSION = 'chess-coach-v2';
 const ASSETS = ['./', './index.html', './style.css', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './js/engine.js', './js/openings.js', './js/lessons.js', './js/coach.js', './js/pieces.js', './js/app.js', './js/worker.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

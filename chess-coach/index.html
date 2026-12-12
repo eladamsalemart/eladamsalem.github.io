@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Chess Coach</title>
-<meta name="description" content="Play chess against the computer while a coach explains every move, names your openings, points out tactics and adapts to your level.">
+<title>מאמן שחמט</title>
+<meta name="description" content="שחק שחמט נגד המחשב, ואחרי כל מהלך המאמן מסביר מה עשית, מה עוד היה אפשר ומה התוכנית — בעברית, ברמה שלך.">
 <meta name="theme-color" content="#16211b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -12,27 +12,27 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Chess Coach">
+<meta name="apple-mobile-web-app-title" content="מאמן שחמט">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <header class="top">
-    <button class="rating" id="ratingBtn" aria-label="Your progress">
+    <button class="rating" id="ratingBtn" aria-label="ההתקדמות שלך">
       <span class="logo">♞</span>
-      <span class="rt"><b id="rYou">1000</b><small id="rBot">vs bot 1000</small></span>
+      <span class="rt"><b id="rYou">1000</b><small id="rBot">מחשב 1000</small></span>
     </button>
     <div class="spacer"></div>
-    <button class="tb" id="undoBtn" aria-label="Take back">↶</button>
-    <button class="tb" id="flipBtn" aria-label="Flip board">⇅</button>
-    <button class="tb" id="libBtn" aria-label="Lessons">📚</button>
-    <button class="tb" id="menuBtn" aria-label="Menu">☰</button>
+    <button class="tb" id="undoBtn" aria-label="ביטול מהלך">↶</button>
+    <button class="tb" id="flipBtn" aria-label="היפוך לוח">⇅</button>
+    <button class="tb" id="libBtn" aria-label="שיעורים">📚</button>
+    <button class="tb" id="menuBtn" aria-label="תפריט">☰</button>
   </header>
-  <button class="opening" id="openingBar"><span id="openingName">Starting position</span><span class="chev">›</span></button>
+  <button class="opening" id="openingBar"><span id="openingName">עמדת הפתיחה</span><span class="chev">›</span></button>
   <main class="stage">
     <div class="boardcol">
-      <div class="board" id="board" aria-label="Chess board"></div>
+      <div class="board" id="board" aria-label="לוח שחמט"></div>
       <div class="evalbar" id="evalbar"><div id="evalFill"></div><span id="evalTxt">0.0</span></div>
       <div class="strip" id="strip"></div>
     </div>
@@ -43,9 +43,9 @@
 <div class="sheet-back hidden" id="sheetBack"></div>
 <div class="sheet hidden" id="sheet" role="dialog" aria-modal="true">
   <div class="sheet-head">
-    <button class="tb" id="sheetBackBtn" aria-label="Back">‹</button>
+    <button class="tb" id="sheetBackBtn" aria-label="חזרה">‹</button>
     <h2 id="sheetTitle"></h2>
-    <button class="tb" id="sheetClose" aria-label="Close">✕</button>
+    <button class="tb" id="sheetClose" aria-label="סגירה">✕</button>
   </div>
   <div class="sheet-body" id="sheetBody"></div>
 </div>
