@@ -1320,7 +1320,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 9</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 10</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -1729,6 +1729,16 @@
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));
 
   // ================= header buttons =================
+  // New game at any moment: pick a colour; an unfinished game is simply left (no rating change)
+  function openNewGame() {
+    const live = G && !G.result && G.moves.some(m => m.by === 'you');
+    openSheet({ title: 'משחק חדש', render: body => {
+      body.innerHTML = `<p style="margin:4px 0 12px">באיזה צבע אתה רוצה לשחק?</p><div class="newpick"><button data-c="w"><span>♔</span>לבן<small>אתה מתחיל</small></button><button data-c="b"><span>♚</span>שחור<small>המחשב מתחיל</small></button><button data-c="r"><span>🎲</span>אקראי</button></div>` +
+        `<p class="muted small" style="margin-top:12px">המחשב ישחק ברמה ${botRating()}.${live ? ' המשחק הנוכחי לא נגמר — הוא פשוט יינטש, בלי שינוי בדירוג.' : ''}</p>`;
+      body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { closeSheet(); if (drill) { drill = null; document.body.classList.remove('drilling'); } newGame(b.dataset.c); window.scrollTo(0, 0); });
+    } });
+  }
+  $('newBtn').onclick = openNewGame;
   $('openingBar').onclick = () => { if (G && G.moves.length) openSheetKey('open'); else openGuide(); };
   const toB = $('toBoard');
   toB.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
