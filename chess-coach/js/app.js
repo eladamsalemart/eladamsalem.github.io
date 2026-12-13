@@ -67,6 +67,7 @@
   const profile = () => (PROF || (PROF = Profile.build(S.games, LS)));
 
   // viewPly: reviewing an old move; preView: showing the position before move i (to compare alternatives)
+  let lens = null, marks = [];
   let epoch = 0, busy = false, botThinking = false, viewPly = null, preView = null, turn = null, sel = -1, arrows = [], arrowKey = null;
 
   // ================= worker =================
@@ -110,12 +111,13 @@
   function botRating() { return clamp(Math.round(S.rating + (S.settings.offset || 0)), 400, 2600); }
   function botParams(R) {
     return {
-      depth: R < 800 ? 2 : R < 1300 ? 3 : R < 1700 ? 4 : R < 2100 ? 5 : 6,
+      depth: R < 700 ? 2 : R < 1100 ? 3 : R < 1500 ? 4 : R < 1900 ? 5 : 6,
       time: R < 1300 ? 900 : 1600,
-      window: clamp((2000 - R) * 0.12, 0, 160),
-      temp: clamp((2000 - R) * 0.06, 5, 80),
-      blunder: clamp((1600 - R) / 6000, 0, 0.12),
-      book: R < 900 ? 0.8 : 0.95
+      window: clamp((2000 - R) * 0.08, 0, 110),   // how far from the best move it may wander (1000 → 80cp)
+      temp: clamp((2000 - R) * 0.04, 5, 60),
+      blunder: clamp((1500 - R) / 12000, 0, 0.08), // an occasional real slip (1000 → ~4% of moves, never two close together)
+      maxDrop: clamp(120 + (1500 - R) * 0.2, 100, 300), // and how big it may be (1000 → about 2 pawns, not a whole piece)
+      book: R < 900 ? 0.85 : 0.95
     };
   }
   function bookMove() {
@@ -136,11 +138,13 @@
     if (!lines.length) return res.lines[0].uci;
     const best = lines[0].score;
     if (best > E.MATE - 300 && Math.random() < 0.92) return lines[0].uci;
-    if (Math.random() < P.blunder) {
-      const pool = lines.filter(l => best - l.score > 110 && best - l.score < 420 && l.score > -E.MATE + 300);
-      if (pool.length) { pool.sort((a, b) => b.score - a.score); return pool[Math.floor(Math.random() * Math.min(3, pool.length))].uci; }
+    const ply = G.moves.length, early = ply < 16;
+    if (!early && ply - (G.botSlip == null ? -99 : G.botSlip) > 14 && Math.random() < P.blunder) {
+      const pool = lines.filter(l => best - l.score > 90 && best - l.score <= P.maxDrop && l.score > -E.MATE + 300);
+      if (pool.length) { G.botSlip = ply; pool.sort((a, b) => b.score - a.score); return pool[Math.floor(Math.random() * Math.min(2, pool.length))].uci; }
     }
-    const cand = lines.filter(l => best - l.score <= P.window);
+    const win = early ? Math.min(P.window, 35) : P.window; // in the opening it plays principled moves
+    const cand = lines.filter(l => best - l.score <= win);
     const w = cand.map(l => Math.exp(-(best - l.score) / P.temp)), tot = w.reduce((a, x) => a + x, 0);
     let r = Math.random() * tot;
     for (let i = 0; i < cand.length; i++) { r -= w[i]; if (r <= 0) return cand[i].uci; }
@@ -200,7 +204,7 @@
     }).join('')}</ul>`;
   }
 
-  function clearView() { viewPly = null; preView = null; sel = -1; arrows = []; arrowKey = null; }
+  function clearView() { viewPly = null; preView = null; sel = -1; arrows = []; arrowKey = null; lens = null; marks = []; }
   function next() {
     if (!G || G.result) { renderAll(); return; }
     const p = posAt();
@@ -233,7 +237,7 @@
       const last = G.moves[ply - 1];
       if (last && last.note && last.by === 'it') { last.note.threat = d.threat ? d.threat.pt : null; last.note.threatUci = d.threat ? d.threat.move : null; save(); }
       if (S.settings.autoHints) { G.evalW = scoreWhite(d.bestCp, pos.side); renderEval(); }
-      if (!myTurn.moved) { renderCoach(); renderBoard(); }
+      if (!myTurn.moved) { if (lens) applyLens(); renderCoach(); renderBoard(); }
     }).catch(e => { if (e !== 'reset') console.warn(e); });
   }
 
@@ -383,7 +387,7 @@
       const note = buildBotNote(pos, m, ply, fromBook);
       G.moves.push({ uci, san, by: 'it', note });
       botThinking = false; busy = false;
-      if (preView != null || viewPly != null) clearView();
+      clearView();
       playSound(pos, m);
       save();
       if (posAt().status() === 'playing') { startUserTurn(); renderAll(true); } // turn first, so the bot card opens hidden
@@ -498,7 +502,7 @@
     if (I.tactic) {
       const t = I.tactic;
       const found = uci === t.line.uci || (t.kind === 'mate' ? C.mateIn(line.score) > 0 : ['best', 'excellent'].includes(cls.k));
-      flags.tactic = found ? 'found' : 'missed'; flags.motif = t.motif;
+      flags.tactic = found ? 'found' : 'missed'; flags.motif = t.motif; flags.tacUci = t.line.uci;
       if (found) aware.push({ t: t.kind === 'mate' ? 'מצאת את המט! 🎯' : 'מצאת את הטקטיקה! 🎯 בדיוק כך מזהים הזדמנות.', c: t.motif, k: 'good' });
       else aware.push({ t: t.kind === 'mate' ? `היה לך כאן מט כפוי (${sanH(t.line.san)}). חפש תמיד קודם שחים!` : `החמצת הזדמנות: היה אפשר לזכות בכ-${plural(Math.round(t.gain / 100), 'נקודה אחת', 'נקודות')} חומר עם ${sanH(t.line.san)}.`, c: t.motif, k: 'tactic' });
     }
@@ -527,6 +531,7 @@
     const ex = Book.exact(sansAfter);
     return {
       cls: cls.k, acc: Math.round(cls.acc), pts, why, aware, alts, plan, hints, flags, repeat, phase: phaseOf(pos, ply),
+      refute: !good && line.pv && line.pv[1] ? line.pv[1] : null,
       evalW: scoreWhite(mvCp, us), evalYou: mvCp,
       opening: ex ? ex.n : null, book: inBook
     };
@@ -647,8 +652,13 @@
       }
       piecesLayer.appendChild(el);
     }
+    if (!drill && n > 0 && lt >= 0) {
+      const mv = G.moves[n - 1], nt = mv.note;
+      const k = nt && nt.cls ? nt.cls : nt && nt.book ? 'book' : null;
+      if (k) { const d = disp(lt), b = document.createElement('div'); b.className = 'mbadge c-' + k; b.textContent = C.CLS[k].sym; b.style.left = `calc(${(d.c + 1) * 12.5}% - 19px)`; b.style.top = `calc(${d.r * 12.5}% + 1px)`; piecesLayer.appendChild(b); }
+    }
     boardEl.classList.toggle('past', preView != null);
-    drawArrows();
+    drawArrows(); renderCap();
   }
 
   function arrowPath(x1, y1, x2, y2) {
@@ -667,7 +677,16 @@
       return `<polygon points="${arrowPath(x1, y1, x2, y2)}" fill="${ARROW_COL[a.color] || ARROW_COL.green}"/>`;
     }).join('');
   }
-  function drawArrows() { if (svgLayer) svgLayer.innerHTML = arrowsSvg(arrows, isFlipped()); }
+  const MARK_COL = { red: 'rgba(235,70,55,.95)', gold: 'rgba(240,190,40,.98)', green: 'rgba(60,180,95,.95)', blue: 'rgba(70,140,240,.95)', purple: 'rgba(160,110,240,.95)' };
+  function marksSvg(list, flipped) {
+    const xy = s => { const fl = s & 7, r = s >> 4; return flipped ? [7 - fl + 0.5, r + 0.5] : [fl + 0.5, 7 - r + 0.5]; };
+    return list.map(m => { const [x, y] = xy(E.nameSq(m.sq)); return `<circle cx="${x}" cy="${y}" r="0.43" fill="none" stroke="${MARK_COL[m.color] || MARK_COL.gold}" stroke-width="0.09"/>`; }).join('');
+  }
+  function labelsSvg(list, flipped) {
+    const xy = s => { const fl = s & 7, r = s >> 4; return flipped ? [7 - fl + 0.5, r + 0.5] : [fl + 0.5, 7 - r + 0.5]; };
+    return list.filter(a => a.label).map(a => { const [x, y] = xy(E.nameSq(a.to)); return `<g><circle cx="${x + 0.3}" cy="${y - 0.3}" r="0.2" fill="${ARROW_COL[a.color] || ARROW_COL.green}" stroke="#fff" stroke-width="0.03"/><text x="${x + 0.3}" y="${y - 0.3}" font-size="0.26" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${a.label}</text></g>`; }).join('');
+  }
+  function drawArrows() { if (svgLayer) { const f = isFlipped(); svgLayer.innerHTML = marksSvg(marks, f) + arrowsSvg(arrows, f) + labelsSvg(arrows, f); } }
   const uciArrow = (u, color) => ({ from: u.slice(0, 2), to: u.slice(2, 4), color });
 
   // ---- input ----
@@ -799,7 +818,7 @@
     const el = $('strip');
     el.innerHTML = G.moves.map((m, i) => {
       const n = m.note, cls = n && n.cls ? C.CLS[n.cls] : null;
-      const sym = cls && !['good', 'excellent'].includes(n.cls) ? `<i style="color:${CLS_COLOR[n.cls]}">${cls.sym}</i>` : '';
+      const sym = cls ? `<i class="cb c-${n.cls}">${cls.sym}</i>` : '';
       return `<button class="mv ${m.by === 'you' ? 'you' : ''} ${viewPly === i ? 'on' : ''}" data-i="${i}"><span class="n">${moveNo(i)}</span>${esc(m.san)}${sym}</button>`;
     }).join('');
     el.querySelectorAll('.mv').forEach(b => b.onclick = () => { const i = +b.dataset.i; const v = (viewPly === i || (viewPly == null && i === G.moves.length - 1 && !G.result)) ? null : i; clearView(); viewPly = v; renderAll(); });
@@ -832,14 +851,14 @@
   }
 
   // Card for your move: the main lesson, shown only after you moved.
-  function yourCard(i, review) {
+  function yourCard(i, review, depthOverride) {
     const m = G.moves[i], n = m.note;
     let h = `<div class="card mine ${review ? 'review' : ''}"><div class="ch"><span class="who">המהלך שלך</span><span class="san">${sanH(moveNo(i) + m.san)}</span><span class="spacer"></span>`;
     if (!n) return h + `</div><div class="thinking"><span class="spin"></span>המאמן בודק את המהלך שלך…</div></div>`;
     if (n.cls) { const c = C.CLS[n.cls]; h += `<span class="badge ${c.color}">${c.sym} ${c.label}</span>`; }
     if (n.evalYou != null) h += evalBadge(n.evalYou);
     h += `</div>`;
-    const depth = clamp(S.settings.noteDepth || 2, 1, 3);
+    const depth = depthOverride || clamp(S.settings.noteDepth || 2, 1, 3);
     if (n.evalYou != null) h += `<p class="verdict">${C.evalWords(n.evalYou)}.</p>`;
     const hasWhy = n.why && n.why.length;
     if (depth === 1) {
@@ -861,8 +880,8 @@
       if (n.plan && n.plan.length) h += `<div class="sub">התוכנית מכאן</div>${ptsHtml(n.plan)}`;
     } else if (n.opening) h += `<p class="small" style="margin:4px 0 0">📖 ${bt(n.opening)}</p>`;
     h += ecoNote(i);
-    h += `<div class="levels"><span class="muted small">🔎 כמה לפרט?</span>${['קצר', 'רגיל', 'להעמיק'].map((t, k) => `<button class="lv ${depth === k + 1 ? 'on' : ''}" data-depth="${k + 1}">${t}</button>`).join('')}</div>`;
-    if (depth < 3) h += `<p class="muted small" style="margin:2px 0 0">ב"להעמיק": מה עוד היה אפשר לשחק (על הלוח), הפתיחה והתוכנית מכאן.</p>`;
+    if (!depthOverride) h += `<div class="levels"><span class="muted small">🔎 כמה לפרט?</span>${['קצר', 'רגיל', 'להעמיק'].map((t, k) => `<button class="lv ${depth === k + 1 ? 'on' : ''}" data-depth="${k + 1}">${t}</button>`).join('')}</div>`;
+    if (depth < 3 && !depthOverride) h += `<p class="muted small" style="margin:2px 0 0">ב"להעמיק": מה עוד היה אפשר לשחק (על הלוח), הפתיחה והתוכנית מכאן.</p>`;
     if (n.hints != null) h += `<p class="hintsused">${n.hints ? `💡 השתמשת ב-${plural(n.hints, 'רמז אחד', 'רמזים')} במהלך הזה` : '💪 בלי רמזים — מצאת את המהלך לבד'}</p>`;
     return h + `</div>`;
   }
@@ -1017,7 +1036,7 @@
     let h = `<div class="card intro"><div class="ch"><span class="who">👨‍🏫 המורה</span><span class="san">משחק ${num}</span><span class="spacer"></span></div>`;
     h += `<p class="small muted" style="margin:0 0 6px">אתה ב<b>${colorName(you)}</b> · המחשב משחק ברמה <b>${G.botRating}</b> (מותאם לדירוג שלך, ${S.rating})</p>`;
     if (!S.games.length) {
-      h += `<p>שלום! אני המורה שלך. אתה חושב ומשחק לבד, ו<b>אחרי כל מהלך</b> אסביר מה עשית, מה עוד היה אפשר ומה התוכנית. רוצה עזרה לפני מהלך? בקש רמז. מכל משחק אני לומד אותך: אילו פתיחות והגנות אתה משחק, איפה אתה חזק ועל מה לעבוד.</p>`;
+      h += `<p>שלום! אני המורה שלך. שחק לבד — <b>אחרי כל מהלך</b> תקבל סימן (★ מצוין … ?? טעות חמורה), משפט אחד, וכפתורים ש<b>מראים לך על הלוח עם חצים</b>: מה הכי טוב, מה פספסת, אילו פתיחות יש ומה התוכנית.</p>`;
       if (!S.calibrated) {
         const opts = [[600, 'מתחיל'], [800, ''], [1000, ''], [1200, ''], [1400, ''], [1600, ''], [1800, 'מתקדם']];
         h += `<div class="sub">מתחילים ברמה שלך — מה הדירוג שלך בערך (למשל ב-chess.com)?</div><div class="seg wrap">${opts.map(([r, t]) => `<button data-r="${r}" class="${S.rating === r ? 'on' : ''}">${r}${t ? `<small>${t}</small>` : ''}</button>`).join('')}</div>`;
@@ -1083,6 +1102,211 @@
     return h;
   }
 
+  // ================= the visual coach: one short card, and "lenses" that draw on the board =================
+  // Every lens answers one question with arrows and circles on the board + one or two lines of text.
+  const METER = ['blunder', 'mistake', 'inaccuracy', 'good', 'excellent', 'best'];
+  function meterHtml(k) {
+    const idx = k === 'book' ? 5 : METER.indexOf(k);
+    return `<div class="meter" title="כמה המהלך טוב">${METER.map((c, j) => `<i class="m${j} ${j <= idx ? 'on' : ''} ${j === idx ? 'cur' : ''}"></i>`).join('')}</div>`;
+  }
+  const lensBtn = (key, label, cls) => `<button class="lens ${cls || ''} ${lens === key ? 'on' : ''}" data-lens="${key}">${label}</button>`;
+  function lensBox(keys) {
+    if (!lens || !keys.includes(lens)) return '';
+    const L = lensData(lens);
+    return L && L.html ? `<div class="lensbox">${L.html}</div>` : '';
+  }
+  // Book moves from the position after n plies: arrows + names
+  function theoryOptions(n) {
+    if (G.start !== E.START_FEN || n >= 24) return [];
+    const sans = sansTo(n), pos = posAt(n);
+    let out = [];
+    if (Book.inBook(sans)) out = Book.continuations(sans).slice(0, 4).map(c => ({ san: c.san, name: bt(c.best.n), idea: c.best.i ? bt(c.best.i) : '' }));
+    if (!out.length && inTheory(sans)) out = ecoNext(sans).slice(0, 4).map(x => ({ san: x.san, name: ecoLabel(x.e), idea: '' }));
+    return out.map(o => { const m = pos.parseSan(o.san); return m ? Object.assign(o, { uci: pos.uci(m) }) : null; }).filter(Boolean);
+  }
+  const OPT_COL = ['gold', 'blue', 'purple', 'green'];
+  function optionsLens(n, whoLabel) {
+    const o = theoryOptions(n);
+    if (!o.length) return { html: `🚪 <b>אין כאן המשך מוכר מהספרים</b> — יצאנו מהתיאוריה. מעכשיו משחקים לפי העקרונות: לפתח כלים, לשלוט במרכז, להצריח.` };
+    return {
+      arrows: o.map((x, k) => Object.assign(uciArrow(x.uci, OPT_COL[k]), { label: k + 1 })),
+      cap: `📖 ${whoLabel}: ${o.length} מהלכים מוכרים`,
+      html: `<div class="small muted" style="margin-bottom:4px">📖 ${whoLabel} — כל חץ מוביל לפתיחה אחרת:</div>` + o.map((x, k) => `<div class="opt"><span class="num c${k}">${k + 1}</span><b>${sanH(x.san)}</b> ← <b>${x.name}</b>${x.idea ? `<div class="small muted">${x.idea}</div>` : ''}</div>`).join('')
+    };
+  }
+  // The most passive piece and a better square for it (a simple, visible plan)
+  function improvePiece(pos, ph) {
+    const us = pos.side, them = us ^ 1;
+    const mob = (q, sq) => q.legalMoves().filter(m => E.mFrom(m) === sq).length;
+    let best = null;
+    for (const sq of pos.pieces(us)) {
+      const t = pos.b[sq] & 7;
+      if (!(t === 2 || t === 3 || (ph !== 'open' && t === 4))) continue;
+      const m0 = mob(pos, sq);
+      for (const m of pos.legalMoves()) {
+        if (E.mFrom(m) !== sq || (E.mFlag(m) & E.F_CAP)) continue;
+        const to = E.mTo(m), q = pos.clone(); q.make(m);
+        const att = q.attackers(to, them);
+        if (att.some(s => (q.b[s] & 7) === 1) || att.length > q.attackers(to, us).length) continue;
+        q.makeNull();
+        const f = to & 7, r = to >> 4, cen = 3.5 - Math.max(Math.abs(f - 3.5), Math.abs(r - 3.5));
+        const gain = mob(q, to) - m0 + cen;
+        if (gain >= 3 && (!best || gain > best.gain)) best = { gain, uci: pos.uci(m), t, from: E.sqName(sq), to: E.sqName(to), m0, m1: mob(q, to) };
+      }
+    }
+    return best;
+  }
+  const HOME_MINORS = [['b1', 'g1', 'c1', 'f1'], ['b8', 'g8', 'c8', 'f8']];
+  function planLens(n) {
+    const pos = posAt(n), you = G.you, ph = phaseOf(pos, n);
+    const R = C.strategy(pos, { you, phase: ph, castled: c => castledAt(c, n) });
+    let mine = pos; if (pos.side !== you) { if (pos.inCheck()) mine = null; else { mine = pos.clone(); mine.makeNull(); } }
+    const arrows = [], mk = [], leg = [];
+    if (mine) {
+      (R.breaks || []).slice(0, 2).forEach(s => { const m = mine.parseSan(s); if (m) arrows.push(uciArrow(mine.uci(m), 'purple')); });
+      if (arrows.length) leg.push(`<span class="lg purple">➜</span> פריצת רגלי: פותחת את העמדה בצד שלך`);
+      const imp = improvePiece(mine, ph);
+      if (imp) { arrows.push(uciArrow(imp.uci, 'blue')); leg.push(`<span class="lg blue">➜</span> ${C.DEF[imp.t]} ב-<bdi>${imp.from}</bdi> פסיבי (${imp.m0} משבצות). ב-<bdi>${imp.to}</bdi> הוא שולט ב-${imp.m1}`); }
+      if (ph === 'open') {
+        const home = HOME_MINORS[you].filter(sq => { const pc = pos.b[E.nameSq(sq)]; return pc && (pc >> 3) === you && [2, 3].includes(pc & 7); });
+        home.forEach(sq => mk.push({ sq, color: 'gold' }));
+        if (home.length) leg.push(`<span class="lg gold">◯</span> ${plural(home.length, 'כלי אחד עוד לא יצא', 'כלים עוד לא יצאו')} — לפתח!`);
+      }
+    }
+    return { arrows, marks: mk, cap: `🧭 ${bt(R.line)}`, html: `<div class="phasebar sm">${['open', 'mid', 'end'].map(k => `<span class="${k === ph ? 'on' : ''}">${Profile.PHASE_NAME[k]}</span>`).join('')}</div>🎯 <b>${bt(R.line)}</b>${leg.length ? `<div class="legend">${leg.join('<br>')}</div>` : ''}<button class="more" data-sheet="strat">⚖ ההשוואה המלאה בינך לבין המחשב ›</button>` };
+  }
+  function hintLens() {
+    if (!turn || !turn.ready) return { html: `<div class="thinking"><span class="spin"></span>המאמן מכין רמז…</div>` };
+    const I = turn.ideas, lv = Math.max(1, turn.hint), mk = [], ar = [];
+    let t;
+    if (I.tactic) t = I.tactic.kind === 'mate' ? '⚡ <b>יש לך מט!</b> בדוק את כל השחים.' : '⚡ <b>יש לך הזדמנות טקטית.</b> סרוק שחים, הכאות ואיומים.';
+    else if (I.alerts.length) t = '⚠ <b>יש סכנה.</b> הכלי המסומן באדום בבעיה — על מה המהלך האחרון של המחשב תוקף?';
+    else t = I.book.length ? '📖 עדיין בתיאוריה: מרכז, פיתוח, הצרחה.' : '🧭 אין סכנה מיידית — שפר את הכלי הכי פחות פעיל.';
+    (I.danger || []).forEach(d => mk.push({ sq: d.sq, color: 'red' }));
+    if (turn.threat) mk.push({ sq: turn.threat.move.slice(2, 4), color: 'red' });
+    const b = I.tactic ? I.tactic.line : I.cands[0];
+    if (lv >= 2 && b) { const fr = b.uci.slice(0, 2); mk.push({ sq: fr, color: 'gold' }); t += `<br>💡 שחק עם <b>${C.DEF[posAt().b[E.nameSq(fr)] & 7]}</b> שמסומן בצהוב.`; }
+    if (lv >= 3 && b) { ar.push(uciArrow(b.uci, 'green')); const c = I.cands.find(x => x.uci === b.uci); t += `<br>✅ <b>${sanH(b.san)}</b>${c && c.t ? ' — ' + c.t : ''}`; }
+    return { arrows: ar, marks: mk, cap: `💡 רמז ${lv}/3`, html: t + (lv < 3 ? `<div class="btnrow"><button class="btn hint sm" data-lens-more="hint">💡 עוד רמז (${lv}/3)</button></div>` : '') };
+  }
+  function candsLens() {
+    if (!turn || !turn.ready) return { html: `<div class="thinking"><span class="spin"></span>המאמן בודק מהלכים…</div>` };
+    const cs = turn.ideas.cands.slice(0, 3), col = ['green', 'blue', 'purple'];
+    return {
+      arrows: cs.map((c, k) => Object.assign(uciArrow(c.uci, col[k]), { label: k + 1 })), cap: '🔍 המהלכים הטובים כאן',
+      html: `<div class="small muted" style="margin-bottom:4px">🔍 בדיקת מהלכים: שלושת המהלכים הכי טובים (נספר כרמז)</div>` + cs.map((c, k) => `<div class="opt"><span class="num g${k}">${k + 1}</span><b>${sanH(c.san)}</b> ${fmtYou(c.cp)}<div class="small">${c.t || ''}</div></div>`).join('')
+    };
+  }
+  function botLens(i) {
+    const n = G.moves[i].note, live = turn && turn.ply === i + 1 && !G.result;
+    if (!n) return { html: '' };
+    if (live && !turn.ready) return { html: `<div class="thinking"><span class="spin"></span>בודק מה המחשב רוצה…</div>` };
+    const ar = [], mk = [];
+    let t = n.pts.slice(0, 2).map(p => p.t).join('<br>');
+    if (n.threatUci) { ar.push(uciArrow(n.threatUci, 'red')); t += `<br><b style="color:var(--bad)">⚠ ${n.threat ? n.threat.t.replace(/^⚠\s*/, '') : 'יש איום'}</b>`; }
+    else t += `<br><span class="muted">✓ אין איום ישיר על הכלים שלך.</span>`;
+    if (live) (turn.ideas.danger || []).forEach(d => mk.push({ sq: d.sq, color: 'red' }));
+    return { arrows: ar, marks: mk, pre: live || i === G.moves.length - 1 ? null : i + 1, cap: n.threatUci ? '⚠ החץ האדום: מה המחשב מאיים' : '🤖 מה המחשב עשה', html: t };
+  }
+  function lensData(key) {
+    if (!key || !G) return null;
+    const [k, a] = key.split(':'), i = +a;
+    const last = G.moves.length;
+    const after = j => (j + 1 >= last ? null : j + 1);
+    if (k === 'hint') return hintLens();
+    if (k === 'cands') return candsLens();
+    if (k === 'plan') return planLens(shownPlyBase());
+    if (k === 'open') return optionsLens(last, 'המהלכים שלך מהספרים');
+    if (k === 'bot') return botLens(i);
+    const m = G.moves[i], n = m && m.note; if (!n) return null;
+    if (k === 'best') { const b = n.alts[0]; return { pre: i, arrows: [uciArrow(m.uci, 'red'), uciArrow(b.uci, 'green')], cap: `✅ הכי טוב היה ${sanH(b.san)}`, html: `<span class="lg red">➜</span> מה ששיחקת: <b>${sanH(m.san)}</b><br><span class="lg green">➜</span> הכי טוב: <b>${sanH(b.san)}</b> — ${b.t}<div class="small muted">הלוח מראה את העמדה לפני המהלך שלך. נגיעה בלוח מחזירה.</div>` }; }
+    if (k === 'miss') { const tp = n.aware.find(p => p.k === 'tactic'); return { pre: i, arrows: [uciArrow(n.flags.tacUci, 'green')], cap: '💥 מה פספסת', html: (tp ? tp.t : '') + learnChip(n.flags.motif) }; }
+    if (k === 'why') return { pre: after(i), arrows: n.refute ? [uciArrow(n.refute, 'red')] : [], cap: '❌ למה זו טעות', html: n.why.slice(0, 2).map(p => p.t + learnChip(p.c)).join('<br>') };
+    if (k === 'next') return Object.assign(optionsLens(i + 1, 'מה המחשב יכול לענות'), { pre: after(i) });
+    return null;
+  }
+  // the board view in review mode (plan lens works on what is shown)
+  const shownPlyBase = () => (viewPly == null ? G.moves.length : viewPly + 1);
+  function applyLens() {
+    const L = lensData(lens) || {};
+    arrows = L.arrows || []; marks = L.marks || []; preView = L.pre != null ? L.pre : null; sel = -1; arrowKey = null;
+  }
+  function setLens(key, more) {
+    if (lens === key && !more) { lens = null; arrows = []; marks = []; preView = null; renderAll(); return; }
+    if (key === 'hint' && turn) turn.hint = more ? Math.min(3, turn.hint + 1) : Math.max(1, turn.hint);
+    if (key === 'cands' && turn) turn.hint = 3;
+    if (key.startsWith('bot:') && turn && turn.ply === +key.split(':')[1] + 1) turn.botPeek = true;
+    lens = key; applyLens(); renderAll();
+    const bt0 = $('board').getBoundingClientRect().top;
+    if (bt0 < 0) window.scrollBy({ top: bt0 - 8, behavior: 'smooth' });
+  }
+  function renderCap() {
+    const el = $('lensCap'); if (!el) return;
+    const L = lens ? lensData(lens) : null;
+    el.innerHTML = L && L.cap ? `<span>${L.cap}</span><button class="x" aria-label="סגירה">✕</button>` : '';
+    el.classList.toggle('hidden', !(L && L.cap));
+    const x = el.querySelector('.x'); if (x) x.onclick = () => setLens(lens);
+  }
+  // The main point of your move, in one sentence
+  function mainPoint(n) {
+    if (n.why && n.why.length) return n.why[0];
+    return (n.aware || []).find(p => p.k === 'good') || (n.aware || []).find(p => p.k === 'tactic') || n.pts.find(p => p.k === 'tactic' || p.k === 'good') || n.pts[0];
+  }
+  // Card for your move: icon, meter, one sentence, and lenses
+  function moveCard(i, review) {
+    const m = G.moves[i], n = m.note;
+    let h = `<div class="card mv2 ${review ? 'review' : ''}">`;
+    if (!n) return h + `<div class="rv"><span class="bigbadge">…</span><div class="rvt"><b>${sanH(moveNo(i) + m.san)}</b></div></div><div class="thinking"><span class="spin"></span>המאמן בודק את המהלך שלך…</div></div>`;
+    const c = C.CLS[n.cls];
+    h += `<div class="rv"><span class="bigbadge c-${n.cls}">${c.sym}</span><div class="rvt"><div><b>${sanH(moveNo(i) + m.san)}</b> <span class="lbl c-${n.cls}">${c.label}</span></div>${meterHtml(n.cls)}</div>${n.evalYou != null ? `<span class="ev" dir="ltr">${C.fmtEval(n.evalYou)}</span>` : ''}</div>`;
+    const mp = mainPoint(n);
+    if (mp) h += `<p class="say">👨‍🏫 ${mp.t}${learnChip(mp.c)}</p>`;
+    if (n.repeat && LS[n.repeat.c]) h += `<p class="small" style="margin:0 0 4px;color:var(--warn)">🔁 דפוס חוזר אצלך: <b>${esc(LS[n.repeat.c].t)}</b> (${n.repeat.n} פעמים)</p>`;
+    const keys = [], btns = [];
+    const add = (k, l, cl) => { keys.push(k); btns.push(lensBtn(k, l, cl)); };
+    if (!['best', 'book'].includes(n.cls) && n.alts && n.alts.length) add('best:' + i, '✅ מה הכי טוב', 'good');
+    if (n.flags && n.flags.tactic === 'missed' && n.flags.tacUci && (!n.alts[0] || n.alts[0].uci !== n.flags.tacUci || ['best', 'book'].includes(n.cls))) add('miss:' + i, '💥 מה פספסת', 'tac');
+    if (n.why && n.why.length) add('why:' + i, '❌ למה זו טעות', 'bad');
+    if (theoryOptions(i + 1).length) add('next:' + i, '📖 מה המחשב יכול לענות');
+    h += `<div class="lensrow">${btns.join('')}<button class="lens ghost" data-sheet="move:${i}">📝 הסבר מלא</button></div>${lensBox(keys)}`;
+    return h + `</div>`;
+  }
+  // The computer's move, in one line + "what does it want?"
+  function botRow(i, review) {
+    const m = G.moves[i], n = m.note;
+    const name = n && n.opening ? ` <span class="bk">📖 ${bt(n.opening)}</span>` : '';
+    let h = `<div class="botrow"><span class="who">🤖 המחשב:</span> <b>${sanH(moveNo(i) + m.san)}</b>${name}</div>`;
+    const keys = ['bot:' + i];
+    h += `<div class="lensrow">${lensBtn('bot:' + i, review || G.result ? '🤔 מה הוא עשה?' : '🤔 מה הוא רוצה? (רמז)')}${review ? `<button class="lens ghost" data-sheet="move:${i}">📝 הסבר מלא</button>` : ''}</div>${lensBox(keys)}`;
+    return h;
+  }
+  // Your turn: the computer's last move + the thinking tools
+  function turnCard2() {
+    const n = G.moves.length, myMoves = G.moves.filter(m => m.by === 'you').length;
+    let h = `<div class="card turn2">`;
+    if (n && G.moves[n - 1].by === 'it') h += botRow(n - 1, false);
+    if (botThinking) return h + `<div class="thinking"><span class="spin"></span>המחשב חושב…</div></div>`;
+    if (!turn) return h + `</div>`;
+    const p = posAt();
+    h += `<div class="yt"><b>♟ תורך</b>${myMoves ? '' : ` · אתה ב${colorName(G.you)}`}<span class="spacer"></span>${myMoves >= 6 ? `<button class="btn ghost sm" data-act="resign">🏳 כניעה</button>` : ''}</div>`;
+    if (p.inCheck()) h += `<div class="alert dang">אתה בשח! הזז את המלך, חסום, או הכה את הכלי שנותן שח.</div>`;
+    else if (myMoves) { const tip = teacherTip(p); if (tip) h += `<p class="small" style="margin:0 0 4px">👨‍🏫 ${esc(tip.tip)}</p>`; }
+    const keys = ['hint', 'cands', 'plan', 'open'], lv = turn.hint;
+    h += `<div class="lensrow">${lensBtn('hint', '💡 רמז' + (lv ? ` ${lv}/3` : ''), 'hint')}${lensBtn('cands', '🔍 מהלכים טובים')}${lensBtn('plan', '🧭 תוכנית')}${n < 24 && G.start === E.START_FEN ? lensBtn('open', '📖 פתיחות') : ''}</div>${lensBox(keys)}`;
+    return h + `</div>`;
+  }
+  function moreRow() {
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button></div>`;
+  }
+  function openCoachSheet(title, fn) {
+    openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
+  }
+  function openSheetKey(k) {
+    if (k === 'open') return openCoachSheet('📖 הפתיחה במשחק', openingTabHtml);
+    if (k === 'strat') return openCoachSheet('🧭 מה קורה במשחק', strategyHtml);
+    if (k.startsWith('move:')) { const i = +k.slice(5); return openCoachSheet('📝 ' + G.moves[i].san, () => G.moves[i].by === 'you' ? yourCard(i, true, 3) : botCard(i, true)); }
+  }
+
   let tab = 'exp';
   function tabsHtml() {
     const lv = turn && !G.result && viewPly == null ? turn.hint : 0;
@@ -1094,38 +1318,38 @@
     const y = c.getBoundingClientRect().top + window.scrollY - 6;
     if (window.scrollY > y) window.scrollTo(0, y);
   }
-  function setTab(t) { tab = t; renderCoach(); coachTop(); }
+  function setTab(t) { if (t === 'hint') return setLens('hint'); if (t === 'open' || t === 'strat') return openSheetKey(t); }
   function renderCoach() {
     const el = $('coach');
     if (!G) { el.innerHTML = ''; return; }
     if (drill) { el.innerHTML = drillCard(); bindCoach(); renderCoachMarks(); return; }
-    let h = tabsHtml();
-    if (tab !== 'exp') {
-      if (viewPly != null && tab !== 'hint') h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`}<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
-      h += tab === 'hint' ? hintPanel() : tab === 'open' ? openingTabHtml() : strategyHtml();
-      el.innerHTML = h; bindCoach(); renderCoachMarks(); return;
-    }
+    let h = '';
     if (viewPly != null) {
-      h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`} · עוברים עם ◀ ▶<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
-      if (viewPly < 0) h += `<div class="card review"><p style="margin:0">עמדת הפתיחה. לחץ <b>קדימה ▶</b> כדי לעבור על המשחק מהלך אחר מהלך, עם ההסבר של כל מהלך.</p></div>`;
-      else h += G.moves[viewPly].by === 'you' ? yourCard(viewPly, true) : botCard(viewPly, true);
-      el.innerHTML = h; bindCoach(); return;
+      h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`} · ◀ ▶<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
+      if (viewPly < 0) h += `<div class="card review"><p style="margin:0">עמדת הפתיחה. לחץ <b>קדימה ▶</b> כדי לעבור על המשחק מהלך אחר מהלך.</p></div>`;
+      else if (G.moves[viewPly].by === 'you') h += moveCard(viewPly, true);
+      else h += `<div class="card review">${botRow(viewPly, true)}</div>`;
+      h += `<div class="card thin"><div class="lensrow">${lensBtn('plan', '🧭 התוכנית בעמדה הזאת')}</div>${lensBox(['plan'])}</div>`;
+      el.innerHTML = h + moreRow(); bindCoach(); return;
     }
-    if (G.result) h += endCard();
-    const n = G.moves.length;
+    if (G.result) { el.innerHTML = endCard(); bindCoach(); return; }
+    const n = G.moves.length, myMoves = G.moves.filter(m => m.by === 'you').length;
+    if (!myMoves && turn) h += introHtml();
     const lastYou = [...G.moves.keys()].reverse().find(i => G.moves[i].by === 'you');
-    if (lastYou != null && lastYou >= n - 2) h += yourCard(lastYou, false);
-    if (n && G.moves[n - 1].by === 'it') h += botCard(n - 1, false);
-    if (botThinking) h += `<div class="card"><div class="thinking"><span class="spin"></span>המחשב חושב…</div></div>`;
-    if (!G.result && !busy) h += turnCard();
-    el.innerHTML = h; bindCoach();
+    if (lastYou != null && lastYou >= n - 2) h += moveCard(lastYou, false);
+    h += turnCard2();
+    el.innerHTML = h + moreRow(); bindCoach();
     renderCoachMarks();
   }
   function renderCoachMarks() { $('coach').querySelectorAll('[data-arrow]').forEach(b => b.classList.toggle('on', b.dataset.arrow === arrowKey)); }
-  function bindCoach() {
-    const el = $('coach');
+  function bindCoach(root, inSheet) {
+    const el = root || $('coach');
+    const wrap = f => inSheet ? (...a) => { closeSheet(); f(...a); } : f;
+    el.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => setLens(b.dataset.lens));
+    el.querySelectorAll('[data-lens-more]').forEach(b => b.onclick = () => setLens(b.dataset.lensMore, true));
+    el.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => openSheetKey(b.dataset.sheet));
     el.querySelectorAll('[data-l]').forEach(b => b.onclick = e => { e.stopPropagation(); openLesson(b.dataset.l); });
-    el.querySelectorAll('[data-arrow]').forEach(b => b.onclick = () => {
+    el.querySelectorAll('[data-arrow]').forEach(b => b.onclick = wrap(() => {
       const key = b.dataset.arrow;
       if (arrowKey === key) { arrows = []; arrowKey = null; if (key.startsWith('pre:')) preView = null; renderAll(); return; }
       if (key.startsWith('pre:')) {
@@ -1137,10 +1361,10 @@
       if (preView != null) preView = null;
       arrows = [uciArrow(b.dataset.u, b.dataset.c)]; arrowKey = key;
       renderAll();
-    });
-    el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => coachAction(b.dataset.act));
-    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-    el.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => navTo(+b.dataset.nav));
+    }));
+    el.querySelectorAll('[data-act]').forEach(b => b.onclick = b.dataset.act === 'guide' ? () => coachAction('guide') : wrap(() => coachAction(b.dataset.act)));
+    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = wrap(() => setTab(b.dataset.tab)));
+    el.querySelectorAll('[data-nav]').forEach(b => b.onclick = wrap(() => navTo(+b.dataset.nav)));
     el.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => openEcoFamily(+b.dataset.fi));
     el.querySelectorAll('details[data-k]').forEach(d => d.ontoggle = () => { openDet[d.dataset.k] = d.open; });
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
@@ -1446,17 +1670,18 @@
     let h = `<div class="card end"><div class="ch"><span class="who">${title}</span><span class="san">${esc(r.reason)}</span><span class="spacer"></span><span class="badge" dir="ltr" style="color:${r.delta >= 0 ? 'var(--acc)' : 'var(--bad)'}">${r.delta >= 0 ? '+' : ''}${r.delta}</span></div>`;
     h += `<p style="margin:2px 0 4px">הדירוג שלך: <bdi dir="ltr">${r.old} → <b>${r.now}</b></bdi>. ${lvlUp ? `<b style="color:var(--acc)">⬆ עלית רמה!</b> ` : ''}במשחק הבא המחשב ישחק ב-${botRating()}.</p>`;
     if (G.takebacks) h += `<p class="muted small" style="margin:0">השתמשת ב-${plural(G.takebacks, 'ביטול מהלך אחד', 'ביטולי מהלך')}, ולכן שינוי הדירוג חולק בחצי.</p>`;
-    h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">עבור על המהלכים</button></div>`;
+    h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">▶ עבור על המהלכים</button></div>`;
     const nd = gameDrills().length;
-    if (nd) h += `<div class="alert teach" style="margin-top:8px">🎯 <b>הדרך הכי טובה להשתפר: לתקן את הטעויות שלך.</b> יש ${plural(nd, 'רגע אחד', 'רגעים')} במשחק הזה שבהם היה מהלך טוב יותר. נסה למצוא אותו לבד לפני שאני מגלה.<div class="btnrow"><button class="btn pri" data-act="drill-game">🎯 תרגל את הרגעים הקשים (${nd})</button></div></div>`;
-    h += goalsHtml(true);
+    if (nd) h += `<div class="alert teach" style="margin-top:8px">🎯 יש ${plural(nd, 'רגע אחד', 'רגעים')} שבהם היה מהלך טוב יותר. מצא אותם לבד — ככה משתפרים הכי מהר.<div class="btnrow"><button class="btn pri" data-act="drill-game">🎯 תרגל את הרגעים הקשים (${nd})</button></div></div>`;
     h += phaseStory();
+    h += `<details class="more" data-k="endmore" ${openDet.endmore ? 'open' : ''}><summary>📊 הסיכום המלא: יעדים, מספרים ומה ללמוד</summary>`;
+    h += goalsHtml(true);
     h += `<div class="sub">המהלכים שלך</div><p class="small" style="margin:0">${r.acc != null ? `דיוק <b>${r.acc}%</b> · ` : ''}★ ${count('best')} הכי טובים · 📖 ${count('book')} תיאוריה · ✓ ${count('excellent') + count('good')} טובים · <bdi>?!</bdi> ${count('inaccuracy')} · <bdi>?</bdi> ${count('mistake')} · <bdi>??</bdi> ${count('blunder')}<br>💡 רמזים: <b>${r.hints || 0}</b>${found ? ` · 🎯 סכנות/טקטיקות שזיהית לבד: <b>${found}</b>` : ''}</p>`;
     h += learnedHtml();
     if (op) h += `<p class="small">פתיחה: <b>${bt(op.n)}</b>${learnChip(op.f)}</p>`;
     h += `<div class="sub">מה ללמוד עכשיו</div><div class="chips">${study.map(k => `<button class="chip" data-l="${k}">${esc(LS[k].t)}</button>`).join('')}</div>`;
     h += profileDetails('pe');
-    return h + `</div>`;
+    return h + `</details></div>`;
   }
 
   let toastT = 0;
@@ -1478,7 +1703,7 @@
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));
 
   // ================= header buttons =================
-  $('openingBar').onclick = () => { if (G) setTab('open'); else openGuide(); };
+  $('openingBar').onclick = () => { if (G && G.moves.length) openSheetKey('open'); else openGuide(); };
   const toB = $('toBoard');
   toB.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   window.addEventListener('scroll', () => { toB.classList.toggle('hidden', $('board').getBoundingClientRect().bottom > 60); }, { passive: true });
