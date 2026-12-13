@@ -15,6 +15,30 @@
   const md = s => bt(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   const sanH = s => `<bdi class="sanx">${esc(s)}</bdi>`;
 
+  // ================= every named opening (eco.js) =================
+  const ECO = window.ECO || { F: [], L: [] };
+  const ecoMap = new Map(), ecoPre = new Set();
+  ECO.L.forEach((l, i) => { if (!ecoMap.has(l[3])) ecoMap.set(l[3], i); const t = l[3].split(' '); for (let k = 1; k <= t.length; k++) ecoPre.add(t.slice(0, k).join(' ')); });
+  function ecoInfo(i) {
+    const l = ECO.L[i], f = ECO.F[l[1]];
+    const [st, sub] = l[2].includes('|') ? l[2].split('|') : ['', l[2]];
+    return { i, eco: l[0], fi: l[1], he: f[1] + (st ? ` (${st})` : ''), enFam: f[0], sub, fam: f[2], m: l[3], ply: l[3].split(' ').length };
+  }
+  function ecoIdentify(sans) { for (let k = sans.length; k >= 1; k--) { const i = ecoMap.get(sans.slice(0, k).join(' ')); if (i != null) return ecoInfo(i); } return null; }
+  const ecoExact = sans => { const i = sans.length ? ecoMap.get(sans.join(' ')) : null; return i != null ? ecoInfo(i) : null; };
+  const ecoInBook = sans => !sans.length || ecoPre.has(sans.join(' '));
+  const inTheory = sans => Book.inBook(sans) || ecoInBook(sans);
+  // "Sicilian Defense · Najdorf Variation" in Hebrew + English
+  const ecoLabel = e => `${esc(e.he)}${e.sub ? ` · <bdi dir="ltr" class="en">${esc(e.sub)}</bdi>` : ''}`;
+  // Name of the opening at this point: the Hebrew-explained line, or the deeper official name when there is one
+  function openingAt(sans) {
+    const op = Book.identify(sans), eo = ecoIdentify(sans);
+    const opPly = op ? op.m.split(' ').length : 0;
+    if (eo && eo.ply > opPly) return { html: ecoLabel(eo), op, eo };
+    if (op) return { html: bt(op.n), op, eo };
+    return null;
+  }
+
   // ================= state =================
   const KEY = 'chessCoach.v2', OLD_KEY = 'chessCoach.v1';
   function defaults() { return { rating: 1000, games: [], settings: { autoHints: false, sound: true, offset: 0, coords: true, noteDepth: 2 }, read: {}, issues: {}, game: null, calibrated: false }; }
@@ -122,10 +146,55 @@
   function newGame(color) {
     if (color === 'r') color = Math.random() < 0.5 ? 'w' : 'b';
     G = S.game = { id: Date.now(), you: color === 'b' ? 1 : 0, start: E.START_FEN, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 20 };
-    epoch++; resetWorker(); clearView(); turn = null; busy = false; botThinking = false;
+    G.goals = pickGoals();
+    epoch++; resetWorker(); clearView(); turn = null; busy = false; botThinking = false; tab = 'exp';
     save(); closeSheet(); renderAll(); next();
   }
   const nextColor = () => (G && G.you === 0 ? 'b' : 'w'); // alternate colours, game after game
+  // ---- goals: before each game the teacher picks what to practise (from your past games), and scores it after ----
+  const DEFAULT_GOALS = [
+    { k: 'threats', title: 'לראות מה היריב מאיים', todo: 'לפני כל מהלך: על מה המהלך האחרון של המחשב תוקף?', ls: ['blunder-check', 'hanging-pieces'] },
+    { k: 'phase-open', phase: 'open', title: 'פתיחה טובה', todo: 'לפתח פרשים ורצים, לתפוס את המרכז ולהצריח לפני מהלך 10.', ls: ['development', 'castling'] }
+  ];
+  function pickGoals() {
+    const P = profile();
+    const ws = P.work.slice(0, 2).map(w => ({ k: w.k, phase: w.phase, title: w.title, todo: w.k === 'tag' && LS[w.ls[0]] ? LS[w.ls[0]].s.replace(/\*\*/g, '') : w.todo, ls: w.ls, base: goalBase(w.k, P, w) }));
+    for (const d of DEFAULT_GOALS) if (ws.length < 2 && !ws.some(w => w.k === d.k)) ws.push(Object.assign({ base: goalBase(d.k, P, d) }, d));
+    return ws;
+  }
+  function goalBase(k, P, w) {
+    if (k.startsWith('phase-')) { const x = P.phases && P.phases[k.slice(6)]; return x && x.n ? x.acc : null; }
+    if (k === 'hints') return P.hpm;
+    if (k === 'opening') return (w.ls || [])[0] || null;
+    return null;
+  }
+  // How did this game go on each goal? -> { ok: true|false|null, t }
+  function scoreGoal(gl, x) {
+    const tag = (gl.ls || [])[0];
+    if (gl.k === 'threats') { const T = x.thr[0] + x.thr[1]; return !T ? { ok: null, t: 'לא היו איומים ממשיים במשחק הזה.' } : { ok: x.thr[1] === 0, t: `זיהית ${x.thr[0]} מתוך ${T} האיומים של המחשב.` }; }
+    if (gl.k === 'tactics') { const T = x.tac[0] + x.tac[1]; return !T ? { ok: null, t: 'לא היו הזדמנויות טקטיות במשחק הזה.' } : { ok: x.tac[0] >= x.tac[1], t: `מצאת ${x.tac[0]} מתוך ${T} ההזדמנויות הטקטיות.` }; }
+    if (gl.k === 'tag') { const n = x.bad[tag] || 0; return { ok: n === 0, t: n ? `הטעות הזאת חזרה ${n === 1 ? 'פעם אחת' : n + ' פעמים'}.` : 'בלי אף טעות מהסוג הזה — כל הכבוד!' }; }
+    if (gl.k.startsWith('phase-')) {
+      const ph = x.ph[gl.k.slice(6)]; if (!ph[0]) return { ok: null, t: 'המשחק לא הגיע לשלב הזה.' };
+      const acc = Math.round(ph[1] / ph[0]);
+      const target = gl.base == null ? 75 : gl.base;
+      return { ok: acc >= target && !ph[2] ? true : (ph[2] >= 2 || acc < target - 5) ? false : null, t: `דיוק ${acc}%${gl.base != null ? ` (הממוצע שלך היה ${gl.base}%)` : ''}${ph[2] ? `, ${ph[2] === 1 ? 'טעות אחת' : ph[2] + ' טעויות'}` : ', בלי טעויות'}.` };
+    }
+    if (gl.k === 'opening') return x.f && x.f === gl.base ? { ok: x.r !== 'loss', t: `שיחקת את הפתיחה הזאת — ${x.r === 'win' ? 'וניצחת' : x.r === 'draw' ? 'ויצא תיקו' : 'והפסדת'}.` } : { ok: null, t: 'הפתיחה הזאת לא הופיעה במשחק הזה.' };
+    if (gl.k === 'hints') { const hpm = x.n ? x.hints / x.n : 0; return { ok: gl.base == null || hpm < gl.base, t: `${hpm.toFixed(1)} רמזים למהלך${gl.base != null ? ` (לפני: ${gl.base.toFixed(1)})` : ''}.` }; }
+    return { ok: null, t: '' };
+  }
+  function goalsHtml(withScore) {
+    const gs = G.goals || [];
+    if (!gs.length) return '';
+    const g = S.games[S.games.length - 1], x = withScore && g && g.id === G.id ? g.x : null;
+    return `<div class="sub">🎯 ${x ? 'איך עמדת ביעדים של המשחק' : 'היעדים שלך למשחק הזה'}</div><ul class="pts goals">${gs.map(gl => {
+      const r = x ? scoreGoal(gl, x) : null;
+      const cls = r ? (r.ok === true ? 'good' : r.ok === false ? 'warn' : 'info') : 'info';
+      return `<li class="${cls}">${r ? (r.ok === true ? '✅ ' : r.ok === false ? '🔁 ' : '➖ ') : ''}<b>${esc(gl.title)}</b> — ${esc(r ? r.t : gl.todo)}${learnChip((gl.ls || [])[0])}</li>`;
+    }).join('')}</ul>`;
+  }
+
   function clearView() { viewPly = null; preView = null; sel = -1; arrows = []; arrowKey = null; }
   function next() {
     if (!G || G.result) { renderAll(); return; }
@@ -170,6 +239,7 @@
     if (tp) tp.moved = true;
     G.moves.push({ uci, san, by: 'you', note: null });
     G.redo = []; // a new move replaces whatever was taken back
+    tab = 'exp';
     busy = true; clearView();
     playSound(pos, m);
     renderAll(true);
@@ -251,7 +321,7 @@
     S.games.push({ id: G.id, d: Date.now(), r: result, reason, you: G.you, bot: Rb, delta, rating: S.rating, acc, n: G.moves.length, op: op ? op.n : null, tb: G.takebacks, hints, x });
     PROF = null;
     epoch++; busy = false; botThinking = false; turn = null;
-    save(); clearView(); renderAll(); $('coach').scrollTop = 0;
+    tab = 'exp'; save(); clearView(); renderAll(); $('coach').scrollTop = 0;
   }
 
   // Undo takes back your last move (and the computer's answer); redo puts them back, notes and all.
@@ -571,18 +641,42 @@
   }
 
   // ================= rendering =================
+  // Browse the game move by move (like chess.com): -1 = the starting position, null = now
+  function navTo(v) {
+    if (!G) return;
+    const n = G.moves.length;
+    if (v != null) v = clamp(v, -1, n - 1);
+    if (v === n - 1) v = null;
+    clearView(); viewPly = v; renderAll();
+  }
+  function navStep(d) {
+    if (!G) return;
+    const n = G.moves.length, cur = viewPly == null ? n - 1 : viewPly;
+    if (d > 0 && viewPly == null) { toast(G.redo && G.redo.length ? 'זו העמדה הנוכחית — "החזר" מחזיר מהלך שביטלת' : 'זו העמדה הנוכחית'); return; }
+    if (d < 0 && cur < 0) return;
+    navTo(cur + d);
+  }
   function renderAll(animate) { renderHeader(); renderOpening(); renderBoard(animate); renderEval(); renderStrip(); renderCoach(); }
   function renderHeader() {
     $('rYou').textContent = S.rating;
     $('rBot').textContent = 'מחשב ' + (G ? G.botRating : botRating());
+    renderCtrl();
+  }
+  function renderCtrl() {
+    const n = G ? G.moves.length : 0, cur = viewPly == null ? n - 1 : viewPly;
+    $('navFirst').classList.toggle('off', cur < 0);
+    $('navPrev').classList.toggle('off', cur < 0);
+    $('navNext').classList.toggle('off', viewPly == null);
+    $('navLast').classList.toggle('off', viewPly == null);
     $('undoBtn').classList.toggle('off', !(G && G.moves.some(m => m.by === 'you')));
     $('redoBtn').classList.toggle('off', !(G && G.redo && G.redo.length));
+    $('redoBtn').style.display = G && G.redo && G.redo.length ? '' : 'none';
   }
   function renderOpening() {
     const n = shownPly(), sans = sansTo(n);
-    const op = Book.identify(sans);
-    const inb = Book.inBook(sans);
-    $('openingName').innerHTML = op ? `📖 ${bt(op.n)}${inb ? '' : ' <span class="muted">· מחוץ לתיאוריה</span>'}` : (n ? '<span class="muted">פתיחה ללא שם</span> · מדריך פתיחות' : '📖 מדריך פתיחות והגנות — הקש');
+    const at = openingAt(sans);
+    const inb = inTheory(sans);
+    $('openingName').innerHTML = at ? `📖 ${at.html}${inb ? '' : ' <span class="muted">· מחוץ לתיאוריה</span>'}` : (n ? '<span class="muted">פתיחה ללא שם</span> · מדריך פתיחות' : '📖 מדריך פתיחות והגנות — הקש');
   }
   function renderEval() {
     if (!G) return;
@@ -606,7 +700,7 @@
     }).join('');
     el.querySelectorAll('.mv').forEach(b => b.onclick = () => { const i = +b.dataset.i; const v = (viewPly === i || (viewPly == null && i === G.moves.length - 1 && !G.result)) ? null : i; clearView(); viewPly = v; renderAll(); });
     const on = el.querySelector('.on');
-    if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); else el.scrollLeft = el.scrollWidth;
+    if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); else el.scrollLeft = viewPly === -1 ? 0 : el.scrollWidth;
   }
 
   function learnChip(c) { return c && LS[c] ? ` <button class="learn" data-l="${c}">${esc(LS[c].t)}</button>` : ''; }
@@ -618,6 +712,15 @@
     const o = Book.list.find(x => x.n === name); if (!o) return '';
     const youW = G.you === 0;
     return `<div class="alert book"><b>📖 ${bt(o.n)}</b><br>${bt(o.i)}${compact ? '' : `<br><span class="muted small">התוכנית שלך (${youW ? 'לבן' : 'שחור'}):</span> ${bt(youW ? o.w : o.b)}`}${learnChip(o.f)}</div>`;
+  }
+
+  // The official name reached with this move (from the full list), when it says more than the Hebrew line already shown
+  function ecoNote(i) {
+    const e = ecoExact(sansTo(i + 1)), n = G.moves[i].note;
+    if (!e) return '';
+    const o = n && n.opening ? Book.list.find(x => x.n === n.opening) : null;
+    if (o && o.m === e.m) return '';
+    return `<p class="small ecoline">📜 שם רשמי: <b>${ecoLabel(e)}</b> <span class="muted" dir="ltr">${e.eco}</span></p>`;
   }
 
   function candBtn(key, c, color, k) {
@@ -653,7 +756,9 @@
       if (n.opening) h += openingBlurb(n.opening, false);
       if (n.plan && n.plan.length) h += `<div class="sub">התוכנית מכאן</div>${ptsHtml(n.plan)}`;
     } else if (n.opening) h += `<p class="small" style="margin:4px 0 0">📖 ${bt(n.opening)}</p>`;
-    h += `<div class="levels"><span class="muted small">רמת הסבר:</span>${['תקציר', 'הסבר', 'להעמיק'].map((t, k) => `<button class="lv ${depth === k + 1 ? 'on' : ''}" data-depth="${k + 1}">${t}</button>`).join('')}</div>`;
+    h += ecoNote(i);
+    h += `<div class="levels"><span class="muted small">🔎 כמה לפרט?</span>${['קצר', 'רגיל', 'להעמיק'].map((t, k) => `<button class="lv ${depth === k + 1 ? 'on' : ''}" data-depth="${k + 1}">${t}</button>`).join('')}</div>`;
+    if (depth < 3) h += `<p class="muted small" style="margin:2px 0 0">ב"להעמיק": מה עוד היה אפשר לשחק (על הלוח), הפתיחה והתוכנית מכאן.</p>`;
     if (n.hints != null) h += `<p class="hintsused">${n.hints ? `💡 השתמשת ב-${plural(n.hints, 'רמז אחד', 'רמזים')} במהלך הזה` : '💪 בלי רמזים — מצאת את המהלך לבד'}</p>`;
     return h + `</div>`;
   }
@@ -667,34 +772,69 @@
     if (!n) return h + `</div>`;
     if (!open) {
       if (n.opening) h += `<p class="small" style="margin:2px 0 6px">📖 ${bt(n.opening)}</p>`;
+      h += ecoNote(i);
       return h + `<div class="btnrow"><button class="btn" data-act="peek">🤔 מה המחשב עשה? (רמז)</button></div><p class="muted small" style="margin:6px 0 0">נסה קודם לבד: על מה המהלך הזה תוקף? מה הוא מכין?</p></div>`;
     }
     h += ptsHtml(n.pts);
     if (n.threat && (full || G.result)) h += ptsHtml([n.threat]);
     if (n.opening && full) h += openingBlurb(n.opening, true);
+    h += ecoNote(i);
     if (n.threatUci && (full || G.result)) h += `<div class="btnrow"><button class="btn" data-arrow="thr${i}" data-u="${n.threatUci}" data-c="red">הראה את האיום</button></div>`;
     return h + `</div>`;
   }
 
-  const HINT_BTN = ['💡 רמז', '💡 רמז נוסף', '👀 הראה מהלכים טובים'];
+  const HINT_BTN = ['💡 רמז ראשון', '💡 רמז נוסף', '👀 הראה מהלכים טובים'];
+  const HINT_STEP = ['', 'רמז 1 מתוך 3: איפה להסתכל', 'רמז 2 מתוך 3: מה קורה בעמדה', 'רמז 3 מתוך 3: מהלכים טובים'];
+  // Explanation tab, your turn: a short prompt — think alone; hint and strategy are one tap away.
   function turnCard() {
     if (!turn) return '';
     const myMoves = G.moves.filter(m => m.by === 'you').length;
     let h = myMoves ? '' : introHtml();
-    h += `<div class="card turn ideas"><div class="ch"><span class="who">תורך</span><span class="san">${myMoves ? '' : 'אתה משחק ב' + colorName(G.you)}</span><span class="spacer"></span></div>`;
+    h += `<div class="card turn"><div class="ch"><span class="who">תורך</span><span class="san">${myMoves ? '' : 'אתה משחק ב' + colorName(G.you)}</span><span class="spacer"></span></div>`;
     const p = posAt();
     if (p.inCheck()) h += `<div class="alert dang">אתה בשח! הזז את המלך, חסום את השח, או הכה את הכלי שנותן שח.${learnChip('check')}</div>`;
+    const tip = myMoves ? teacherTip(p) : null;
+    if (tip) h += `<div class="alert teach">👨‍🏫 ${esc(tip.tip)}${learnChip(tip.ls[0])}</div>`;
+    h += `<p style="margin:2px 0 4px">חשוב לבד ושחק. אחרי המהלך אסביר מה עשית, מה עוד היה אפשר ומה התוכנית.</p>`;
+    h += `<div class="btnrow"><button class="btn hint" data-tab="hint">💡 צריך רמז?</button><button class="btn" data-tab="strat">🧭 מה קורה בעמדה?</button>${myMoves >= 6 ? `<button class="btn ghost" data-act="resign">🏳 כניעה</button>` : ''}</div>`;
+    return h + `</div>`;
+  }
+  // Hint tab: the thinking checklist, then hints one level at a time (each one counts).
+  function hintPanel() {
+    if (!G || G.result) return `<div class="card"><p style="margin:0">המשחק נגמר — אין רמזים. אפשר לעבור על המהלכים עם ◀ ▶ ולקרוא את ההסבר של כל מהלך.</p></div>`;
+    if (viewPly != null || preView != null) return `<div class="card"><p style="margin:0">רמזים זמינים רק בעמדה הנוכחית.</p><div class="btnrow"><button class="btn pri" data-act="live">חזרה למשחק</button></div></div>`;
+    if (!turn || busy) return `<div class="card"><div class="thinking"><span class="spin"></span>${botThinking ? 'המחשב חושב… הרמזים יהיו זמינים כשיגיע תורך.' : 'רגע…'}</div></div>`;
     const lv = turn.hint;
-    if (lv === 0) {
-      const tip = myMoves ? teacherTip(p) : null;
-      if (tip) h += `<div class="alert teach">👨‍🏫 ${esc(tip.tip)}${learnChip(tip.ls[0])}</div>`;
-      h += `<div class="think"><b>🧠 לפני שאתה משחק:</b><ol><li>על מה המהלך האחרון של המחשב תוקף?</li><li>יש לי שח, הכאה או איום?</li><li>אחרי המהלך שלי — כל הכלים שלי מוגנים?</li></ol>${learnChip('thinking-process')}</div>`;
-    }
+    let h = `<div class="card turn ideas"><div class="ch"><span class="who">💡 רמזים</span><span class="san">${lv ? esc(HINT_STEP[lv]) : ''}</span><span class="spacer"></span></div>`;
+    h += `<div class="think"><b>🧠 קודם תשאל את עצמך:</b><ol><li>על מה המהלך האחרון של המחשב תוקף?</li><li>יש לי שח, הכאה או איום?</li><li>אחרי המהלך שלי — כל הכלים שלי מוגנים?</li></ol>${learnChip('thinking-process')}</div>`;
     if (lv >= 1) {
       if (!turn.ready) h += `<div class="thinking"><span class="spin"></span>המאמן מכין רמז…</div>`;
       else h += hintHtml(turn.ideas, lv);
-    }
-    h += `<div class="btnrow">${lv < 3 ? `<button class="btn hint" data-act="hint">${HINT_BTN[lv]}</button>` : ''}${myMoves >= 6 ? `<button class="btn ghost" data-act="resign">🏳 כניעה</button>` : ''}</div>`;
+    } else h += `<p class="muted small" style="margin:6px 0 0">יש 3 רמזים, כל אחד מגלה קצת יותר. הם נספרים בסיכום, כדי שתראה איך אתה מתקדם לבד.</p>`;
+    if (lv < 3) h += `<div class="btnrow"><button class="btn hint" data-act="hint">${HINT_BTN[lv]}</button></div>`;
+    const lastBot = G.moves.length && G.moves[G.moves.length - 1].by === 'it' ? G.moves.length - 1 : null;
+    if (lastBot != null && !turn.botPeek) h += `<div class="btnrow"><button class="btn" data-act="peek">🤔 מה המחשב עשה במהלך האחרון?</button></div>`;
+    return h + `</div>`;
+  }
+
+  // Strategy tab: what is going on in the position (both sides), the phase, and the plan.
+  function castledAt(c, n) { return G.moves.slice(0, n).some((m, i) => sideOfPly(i) === c && m.san.startsWith('O-O')); }
+  function strategyHtml() {
+    const n = shownPly(), pos = posAt(n), you = G.you, ph = phaseOf(pos, n);
+    const R = C.strategy(pos, { you, phase: ph, castled: c => castledAt(c, n) });
+    let h = `<div class="card strat"><div class="ch"><span class="who">🧭 מה קורה במשחק</span><span class="san">${n ? 'אחרי ' + sanH(moveNo(n - 1) + G.moves[n - 1].san) : 'עמדת הפתיחה'}</span><span class="spacer"></span></div>`;
+    h += `<div class="phasebar">${['open', 'mid', 'end'].map(k => `<span class="${k === ph ? 'on' : ''}">${Profile.PHASE_NAME[k]}</span>`).join('')}</div>`;
+    h += ptsHtml([R.intro]);
+    const ew = findEvalAt(n - 1);
+    if (ew != null && n) h += `<p class="verdict">${C.evalWords(you === 0 ? ew : -ew)}. <span class="muted small">(לפי ההערכה אחרי המהלך האחרון שלך)</span></p>`;
+    h += ptsHtml([R.material]);
+    const at = openingAt(sansTo(n));
+    if (at && at.op && ph !== 'end') h += `<div class="alert book">📖 <b>${at.html}</b><br><span class="muted small">התוכנית האופיינית שלך כאן (${colorName(you)}):</span> ${bt(you === 0 ? at.op.w : at.op.b)}${learnChip(at.op.f)}</div>`;
+    else if (at) h += `<p class="small">📖 ${at.html}</p>`;
+    h += `<div class="sub">👤 אתה</div>${ptsHtml(R.you)}`;
+    h += `<div class="sub">🤖 היריב</div>${ptsHtml(R.them.map(x => Object.assign({}, x, { t: x.t.replace(/^אצל היריב: /, '') })))}`;
+    if (R.plan.length) h += `<div class="sub">🧭 התוכנית שלך מכאן</div>${ptsHtml(R.plan)}`;
+    h += `<p class="muted small" style="margin:8px 0 0">זו תמונה כללית של העמדה, לא המהלך הבא. ${viewPly != null ? 'העמדה שמוצגת עכשיו על הלוח.' : ''}</p>`;
     return h + `</div>`;
   }
 
@@ -709,6 +849,7 @@
         const opts = [[600, 'מתחיל'], [800, ''], [1000, ''], [1200, ''], [1400, ''], [1600, ''], [1800, 'מתקדם']];
         h += `<div class="sub">מתחילים ברמה שלך — מה הדירוג שלך בערך (למשל ב-chess.com)?</div><div class="seg wrap">${opts.map(([r, t]) => `<button data-r="${r}" class="${S.rating === r ? 'on' : ''}">${r}${t ? `<small>${t}</small>` : ''}</button>`).join('')}</div>`;
       }
+      h += `<div class="alert teach">${goalsHtml(false)}<span class="small muted">בסוף המשחק אגיד לך איך עמדת בהם.</span></div>`;
       return h + `</div>`;
     }
     const pts = [];
@@ -717,9 +858,8 @@
     if (P.strengths[0]) pts.push(`💪 ${P.strengths[0].t}`);
     if (P.weaknesses[0]) pts.push(`🔧 ${P.weaknesses[0].t}`);
     if (pts.length) h += `<div class="sub">מה אני כבר יודע עליך</div><ul class="pts">${pts.map(t => `<li>${t}</li>`).join('')}</ul>`;
-    const w = P.work[0];
-    if (w) h += `<div class="alert teach">🎯 <b>היום נתמקד ב: ${esc(w.title)}</b><br><span class="small">${esc(w.todo)}</span>${w.ls.filter(c => LS[c]).slice(0, 2).map(c => learnChip(c)).join('')}</div>`;
-    else if (P.n < 3) h += `<p class="small muted">עוד ${plural(3 - P.n, 'משחק אחד', 'משחקים')} ואדע להגיד לך בדיוק על מה לעבוד.</p>`;
+    h += `<div class="alert teach">${goalsHtml(false)}<span class="small muted">בסוף המשחק אגיד לך איך עמדת בהם.</span></div>`;
+    if (P.n < 3) h += `<p class="small muted">עוד ${plural(3 - P.n, 'משחק אחד', 'משחקים')} ואכיר אותך טוב יותר.</p>`;
     h += profileDetails('pi');
     return h + `</div>`;
   }
@@ -768,13 +908,26 @@
     return h;
   }
 
+  let tab = 'exp';
+  function tabsHtml() {
+    const lv = turn && !G.result && viewPly == null ? turn.hint : 0;
+    const T = [['exp', '📝 הסבר'], ['hint', '💡 רמז' + (lv ? ` <small>${lv}/3</small>` : '')], ['strat', '🧭 אסטרטגיה']];
+    return `<div class="tabs">${T.map(([k, t]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  }
+  function setTab(t) { tab = t; renderCoach(); $('coach').scrollTop = 0; }
   function renderCoach() {
     const el = $('coach');
     if (!G) { el.innerHTML = ''; return; }
-    let h = '';
+    let h = tabsHtml();
+    if (tab === 'hint' || tab === 'strat') {
+      if (viewPly != null && tab === 'strat') h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`}<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
+      h += tab === 'hint' ? hintPanel() : strategyHtml();
+      el.innerHTML = h; bindCoach(); renderCoachMarks(); return;
+    }
     if (viewPly != null) {
-      h += `<div class="btnrow" style="margin:0 0 8px"><button class="btn pri" data-act="live">${G.result ? 'חזרה לסיכום' : 'חזרה למשחק'}</button><button class="btn" data-act="prev">‹ הקודם</button><button class="btn" data-act="next">הבא ›</button></div>`;
-      h += G.moves[viewPly].by === 'you' ? yourCard(viewPly, true) : botCard(viewPly, true);
+      h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`} · עוברים עם ◀ ▶<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
+      if (viewPly < 0) h += `<div class="card review"><p style="margin:0">עמדת הפתיחה. לחץ <b>קדימה ▶</b> כדי לעבור על המשחק מהלך אחר מהלך, עם ההסבר של כל מהלך.</p></div>`;
+      else h += G.moves[viewPly].by === 'you' ? yourCard(viewPly, true) : botCard(viewPly, true);
       el.innerHTML = h; bindCoach(); el.scrollTop = 0; return;
     }
     if (G.result) h += endCard();
@@ -805,6 +958,7 @@
       renderAll();
     });
     el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => coachAction(b.dataset.act));
+    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
     el.querySelectorAll('details[data-k]').forEach(d => d.ontoggle = () => { openDet[d.dataset.k] = d.open; });
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
       S.rating = +b.dataset.r; S.calibrated = true;
@@ -815,10 +969,8 @@
   }
   function coachAction(a) {
     if (a === 'hint') { if (turn) { turn.hint = Math.min(3, turn.hint + 1); renderCoach(); } }
-    else if (a === 'peek') { if (turn) { turn.botPeek = true; renderCoach(); } }
+    else if (a === 'peek') { if (turn) { turn.botPeek = true; tab = 'exp'; renderCoach(); } }
     else if (a === 'live') { clearView(); renderAll(); }
-    else if (a === 'prev') { const v = Math.max(0, viewPly - 1); clearView(); viewPly = v; renderAll(); }
-    else if (a === 'next') { const v = viewPly + 1 >= G.moves.length ? null : viewPly + 1; clearView(); viewPly = v; renderAll(); }
     else if (a === 'new') newGame(nextColor());
     else if (a === 'resign') { if (G && !G.result && confirm('להיכנע במשחק הזה?')) finishGame('loss', 'כניעה'); }
     else if (a === 'review') { const i = G.moves.findIndex(m => m.by === 'you'); clearView(); viewPly = i >= 0 ? i : 0; renderAll(); }
@@ -863,10 +1015,50 @@
         const cur = G && G.moves.length ? Book.identify(sansTo(G.moves.length)) : null;
         h += `<h3>הווריאנטים (${ops.length}) — הקש כדי לפתוח</h3>` + ops.map(o => lineHtml(o, cur && cur.n === o.n)).join('');
       }
+      const official = ECO.L.map((x, i) => i).filter(i => ECO.F[ECO.L[i][1]][2] === id);
+      if (official.length) h += ecoListHtml(official, `📜 כל ${official.length} השמות הרשמיים במשפחה`);
       if (l.rel && l.rel.length) h += `<h3>להמשיך ללמוד</h3><div class="chips">${l.rel.filter(r => LS[r]).map(r => `<button class="chip ${S.read[r] ? 'done' : ''}" data-l="${r}">${S.read[r] ? '✓ ' : ''}${esc(LS[r].t)}</button>`).join('')}</div>`;
       h += `<p class="muted small" style="margin-top:14px">קטגוריה: ${esc(Lessons.CAT_LABEL[l.c] || l.c)}</p>`;
       body.innerHTML = h;
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+      bindEcoList(body);
+    } });
+  }
+  // A long list of official lines: each opens to a board (drawn only when opened), with a filter when the list is long.
+  function ecoListHtml(ids, title) {
+    const cur = G && G.moves.length ? sansTo(G.moves.length).join(' ') : '';
+    const rows = ids.map(i => {
+      const e = ecoInfo(i), mine = cur && (cur === e.m || cur.startsWith(e.m + ' '));
+      return `<details class="line eco ${mine ? 'mine' : ''}" data-m="${esc(e.m)}" data-s="${esc((e.he + ' ' + e.enFam + ' ' + e.sub + ' ' + e.eco).toLowerCase())}"><summary><b>${e.sub ? `<bdi dir="ltr">${esc(e.sub)}</bdi>` : esc(e.he)}</b> <span class="muted small" dir="ltr">${e.eco}</span>${mine ? ' <span class="tagmine">במשחק שלך</span>' : ''}<br><span class="muted small" dir="ltr">${esc(sanNumbered(e.m))}</span></summary><div class="lz"></div></details>`;
+    }).join('');
+    return `<details class="prof ecolist"><summary>${title}</summary>${ids.length > 20 ? `<input class="search ecos" type="search" placeholder="סינון לפי שם או מהלכים — למשל Najdorf או Nf3">` : ''}<div class="ecorows">${rows}</div></details>`;
+  }
+  function bindEcoList(body) {
+    body.querySelectorAll('details.eco').forEach(d => d.ontoggle = () => {
+      if (!d.open || d.dataset.done) return; d.dataset.done = 1;
+      const e = lineEnd(d.dataset.m);
+      d.querySelector('.lz').innerHTML = miniBoard(e.fen, e.arr);
+    });
+    body.querySelectorAll('input.ecos').forEach(inp => inp.oninput = () => {
+      const q = inp.value.trim().toLowerCase();
+      inp.parentNode.querySelectorAll('details.eco').forEach(d => { d.style.display = !q || d.dataset.s.includes(q) || sanNumbered(d.dataset.m).toLowerCase().includes(q) ? '' : 'none'; });
+    });
+  }
+  // A family that has no Hebrew lesson of its own: its official lines, by name
+  function openEcoFamily(fi) {
+    const f = ECO.F[fi], ids = ECO.L.map((x, i) => i).filter(i => ECO.L[i][1] === fi);
+    const first = ecoInfo(ids.reduce((a, i) => (ECO.L[i][3].length < ECO.L[a][3].length ? i : a), ids[0]));
+    const def = /Defen[cs]e/.test(f[0]);
+    openSheet({ title: f[1], render: body => {
+      let h = `<p class="muted small"><span dir="ltr">${esc(f[0])}</span> · <bdi dir="ltr">${esc(sanNumbered(first.m))}</bdi></p>`;
+      h += `<p>${def ? 'הגנה' : 'פתיחה'} פחות נפוצה. היא לא מופיעה הרבה במשחקים ברמה שלך, אבל טוב להכיר את השם ואת הרעיון. ${def ? 'השחור בוחר מבנה לא שגרתי — מול זה, הלבן ממשיך לפי העקרונות: מרכז, פיתוח והצרחה.' : 'הלבן בוחר דרך לא שגרתית — מול זה, השחור ממשיך לפי העקרונות: מרכז, פיתוח והצרחה.'}</p>`;
+      const e0 = lineEnd(first.m); h += miniBoard(e0.fen, e0.arr);
+      h += ecoListHtml(ids, `📜 ${plural(ids.length, 'השם הרשמי', 'השמות הרשמיים')} (הקש לפתיחה)`);
+      h += `<h3>עקרונות</h3><div class="chips">${['development', 'center', 'castling', 'opening-traps'].filter(k => LS[k]).map(k => `<button class="chip" data-l="${k}">${esc(LS[k].t)}</button>`).join('')}</div>`;
+      body.innerHTML = h;
+      body.querySelector('details.ecolist').open = ids.length <= 20;
+      body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+      bindEcoList(body);
     } });
   }
   function lineEnd(m) {
@@ -884,12 +1076,20 @@
   // ---- guide: every opening and defence by name ----
   const DEFENSES = new Set(['op-petrov', 'op-philidor', 'op-sicilian', 'op-french', 'op-carokann', 'op-scandi', 'op-pirc', 'op-alekhine', 'op-slav', 'op-kid', 'op-grunfeld', 'op-nimzo', 'op-benoni', 'op-dutch']);
   function famLines(k) { return Book.list.filter(o => o.f === k); }
+  function rareHtml() {
+    const fis = ECO.F.map((f, i) => i).filter(i => !ECO.F[i][2]);
+    const rows = fis.map(fi => {
+      const f = ECO.F[fi], ls = ECO.L.filter(x => x[1] === fi), m = ls.reduce((a, x) => (x[3].length < a.length ? x[3] : a), ls[0][3]);
+      return { fi, f, n: ls.length, m, key: [f[0], f[1]].concat(ls.map(x => x[2])).join(' ').toLowerCase() };
+    }).sort((a, b) => b.n - a.n);
+    return `<h3>♟ עוד ${rows.length} פתיחות והגנות נדירות</h3><div class="list">${rows.map(r => `<button data-fi="${r.fi}" data-s="${esc(r.key)}" data-t="${esc((r.f[0] + ' ' + r.f[1]).toLowerCase())}"><span class="ic">${/Defen[cs]e/.test(r.f[0]) ? '♚' : '♔'}</span><span><b>${esc(r.f[1])}</b><small><bdi dir="ltr">${esc(sanNumbered(r.m))}</bdi></small><small class="en" dir="ltr">${esc(r.f[0])} · ${plural(r.n, 'שם אחד', 'שמות')}</small></span></button>`).join('')}</div>`;
+  }
   function openGuide() {
     openSheet({ title: 'מדריך פתיחות והגנות', render: body => {
       const fams = Object.keys(LS).filter(k => LS[k].c === 'Openings' && famLines(k).length);
       const row = k => {
         const ls = famLines(k), o = ls[0];
-        const key = [LS[k].t, LS[k].s].concat(ls.map(x => x.n + ' ' + x.en)).join(' ').toLowerCase();
+        const key = [LS[k].t, LS[k].s].concat(ls.map(x => x.n + ' ' + x.en), ECO.L.filter(x => ECO.F[x[1]][2] === k).map(x => ECO.F[x[1]][0] + ' ' + ECO.F[x[1]][1] + ' ' + x[2])).join(' ').toLowerCase();
         const mv = sanNumbered(o.m);
         return `<button data-l="${k}" data-s="${esc(key)}" data-t="${esc((LS[k].t + ' ' + o.en).toLowerCase())}"><span class="ic">${DEFENSES.has(k) ? '♚' : '♔'}</span><span><b>${bt(LS[k].t)}</b><small>${LS[k].s.includes(mv) ? '' : `<bdi dir="ltr">${esc(mv)}</bdi> · `}${md(LS[k].s)}</small><small class="en" dir="ltr">${esc(o.en)} · ${plural(ls.length, 'וריאנט אחד', 'וריאנטים')}</small></span></button>`;
       };
@@ -897,11 +1097,12 @@
       const grp = (title, list) => list.length ? `<h3>${title}</h3><div class="list">${list.map(row).join('')}</div>` : '';
       const W = fams.filter(k => !DEFENSES.has(k)), D = fams.filter(k => DEFENSES.has(k));
       let h = `<input class="search" type="search" placeholder="חיפוש לפי שם — למשל סיציליאנית, Scandinavian">`;
-      h += `<p class="muted small">פתיחה = מה שהלבן בוחר. הגנה = איך השחור עונה. בכל אחת: הרעיון, התוכנית של כל צד, מלכודות, וכל הווריאנטים עם לוח.</p>`;
+      h += `<p class="muted small">פתיחה = מה שהלבן בוחר. הגנה = איך השחור עונה. בכל אחת: הרעיון, התוכנית של כל צד, מלכודות, וכל הווריאנטים עם לוח. יש כאן ${ECO.L.length.toLocaleString('he-IL')} שמות רשמיים של קווים.</p>`;
       h += `<div class="sec">` + grp('♔ פתיחות של הלבן · <bdi dir="ltr">1.e4</bdi>', W.filter(k => first(k) === 'e4')) + grp('♔ פתיחות של הלבן · <bdi dir="ltr">1.d4</bdi>', W.filter(k => first(k) === 'd4')) + grp('♔ פתיחות אגף (<bdi dir="ltr">1.c4, 1.Nf3…</bdi>)', W.filter(k => !['e4', 'd4'].includes(first(k)))) +
-        grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.e4</bdi>', D.filter(k => first(k) === 'e4')) + grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.d4</bdi>', D.filter(k => first(k) !== 'e4')) + `</div><p class="muted small none hidden">לא נמצאה פתיחה בשם הזה.</p>`;
+        grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.e4</bdi>', D.filter(k => first(k) === 'e4')) + grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.d4</bdi>', D.filter(k => first(k) !== 'e4')) + rareHtml() + `</div><p class="muted small none hidden">לא נמצאה פתיחה בשם הזה.</p>`;
       body.innerHTML = h;
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+      body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => openEcoFamily(+b.dataset.fi));
       const inp = body.querySelector('.search');
       inp.oninput = () => {
         const q = inp.value.trim().toLowerCase(); let any = 0;
@@ -917,10 +1118,22 @@
 
   function tierLesson() { const r = S.rating; return r < 1200 ? 'improve-1000' : r < 1400 ? 'improve-1200' : r < 1600 ? 'improve-1400' : 'improve-1600'; }
 
+  // named lines that continue the current moves, grouped by the next move
+  function ecoNext(sans) {
+    const n = sans.length, pre = sans.join(' '), by = {};
+    ECO.L.forEach((l, i) => {
+      if (n && !l[3].startsWith(pre + ' ')) return;
+      const t = l[3].split(' '); if (t.length <= n) return;
+      const k = t[n]; const x = by[k] || (by[k] = { san: k, n: 0, best: i });
+      x.n++; if (t.length < ECO.L[x.best][3].split(' ').length) x.best = i;
+    });
+    return Object.values(by).map(x => Object.assign(x, { e: ecoInfo(x.best) })).sort((a, b) => b.n - a.n);
+  }
   function openOpening() {
     const sans = sansTo(shownPly()), op = Book.identify(sans);
     if (!sans.length) { openGuide(); return; }
-    openSheet({ title: op ? op.n : 'פתיחות', render: body => {
+    const eo0 = ecoIdentify(sans);
+    openSheet({ title: op ? op.n : eo0 ? eo0.he : 'פתיחות', render: body => {
       let h = '';
       if (op) {
         const youW = G.you === 0;
@@ -929,14 +1142,21 @@
         if (op.t) h += `<h3>מלכודת / טיפ</h3><p style="color:var(--warn)">⚠ ${bt(op.t)}</p>`;
         h += `<div class="chips"><button class="chip" data-l="${op.f}">📖 כל הווריאנטים: ${esc(LS[op.f].t)}</button></div>`;
         if (!Book.inBook(sans)) h += `<p class="muted small" style="margin-top:10px">המשחק יצא מהתיאוריה המוכרת — מכאן זה עניין של עקרונות ותוכניות.</p>`;
-      } else h += `<p>עדיין אין פתיחה עם שם. למטה המהלכים הראשונים הנפוצים ולאן הם מובילים.</p>`;
+      } else if (!eo0) h += `<p>עדיין אין פתיחה עם שם. למטה המהלכים הראשונים הנפוצים ולאן הם מובילים.</p>`;
+      const eo = ecoIdentify(sans);
+      if (eo) h += `<div class="alert book">📜 השם הרשמי של העמדה: <b>${ecoLabel(eo)}</b> <span class="muted small" dir="ltr">${eo.eco}</span>${eo.fam ? learnChip(eo.fam) : ` <button class="learn" data-fi="${eo.fi}">${esc(ECO.F[eo.fi][1])}</button>`}</div>`;
       const cont = Book.inBook(sans) ? Book.continuations(sans) : [];
       if (cont.length) h += `<h3>התיאוריה מכאן</h3>` + cont.slice(0, 8).map(c => `<p><b>${sanH(c.san)}</b> ← <b>${bt(c.best.n)}</b><br><span class="small">${bt(c.best.i)}</span></p>`).join('');
+      else {
+        const nx = ecoNext(sans);
+        if (nx.length) h += `<h3>המהלכים המוכרים מכאן</h3>` + nx.slice(0, 8).map(x => `<p><b>${sanH(x.san)}</b> ← ${ecoLabel(x.e)} <span class="muted small">(${plural(x.n, 'קו אחד', 'קווים')})</span></p>`).join('');
+      }
       h += `<div class="btnrow" style="margin-top:14px"><button class="btn pri" data-act="guide">📚 מדריך כל הפתיחות וההגנות</button></div>`;
       h += `<h3>עקרונות</h3><div class="chips">${['development', 'center', 'castling', 'early-queen', 'opening-traps', 'opening-repertoire'].map(k => `<button class="chip" data-l="${k}">${esc(LS[k].t)}</button>`).join('')}</div>`;
       body.innerHTML = h;
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
       body.querySelector('[data-act="guide"]').onclick = openGuide;
+      body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => openEcoFamily(+b.dataset.fi));
     } });
   }
 
@@ -1008,6 +1228,7 @@
     h += `<p style="margin:2px 0 4px">הדירוג שלך: <bdi dir="ltr">${r.old} → <b>${r.now}</b></bdi>. ${lvlUp ? `<b style="color:var(--acc)">⬆ עלית רמה!</b> ` : ''}במשחק הבא המחשב ישחק ב-${botRating()}.</p>`;
     if (G.takebacks) h += `<p class="muted small" style="margin:0">השתמשת ב-${plural(G.takebacks, 'ביטול מהלך אחד', 'ביטולי מהלך')}, ולכן שינוי הדירוג חולק בחצי.</p>`;
     h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">עבור על המהלכים</button></div>`;
+    h += goalsHtml(true);
     h += `<div class="sub">המהלכים שלך</div><p class="small" style="margin:0">${r.acc != null ? `דיוק <b>${r.acc}%</b> · ` : ''}★ ${count('best')} הכי טובים · 📖 ${count('book')} תיאוריה · ✓ ${count('excellent') + count('good')} טובים · <bdi>?!</bdi> ${count('inaccuracy')} · <bdi>?</bdi> ${count('mistake')} · <bdi>??</bdi> ${count('blunder')}<br>💡 רמזים: <b>${r.hints || 0}</b>${found ? ` · 🎯 סכנות/טקטיקות שזיהית לבד: <b>${found}</b>` : ''}</p>`;
     h += learnedHtml();
     if (op) h += `<p class="small">פתיחה: <b>${bt(op.n)}</b>${learnChip(op.f)}</p>`;
@@ -1026,8 +1247,8 @@
     const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
     const avail = vh - padT - padB - 46 - 36; // header + opening bar
     let bs;
-    if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - 60, vw * 0.55);
-    else bs = Math.min(vw - 16, avail - 52 - 210);
+    if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - 110, vw * 0.55);
+    else bs = Math.min(vw - 16, avail - 52 - 50 - 200);
     bs = Math.max(240, Math.floor(bs / 8) * 8);
     document.documentElement.style.setProperty('--bs', bs + 'px');
   }
@@ -1040,6 +1261,15 @@
     if (!G || !G.moves.some(m => m.by === 'you')) { toast('אין מה לבטל'); return; }
     undo();
   };
+  $('navFirst').onclick = () => navTo(-1);
+  $('navPrev').onclick = () => navStep(-1);
+  $('navNext').onclick = () => navStep(1);
+  $('navLast').onclick = () => navTo(null);
+  document.addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) || !$('sheet').classList.contains('hidden')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); navStep(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); navStep(1); }
+    else if (e.key === 'Home') navTo(-1); else if (e.key === 'End') navTo(null);
+  });
   $('redoBtn').onclick = () => {
     if (!G || !G.redo || !G.redo.length) { toast('אין מהלך להחזיר'); return; }
     redo();
@@ -1047,6 +1277,8 @@
 
   // ================= start =================
   buildBoard(); layout(); resetWorker();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+  if (G && !G.goals && !G.moves.some(m => m.by === 'you')) G.goals = pickGoals();
   if (!G || !G.moves) newGame('w');
   else {
     if (G.botRating == null) G.botRating = botRating();
@@ -1057,6 +1289,6 @@
   }
   if (!S.calibrated && S.games.length) { S.calibrated = true; save(); }
   // expose for debugging/tests
-  window.__coach = { get S() { return S; }, profile: () => profile(), get G() { return G; }, get turn() { return turn; }, newGame, undo, redo, openGuide, openLesson, posAt,
+  window.__coach = { get S() { return S; }, profile: () => profile(), get G() { return G; }, get turn() { return turn; }, get viewPly() { return viewPly; }, newGame, undo, redo, openGuide, openLesson, posAt,
     loadFen(fen, you) { G = S.game = { id: Date.now(), you, start: fen, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 0 }; epoch++; resetWorker(); turn = null; clearView(); renderAll(); next(); } };
 })();

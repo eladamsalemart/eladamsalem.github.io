@@ -575,7 +575,108 @@
     return null;
   }
 
-  const API = { describeMove, explainMistake, threatNote, planAdvice, classify, CLS, winPct, cpFromScore, mateIn, fmtEval, evalWords, dangerNow, freeTargets, pvSwing, sanLine, NAME, DEF, pdesc, materialBalance, sqh };
+  // ---------- strategy: what is going on in the position (for the "אסטרטגיה" tab) ----------
+  /* ctx: { you, phase: 'open'|'mid'|'end', castled(c) } -> { phase, intro, material, you:[pt], them:[pt], plan:[pt] } */
+  const PL = ['', 'רגלים', 'פרשים', 'רצים', 'צריחים', 'מלכות'];
+  const ONE = ['', 'רגלי', 'פרש', 'רץ', 'צריח', 'מלכה'];
+  function count(pos, c, t) { return pos.pieces(c).filter(s => typ(pos, s) === t).length; }
+  function materialText(pos, you) {
+    const bal = materialBalance(pos, you), items = [];
+    for (const t of [Q, R, B, N, P]) {
+      const d = count(pos, you, t) - count(pos, you ^ 1, t);
+      if (d) items.push((Math.abs(d) === 1 ? (t === Q ? 'מלכה אחת' : ONE[t] + ' אחד') : Math.abs(d) + ' ' + PL[t]) + (d > 0 ? ' יותר' : ' פחות'));
+    }
+    if (!items.length) return pt('⚖ החומר שווה — לשניכם אותם כלים.', 'piece-values', 'info');
+    const pts = Math.abs(Math.round(bal / 100));
+    if (Math.abs(bal) < 60) return pt(`⚖ החומר בערך שווה (${items.join(', ')}).`, 'piece-values', 'info');
+    return bal > 0 ? pt(`⚖ אתה מוביל בכ-${pts} ${pts === 1 ? 'נקודה' : 'נקודות'} חומר (${items.join(', ')}).`, 'when-ahead', 'good')
+      : pt(`⚖ אתה בפיגור של כ-${pts} ${pts === 1 ? 'נקודה' : 'נקודות'} חומר (${items.join(', ')}).`, 'when-behind', 'warn');
+  }
+  function shieldMissing(pos, c) {
+    const k = pos.ksq[c], kf = k & 7, kr = k >> 4, dir = c === 0 ? 1 : -1;
+    let miss = 0;
+    for (let f = Math.max(0, kf - 1); f <= Math.min(7, kf + 1); f++) {
+      let ok = false;
+      for (const dr of [1, 2]) { const r = kr + dir * dr; if (r >= 0 && r <= 7 && pos.b[r * 16 + f] === (P | (c << 3))) ok = true; }
+      if (!ok) miss++;
+    }
+    return miss;
+  }
+  function mobility(pos, s) { const c = col(pos, s); return pos.attacksFrom(s).filter(x => !pos.b[x] || col(pos, x) !== c).length; }
+  function doubledFiles(pos, c) { const out = []; for (let f = 0; f < 8; f++) { const [w, bl] = filePawns(pos, f); if ((c === 0 ? w : bl) >= 2) out.push(f); } return out; }
+  const centerDist = s => { const f = s & 7, r = s >> 4; return Math.max(Math.abs(f - 3.5), Math.abs(r - 3.5)) - 0.5; };
+  function sideFacts(pos, c, ctx, me) {
+    const out = [], ph = ctx.phase, them = c ^ 1;
+    const who = me ? '' : 'אצל היריב: ';
+    const castled = ctx.castled(c), k = pos.ksq[c], kCenter = (k & 7) >= 3 && (k & 7) <= 4;
+    const canCastle = !!(pos.castle & (c === 0 ? 3 : 12));
+    const queensOn = count(pos, them, Q) > 0;
+    if (ph === 'open') {
+      const und = undevelopedMinors(pos, c).length;
+      out.push(pt(`${who}${4 - und} מתוך 4 הפרשים והרצים ${me ? 'שלך ' : ''}כבר בחוץ${und ? ` — עוד ${und} בבית` : ' — פיתוח מלא'}.`, 'development', und === 0 ? 'good' : und >= 3 && pos.full >= 6 ? 'warn' : 'info'));
+      if (castled) out.push(pt(`${who}המלך כבר הצריח ומוגן.`, 'castling', 'good'));
+      else if (canCastle) out.push(pt(`${who}המלך עוד לא הצריח${me ? ' — כדאי לתכנן את ההצרחה בקרוב' : ''}.`, 'castling', me && pos.full >= 8 ? 'warn' : 'info'));
+      else if (kCenter) out.push(pt(`${who}המלך איבד את זכות ההצרחה ונשאר במרכז — ${me ? 'שמור עליו' : 'זו הזדמנות לפתוח קווים אליו'}.`, 'king-safety', me ? 'warn' : 'good'));
+      const center = ['d4', 'e4', 'd5', 'e5'].map(E.nameSq).filter(x => pos.b[x] === (P | (c << 3)));
+      out.push(pt(center.length ? `${who}רגלי במרכז: ${center.map(x => sq(x)).join(', ')}.` : `${who}אין רגלי במרכז (${sqh('d4/e4/d5/e5')}).`, 'center', center.length ? 'info' : me ? 'warn' : 'info'));
+      const qs = pos.pieces(c).filter(x => typ(pos, x) === Q), home = c === 0 ? E.nameSq('d1') : E.nameSq('d8');
+      if (qs.length && qs[0] !== home && und >= 2 && pos.full <= 10) out.push(pt(`${who}המלכה יצאה מוקדם, לפני הפרשים והרצים — אפשר לתקוף אותה ולהרוויח זמן.`, 'early-queen', me ? 'warn' : 'good'));
+      return out;
+    }
+    if (ph === 'mid') {
+      const miss = shieldMissing(pos, c);
+      if (!castled && kCenter) out.push(pt(`${who}המלך עדיין במרכז${me ? ' — זה מסוכן באמצע המשחק' : ' — מטרה להתקפה'}.`, 'king-safety', me ? 'warn' : 'good'));
+      else if (miss >= 2 && queensOn) out.push(pt(`${who}מגן הרגלים לפני המלך נחלש (חסרים ${miss} רגלים) — המלך חשוף יותר.`, 'king-safety', me ? 'warn' : 'good'));
+      else out.push(pt(`${who}המלך מוגן היטב מאחורי הרגלים.`, 'king-safety', me ? 'good' : 'info'));
+      const iso = isolatedPawns(pos, c), dbl = doubledFiles(pos, c), pass = passedPawns(pos, c);
+      if (pass.length) out.push(pt(`${who}רגלי חופשי ב-${pass.map(x => sq(x)).join(', ')} — אין רגלי יריב שיכול לעצור אותו.`, 'passed-pawn', me ? 'good' : 'warn'));
+      if (iso.length) out.push(pt(`${who}רגלי מבודד ב-${sq(iso[0])} — חולשה לטווח ארוך.`, 'isolated-pawn', me ? 'warn' : 'good'));
+      if (dbl.length) out.push(pt(`${who}רגלים כפולים בטור ${sqh(FILE_NAMES[dbl[0]])}.`, 'doubled-pawns', me ? 'warn' : 'info'));
+      if (count(pos, c, B) === 2 && count(pos, them, B) < 2) out.push(pt(`${who}זוג הרצים — יתרון קטן בעמדות פתוחות.`, 'bishop-pair', me ? 'good' : 'info'));
+      const rooks = pos.pieces(c).filter(x => typ(pos, x) === R);
+      const open = []; for (let f = 0; f < 8; f++) { const [w, bl] = filePawns(pos, f); if (!w && !bl) open.push(f); }
+      const onOpen = rooks.filter(x => open.includes(x & 7));
+      if (onOpen.length) out.push(pt(`${who}צריח בטור פתוח (${sqh(FILE_NAMES[onOpen[0] & 7])}) — פעיל מאוד.`, 'open-files', me ? 'good' : 'warn'));
+      else if (open.length && rooks.length && me) out.push(pt(`טור ${sqh(FILE_NAMES[open[0]])} פתוח ואין עליו צריח שלך עדיין.`, 'open-files', 'info'));
+      if (me) {
+        const pcs = pos.pieces(c).filter(x => [N, B, R].includes(typ(pos, x)));
+        if (pcs.length >= 2) {
+          const mob = pcs.map(x => ({ x, m: mobility(pos, x) })).sort((a, b2) => a.m - b2.m);
+          if (mob[0].m <= 3) out.push(pt(`הכלי הכי פחות פעיל שלך: ${pdesc(pos, mob[0].x)} (${mob[0].m === 0 ? 'אין לו לאן לזוז' : mob[0].m === 1 ? 'רק משבצת אחת' : 'רק ' + mob[0].m + ' משבצות'}). מצא לו משבצת טובה יותר.`, 'piece-activity', 'warn'));
+          const best = mob[mob.length - 1]; if (best.m >= 8) out.push(pt(`הכלי הכי פעיל שלך: ${pdesc(pos, best.x)} (${best.m} משבצות).`, 'piece-activity', 'good'));
+        }
+      }
+      return out;
+    }
+    // endgame
+    const kd = centerDist(k), kdT = centerDist(pos.ksq[them]);
+    out.push(pt(kd <= 1 ? `${who}המלך פעיל, קרוב למרכז.` : `${who}המלך רחוק מהמרכז${me ? ' — בסיום המלך הוא כלי תוקף: הבא אותו קדימה' : ''}.`, 'king-activity', kd <= 1 ? (me ? 'good' : 'info') : me ? 'warn' : 'good'));
+    const pass = passedPawns(pos, c);
+    if (pass.length) {
+      const rookBehind = pass.some(x => pos.pieces(c).some(r => typ(pos, r) === R && (r & 7) === (x & 7) && (c === 0 ? (r >> 4) < (x >> 4) : (r >> 4) > (x >> 4))));
+      out.push(pt(`${who}רגלי חופשי ב-${pass.map(x => sq(x)).join(', ')}${rookBehind ? ', והצריח תומך בו מאחור' : ''}.`, rookBehind ? 'rook-behind-passer' : 'passed-pawn', me ? 'good' : 'warn'));
+    }
+    const wing = (lo, hi, cc) => pos.pieces(cc).filter(x => typ(pos, x) === P && (x & 7) >= lo && (x & 7) <= hi).length;
+    for (const [lo, hi, nm] of [[0, 2, 'המלכה'], [5, 7, 'המלך']]) {
+      if (wing(lo, hi, c) > wing(lo, hi, them)) { out.push(pt(`${who}רוב רגלים באגף ${nm} (${wing(lo, hi, c)} מול ${wing(lo, hi, them)}) — אפשר ליצור שם רגלי חופשי.`, 'pawn-majority', me ? 'good' : 'warn')); break; }
+    }
+    if (me && kdT + 1 < kd) out.push(pt(`המלך של היריב פעיל יותר משלך — זה חשוב מאוד בסיום.`, 'king-activity', 'warn'));
+    return out;
+  }
+  function strategy(pos, ctx) {
+    const you = ctx.you;
+    const INTRO = {
+      open: pt('📍 <b>שלב הפתיחה.</b> המטרות: לפתח פרשים ורצים, לשלוט במרכז ולהצריח. לא להוציא את המלכה מוקדם ולא להזיז את אותו כלי פעמיים בלי סיבה.', 'development', 'info'),
+      mid: pt('📍 <b>אמצע המשחק.</b> עכשיו צריך תוכנית: איפה לשחק (לפי מבנה הרגלים ואיפה המלכים), איזה כלי לשפר, ואיזו חולשה של היריב לתקוף. ובכל מהלך — לבדוק טקטיקה.', 'plans-which-side', 'info'),
+      end: pt('📍 <b>שלב הסיום.</b> המלך הופך לכלי תוקף, רגלי חופשי שווה זהב, ופחות כלים = כל מהלך של רגלי חשוב. מחשבים יותר, ממהרים פחות.', 'king-activity', 'info')
+    };
+    let mine = pos;
+    if (pos.side !== you) { if (pos.inCheck()) mine = null; else { mine = pos.clone(); mine.makeNull(); } }
+    const plan = mine ? planAdvice(mine, { castled: ctx.castled, lines: [] }) : [];
+    return { phase: ctx.phase, intro: INTRO[ctx.phase], material: materialText(pos, you), you: sideFacts(pos, you, ctx, true), them: sideFacts(pos, you ^ 1, ctx, false), plan };
+  }
+
+  const API = { strategy, describeMove, explainMistake, threatNote, planAdvice, classify, CLS, winPct, cpFromScore, mateIn, fmtEval, evalWords, dangerNow, freeTargets, pvSwing, sanLine, NAME, DEF, pdesc, materialBalance, sqh };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   G.Coach = API;
 })(typeof self !== 'undefined' ? self : globalThis);
