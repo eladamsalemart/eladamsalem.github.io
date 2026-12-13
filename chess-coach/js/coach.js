@@ -363,7 +363,9 @@
         const tac = d.pts.find(x => x.k === 'tactic' || x.k === 'threat');
         const sw = pvSwing(pos, moveLine.pv, us, 6);
         let txt = `המחשב יכול לענות ${b(after.san(reply))}`;
+        const capT = after.b[E.mTo(reply)] & 7;
         if (tac) txt += ` — ${tac.t}`;
+        else if (capT) txt += ` ולוקח לך את ${pdesc(after, E.mTo(reply))}.`;
         else txt += '.';
         pts.push(pt(txt, tac ? tac.c : 'blunder-check', 'bad'));
         if (sw.delta <= -150) {
