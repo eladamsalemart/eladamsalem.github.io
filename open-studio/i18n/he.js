@@ -78,7 +78,7 @@ export default {
   'Exhibitions': 'תערוכות', 'Your artists': 'אמנים שאהבתי', 'All': 'כל האמנים', 'Their shows, on now': 'איפה הם מציגים', 'that’s your sky for today': 'זהו, להיום.',
   'Live now': 'פתוחה עכשיו', 'pill|On now': 'פתוחה עכשיו', 'Step inside': 'פנימה',
   'My Open Studio, a virtual exhibition by {by}: step through the round window': 'My Open Studio, תערוכה וירטואלית של {by}: להיכנס דרך החלון העגול',
-  'Open All Night': 'המוזיאון לא סוגר', 'one exhibition on now': 'תערוכה אחת בפנים', 'two exhibitions on now': 'שתי תערוכות בפנים',
+  'Open All Night': 'המוזיאון פתוח גם בלילה', 'one exhibition on now': 'תערוכה אחת בפנים', 'two exhibitions on now': 'שתי תערוכות בפנים',
   'three exhibitions on now': 'שלוש תערוכות בפנים', 'four exhibitions on now': 'ארבע תערוכות בפנים', 'five exhibitions on now': 'חמש תערוכות בפנים',
   'six exhibitions on now': 'שש תערוכות בפנים', 'seven exhibitions on now': 'שבע תערוכות בפנים', 'eight exhibitions on now': 'שמונה תערוכות בפנים',
   'Walk into the museum: 1 exhibition on now': 'להיכנס למוזיאון: תערוכה אחת פתוחה עכשיו', 'Walk into the museum: {n} exhibitions on now': 'להיכנס למוזיאון: {n} תערוכות פתוחות עכשיו',
