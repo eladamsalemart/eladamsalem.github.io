@@ -317,3 +317,34 @@ ul.say3 li:first-child{border-top:0}
 .newpick button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-weight:800;font-size:15px}
 .newpick button span{font-size:30px;line-height:1.1}
 .newpick button small{color:var(--mute);font-weight:600;font-size:11.5px}
+/* ===== the coach conversation ===== */
+.phasenow{display:flex;gap:4px;margin:-2px 8px 6px;font-size:11.5px}
+.phasenow span{flex:1;text-align:center;padding:3px 2px;border-radius:8px;background:var(--panel);color:var(--mute)}
+.phasenow span.on{background:#2f5a3d;color:#fff;font-weight:800}
+.phasenow .accnow{flex:none;padding-inline:8px;background:none;color:var(--acc);font-weight:800}
+.chat{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+.chathead{display:flex;align-items:center;gap:6px;padding:2px 2px 0}
+.chathead .av{font-size:20px}
+.hb{padding:4px 10px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:12.5px;font-weight:700}
+.msg{max-width:94%;padding:9px 11px;font-size:14.5px;line-height:1.55}
+.msg.cm{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-radius:4px 16px 16px 16px}
+.msg.cm.chapter{align-self:stretch;max-width:100%;background:linear-gradient(180deg,#23362a,#1d2b23);border-color:#3e6a4c}
+.msg.cm.turn{align-self:stretch;max-width:100%;border-color:#35553f;background:#1c2b22}
+.msg.cm.ans{border-color:#355a7a}
+.msg.cm.ans.on{border-color:var(--acc)}
+.msg.me{align-self:flex-end;background:#2c4a5e;border-radius:16px 4px 16px 16px;font-weight:700;font-size:13.5px;padding:6px 12px}
+.mh{display:flex;align-items:center;gap:10px}
+.mh .acc{margin-inline-start:8px;font-size:12.5px;color:var(--mute)}
+.mh .acc b{color:var(--text)}
+.bigbadge.bot{background:#33433a;font-size:18px}
+.bigbadge.sm{width:22px;height:22px;font-size:11px}
+.opl{margin:6px 0 0;font-size:14px}
+.opl.out{color:var(--warn)}
+.qs{display:flex;flex-wrap:wrap;gap:6px;align-self:stretch}
+.q{padding:6px 11px;border-radius:16px;background:#1d2f3b;border:1px solid #355a7a;color:#9cc8f5;font-size:13px;font-weight:700}
+.onboard{display:block;margin-top:6px;color:var(--acc);font-size:12.5px;font-weight:700}
+ol.pr{margin:6px 0;padding-inline-start:20px}
+ol.pr li{margin:2px 0}
+.cline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13.5px}
+.cline.cap{background:#263a2e}
+.resignrow{display:flex;justify-content:flex-start}

@@ -156,6 +156,7 @@
     if (color === 'r') color = Math.random() < 0.5 ? 'w' : 'b';
     G = S.game = { id: Date.now(), you: color === 'b' ? 1 : 0, start: E.START_FEN, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 20 };
     G.goals = pickGoals();
+    askLog = []; spokenKeys.clear(); if (window.speechSynthesis) speechSynthesis.cancel();
     epoch++; resetWorker(); clearView(); turn = null; busy = false; botThinking = false; tab = 'exp';
     save(); closeSheet(); renderAll(); next();
   }
@@ -457,6 +458,7 @@
     if (!checkEnd()) next();
   }
   function afterJump() {
+    askLog = [];
     busy = false; botThinking = false; turn = null; clearView();
     const e = findEvalAt(G.moves.length - 1); G.evalW = e != null ? e : 20;
     save(); renderAll();
@@ -753,7 +755,7 @@
 
   // ================= sound =================
   let actx = null;
-  function ensureAudio() { if (!actx && S.settings.sound) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } }
+  function ensureAudio() { if (S.settings.voice !== false) unlockVoice(); if (!actx && S.settings.sound) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } }
   function beep(f, d, v) {
     if (!actx || !S.settings.sound) return;
     const o = actx.createOscillator(), g = actx.createGain();
@@ -806,6 +808,8 @@
     const leave = theoryLeave(sans);
     const at = openingAt(leave ? sans.slice(0, leave - 1) : sans);
     const who = leave ? (G.moves[leave - 1].by === 'you' ? 'יצאת מהתיאוריה' : 'המחשב יצא מהתיאוריה') : '';
+    const pn = $('phaseNow');
+    if (pn && G) { const ph = phaseOf(posAt(n), n); const accs = G.moves.slice(0, n).filter(m => m.by === 'you' && m.note && m.note.acc != null).map(m => m.note.acc); pn.innerHTML = ['open', 'mid', 'end'].map(k => `<span class="${k === ph ? 'on' : ''}">${{ open: '📖', mid: '⚔️', end: '🏁' }[k]} ${Profile.PHASE_NAME[k]}</span>`).join('') + (accs.length ? `<span class="accnow">דיוק ${Math.round(accs.reduce((a, x) => a + x, 0) / accs.length)}%</span>` : ''); }
     $('openingName').innerHTML = at ? `📖 ${at.html}${leave ? ` <span class="muted">· ${who}</span>` : ''}` : (n ? `<span class="muted">${who || 'פתיחה ללא שם'}</span>` : '📖 פתיחות והגנות — הקש ללמוד');
   }
   function renderEval() {
@@ -1225,9 +1229,14 @@
     if (k === 'plan') return planLens(shownPlyBase());
     if (k === 'open') return optionsLens(last, 'המהלכים שלך מהספרים');
     if (k === 'bot') return botLens(i);
+    if (k === 'attack') return attackLens(shownPlyBase());
+    if (k === 'phase') return phaseLens(shownPlyBase());
+    if (k === 'blind') return blindLens();
+    if (k === 'op') return openingLens(i);
     const m = G.moves[i], n = m && m.note; if (!n) return null;
     if (k === 'best') { const b = n.alts[0]; return { pre: i, arrows: [uciArrow(m.uci, 'red'), uciArrow(b.uci, 'green')], cap: `✅ הכי טוב היה ${sanH(b.san)}`, html: `<span class="lg red">➜</span> מה ששיחקת: <b>${sanH(m.san)}</b> · <span class="lg green">➜</span> הכי טוב: <b>${sanH(b.san)}</b>${G.pause === i ? '' : ` — ${b.t}`}<div class="small muted">הלוח מראה את העמדה לפני המהלך שלך.</div>` }; }
     if (k === 'miss') { const tp = n.aware.find(p => p.k === 'tactic'); return { pre: i, arrows: [uciArrow(n.flags.tacUci, 'green')], cap: '💥 מה פספסת', html: (tp ? tp.t : '') + learnChip(n.flags.motif) }; }
+    if (k === 'good') return goodLens(i);
     if (k === 'why') return { pre: after(i), arrows: n.refute ? [uciArrow(n.refute, 'red')] : [], cap: '❌ למה זו טעות', html: n.why.slice(0, 2).map(p => p.t + learnChip(p.c)).join('<br>') };
     if (k === 'next') return Object.assign(optionsLens(i + 1, 'מה המחשב יכול לענות'), { pre: after(i) });
     return null;
@@ -1238,8 +1247,8 @@
     const L = lensData(lens) || {};
     arrows = L.arrows || []; marks = L.marks || []; preView = L.pre != null ? L.pre : null; sel = -1; arrowKey = null;
   }
-  function setLens(key, more) {
-    if (lens === key && !more) { lens = null; arrows = []; marks = []; preView = null; renderAll(); return; }
+  function setLens(key, more, force) {
+    if (lens === key && !more && !force) { lens = null; arrows = []; marks = []; preView = null; renderAll(); return; }
     if (key === 'hint' && turn) turn.hint = more ? Math.min(3, turn.hint + 1) : Math.max(1, turn.hint);
     if (key === 'cands' && turn) turn.hint = 3;
     if (key.startsWith('bot:') && turn && turn.ply === +key.split(':')[1] + 1) turn.botPeek = true;
@@ -1320,7 +1329,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 10</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 11</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -1331,6 +1340,251 @@
     if (k.startsWith('move:')) { const i = +k.slice(5); return openCoachSheet('📝 ' + G.moves[i].san, () => G.moves[i].by === 'you' ? yourCard(i, true, 3) : botCard(i, true)); }
   }
 
+  // ================= the coach, as a conversation =================
+  // Every move gets a coach message (sign, accuracy, what you could do instead); under it, questions you can ask.
+  // Each answer becomes the next message and draws on the board. "Close explanation" leaves only the arrows.
+  let askLog = [];          // [{own, q}] — questions asked (own: 'm<i>' a move, 'p<i>' a phase change, 'now<ply>' your turn, 'v<i>' review)
+  let chatOpen = true;
+  const asked = (own, q) => askLog.some(a => a.own === own && a.q === q);
+  function askQ(own, q) {
+    if (!asked(own, q)) askLog.push({ own, q });
+    if (q === 'blind' && turn) turn.hint = Math.max(1, turn.hint);
+    setLens(q, false, true);
+    const L = lensData(q); if (L) speak(L.html);
+    requestAnimationFrame(() => { const el = $('coach').querySelector(`.ans[data-q="${CSS.escape(q)}"]`); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  }
+  // ---- Hebrew voice ----
+  const PNAME = { N: 'פרש', B: 'רץ', R: 'צריח', Q: 'מלכה', K: 'מלך' };
+  function sanSay(s) {
+    s = s.replace(/^\d+(\.|…)+/, '').trim();
+    if (/^O-O-O/.test(s)) return 'הצרחה ארוכה';
+    if (/^O-O/.test(s)) return 'הצרחה קצרה';
+    const m = s.match(/^([NBRQK])?([a-h]?[1-8]?)(x)?([a-h][1-8])(=([NBRQ]))?([+#])?$/);
+    if (!m) return s;
+    let t = (m[1] ? PNAME[m[1]] : 'רגלי') + (m[3] ? ' לוקח ב-' : ' ל-') + m[4];
+    if (m[6]) t += ' והופך ל' + PNAME[m[6]];
+    if (m[7] === '+') t += ', שח'; if (m[7] === '#') t += ', מט';
+    return t;
+  }
+  function plain(html) {
+    return String(html).replace(/<bdi[^>]*>([^<]+)<\/bdi>/g, (_, x) => sanSay(x)).replace(/<button[^>]*>[\s\S]*?<\/button>/g, '').replace(/<[^>]+>/g, ' ')
+      .replace(/&[a-z]+;/g, ' ').replace(/[\u{1F300}-\u{1FAFF}☀-➿★✓⏸➜◯]/gu, ' ').replace(/\s+/g, ' ').trim();
+  }
+  let voiceOk = false;
+  function unlockVoice() { if (voiceOk || !window.speechSynthesis) return; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); voiceOk = true; } catch (e) { } }
+  function speak(html) {
+    if (S.settings.voice === false || !window.speechSynthesis || drill) return;
+    const t = plain(html); if (!t) return;
+    const u = new SpeechSynthesisUtterance(t.slice(0, 400));
+    u.lang = 'he-IL'; u.rate = 1.02;
+    const v = speechSynthesis.getVoices().find(x => /^he|^iw/i.test(x.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+  const spokenKeys = new Set();
+  function speakOnce(key, html) { if (spokenKeys.has(key)) return; spokenKeys.add(key); speak(html); }
+
+  // ---- openings & defenses: what each move means ----
+  const isDefense = name => /^הגנ|הגנת|הגנה/.test(name);
+  function openingInfo(i) {
+    const sans = sansTo(i + 1);
+    const ex = Book.exact(sans);
+    if (ex) return { name: ex.n, o: ex };
+    const e = ecoExact(sans);
+    return e ? { name: e.he + (e.sub ? ' · ' + e.sub : ''), e } : null;
+  }
+  function openingLine(i) {
+    if (G.start !== E.START_FEN || i > 30) return '';
+    const m = G.moves[i], sans = sansTo(i + 1);
+    if (inTheory(sansTo(i)) && !inTheory(sans)) return `<p class="opl out">🚪 <b>${m.by === 'you' ? 'כאן יצאת מהתיאוריה' : 'כאן המחשב יצא מהתיאוריה'}</b> — מהלך שלא מופיע בספרי הפתיחות. זו לא טעות בהכרח; מעכשיו משחקים לפי העקרונות.</p>`;
+    const oi = openingInfo(i); if (!oi) return '';
+    const def = isDefense(oi.name), mine = m.by === 'you';
+    return `<p class="opl">${def ? '🛡' : '📖'} <b>${mine ? (def ? 'אתה משחק את' : 'בחרת ב') : (def ? 'המחשב בחר ב' : 'המחשב משחק את')}${bt(oi.name)}</b> <span class="muted small">(${def ? 'הגנה = התשובה של השחור לפתיחה' : 'פתיחה = התוכנית של הלבן מההתחלה'})</span></p>`;
+  }
+  function openingLens(i) {
+    const oi = openingInfo(i) || (() => { const at = ecoIdentify(sansTo(i + 1)); return at ? { name: at.he, e: at } : null; })();
+    if (!oi) return { html: 'עדיין אין לפתיחה שם — אלה מהלכים כלליים.' };
+    const o = oi.o || Book.identify(sansTo(i + 1));
+    const def = isDefense(oi.name), youW = G.you === 0;
+    let h = `<b>${def ? '🛡' : '📖'} ${bt(oi.name)}</b><br>`;
+    h += def ? `<span class="small muted">הגנה היא הדרך שבה השחור עונה לפתיחה של הלבן. ${G.you === 1 ? 'זו ההגנה שלך.' : 'זו ההגנה שהמחשב בחר נגדך.'}</span>` : `<span class="small muted">פתיחה היא התוכנית של הלבן מהמהלכים הראשונים. ${G.you === 0 ? 'זו הפתיחה שלך.' : 'זו הפתיחה שהמחשב בחר.'}</span>`;
+    if (o) {
+      h += `<div style="margin-top:6px">💡 <b>הרעיון:</b> ${bt(o.i)}</div>`;
+      h += `<div style="margin-top:4px">👤 <b>התוכנית שלך (${youW ? 'לבן' : 'שחור'}):</b> ${bt(youW ? o.w : o.b)}</div>`;
+      h += `<div style="margin-top:4px">🤖 <b>מה המחשב ינסה:</b> ${bt(youW ? o.b : o.w)}</div>`;
+      if (o.t) h += `<div style="margin-top:4px;color:var(--warn)">⚠ <b>מלכודת:</b> ${bt(o.t)}</div>`;
+      if (o.f && LS[o.f]) h += `<div class="btnrow"><button class="btn sm" data-l="${o.f}">📚 השיעור המלא: ${esc(LS[o.f].t)}</button></div>`;
+    }
+    return { html: h, cap: `${def ? '🛡' : '📖'} ${bt(oi.name)}` };
+  }
+
+  // ---- phases: when do we move from opening to middlegame to endgame ----
+  const minorsHome = (pos, c) => HOME_MINORS[c].filter(sq => { const pc = pos.b[E.nameSq(sq)]; return pc && (pc >> 3) === c && [2, 3].includes(pc & 7); }).length;
+  function phaseWhy(pos, n, ph) {
+    if (ph === 'end') { const q = pos.pieces().some(s => (pos.b[s] & 7) === 5); return q ? 'נשאר מעט חומר על הלוח' : 'המלכות ירדו ונשארו מעט כלים'; }
+    if (ph === 'mid') { const h = minorsHome(pos, 0) + minorsHome(pos, 1); return h <= 2 ? 'כמעט כל הכלים כבר יצאו מהבית' : 'עברו 10 מהלכים'; }
+    return 'המהלכים הראשונים: מפתחים כלים ותופסים את המרכז';
+  }
+  function phaseMsg(i) {
+    const p0 = phaseOf(posAt(i), i), p1 = phaseOf(posAt(i + 1), i + 1);
+    if (p0 === p1 || p1 === 'open') return '';
+    const own = 'p' + i, pos = posAt(i + 1);
+    const h = p1 === 'mid'
+      ? `📍 <b>עברנו לאמצע המשחק!</b> <span class="muted">(${phaseWhy(pos, i + 1, 'mid')})</span><br>הפתיחה נגמרה. עכשיו צריך <b>תוכנית</b>: מה לתקוף, איזה כלי לשפר, ובכל מהלך — לבדוק שחים, הכאות ואיומים.`
+      : `🏁 <b>הגענו לסיום (End Game)!</b> <span class="muted">(${phaseWhy(pos, i + 1, 'end')})</span><br>בסיום <b>המלך יוצא להילחם</b>, ורגלי חופשי שווה זהב. כל מהלך רגלי חשוב.`;
+    speakOnce('ph' + i, h);
+    return msgBox('chapter', h, own, p1 === 'mid' ? [['plan', '🧭 מה התוכנית?'], ['attack', '🎯 מה שווה לתקוף?'], ['phase', '📍 מה חשוב עכשיו?']] : [['phase', '🏁 מה חשוב בסיום?'], ['plan', '🧭 מה התוכנית?']]);
+  }
+  function phaseLens(n) {
+    const pos = posAt(n), ph = phaseOf(pos, n), you = G.you, mk = [];
+    const P = {
+      open: ['לפתח פרשים ורצים — כל כלי שיוצא שולט במשבצות', 'לתפוס את המרכז (e4, d4, e5, d5) עם רגלים וכלים', 'להצריח מוקדם — המלך בטוח והצריח נכנס למשחק', 'לא להוציא את המלכה מוקדם ולא להזיז כלי פעמיים בלי סיבה'],
+      mid: ['בכל מהלך: שחים, הכאות ואיומים — שלך ושל היריב', 'למצוא תוכנית לפי ההבדלים בין הצדדים (מה חלש אצלו? מה חזק אצלך?)', 'לשפר את הכלי הכי פחות פעיל', 'לתקוף איפה שיש לך יותר כוח — לא בכל מקום'],
+      end: ['להפעיל את המלך — להביא אותו למרכז', 'לדחוף רגלים חופשיים (שאין רגלי של היריב שעוצר אותם)', 'צריח מאחורי הרגלי החופשי', 'כשמובילים בחומר — להחליף כלים, לא רגלים']
+    }[ph];
+    if (ph === 'open') HOME_MINORS[you].forEach(sq => { const pc = pos.b[E.nameSq(sq)]; if (pc && (pc >> 3) === you && [2, 3].includes(pc & 7)) mk.push({ sq, color: 'gold' }); });
+    if (ph === 'end') { mk.push({ sq: E.sqName(pos.ksq[you]), color: 'gold' }); passedPawns(pos, you).forEach(s => mk.push({ sq: E.sqName(s), color: 'green' })); }
+    const L = { open: ['development', 'center', 'castling'], mid: ['checks-captures-threats', 'plans-which-side', 'piece-activity'], end: ['king-activity', 'passed-pawn', 'opposition'] }[ph];
+    return {
+      marks: mk, cap: `📍 ${Profile.PHASE_NAME[ph]}`,
+      html: `<div class="phasebar sm">${['open', 'mid', 'end'].map(k => `<span class="${k === ph ? 'on' : ''}">${Profile.PHASE_NAME[k]}</span>`).join('')}</div>📍 <b>אנחנו ב${Profile.PHASE_NAME[ph]}</b> <span class="muted small">— ${phaseWhy(pos, n, ph)}</span><ol class="pr">${P.map(t => `<li>${t}</li>`).join('')}</ol>${ph === 'open' && mk.length ? '<span class="lg gold">◯</span> כלים שעוד לא יצאו. ' : ''}${ph === 'end' ? '<span class="lg gold">◯</span> המלך שלך — להפעיל! <span class="lg green">◯</span> רגלים חופשיים. ' : ''}<div class="chips">${L.map(k => `<button class="chip" data-l="${k}">${esc(LS[k].t)}</button>`).join('')}</div>`
+    };
+  }
+  function passedPawns(pos, c) {
+    const them = c ^ 1, out = [];
+    for (const s of pos.pieces(c)) {
+      if ((pos.b[s] & 7) !== 1) continue;
+      const f = s & 7, r = s >> 4; let free = true;
+      for (const t of pos.pieces(them)) { if ((pos.b[t] & 7) !== 1) continue; const tf = t & 7, tr = t >> 4; if (Math.abs(tf - f) <= 1 && (c === 0 ? tr > r : tr < r)) { free = false; break; } }
+      if (free) out.push(s);
+    }
+    return out;
+  }
+  // ---- what is worth attacking (and what is not) ----
+  function attackLens(n) {
+    const pos = posAt(n), you = G.you, them = you ^ 1, mk = [], ar = [], yes = [], no = [];
+    for (const s of pos.pieces(them)) {
+      const t = pos.b[s] & 7; if (t === 6 || t === 1) continue;
+      if (!pos.attackers(s, them).length) {
+        const at = pos.attackers(s, you);
+        mk.push({ sq: E.sqName(s), color: 'red' });
+        if (at.length) ar.push({ from: E.sqName(at[0]), to: E.sqName(s), color: 'red' });
+        yes.push(`${C.DEF[t]} שלו ב-<bdi>${E.sqName(s)}</bdi> <b>לא מוגן</b>${at.length ? ' — ואתה כבר תוקף אותו!' : ' — כלי לא מוגן הוא מטרה קלה'}`);
+      }
+    }
+    const pawnsOn = (c, f) => pos.pieces(c).filter(x => (pos.b[x] & 7) === 1 && (x & 7) === f).length;
+    for (const s of pos.pieces(them)) {
+      if ((pos.b[s] & 7) !== 1) continue; const f = s & 7;
+      if (!(f > 0 && pawnsOn(them, f - 1)) && !(f < 7 && pawnsOn(them, f + 1))) { mk.push({ sq: E.sqName(s), color: 'gold' }); yes.push(`רגלי מבודד ב-<bdi>${E.sqName(s)}</bdi> — אף רגלי לא יכול להגן עליו. מטרה קלאסית: תקוף אותו עם כלים`); if (yes.length > 4) break; }
+    }
+    const ks = pos.ksq[them], kf = ks & 7, castledThem = castledAt(them, n);
+    if (!castledThem && [3, 4].includes(kf) && n >= 14) { mk.push({ sq: E.sqName(ks), color: 'red' }); yes.push('המלך שלו עדיין <b>במרכז</b> — פתח קווים במרכז (החלפת רגלים) והבא כלים'); }
+    const devMine = 4 - minorsHome(pos, you);
+    if (devMine < 3 && phaseOf(pos, n) !== 'end') no.push(`עוד לא כדאי לצאת להתקפה: רק ${devMine} מתוך 4 הפרשים והרצים שלך בחוץ. קודם לפתח`);
+    if (!castledAt(you, n) && phaseOf(pos, n) !== 'end' && n >= 10) no.push('המלך שלך עוד לא הצריח — קודם להצריח, אחר כך לתקוף');
+    no.push('לא לתקוף כלי שמוגן ע"י רגלי עם כלי יקר יותר — אתה תפסיד חומר');
+    if (!yes.length) yes.push('אין כרגע חולשה ברורה אצל היריב. אז: שפר את הכלים שלך (🧭 תוכנית) וחכה להזדמנות');
+    return { arrows: ar, marks: mk, cap: '🎯 מה שווה לתקוף', html: `🎯 <b>שווה לתקוף:</b><ul class="pts">${yes.slice(0, 4).map(t => `<li class="good">${t}</li>`).join('')}</ul>✋ <b>לא עכשיו:</b><ul class="pts">${no.slice(0, 2).map(t => `<li class="info">${t}</li>`).join('')}</ul><div class="chips"><button class="chip" data-l="hanging-pieces">כלים תלויים</button><button class="chip" data-l="attack-the-king">התקפה על המלך</button></div>` };
+  }
+  // ---- what you are not seeing (counts as a light hint) ----
+  function blindLens() {
+    if (!turn || !turn.ready) return { html: `<div class="thinking"><span class="spin"></span>המאמן בודק…</div>` };
+    const I = turn.ideas, mk = [], ar = [], t = [];
+    if (turn.threat) { ar.push(uciArrow(turn.threat.move, 'red')); t.push(`⚠ <b>המחשב מאיים:</b> ${turn.threat.pt.t.replace(/^⚠\s*איום:\s*/, '')}`); }
+    (I.danger || []).forEach(d => { mk.push({ sq: d.sq, color: 'red' }); t.push(`🔴 ${d.name} שלך <b>בסכנה</b> — מותקף ולא מוגן מספיק`); });
+    if (I.tactic) t.push(I.tactic.kind === 'mate' ? '⚡ <b>יש לך מט!</b> חפש בין השחים.' : '⚡ <b>יש לך הזדמנות לזכות בחומר!</b> חפש שחים, הכאות ואיומים.');
+    const p = posAt(); const checks = p.legalMoves().filter(m => { const q = p.clone(); q.make(m); return q.inCheck(); }).length;
+    if (checks && !I.tactic) t.push(`♟ יש לך ${plural(checks, 'שח אפשרי אחד', 'שחים אפשריים')} — שווה לבדוק אם אחד מהם עושה משהו.`);
+    if (!t.length) t.push('✓ אין כרגע סכנה ואין טקטיקה. זה רגע לשפר את העמדה — 🧭 תוכנית.');
+    return { arrows: ar, marks: mk, cap: '👀 מה אתה לא רואה', html: t.join('<br>') };
+  }
+  function goodLens(i) {
+    const m = G.moves[i], n = G.moves[i].note;
+    const pts = n.pts.concat((n.aware || []).filter(p => p.k === 'good'));
+    return { pre: i, arrows: [uciArrow(m.uci, 'green')], cap: `✅ למה ${sanH(m.san)} טוב`, html: ptsHtml(pts) + (n.plan && n.plan.length ? `<div class="sub">ומה הלאה</div>${ptsHtml(n.plan.slice(0, 2))}` : '') };
+  }
+
+  // ---- the messages ----
+  function msgBox(kind, html, own, qs) {
+    let h = `<div class="msg cm ${kind}">${html}</div>`;
+    for (const a of askLog.filter(a => a.own === own)) {
+      const L = lensData(a.q); if (!L) continue;
+      const label = (qs.find(x => x[0] === a.q) || [a.q, Q_LABEL[a.q] || ''])[1];
+      h += `<div class="msg me">${label}</div><div class="msg cm ans ${lens === a.q ? 'on' : ''}" data-q="${a.q}">${L.html}${(L.arrows && L.arrows.length) || (L.marks && L.marks.length) ? `<button class="onboard" data-show="${a.q}">🎯 ${lens === a.q ? 'מוצג על הלוח' : 'הראה על הלוח'}</button>` : ''}</div>`;
+    }
+    const left = qs.filter(x => !asked(own, x[0]));
+    if (left.length) h += `<div class="qs">${left.map(x => `<button class="q" data-ask="${own}|${x[0]}">${x[1]}</button>`).join('')}</div>`;
+    return h;
+  }
+  const Q_LABEL = { hint: '💡 רמז', blind: '👀 מה אני לא רואה?', plan: '🧭 מה התוכנית?', attack: '🎯 מה שווה לתקוף?', phase: '📍 מה חשוב בשלב הזה?', open: '📖 אילו פתיחות יש לי?', cands: '🔍 מהלכים טובים' };
+  function msgYou(i, review) {
+    const m = G.moves[i], n = m.note, own = (review ? 'v' : 'm') + i;
+    if (!n) return `<div class="msg cm"><div class="thinking"><span class="spin"></span>המאמן בודק את ${sanH(m.san)}…</div></div>`;
+    const c = C.CLS[n.cls], bad = ['inaccuracy', 'mistake', 'blunder'].includes(n.cls);
+    let h = `<div class="mh"><span class="bigbadge c-${n.cls}">${c.sym}</span><div class="rvt"><div><b>${sanH(moveNo(i) + m.san)}</b> <span class="lbl c-${n.cls}">${c.label}</span><span class="acc">דיוק <b>${n.acc}%</b></span></div>${meterHtml(n.cls)}</div></div>`;
+    if (!review && G.pause === i) h += `<div class="pausebar">⏸ <b>רגע, עצרתי.</b> על הלוח: <span style="color:var(--bad)">אדום</span> = מה ששיחקת, <span style="color:var(--acc)">ירוק</span> = מה שהיה הכי טוב.<div class="btnrow"><button class="btn pri" data-act="retry">🔁 נסה שוב</button><button class="btn" data-act="cont">▶ המשך את המשחק</button></div></div>`;
+    h += sayHtml(n);
+    if (!bad && !['best', 'book'].includes(n.cls) && n.alts && n.alts[0]) h += `<p class="small" style="margin:2px 0">★ הכי מדויק היה <b>${sanH(n.alts[0].san)}</b></p>`;
+    h += openingLine(i);
+    const qs = [];
+    if (bad) { if (n.why && n.why.length) qs.push(['why:' + i, '❌ למה זו טעות?']); qs.push(['best:' + i, '✅ מה עדיף ולמה?']); }
+    else { qs.push(['good:' + i, '✅ למה זה טוב?']); if (!['best', 'book'].includes(n.cls) && n.alts && n.alts.length) qs.push(['best:' + i, '★ מה היה מדויק יותר?']); }
+    if (n.flags && n.flags.tactic === 'missed' && n.flags.tacUci) qs.push(['miss:' + i, '💥 מה פספסתי?']);
+    if (openingInfo(i)) qs.push(['op:' + i, '📖 מה המשמעות של הפתיחה?']);
+    if (theoryOptions(i + 1).length) qs.push(['next:' + i, '📖 מה המחשב יכול לענות?']);
+    if (!review) speakOnce('m' + i, `${c.label}. ${bad ? sayHtml(n) : (mainPoint(n) || {}).t || ''}`);
+    return msgBox('you', h, own, qs);
+  }
+  function msgBot(i, review) {
+    const m = G.moves[i], n = m.note, own = (review ? 'v' : 'm') + i;
+    let h = `<div class="mh"><span class="bigbadge bot">🤖</span><div class="rvt"><b>${sanH(moveNo(i) + m.san)}</b> <span class="muted small">המהלך של המחשב</span></div></div>`;
+    if (n && n.pts[0] && !(n.book && openingInfo(i))) h += `<p class="say">${n.pts[0].t}</p>`;
+    h += openingLine(i);
+    const qs = [['bot:' + i, '🤔 מה הוא מאיים?']];
+    if (openingInfo(i)) qs.push(['op:' + i, isDefense(openingInfo(i).name) ? '🛡 מה המשמעות של ההגנה?' : '📖 מה המשמעות של הפתיחה?']);
+    if (!review) speakOnce('b' + i, `המחשב שיחק ${sanSay(m.san)}. ${n && n.pts[0] ? n.pts[0].t : ''} ${openingLine(i)}`);
+    return msgBox('bot', h, own, qs);
+  }
+  function msgTurn() {
+    const ply = G.moves.length, own = 'now' + ply, p = posAt();
+    if (botThinking) return `<div class="msg cm"><div class="thinking"><span class="spin"></span>המחשב חושב…</div></div>`;
+    if (!turn) return '';
+    let h = `<b>♟ תורך.</b> `;
+    if (p.inCheck()) h += `<span style="color:var(--bad)">אתה בשח! הזז את המלך, חסום, או הכה את הכלי שנותן שח.</span>`;
+    else if (turn.ready && (turn.threat || (turn.ideas.danger || []).length) && !asked(own, 'blind')) h += `<span style="color:var(--bad)">⚠️ <b>זהירות</b> — ${turn.threat ? 'המחשב מאיים על משהו' : 'יש לך כלי בסכנה'}. תמצא מה?</span>`;
+    else h += `<span class="muted">חשוב לבד — ואם צריך, שאל אותי:</span>`;
+    const qs = [['hint', '💡 רמז'], ['blind', '👀 מה אני לא רואה?'], ['plan', '🧭 מה התוכנית?'], ['attack', '🎯 מה שווה לתקוף?']];
+    if (theoryOptions(ply).length) qs.push(['open', '📖 אילו פתיחות יש לי?']);
+    qs.push(['phase', '📍 מה חשוב בשלב הזה?']);
+    return msgBox('turn', h, own, qs) + (G.moves.filter(m => m.by === 'you').length >= 6 ? `<div class="resignrow"><button class="btn ghost sm" data-act="resign">🏳 כניעה</button></div>` : '');
+  }
+  function chatHead() {
+    const v = S.settings.voice !== false && 'speechSynthesis' in window;
+    return `<div class="chathead"><span class="av">👨‍🏫</span><b>המאמן</b><span class="spacer"></span>${'speechSynthesis' in window ? `<button class="hb" data-act="voice">${v ? '🔊 קול' : '🔇 קול'}</button>` : ''}<button class="hb" data-act="chat">${chatOpen ? '✕ סגור הסבר' : '💬 פתח הסבר'}</button></div>`;
+  }
+  // Closed explanation: one line per move + the arrows on the board
+  function compactLine(i) {
+    const m = G.moves[i], n = m.note;
+    if (m.by !== 'you' || !n) return `<div class="cline"><span class="bigbadge bot sm">🤖</span><b>${sanH(moveNo(i) + m.san)}</b></div>`;
+    const c = C.CLS[n.cls];
+    return `<div class="cline"><span class="bigbadge sm c-${n.cls}">${c.sym}</span><b>${sanH(moveNo(i) + m.san)}</b> <span class="lbl c-${n.cls}">${c.label}</span> · דיוק ${n.acc}%${n.alts && n.alts[0] && !['best', 'book'].includes(n.cls) ? ` · <span class="muted">עדיף:</span> <b>${sanH(n.alts[0].san)}</b>` : ''}</div>`;
+  }
+  function chatHtml() {
+    const n = G.moves.length;
+    let h = chatHead();
+    const lastYou = [...G.moves.keys()].reverse().find(i => G.moves[i].by === 'you');
+    const show = [];
+    if (lastYou != null && lastYou >= n - 2) show.push(lastYou);
+    if (n && G.moves[n - 1].by === 'it') show.push(n - 1);
+    if (!chatOpen) {
+      h += show.map(compactLine).join('');
+      if (lens) { const L = lensData(lens); if (L && L.cap) h += `<div class="cline cap">🎯 על הלוח: ${L.cap}</div>`; }
+      return h + `<div class="qs"><button class="q" data-act="chat">💬 פתח את ההסבר</button></div>`;
+    }
+    if (!G.moves.some(m => m.by === 'you') && turn) h += introHtml();
+    for (const i of show) { h += phaseMsg(i); h += G.moves[i].by === 'you' ? msgYou(i) : msgBot(i); }
+    if (G.pause == null) h += msgTurn();
+    return h;
+  }
   let tab = 'exp';
   function tabsHtml() {
     const lv = turn && !G.result && viewPly == null ? turn.hint : 0;
@@ -1350,18 +1604,15 @@
     let h = '';
     if (viewPly != null) {
       h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`} · ◀ ▶<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
-      if (viewPly < 0) h += `<div class="card review"><p style="margin:0">עמדת הפתיחה. לחץ <b>קדימה ▶</b> כדי לעבור על המשחק מהלך אחר מהלך.</p></div>`;
-      else if (G.moves[viewPly].by === 'you') h += moveCard(viewPly, true);
-      else h += `<div class="card review">${botRow(viewPly, true)}</div>`;
-      h += `<div class="card thin"><div class="lensrow">${lensBtn('plan', '🧭 התוכנית בעמדה הזאת')}</div>${lensBox(['plan'])}</div>`;
+      if (viewPly < 0) h += `<div class="msg cm">עמדת הפתיחה. לחץ <b>קדימה ▶</b> כדי לעבור על המשחק מהלך אחר מהלך.</div>`;
+      else {
+        h += `<div class="chat review">` + phaseMsg(viewPly) + (G.moves[viewPly].by === 'you' ? msgYou(viewPly, true) : msgBot(viewPly, true));
+        h += msgBox('turn', '<span class="muted">על העמדה הזאת:</span>', 'vv' + viewPly, [['plan', '🧭 מה התוכנית?'], ['attack', '🎯 מה שווה לתקוף?'], ['phase', '📍 באיזה שלב אנחנו?']]) + `</div>`;
+      }
       el.innerHTML = h + moreRow(); bindCoach(); return;
     }
     if (G.result) { el.innerHTML = endCard(); bindCoach(); return; }
-    const n = G.moves.length, myMoves = G.moves.filter(m => m.by === 'you').length;
-    if (!myMoves && turn) h += introHtml();
-    const lastYou = [...G.moves.keys()].reverse().find(i => G.moves[i].by === 'you');
-    if (lastYou != null && lastYou >= n - 2) h += moveCard(lastYou, false);
-    h += turnCard2();
+    h += `<div class="chat">${chatHtml()}</div>`;
     el.innerHTML = h + moreRow(); bindCoach();
     renderCoachMarks();
   }
@@ -1372,6 +1623,8 @@
     el.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => setLens(b.dataset.lens));
     el.querySelectorAll('[data-lens-more]').forEach(b => b.onclick = () => setLens(b.dataset.lensMore, true));
     el.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => openSheetKey(b.dataset.sheet));
+    el.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => { const [own, q] = b.dataset.ask.split('|'); askQ(own, q); });
+    el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { setLens(b.dataset.show, false, true); const bt0 = $('board').getBoundingClientRect().top; if (bt0 < 0) window.scrollTo({ top: 0, behavior: 'smooth' }); });
     el.querySelectorAll('[data-l]').forEach(b => b.onclick = e => { e.stopPropagation(); openLesson(b.dataset.l); });
     el.querySelectorAll('[data-arrow]').forEach(b => b.onclick = wrap(() => {
       const key = b.dataset.arrow;
@@ -1400,6 +1653,16 @@
   }
   function coachAction(a) {
     if (a[0] === 'd' && ['dexit', 'dhint', 'dshow', 'dnext'].includes(a)) return drillAction(a);
+    if (a === 'voice') { S.settings.voice = S.settings.voice === false; if (!S.settings.voice && window.speechSynthesis) speechSynthesis.cancel(); else { unlockVoice(); speak('הקול פועל'); } save(); renderCoach(); return; }
+    if (a === 'chat') {
+      chatOpen = !chatOpen;
+      if (!chatOpen) {
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        { const i = [...G.moves.keys()].reverse().find(j => G.moves[j].by === 'you' && G.moves[j].note); if (i != null) { const n = G.moves[i].note; lens = !['best', 'book'].includes(n.cls) && n.alts && n.alts.length ? 'best:' + i : 'good:' + i; applyLens(); } }
+        renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else renderCoach();
+      return;
+    }
     if (a === 'retry') { G.pause = null; undo(); return; }
     if (a === 'cont') { G.pause = null; clearView(); save(); renderAll(); botTurn(); return; }
     if (a === 'drill-game') return startDrill(gameDrills(), 'הטעויות מהמשחק הזה');
