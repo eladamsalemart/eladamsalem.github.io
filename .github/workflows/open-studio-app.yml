@@ -49,6 +49,7 @@ jobs:
           cp $src/index.html $src/privacy.html $src/data-deletion.html $src/app.js $src/sky.js $src/tour.js $src/artist.js $src/studio-cloud.js $src/studio-page.js $src/cv.js $src/admin.js $src/artmap.js $src/artcalls.js $src/auth.js $src/sw.js $src/manifest.webmanifest open-studio/
           cp -r $src/vendor open-studio/
           cp -r $src/icons open-studio/
+          cp -r $src/i18n open-studio/                         # Hebrew (13.12): i18n.js, he.js, he.css and the Hebrew fonts (every file the folder holds)
           cp -r $src/intro open-studio/                        # the welcome (8.12): every file of studio/app/intro
           cp -r $src/data/demo open-studio/data/
           cp $src/data/spaces/*.status.json open-studio/data/spaces/ 2>/dev/null || true
