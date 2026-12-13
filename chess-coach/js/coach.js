@@ -663,6 +663,76 @@
     if (me && kdT + 1 < kd) out.push(pt(`המלך של היריב פעיל יותר משלך — זה חשוב מאוד בסיום.`, 'king-activity', 'warn'));
     return out;
   }
+  // ---------- imbalances (after Silman): what is different between the two sides ----------
+  function sideScores(pos, c, ctx) {
+    const them = c ^ 1, k = pos.ksq[c], kCenter = (k & 7) >= 3 && (k & 7) <= 4;
+    const castled = ctx.castled(c), queens = count(pos, them, Q) > 0;
+    const dev = (4 - undevelopedMinors(pos, c).length) + (castled ? 1 : 0);
+    const kingRisk = (queens ? 1 : 0.5) * ((!castled && kCenter && pos.full >= 8 ? 2 : 0) + shieldMissing(pos, c));
+    const weak = isolatedPawns(pos, c).length + doubledFiles(pos, c).length, pass = passedPawns(pos, c).length;
+    let space = 0; for (const s of pos.pieces(c)) if (typ(pos, s) === P) { const r = s >> 4, f = s & 7; if ((c === 0 ? r >= 4 : r <= 3) && f >= 1 && f <= 6) space++; }
+    let minor = count(pos, c, B) === 2 ? 1 : 0;
+    for (const s of pos.pieces(c)) if (typ(pos, s) === B) {
+      const sc = ((s & 7) + (s >> 4)) & 1; let own = 0;
+      for (const x of pos.pieces(c)) if (typ(pos, x) === P && (((x & 7) + (x >> 4)) & 1) === sc && (x & 7) >= 2 && (x & 7) <= 5 && (x >> 4) >= 2 && (x >> 4) <= 5) own++;
+      if (own >= 3) minor -= 1;
+    }
+    let lines = 0;
+    for (const s of pos.pieces(c)) if (typ(pos, s) === R || typ(pos, s) === Q) { const [w, bl] = filePawns(pos, s & 7); if (!(c === 0 ? w : bl)) lines += (w || bl) ? 1 : 2; }
+    let act = 0; for (const s of pos.pieces(c)) if ([N, B, R, Q].includes(typ(pos, s))) act += mobility(pos, s);
+    return { dev, kingRisk, weak, pass, space, minor, lines, act };
+  }
+  function imbalances(pos, ctx) {
+    const you = ctx.you, A = sideScores(pos, you, ctx), Bs = sideScores(pos, you ^ 1, ctx), rows = [];
+    const row = (label, who, t, c) => rows.push({ label, who, t, c });
+    const bal = materialBalance(pos, you);
+    row('חומר', Math.abs(bal) < 60 ? 0 : Math.sign(bal), Math.abs(bal) < 60 ? 'שווה' : `${bal > 0 ? 'לך' : 'ליריב'} יש בערך ${Math.abs(Math.round(bal / 100))} ${Math.abs(Math.round(bal / 100)) === 1 ? 'נקודה' : 'נקודות'} יותר`, bal > 0 ? 'when-ahead' : 'when-behind');
+    if (ctx.phase !== 'end') {
+      const d = A.dev - Bs.dev;
+      row('פיתוח', Math.abs(d) < 1 ? 0 : Math.sign(d), `פיתחת ${A.dev - (ctx.castled(you) ? 1 : 0)}/4 כלים${ctx.castled(you) ? ' והצרחת' : ''} · היריב ${Bs.dev - (ctx.castled(you ^ 1) ? 1 : 0)}/4${ctx.castled(you ^ 1) ? ' והצריח' : ''}`, 'development');
+      const kr = Bs.kingRisk - A.kingRisk;
+      row('בטיחות המלך', Math.abs(kr) < 1 ? 0 : Math.sign(kr), Math.abs(kr) < 1 ? 'שני המלכים מוגנים בערך באותה מידה' : kr > 0 ? 'המלך של היריב חשוף יותר' : 'המלך שלך חשוף יותר', 'king-safety');
+    } else {
+      const kd = centerDist(pos.ksq[you ^ 1]) - centerDist(pos.ksq[you]);
+      row('המלך בסיום', Math.abs(kd) < 1 ? 0 : Math.sign(kd), Math.abs(kd) < 1 ? 'שני המלכים פעילים בערך באותה מידה' : kd > 0 ? 'המלך שלך פעיל יותר' : 'המלך של היריב פעיל יותר', 'king-activity');
+    }
+    const ps = (A.pass * 2 - A.weak) - (Bs.pass * 2 - Bs.weak);
+    row('מבנה הרגלים', Math.abs(ps) < 1 ? 0 : Math.sign(ps), [A.pass ? `לך ${A.pass === 1 ? 'רגלי חופשי' : A.pass + ' רגלים חופשיים'}` : '', Bs.pass ? `ליריב ${Bs.pass === 1 ? 'רגלי חופשי' : Bs.pass + ' רגלים חופשיים'}` : '', A.weak ? `לך ${A.weak === 1 ? 'חולשה אחת' : A.weak + ' חולשות'} (מבודד/כפול)` : '', Bs.weak ? `ליריב ${Bs.weak === 1 ? 'חולשה אחת' : Bs.weak + ' חולשות'}` : ''].filter(Boolean).join(' · ') || 'בריא אצל שניכם', 'passed-pawn');
+    const sp = A.space - Bs.space;
+    row('מרחב', Math.abs(sp) < 2 ? 0 : Math.sign(sp), Math.abs(sp) < 2 ? 'בערך שווה' : sp > 0 ? 'הרגלים שלך תופסים יותר שטח — יותר מקום לכלים שלך' : 'ליריב יותר שטח — הכלים שלך צפופים יותר', 'space');
+    const mn = A.minor - Bs.minor;
+    row('רצים ופרשים', mn === 0 ? 0 : Math.sign(mn), mn === 0 ? 'אין הבדל משמעותי' : (A.minor > Bs.minor ? (count(pos, you, B) === 2 && count(pos, you ^ 1, B) < 2 ? 'יש לך את זוג הרצים' : 'לרץ של היריב חסום מאחורי הרגלים שלו') : (count(pos, you ^ 1, B) === 2 && count(pos, you, B) < 2 ? 'ליריב זוג הרצים' : 'אחד הרצים שלך "רע" — חסום מאחורי הרגלים שלך')), 'good-bad-bishop');
+    const ln = A.lines - Bs.lines;
+    row('טורים פתוחים', Math.abs(ln) < 1 ? 0 : Math.sign(ln), Math.abs(ln) < 1 ? 'אין הבדל' : ln > 0 ? 'הצריחים/המלכה שלך על טורים פתוחים' : 'הצריחים של היריב תפסו טורים פתוחים', 'open-files');
+    const ac = A.act - Bs.act, rel = ac / Math.max(10, A.act + Bs.act);
+    if (A.act + Bs.act >= 8) row('פעילות הכלים', Math.abs(rel) < 0.08 ? 0 : Math.sign(ac), `לכלים שלך ${A.act} משבצות זמינות · ליריב ${Bs.act}`, 'piece-activity');
+    return { rows, A, B: Bs };
+  }
+  // pawn moves that touch an enemy pawn: the usual ways to open the position
+  function pawnBreaks(pos) {
+    const us = pos.side, out = [];
+    for (const m of pos.legalMoves()) {
+      if (typ(pos, E.mFrom(m)) !== P || (E.mFlag(m) & E.F_CAP)) continue;
+      const to = E.mTo(m), dir = us === 0 ? 16 : -16;
+      if ([dir - 1, dir + 1].some(d => { const x = to + d; return !(x & 0x88) && pos.b[x] === (P | ((us ^ 1) << 3)); })) out.push(pos.san(m));
+    }
+    return out.slice(0, 3);
+  }
+  function oneLinePlan(I, ctx, plan) {
+    const r = k => I.rows.find(x => x.label === k) || { who: 0 };
+    if (r('חומר').who > 0 && I.A && materialGap(I) >= 2) return 'אתה מוביל בחומר — החלף כלים (לא רגלים), פשט את העמדה והגע לסיום.';
+    if (r('חומר').who < 0 && materialGap(I) >= 2) return 'אתה בפיגור בחומר — הימנע מהחלפות וחפש התקפה או משחק פעיל.';
+    if (r('בטיחות המלך').who < 0) return 'קודם כל בטיחות: שמור על המלך שלך (הצרחה, רגלים לפניו) לפני שאתה תוקף.';
+    if (r('פיתוח').who < 0 && ctx.phase === 'open') return 'אתה בפיגור בפיתוח — הוצא את הכלים והצרח לפני כל דבר אחר.';
+    if (r('בטיחות המלך').who > 0) return 'המלך של היריב חשוף יותר — הבא כלים לכיוונו ופתח אליו קווים.';
+    if (ctx.phase === 'end') return r('מבנה הרגלים').who > 0 ? 'דחוף את הרגלי החופשי ותמוך בו עם המלך (וצריח מאחוריו, אם יש).' : 'הפעל את המלך וצור רגלי חופשי — בסיום זה מה שמכריע.';
+    if (r('מבנה הרגלים').who > 0) return 'למבנה הרגלים שלך יתרון — תקוף את החולשות של היריב או דחוף את הרגלי החופשי.';
+    if (r('מרחב').who > 0) return 'יש לך יותר מרחב — הגבל את הכלים של היריב והכן פריצת רגלי.';
+    if (r('פעילות הכלים').who < 0) return 'הכלים של היריב פעילים יותר — שפר את הכלי הכי פחות פעיל שלך.';
+    return plan && plan[0] ? plan[0].t.replace(/<[^>]+>/g, '') : 'העמדה מאוזנת — שפר את הכלי הכי פחות פעיל ובדוק בכל מהלך שחים, הכאות ואיומים.';
+  }
+  function materialGap(I) { const t = I.rows[0].t.match(/(\d+)/); return t ? +t[1] : 0; }
+
   function strategy(pos, ctx) {
     const you = ctx.you;
     const INTRO = {
@@ -673,7 +743,9 @@
     let mine = pos;
     if (pos.side !== you) { if (pos.inCheck()) mine = null; else { mine = pos.clone(); mine.makeNull(); } }
     const plan = mine ? planAdvice(mine, { castled: ctx.castled, lines: [] }) : [];
-    return { phase: ctx.phase, intro: INTRO[ctx.phase], material: materialText(pos, you), you: sideFacts(pos, you, ctx, true), them: sideFacts(pos, you ^ 1, ctx, false), plan };
+    const imb = imbalances(pos, ctx);
+    const breaks = mine && ctx.phase !== 'end' ? pawnBreaks(mine) : [];
+    return { phase: ctx.phase, intro: INTRO[ctx.phase], material: materialText(pos, you), you: sideFacts(pos, you, ctx, true), them: sideFacts(pos, you ^ 1, ctx, false), plan, imb: imb.rows, breaks, line: oneLinePlan(imb, ctx, plan) };
   }
 
   const API = { strategy, describeMove, explainMistake, threatNote, planAdvice, classify, CLS, winPct, cpFromScore, mateIn, fmtEval, evalWords, dangerNow, freeTargets, pvSwing, sanLine, NAME, DEF, pdesc, materialBalance, sqh };

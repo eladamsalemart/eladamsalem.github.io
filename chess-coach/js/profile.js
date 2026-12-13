@@ -18,6 +18,7 @@
     for (let i = 1; i <= sans.length; i++) if (!Book.inBook(sans.slice(0, i))) { bookLeft = Math.floor((i - 1) / 2) + 1; break; }
     const ph = { open: [0, 0, 0], mid: [0, 0, 0], end: [0, 0, 0] }; // [moves, accuracy sum, mistakes]
     const thr = [0, 0], tac = [0, 0], bad = {}, good = {}, missedMotifs = {};
+    const pt = { open: [{}, {}], mid: [{}, {}], end: [{}, {}] }; // per phase: [good tags, bad tags]
     let hints = 0, firstErr = null, nMoves = 0;
     game.moves.forEach((m, i) => {
       if (m.by !== 'you' || !m.note) return;
@@ -31,14 +32,14 @@
       if (f.tactic === 'found') tac[0]++; else if (f.tactic === 'missed') { tac[1]++; if (f.motif) missedMotifs[f.motif] = (missedMotifs[f.motif] || 0) + 1; }
       if (BAD.includes(n.cls)) {
         const tags = new Set((n.why || []).concat((n.pts || []).filter(x => x.k === 'bad'), (n.aware || []).filter(x => x.k !== 'good')).map(x => x.c).filter(Boolean));
-        tags.forEach(c => { bad[c] = (bad[c] || 0) + 1; });
+        tags.forEach(c => { bad[c] = (bad[c] || 0) + 1; pt[p][1][c] = (pt[p][1][c] || 0) + 1; });
       }
       if (GOOD.includes(n.cls)) {
         const tags = new Set((n.pts || []).concat(n.aware || []).filter(x => x.k === 'good' || x.k === 'tactic').map(x => x.c).filter(Boolean));
-        tags.forEach(c => { good[c] = (good[c] || 0) + 1; });
+        tags.forEach(c => { good[c] = (good[c] || 0) + 1; pt[p][0][c] = (pt[p][0][c] || 0) + 1; });
       }
     });
-    return { you: game.you, r: result, op: op ? op.n : null, f: op ? op.f : null, first: sans[0] || null, reply: sans[1] || null, n: nMoves, ph, thr, tac, hints, bad, good, missedMotifs, bookLeft, firstErr };
+    return { you: game.you, r: result, op: op ? op.n : null, f: op ? op.f : null, first: sans[0] || null, reply: sans[1] || null, n: nMoves, ph, thr, tac, hints, bad, good, missedMotifs, bookLeft, firstErr, pt };
   }
 
   const pct = (a, b) => (b ? Math.round(100 * a / b) : null);
@@ -50,12 +51,13 @@
     const recs = games.filter(g => g.x).map(g => Object.assign({ r: g.r, d: g.d, acc: g.acc }, g.x));
     const P = { n: recs.length, color: [{ n: 0, s: 0 }, { n: 0, s: 0 }], white: [], black: {}, phases: {}, thr: [0, 0], tac: [0, 0], hints: 0, moves: 0, good: {}, bad: {}, motifs: {}, strengths: [], weaknesses: [], work: [] };
     const ph = { open: [0, 0, 0], mid: [0, 0, 0], end: [0, 0, 0] };
+    const pt = { open: [{}, {}], mid: [{}, {}], end: [{}, {}] };
     const opsW = {}, opsB = {};
     let firstErrSum = 0, firstErrN = 0;
     for (const r of recs) {
       const s = scoreOf(r.r);
       P.color[r.you].n++; P.color[r.you].s += s;
-      PHASES.forEach(p => { for (let k = 0; k < 3; k++) ph[p][k] += r.ph[p][k]; });
+      PHASES.forEach(p => { for (let k = 0; k < 3; k++) ph[p][k] += r.ph[p][k]; if (r.pt) for (let j = 0; j < 2; j++) for (const c in r.pt[p][j]) addTo(pt[p][j], c, r.pt[p][j][c]); });
       P.thr[0] += r.thr[0]; P.thr[1] += r.thr[1]; P.tac[0] += r.tac[0]; P.tac[1] += r.tac[1];
       P.hints += r.hints; P.moves += r.n;
       for (const k in r.good) addTo(P.good, k, r.good[k]);
@@ -73,7 +75,8 @@
     P.white = {};
     for (const k in opsW) P.white[k] = Object.values(opsW[k]).map(finish).sort((a, b) => b.n - a.n);
     for (const k in opsB) P.black[k] = Object.values(opsB[k]).map(finish).sort((a, b) => b.n - a.n);
-    PHASES.forEach(p => { const [n, a, e] = ph[p]; P.phases[p] = { n, acc: n ? Math.round(a / n) : null, err10: n ? Math.round(100 * e / n) / 10 : null }; });
+    const topTags = m => Object.entries(m).filter(([k]) => L[k]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => ({ c: k, n: v }));
+    PHASES.forEach(p => { const [n, a, e] = ph[p]; P.phases[p] = { n, acc: n ? Math.round(a / n) : null, err10: n ? Math.round(100 * e / n) / 10 : null, good: topTags(pt[p][0]), bad: topTags(pt[p][1]) }; });
     P.hpm = P.moves ? P.hints / P.moves : 0;
     P.firstErr = firstErrN ? Math.round(firstErrSum / firstErrN) : null;
     const T = id => (L[id] ? L[id].t : id);
