@@ -1140,12 +1140,12 @@ function placePage(slug) {
 function artistsPage() {
   const fol = following(), list = M.artists.filter(a => !a.alias).sort((a, b) => fol.includes(b.slug) - fol.includes(a.slug));
   return `<div class="wrap gut">
-    <div class="home-h"><h1>Artists</h1></div>
+    <div class="home-h"><h1>${T('Artists')}</h1></div>
     <div class="artists">${list.map(a => {
       const on = showsOf(a).find(e => status(e) !== 'past');
-      return `<a class="artist-row" href="#/artist/${a.slug}">${im(a.portrait, a.name)}<span><b>${esc(a.name)}</b>
-        <div class="m">${esc([a.discipline, a.city].filter(Boolean).join(' · '))}${fol.includes(a.slug) ? ' · Following' : ''}</div>
-        ${on ? `<div class="on">${esc(on.title)} · ${lh(when(on))}</div>` : ''}</span><span aria-hidden="true">→</span></a>`;
+      return `<a class="artist-row" href="#/artist/${a.slug}">${im(a.portrait, a.name)}<span><b dir="auto">${esc(a.name)}</b>
+        <div class="m" dir="auto">${esc([disc(a.discipline), a.city].filter(Boolean).join(' · '))}${fol.includes(a.slug) ? ' · ' + T('Following') : ''}</div>
+        ${on ? `<div class="on" dir="auto">${esc(on.title)} · ${lh(when(on))}</div>` : ''}</span><span aria-hidden="true">${arrow.next}</span></a>`;
     }).join('')}</div>
   </div>`;
 }
@@ -1180,20 +1180,20 @@ function dayView(box, art, d0) {
   const link = (u, p) => esc(u || (art.places.get(p) || {}).website || '#/map');
   const row = (a, b, c) => `<a class="nx-rd" href="${a}" target="_blank" rel="noopener"><b dir="auto">${b}</b><span>${c}</span></a>`;
   const list = (h, rows) => rows.length ? `<h3 class="nx-dh">${h}</h3><div class="nx-real">${rows.join('')}</div>` : '';
-  box.innerHTML = `<section class="nx-sec"><div class="nx-sh"><h2>This week</h2></div>
-    <div class="nx-days" role="group" aria-label="Day">${days.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="${i === showsDay}"><span>${i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b>${d.getDate()}</b></button>`).join('')}</div>
-    ${list('Events', ev.map(e => row(link(e.url, e.place), esc(e.title), `${e.time ? esc(e.time) + ' · ' : ''}${esc(nm(e.place))}${city(e.place) ? ' · ' + esc(city(e.place)) : ''}`)))}
-    ${list('Opens', opens.map(x => row(link(x.url, x.place), esc(x.title), `${esc(nm(x.place))} · opens`)))}
-    ${list('Closes', closes.map(x => row(link(x.url, x.place), esc(x.title), `${esc(nm(x.place))} · last day`)))}
-    ${list('Open', open.map(([id, r]) => row(link('', id), esc(nm(id)), `${esc(r.join(', '))}${city(id) ? ' · ' + esc(city(id)) : ''}`)))}
-    ${list('Closed', shut.map(([id]) => row(link('', id), esc(nm(id)), `closed${city(id) ? ' · ' + esc(city(id)) : ''}`)))}
-    <p class="m nx-sub">Opening hours are known for ${Object.keys(art.hours).length} of ${art.places.size} places (from OpenStreetMap); for the others, open the place's page.</p></section>`;
+  box.innerHTML = `<section class="nx-sec"><div class="nx-sh"><h2>${T('This week')}</h2></div>
+    <div class="nx-days" role="group" aria-label="${T('Day')}">${days.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="${i === showsDay}"><span>${i === 0 ? T('Today') : d.toLocaleDateString(loc, { weekday: 'short' })}</span><b>${d.getDate()}</b></button>`).join('')}</div>
+    ${list(T('Events'), ev.map(e => row(link(e.url, e.place), esc(e.title), `${e.time ? esc(e.time) + ' · ' : ''}${esc(nm(e.place))}${city(e.place) ? ' · ' + esc(city(e.place)) : ''}`)))}
+    ${list(T('Opens', null, 'day'), opens.map(x => row(link(x.url, x.place), esc(x.title), `${esc(nm(x.place))} · ${T('opens')}`)))}
+    ${list(T('Closes', null, 'day'), closes.map(x => row(link(x.url, x.place), esc(x.title), `${esc(nm(x.place))} · ${T('last day')}`)))}
+    ${list(T('Open', null, 'day'), open.map(([id, r]) => row(link('', id), esc(nm(id)), `${esc(r.join(', '))}${city(id) ? ' · ' + esc(city(id)) : ''}`)))}
+    ${list(T('Closed', null, 'day'), shut.map(([id]) => row(link('', id), esc(nm(id)), `${T('closed')}${city(id) ? ' · ' + esc(city(id)) : ''}`)))}
+    <p class="m nx-sub">${T('Opening hours are known for {a} of {b} places (from OpenStreetMap); for the others, open the place\'s page.', { a: Object.keys(art.hours).length, b: art.places.size })}</p></section>`;
   box.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { showsDay = +b.dataset.day; dayView(box, art, d0); });
 }
 // the art map's exhibitions in real galleries, museums and institutions (data/art, read daily): on now, and opening soon
 function fillRealShows(box, art) {
   if (!box.isConnected || !art || !art.shows.length) return;
-  const t0 = +today(), ms = d => +new Date(d + 'T00:00'), fmt = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const t0 = +today(), ms = d => +new Date(d + 'T00:00'), fmt = d => dm(new Date(d + 'T12:00'));
   const rows = art.shows.map(x => ({ x, p: art.places.get(x.place) })).filter(r => r.p && r.x.title && r.x.end && ms(r.x.end) >= t0);
   const now = rows.filter(r => !r.x.start || ms(r.x.start) <= t0 + DAY).sort((a, b) => ms(a.x.end) - ms(b.x.end));
   const soon = rows.filter(r => r.x.start && ms(r.x.start) > t0 + DAY && ms(r.x.start) < t0 + 45 * DAY).sort((a, b) => ms(a.x.start) - ms(b.x.start));
@@ -1207,11 +1207,11 @@ function fillRealShows(box, art) {
     return `<svg class="nx-rs-i" viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
   };
   const card = ({ x, p }) => `<a class="nx-rs" href="${esc(x.url || p.website || '#/map')}" target="_blank" rel="noopener">${thumb(p)}<span class="nx-rs-t"><b dir="auto">${esc(x.title)}</b>
-    <span>${esc(p.name)}${p.city ? ` · ${esc(p.city)}` : ''}</span><span class="nx-when">${x.start ? `${fmt(x.start)} – ` : 'until '}${fmt(x.end)}</span></span></a>`;
-  const sec = (h, sub, list) => list.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${h}</h2><a class="more" href="#/map">On the map</a></div><p class="m nx-sub">${sub}</p><div class="nx-real">${list.slice(0, 40).map(card).join('')}</div></section>` : '';
+    <span>${esc(p.name)}${p.city ? ` · ${esc(p.city)}` : ''}</span><span class="nx-when">${x.start ? `${fmt(x.start)} – ${fmt(x.end)}` : T('until {date}', { date: fmt(x.end) })}</span></span></a>`;
+  const sec = (h, sub, list) => list.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${h}</h2><a class="more" href="#/map">${T('On the map')}</a></div><p class="m nx-sub">${sub}</p><div class="nx-real">${list.slice(0, 40).map(card).join('')}</div></section>` : '';
   const dv = document.createElement('div'); box.innerHTML = ''; box.appendChild(dv); dayView(dv, art, new Date(+today()));
   const rest = document.createElement('div'); box.appendChild(rest);
-  rest.innerHTML = sec('On view now', 'Real exhibitions in galleries, museums and art institutions in Israel, as they list them.', now) + sec('Opening soon', 'In the next weeks.', soon);
+  rest.innerHTML = sec(T('On view now'), T('Real exhibitions in galleries, museums and art institutions in Israel, as they list them.'), now) + sec(T('Opening soon'), T('In the next weeks.'), soon);
 }
 function showsPage() {
   const pick = e => e.kind !== 'online';                     // (Shows holds real exhibitions only)
@@ -1226,28 +1226,28 @@ function showsPage() {
   const closing = on.filter(e => e.kind !== 'online' && e.end - Date.now() < 7 * DAY && e !== hero);
   const rooms = on.filter(e => e.kind !== 'online' && e !== hero && !closing.includes(e)), online = on.filter(e => e.kind === 'online' && e !== hero);
   const walk = M.exhibitions.filter(e => e.space && pick(e));
-  const card = e => `<a class="nx-show" href="${exHref(e)}">${im(e.images[0], '', '', '45vw')}<i class="badge ${e.kind === 'online' ? 'virt' : 'real'}">${e.kind === 'online' ? 'Virtual' : 'Real'}</i>
-    <b>${esc(e.title)}</b><span>${esc(byOf(e))}</span><span class="nx-when">${status(e) !== 'past' ? lh(when(e)) : esc(when(e))}${e.city ? ` · ${esc(e.city)}` : ''}</span></a>`;
+  const card = e => `<a class="nx-show" href="${exHref(e)}">${im(e.images[0], '', '', '45vw')}<i class="badge ${e.kind === 'online' ? 'virt' : 'real'}">${e.kind === 'online' ? T('Virtual') : T('Real')}</i>
+    <b dir="auto">${esc(e.title)}</b><span dir="auto">${esc(byOf(e))}</span><span class="nx-when">${status(e) !== 'past' ? lh(when(e)) : esc(when(e))}${e.city ? ` · ${esc(e.city)}` : ''}</span></a>`;
   return `<div class="wrap gut nx">
-    <div class="nx-h"><h1>Shows</h1></div>
+    <div class="nx-h"><h1>${T('Shows')}</h1></div>
     ${hero ? `<a class="nx-hero" href="${exHref(hero)}">${im(hero.images[0], `${hero.title}`, 'loading="eager"', '100vw')}
-      <span class="nx-live"><i></i>${lh(tonight && tonight.show === hero ? `${tonight.what} ${dayName(tonight.at) === 'Tonight' ? 'tonight' : dayName(tonight.at).toLowerCase()} · ${hm(tonight.at)}` : when(hero))}</span>
-      <span class="nx-ov"><b>${esc(hero.title)}</b><span class="k">${esc(byOf(hero))}${hero.venue && hero.kind !== 'online' ? ` · ${esc(hero.venue)}` : ''}</span>
-      <span class="m">${hero.works.length} works · ${esc(hero.kind === 'online' ? 'online' : hero.city)}</span>
-      <span class="nx-cta">${hero.kind === 'online' || hero.space ? 'Walk in now' : 'See the show'}</span></span></a>` : ''}
-    ${evs.length ? `<section class="nx-sec"><div class="nx-sh"><h2>This week</h2></div>
-      <div class="nx-days" role="group" aria-label="Day">${days.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="${i === showsDay}"><span>${i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b>${d.getDate()}</b>${evs.some(v => Math.floor((new Date(v.at).setHours(0, 0, 0, 0) - today()) / DAY) === i) ? '<i></i>' : ''}</button>`).join('')}</div>
+      <span class="nx-live"><i></i>${lh(tonight && tonight.show === hero ? (isHe ? evWhen(tonight) : `${tonight.what} ${dayName(tonight.at) === 'Tonight' ? 'tonight' : dayName(tonight.at).toLowerCase()} · ${hm(tonight.at)}`) : when(hero))}</span>
+      <span class="nx-ov"><b dir="auto">${esc(hero.title)}</b><span class="k" dir="auto">${esc(byOf(hero))}${hero.venue && hero.kind !== 'online' ? ` · ${esc(hero.venue)}` : ''}</span>
+      <span class="m">${isHe && hero.works.length === 1 ? T('1 work') : T('{n} works', { n: hero.works.length })} · ${esc(hero.kind === 'online' ? T('online') : hero.city)}</span>
+      <span class="nx-cta">${hero.kind === 'online' || hero.space ? T('Walk in now') : T('See the show')}</span></span></a>` : ''}
+    ${evs.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${T('This week')}</h2></div>
+      <div class="nx-days" role="group" aria-label="${T('Day')}">${days.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="${i === showsDay}"><span>${i === 0 ? T('Today') : d.toLocaleDateString(loc, { weekday: 'short' })}</span><b>${d.getDate()}</b>${evs.some(v => Math.floor((new Date(v.at).setHours(0, 0, 0, 0) - today()) / DAY) === i) ? '<i></i>' : ''}</button>`).join('')}</div>
       <div class="nx-evs">${dayEvs.length ? dayEvs.map(v => v.show
-        ? `<a class="nx-ev" href="${exHref(v.show)}">${im(v.show.images[0], '', '', '25vw')}<span><span class="nx-when">${lh(hm(v.at))} · ${esc(v.show.kind === 'online' ? 'Online' : v.show.city)}</span><b>${esc(v.show.title)}</b><span class="m">${esc(byOf(v.show))} · ${esc(v.what)}</span></span></a>`
-        : `<a class="nx-ev info" href="#/map">${'<span class="ph" aria-hidden="true"></span>'}<span><span class="nx-when">${esc(hm(v.at))} · ${esc(v.listing.city)}</span><b>${esc(v.listing.show)}</b><span class="m">${esc(v.listing.name)} · ${esc(v.what)} · Not on Open Studio</span></span></a>`).join('')
-        : '<p class="m">Nothing that day yet.</p>'}</div></section>` : ''}
+        ? `<a class="nx-ev" href="${exHref(v.show)}">${im(v.show.images[0], '', '', '25vw')}<span><span class="nx-when">${lh(hm(v.at))} · ${esc(v.show.kind === 'online' ? T('Online') : v.show.city)}</span><b dir="auto">${esc(v.show.title)}</b><span class="m" dir="auto">${esc(byOf(v.show))} · ${esc(T(v.what))}</span></span></a>`
+        : `<a class="nx-ev info" href="#/map">${'<span class="ph" aria-hidden="true"></span>'}<span><span class="nx-when">${esc(hm(v.at))} · ${esc(v.listing.city)}</span><b dir="auto">${esc(v.listing.show)}</b><span class="m" dir="auto">${esc(v.listing.name)} · ${esc(T(v.what))} · ${T('Not on Open Studio')}</span></span></a>`).join('')
+        : `<p class="m">${T('Nothing that day yet.')}</p>`}</div></section>` : ''}
     <div id="nxReal"></div>
-    ${rooms.length ? `<section class="nx-sec"><div class="nx-sh"><h2>On view now</h2><a class="more" href="#/map">On the map</a></div><div class="nx-grid">${rooms.map(card).join('')}</div></section>` : ''}
-    ${closing.length ? `<section class="nx-sec"><div class="nx-sh"><h2>Last chance</h2></div><div class="nx-grid">${closing.map(card).join('')}</div></section>` : ''}
-    ${online.length ? `<section class="nx-sec"><div class="nx-sh"><h2>Virtual exhibitions</h2></div><p class="m nx-sub">Exist only in Open Studio: no place to visit, open all the time.</p><div class="nx-grid">${online.map(card).join('')}</div></section>` : ''}
-    ${streetShows().length >= 2 ? `<a class="nx-street" href="#/museum"><b>The Museum Street</b><span>One long walk, ${streetShows().length} exhibitions off it. Each door has the colour of its show.</span><i aria-hidden="true">Walk in →</i></a>` : ''}
-    ${walk.length ? `<section class="nx-sec"><div class="nx-sh"><h2>Walk-throughs</h2><span class="more">3D</span></div><p class="m nx-sub">Real shows, kept as rooms you can walk through after they close.</p><div class="nx-rail">${walk.map(e => `<a href="#/exhibition/${e.slug}/space">${im(e.images[0], '', '', '70vw')}<i class="badge">3D</i><b>${esc(e.title)}${e.city ? ` — ${esc(e.city)}` : ''}</b></a>`).join('')}</div></section>` : ''}
-    ${soon.length ? `<section class="nx-sec"><div class="nx-sh"><h2>Coming up</h2></div><div class="nx-grid">${soon.map(card).join('')}</div></section>` : ''}
+    ${rooms.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${T('On view now')}</h2><a class="more" href="#/map">${T('On the map')}</a></div><div class="nx-grid">${rooms.map(card).join('')}</div></section>` : ''}
+    ${closing.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${T('Last chance')}</h2></div><div class="nx-grid">${closing.map(card).join('')}</div></section>` : ''}
+    ${online.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${T('Virtual exhibitions')}</h2></div><p class="m nx-sub">${T('Exist only in Open Studio: no place to visit, open all the time.')}</p><div class="nx-grid">${online.map(card).join('')}</div></section>` : ''}
+    ${streetShows().length >= 2 ? `<a class="nx-street" href="#/museum"><b>${T('The Museum Street')}</b><span>${T('One long walk, {n} exhibitions off it. Each door has the colour of its show.', { n: streetShows().length })}</span><i aria-hidden="true">${T('Walk in')} ${arrow.next}</i></a>` : ''}
+    ${walk.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${T('Walk-throughs')}</h2><span class="more">3D</span></div><p class="m nx-sub">${T('Real shows, kept as rooms you can walk through after they close.')}</p><div class="nx-rail">${walk.map(e => `<a href="#/exhibition/${e.slug}/space">${im(e.images[0], '', '', '70vw')}<i class="badge">3D</i><b dir="auto">${esc(e.title)}${e.city ? ` — ${esc(e.city)}` : ''}</b></a>`).join('')}</div></section>` : ''}
+    ${soon.length ? `<section class="nx-sec"><div class="nx-sh"><h2>${T('Coming up')}</h2></div><div class="nx-grid">${soon.map(card).join('')}</div></section>` : ''}
   </div>`;
 }
 
@@ -1473,7 +1473,7 @@ function render() {
   app.innerHTML = html;
   // Hebrew, stage 1: only these screens speak Hebrew yet; every other one is clean English, read from the left (stage 2 translates them)
   if (isHe) {
-    if (/^#?\/?$|^#\/(map|places)\b|^#\/place\/|^#\/artist\/[^/]+$/.test(hash)) { app.removeAttribute('dir'); app.removeAttribute('lang'); }
+    if (/^#?\/?$|^#\/(map|places|shows|artists)\b|^#\/place\/|^#\/artist\/[^/]+$/.test(hash)) { app.removeAttribute('dir'); app.removeAttribute('lang'); }
     else { app.dir = 'ltr'; app.lang = 'en'; }
   }
   rememberHash(hash);

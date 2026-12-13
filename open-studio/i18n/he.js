@@ -105,13 +105,13 @@ export default {
   'Near me': 'קרוב אליי', 'Kinds of places': 'סוגי מקומות',
   'Museums': 'מוזיאונים', 'Public galleries': 'גלריות ציבוריות', 'Galleries': 'גלריות', 'Artist-run': 'חללים של אמנים', 'Art schools': 'בתי ספר לאמנות', 'Art centres': 'מרכזי אמנות', 'Open studios': 'סטודיו פתוח',
   'Art museum': 'מוזיאון לאמנות', 'Public gallery': 'גלריה ציבורית', 'Gallery': 'גלריה', 'Artist-run space': 'חלל בניהול אמנים', 'Art school gallery': 'גלריה של בית ספר לאמנות', 'Art centre': 'מרכז לאמנות', 'Open studio': 'סטודיו פתוח',
-  'Around you': 'סביבכם', 'Live · where you are': 'בזמן אמת · המיקום שלכם', 'art spaces': 'מקומות לאמנות', 'shows on': 'תערוכות פתוחות', 'updated {date}': 'עודכן ב־{date}',   // (art spaces / shows on / updated: new)
-  'Places you follow': 'מקומות שאתם עוקבים אחריהם', 'On now, further out': 'פתוח עכשיו, קצת יותר רחוק', 'On now near you': 'פתוח עכשיו סביבכם',
+  'Around you': 'קרוב אליי',   // new (was סביבכם, owner #65: same words as the list's own 'Near me') 'Live · where you are': 'בזמן אמת · המיקום שלכם', 'art spaces': 'מקומות לאמנות', 'shows on': 'תערוכות פתוחות', 'updated {date}': 'עודכן ב־{date}',   // (art spaces / shows on / updated: new)
+  'Places you follow': 'מקומות שאתם עוקבים אחריהם', 'On now, further out': 'פתוח עכשיו, קצת יותר רחוק', 'On now near you': 'פתוח עכשיו בסביבה',
   'Nothing listed yet for these places. We read their own sites every morning.': 'עוד אין כאן תערוכות. אנחנו קוראים את האתרים שלהם כל בוקר.',
   'Openings and talks': 'פתיחות ושיחות גלריה', 'Talks and openings': 'פתיחות ושיחות גלריה', 'More art spaces': 'עוד מקומות לאמנות', 'Show more': 'להציג עוד',
   'Places: Open Studio\'s art-world list and {osm}, checked monthly. What\'s on: read each morning from the places\' own websites. Map: OpenFreeMap, OpenMapTiles, OpenStreetMap.': 'המקומות: הרשימה של Open Studio ו־{osm}, נבדקת כל חודש. מה מוצג: נבדק כל בוקר מהאתרים של המקומות עצמם. המפה: OpenFreeMap, OpenMapTiles, OpenStreetMap.',   // (new)
   'You\'re at': 'אתם ליד', 'About this place': 'על המקום', 'Nothing listed here today.': 'היום אין כאן תערוכה.',
-  'Also on around you': 'עוד פתוח סביבכם', 'On around you now': 'פתוח עכשיו סביבכם', 'Tonight, near you': 'הערב, קרוב אליכם',
+  'Also on around you': 'עוד פתוח בסביבה', 'On around you now': 'פתוח עכשיו בסביבה', 'Tonight, near you': 'הערב, קרוב אליכם',
   '{n} art spaces within a walk, with nothing listed on today.': 'יש {n} מקומות לאמנות במרחק הליכה, ואין בהם כרגע תערוכה.',   // (new)
   '1 art space within a walk, with nothing listed on today.': 'יש מקום אחד לאמנות במרחק הליכה, ואין בו כרגע תערוכה.',   // (new)
   'No art spaces within a walk of here. The nearest are below.': 'אין גלריות במרחק הליכה מכאן. הקרובות ביותר למטה.',
@@ -136,7 +136,7 @@ export default {
   'nav|Continue': 'המשיכו', 'Turn left': 'פנו שמאלה', 'Turn right': 'פנו ימינה', 'Bear left': 'היצמדו לשמאל', 'Bear right': 'היצמדו לימין', 'Turn sharp left': 'פנו חדה שמאלה', 'Turn sharp right': 'פנו חדה ימינה',
   'Continue straight': 'המשיכו ישר', 'Make a U-turn': 'עשו פרסה',
   'Link copied': 'הקישור הועתק', 'Couldn’t share from here': 'לא הצלחנו לשתף מכאן',
-  'Location is off for this site. Allow it in your browser’s settings to see what’s on around you.': 'המיקום כבוי לאתר הזה. אפשרו אותו בהגדרות הדפדפן כדי לראות מה פתוח סביבכם.',
+  'Location is off for this site. Allow it in your browser’s settings to see what’s on around you.': 'המיקום כבוי לאתר הזה. אפשרו אותו בהגדרות הדפדפן כדי לראות מה פתוח בסביבה.',
   'Couldn’t find where you are just now.': 'לא הצלחנו למצוא איפה אתם כרגע.', 'This browser can’t tell where you are.': 'הדפדפן הזה לא יודע איפה אתם.',
   'Directions start from where you are: allow this site your location, then try again.': 'המסלול מתחיל מאיפה שאתם: תנו לאתר הזה גישה למיקום, ונסו שוב.',
   'Couldn’t find a way there just now. Try again in a moment.': 'לא מצאנו דרך לשם כרגע. נסו שוב עוד רגע.',
@@ -157,4 +157,44 @@ export default {
   // disciplines (an artist's own field, as it shows on Home and the artist page); an unknown one stays as entered
   'disc|Painting': 'ציור', 'disc|Works on paper': 'עבודות על נייר', 'disc|Prints & painting': 'הדפס וציור', 'disc|Painting & prints': 'ציור והדפס',
   'disc|Prints & drawing': 'הדפס ורישום', 'disc|Painting & pastel': 'ציור ופסטל', 'disc|Prints': 'הדפס',
+
+  // Hebrew stage 1, round 3 (13.12, owner notes #65-#67): Shows, Artists, open calls and residencies. // new (all of it): the owner to fix.
+  // Shows
+  'Day': 'יום', 'Today': 'היום', 'This week': 'השבוע', 'Events': 'אירועים',   // new
+  'day|Opens': 'פתיחות', 'day|Closes': 'נעילות', 'day|Open': 'פתוחים', 'day|Closed': 'סגורים',   // new
+  'opens': 'פתיחה', 'last day': 'יום אחרון', 'closed': 'סגור',   // new
+  'Opening hours are known for {a} of {b} places (from OpenStreetMap); for the others, open the place\'s page.': 'שעות הפתיחה ידועות ל־{a} מתוך {b} מקומות (מ־OpenStreetMap). את השאר אפשר לבדוק בדף המקום.',   // new
+  'On view now': 'מוצגות עכשיו', 'Opening soon': 'נפתחות בקרוב', 'In the next weeks.': 'בשבועות הקרובים.',   // new
+  'Real exhibitions in galleries, museums and art institutions in Israel, as they list them.': 'מה שמוצג בגלריות ובמוזיאונים בארץ, לפי האתרים שלהם.',   // new
+  'Virtual': 'וירטואלית', 'Real': 'אמיתית', '1 work': 'עבודה אחת', '{n} works': '{n} עבודות', 'online': 'ברשת',   // new
+  'Walk in now': 'להיכנס עכשיו', 'See the show': 'לראות את התערוכה', 'Nothing that day yet.': 'ליום הזה עוד אין כלום.', 'Not on Open Studio': 'לא ב־Open Studio',   // new
+  'Last chance': 'ימים אחרונים', 'Virtual exhibitions': 'תערוכות וירטואליות',   // new
+  'Exist only in Open Studio: no place to visit, open all the time.': 'קיימות רק ב־Open Studio. פתוחות בכל שעה, בלי לצאת מהבית.',   // new
+  'The Museum Street': 'רחוב המוזיאון', 'One long walk, {n} exhibitions off it. Each door has the colour of its show.': 'רחוב ארוך אחד, {n} תערוכות. כל דלת בצבע של התערוכה.',   // new
+  'Walk-throughs': 'סיורים בתערוכות', 'Real shows, kept as rooms you can walk through after they close.': 'תערוכות שננעלו, ועדיין אפשר להיכנס אליהן.',   // new
+  // open calls and residencies (artists only, on the map)
+  'For artists only': 'לאמנים בלבד', 'Open calls': 'קולות קוראים', 'Residencies': 'רזידנסי', 'Open call': 'קול קורא', 'Call': 'קול קורא',   // new
+  'Solo show': 'תערוכת יחיד', 'Group show': 'תערוכה קבוצתית', 'Project': 'פרויקט', 'Curatorial': 'הצעה אוצרותית', 'Residency': 'רזידנסי', 'Prize or grant': 'פרס או מלגה',   // new
+  'Open for proposals for solo exhibitions.': 'קול קורא להצעות לתערוכות יחיד.', 'Open for proposals for a group show.': 'קול קורא להצעות לתערוכה קבוצתית.',   // new
+  'Open for project proposals.': 'קול קורא להצעות לפרויקטים.', 'Open for curatorial proposals.': 'קול קורא להצעות אוצרות.',   // new
+  'A residency that is taking applications.': 'רזידנסי פתוח להגשת מועמדות.', 'A prize or grant that is taking applications.': 'פרס או מלגה, פתוחים להגשת מועמדות.',   // new
+  'Erev Rav': 'ערב רב', 'The Artists’ Association': 'איגוד האמנים',   // new
+  'Calls, only for artists': 'קולות קוראים, לאמנים בלבד',   // new
+  'Open calls for group and solo shows in Israel, and residencies around the world. They sit under the kinds row as two chips, Open calls and Residencies, each in its own colour on the map, and change every day. Art lovers never see them.': 'קולות קוראים לתערוכות יחיד וקבוצתיות בארץ, ורזידנסי בכל העולם. שני כפתורים מתחת לסוגי המקומות, כל אחד בצבע משלו על המפה. הרשימה מתעדכנת כל יום, ורק אמנים רואים אותה.',   // new
+  'New · for artists': 'חדש · לאמנים', 'Not now': 'לא עכשיו', 'Show me': 'לראות',   // new
+  'OPEN': 'פתוח', 'Check the call for its date': 'המועד כתוב בקול הקורא', 'closes today': 'נעילה היום', 'closes tomorrow': 'נעילה מחר',   // new
+  'Closes {d} · today': 'מועד הגשה: {d} · היום', 'Closes {d} · 1 day': 'מועד הגשה: {d} · מחר', 'Closes {d} · {n} days': 'מועד הגשה: {d} · בעוד {n} ימים',   // new
+  'no place named yet': 'עוד לא צוין מקום', '{n} intakes': '{n} מחזורי הגשה', 'read on Res Artis': 'מתוך Res Artis',   // new
+  'Free to apply': 'ההגשה חינם', 'Fee {fee}': 'דמי הגשה {fee}', 'Read the call': 'לקרוא את הקול הקורא', 'Saved: remove': 'שמור: להסיר', 'Save': 'לשמור', 'Saved': 'נשמר',   // new
+  '{n} open': 'פתוחים: {n}', 'Nothing open in Israel right now.': 'כרגע אין קולות קוראים פתוחים בארץ.', 'No residencies open right now.': 'כרגע אין רזידנסי פתוח.', 'We read them every morning.': 'אנחנו בודקים כל בוקר.',   // new
+  'Nearest deadline first.': 'לפי מועד ההגשה, הקרוב ראשון.', 'Open calls from Erev Rav, the Artists’ Association and Artport.': 'קולות קוראים של ערב רב, איגוד האמנים ו־<bdi>Artport</bdi>.',   // new
+  'Residencies from Res Artis.': 'רזידנסי מ־<bdi>Res Artis</bdi>.', 'Only a link to each organiser’s page.': 'רק קישור לדף של המארגנים.',   // new
+  'read today': 'נבדק היום', 'read {date}': 'נבדק ב־{date}', 'the organiser’s own page': 'הדף של המארגנים', 'Opened {date}': 'נפתח ב־{date}',   // new
+  'What': 'מה', 'Intakes': 'מחזורי הגשה', 'closes {date}': 'נסגר ב־{date}', 'closes see the call': 'המועד בקול הקורא', 'Fee': 'דמי הגשה', 'Free': 'חינם', 'Found on': 'מקור',   // new
+  'Read the call ↗': 'לקרוא את הקול הקורא ↖', 'Add to calendar': 'להוסיף ליומן', 'Also open at {place}': 'עוד פתוח ב־{place}',   // new
+  'Saved. Your calendar file alerts you 7 days and 1 day before it closes.': 'נשמר. קובץ היומן יזכיר לכם שבוע ויום לפני המועד.',   // new
+  'Saved calls get a reminder a week before and the day before. Add to your calendar too.': 'קולות קוראים שמורים מזכירים לכם שבוע ויום לפני המועד. אפשר להוסיף גם ליומן.',   // new
+  'This call states no closing date we could read. Check it on the organiser’s page.': 'לא מצאנו בקול הקורא מועד הגשה. כדאי לבדוק בדף של המארגנים.',   // new
+  'Check the call': 'בקול הקורא',   // new
+  'Closes today: {title}': 'נעילה היום: {title}', 'Closes in a week': 'נעילה בעוד שבוע', 'Residencies in {name}': 'רזידנסי ב־{name}',   // new
 };

@@ -6,8 +6,11 @@
 // (a calendar file with alerts 7 days and 1 day before). A call with no place is listed, never given a made-up pin.
 // Data: data/art/calls.json, written daily by artmap/calls.py.
 
+import { t as tr, isHe, loc } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+
 const DAY = 864e5;
-const KIND = { solo: 'Solo show', group: 'Group show', project: 'Project', curatorial: 'Curatorial', residency: 'Residency', prize: 'Prize or grant' };
+const KIND = {   // (shown through tr())
+  solo: 'Solo show', group: 'Group show', project: 'Project', curatorial: 'Curatorial', residency: 'Residency', prize: 'Prize or grant' };
 const WHAT = {
   solo: 'Open for proposals for solo exhibitions.', group: 'Open for proposals for a group show.', project: 'Open for project proposals.',
   curatorial: 'Open for curatorial proposals.', residency: 'A residency that is taking applications.', prize: 'A prize or grant that is taking applications.' };
@@ -23,8 +26,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const iso = d => d.toLocaleDateString('en-CA');
 const at = s => new Date(s + 'T12:00:00');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mon = d => d.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase().replace('.', '');
-const wd = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const mon = d => d.toLocaleDateString(loc, { month: 'short' }).toUpperCase().replace('.', '');
+const wd = d => d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: isHe ? 'long' : 'short' });
+const dm = d => d.toLocaleDateString(loc, { day: 'numeric', month: isHe ? 'long' : 'short' });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -42,7 +46,7 @@ export async function init(ctx) {
   const calls = j.calls.filter(c => !c.deadline || c.deadline >= today()).map(c => ({ ...c, place: c.place_id ? byPlace.get(c.place_id) || null : null })).sort(byDate);
   const isAbroad = c => c.source === 'resartis' || (c.country && c.country !== 'Israel');
   const home = calls.filter(c => !isAbroad(c)), abroad = calls.filter(isAbroad);
-  const readTxt = j.read === today() ? 'read today' : j.read ? `read ${at(j.read).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
+  const readTxt = j.read === today() ? tr('read today') : j.read ? tr('read {date}', { date: dm(at(j.read)) }) : '';
   const saved = new Set(lsGet(SAVED_KEY, []));
   const st = { on: { call: false, res: false }, view: 'list', id: null, more: { call: 12, res: 12 } };
   let map = null, GL = null, layer = null, nodes = [], edges = [], raf = 0;
@@ -53,37 +57,37 @@ export async function init(ctx) {
   // --- words ---------------------------------------------------------------------------------------------------------
   const whenOf = c => {
     const n = left(c);
-    if (n === null) return { block: ['·', 'OPEN'], soon: false, line: 'Check the call for its date' };
+    if (n === null) return { block: ['·', tr('OPEN')], soon: false, line: tr('Check the call for its date') };
     const d = at(c.deadline), soon = n <= 7;
-    return { block: [String(d.getDate()), mon(d)], soon, n, hand: soon ? (n <= 0 ? 'closes today' : n === 1 ? 'closes tomorrow' : `${n} days left`) : '',
-      line: `Closes ${wd(d)} · ${n <= 0 ? 'today' : n === 1 ? '1 day' : n + ' days'}` };
+    return { block: [String(d.getDate()), mon(d)], soon, n, hand: soon ? (n <= 0 ? tr('closes today') : n === 1 ? tr('closes tomorrow') : tr('{n} days left', { n })) : '',
+      line: n <= 0 ? tr('Closes {d} · today', { d: wd(d) }) : n === 1 ? tr('Closes {d} · 1 day', { d: wd(d) }) : tr('Closes {d} · {n} days', { d: wd(d), n }) };
   };
   const where = c => {
     if (c.place) return c.place.city || '';
-    if (isAbroad(c)) return c.country === 'Online' ? 'Online' : c.country || '';
+    if (isAbroad(c)) return c.country === 'Online' ? tr('Online') : c.country || '';
     return c.city || '';
   };
   const orgOf = c => c.organiser || (c.place && c.place.name) || '';
   const meta = c => {
-    const parts = [KIND[c.kind] || 'Call', orgOf(c) && !isAbroad(c) ? orgOf(c) : '', where(c)].filter(Boolean);
-    if (!isAbroad(c) && !c.place && !orgOf(c) && !where(c)) parts.push('no place named yet');
-    if (c.intakes) parts.push(`${c.intakes.length} intakes`);
-    if (isAbroad(c)) parts.push('read on Res Artis');
+    const parts = [tr(KIND[c.kind] || 'Call'), orgOf(c) && !isAbroad(c) ? orgOf(c) : '', where(c)].filter(Boolean);
+    if (!isAbroad(c) && !c.place && !orgOf(c) && !where(c)) parts.push(tr('no place named yet'));
+    if (c.intakes) parts.push(tr('{n} intakes', { n: c.intakes.length }));
+    if (isAbroad(c)) parts.push(tr('read on Res Artis'));
     return parts.join(' · ');
   };
   const row = c => {
     const w = whenOf(c), on = saved.has(c.id);
     return `<div class="oc-row"><button type="button" class="oc-open" data-call="${esc(c.id)}">
       <span class="am-date oc-d${w.soon ? ' soon' : ''}"><b>${esc(w.block[0])}</b>${esc(w.block[1])}</span>
-      <span class="am-rt"><b dir="auto">${esc(c.title)}</b><span class="am-m">${esc(meta(c))}</span>${c.fee ? `<span class="am-m oc-fee">${c.fee === 'free' ? 'Free to apply' : 'Fee ' + esc(c.fee)}</span>` : ''}${w.hand ? `<span class="oc-soon lh">${esc(w.hand)}</span>` : ''}</span></button>
-      <a class="oc-go" href="${esc(c.link)}" target="_blank" rel="noopener" aria-label="Read the call: ${esc(c.title)}">&#8599;</a>
-      <button type="button" class="oc-save" data-save="${esc(c.id)}" aria-pressed="${on}" aria-label="${on ? 'Saved: remove' : 'Save'}: ${esc(c.title)}">${MARK(on)}</button></div>`;
+      <span class="am-rt"><b dir="auto">${esc(c.title)}</b><span class="am-m" dir="auto">${esc(meta(c))}</span>${c.fee ? `<span class="am-m oc-fee">${c.fee === 'free' ? tr('Free to apply') : tr('Fee {fee}', { fee: esc(c.fee) })}</span>` : ''}${w.hand ? `<span class="oc-soon lh">${esc(w.hand)}</span>` : ''}</span></button>
+      <a class="oc-go" href="${esc(c.link)}" target="_blank" rel="noopener" aria-label="${tr('Read the call')}: ${esc(c.title)}">&#8599;</a>
+      <button type="button" class="oc-save" data-save="${esc(c.id)}" aria-pressed="${on}" aria-label="${on ? tr('Saved: remove') : tr('Save')}: ${esc(c.title)}">${MARK(on)}</button></div>`;
   };
   const sub = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
 
   // --- the artists' row, and what a chip on lists under the rows ------------------------------------------------------------
-  const strip = () => `<div class="oc-strip" role="group" aria-label="For artists only"><span class="oc-lab">For artists only</span>${Object.entries(CHIP).map(([k, v]) =>
-    `<button type="button" data-oc-chip="${k}" aria-pressed="${st.on[k]}" style="--c:${v.c}"><i></i>${v.label} <span>${LIST[k].length}</span></button>`).join('')}</div>`;
+  const strip = () => `<div class="oc-strip" role="group" aria-label="${tr('For artists only')}"><span class="oc-lab">${tr('For artists only')}</span>${Object.entries(CHIP).map(([k, v]) =>
+    `<button type="button" data-oc-chip="${k}" aria-pressed="${st.on[k]}" style="--c:${v.c}"><i></i>${tr(v.label)} <span>${LIST[k].length}</span></button>`).join('')}</div>`;
 
   function sheetHtml() {                              // only a call's own card replaces the sheet
     if (st.view === 'call') { const c = calls.find(x => x.id === st.id); if (c) return card(c); st.view = 'list'; }
@@ -93,10 +97,10 @@ export async function init(ctx) {
   function section() {
     return ['call', 'res'].filter(k => st.on[k]).map(k => {
       const rows = LIST[k], n = st.more[k];
-      return `<section class="am-sec oc-sec" style="--c:${CHIP[k].c}"><h2 class="oc-kh"><i></i>${CHIP[k].label}<span>${rows.length} open${readTxt ? ' · ' + readTxt : ''}</span></h2>
-        ${rows.length ? rows.slice(0, n).map(row).join('') + (rows.length > n ? `<button type="button" class="am-more" data-oc-more="${k}">Show more</button>` : '')
-          : `<p class="am-empty">${k === 'call' ? 'Nothing open in Israel right now.' : 'No residencies open right now.'} We read them every morning.</p>`}
-        <p class="am-credit">Nearest deadline first. ${k === 'call' ? 'Open calls from Erev Rav, the Artists’ Association and Artport.' : 'Residencies from Res Artis.'} Only a link to each organiser’s page.</p></section>`;
+      return `<section class="am-sec oc-sec" style="--c:${CHIP[k].c}"><h2 class="oc-kh"><i></i>${tr(CHIP[k].label)}<span>${tr('{n} open', { n: rows.length })}${readTxt ? ' · ' + readTxt : ''}</span></h2>
+        ${rows.length ? rows.slice(0, n).map(row).join('') + (rows.length > n ? `<button type="button" class="am-more" data-oc-more="${k}">${tr('Show more')}</button>` : '')
+          : `<p class="am-empty">${k === 'call' ? tr('Nothing open in Israel right now.') : tr('No residencies open right now.')} ${tr('We read them every morning.')}</p>`}
+        <p class="am-credit">${tr('Nearest deadline first.')} ${k === 'call' ? tr('Open calls from Erev Rav, the Artists’ Association and Artport.') : tr('Residencies from Res Artis.')} ${tr('Only a link to each organiser’s page.')}</p></section>`;
     }).join('');
   }
 
@@ -105,24 +109,24 @@ export async function init(ctx) {
     const total = c.opens && c.deadline ? Math.max(1, Math.round((at(c.deadline) - at(c.opens)) / DAY)) : 0;
     const pct = total ? clamp(Math.round(((at(today()) - at(c.opens)) / DAY) / total * 100), 0, 100) : null;
     const others = c.place ? calls.filter(x => x.place === c.place && x !== c) : [];
-    const src = (SRC[c.source] || c.source) + (c.seen ? `, ${at(c.seen).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '') + (c.relay ? ' · the organiser’s own page' : '');
+    const sn = SRC[c.source] ? tr(SRC[c.source]) : c.source, src = (isHe ? `<bdi>${esc(sn)}</bdi>` : esc(sn)) + (c.seen ? `, ${esc(dm(at(c.seen)))}` : '') + (c.relay ? ' · ' + tr('the organiser’s own page') : '');
     const dist = c.place && me() ? ` · ${away(km(me().at, c.place.at))}` : '';
     return `<article class="am-card oc-card">
-      <div class="am-card-top"><span class="am-kind oc-kind">${TAG}Open call · ${esc(KIND[c.kind] || '')}</span><button type="button" class="am-x" data-oc-close aria-label="Close">×</button></div>
+      <div class="am-card-top"><span class="am-kind oc-kind">${TAG}${tr('Open call')} · ${esc(tr(KIND[c.kind] || ''))}</span><button type="button" class="am-x" data-oc-close aria-label="${tr('Close')}">×</button></div>
       <h2 dir="auto">${esc(c.title)}</h2>
-      <p class="am-m oc-org">${c.place ? `<button type="button" class="oc-link" data-oc-place="${esc(c.place.id)}"><bdi>${esc(orgOf(c))}</bdi></button>` : orgOf(c) ? `<bdi>${esc(orgOf(c))}</bdi>` : ''}${[where(c)].filter(Boolean).map(x => `${orgOf(c) ? ' · ' : ''}${esc(x)}`).join('')}${dist}${!c.place && !isAbroad(c) && !orgOf(c) && !where(c) ? 'no place named yet' : ''}</p>
-      ${pct !== null ? `<div class="oc-span" aria-hidden="true"><i class="oc-round" style="--p:${pct}%"></i></div><div class="oc-span-k"><span>Opened ${esc(at(c.opens).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span><span>${esc(w.line.replace('Closes', 'Closes').toUpperCase())}</span></div>`
+      <p class="am-m oc-org">${c.place ? `<button type="button" class="oc-link" data-oc-place="${esc(c.place.id)}"><bdi>${esc(orgOf(c))}</bdi></button>` : orgOf(c) ? `<bdi>${esc(orgOf(c))}</bdi>` : ''}${[where(c)].filter(Boolean).map(x => `${orgOf(c) ? ' · ' : ''}${esc(x)}`).join('')}${dist}${!c.place && !isAbroad(c) && !orgOf(c) && !where(c) ? tr('no place named yet') : ''}</p>
+      ${pct !== null ? `<div class="oc-span" aria-hidden="true"><i class="oc-round" style="--p:${pct}%"></i></div><div class="oc-span-k"><span>${tr('Opened {date}', { date: esc(dm(at(c.opens))) })}</span><span>${esc(w.line.replace('Closes', 'Closes').toUpperCase())}</span></div>`
         : `<p class="oc-date">${esc(w.line)}</p>`}
       ${w.hand ? `<p class="oc-hand lh">${esc(w.hand)}</p>` : ''}
-      <dl class="oc-dl"><div><dt>What</dt><dd>${esc(WHAT[c.kind] || WHAT.project)}</dd></div>
-        ${c.intakes ? `<div><dt>Intakes</dt><dd class="oc-int">${c.intakes.map(i => `<a href="${esc(i.link)}" target="_blank" rel="noopener">${/[a-z]/i.test(i.label) ? esc(i.label) + ' \u00b7 ' : ''}closes ${i.deadline ? esc(at(i.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : 'see the call'}</a>`).join('')}</dd></div>` : ''}
-        <div><dt>Fee</dt><dd>${c.fee ? (c.fee === 'free' ? 'Free' : esc(c.fee)) : 'Check the call'}</dd></div>
-        <div><dt>Found on</dt><dd>${esc(src)}</dd></div></dl>
-      <div class="oc-acts"><a class="oc-read" href="${esc(c.link)}" target="_blank" rel="noopener">Read the call ↗</a>
-        <button type="button" class="oc-savebig" data-save="${esc(c.id)}" aria-pressed="${on}">${MARK(on)}<span>${on ? 'Saved' : 'Save'}</span></button></div>
-      <p class="oc-note">${c.deadline ? (on ? 'Saved. Your calendar file alerts you 7 days and 1 day before it closes.' : 'Saved calls get a reminder a week before and the day before. Add to your calendar too.') : 'This call states no closing date we could read. Check it on the organiser’s page.'}
-        ${c.deadline ? `<button type="button" class="oc-link" data-ics="${esc(c.id)}">Add to calendar</button>` : ''}</p>
-      ${others.length ? `<h3 class="oc-cn">Also open at ${esc(c.place.name)}</h3>${others.map(row).join('')}` : ''}
+      <dl class="oc-dl"><div><dt>${tr('What')}</dt><dd>${esc(tr(WHAT[c.kind] || WHAT.project))}</dd></div>
+        ${c.intakes ? `<div><dt>${tr('Intakes')}</dt><dd class="oc-int">${c.intakes.map(i => `<a href="${esc(i.link)}" target="_blank" rel="noopener">${/[a-z]/i.test(i.label) ? esc(i.label) + ' \u00b7 ' : ''}${i.deadline ? tr('closes {date}', { date: esc(dm(at(i.deadline))) }) : tr('closes see the call')}</a>`).join('')}</dd></div>` : ''}
+        <div><dt>${tr('Fee')}</dt><dd>${c.fee ? (c.fee === 'free' ? tr('Free') : esc(c.fee)) : tr('Check the call')}</dd></div>
+        <div><dt>${tr('Found on')}</dt><dd>${src}</dd></div></dl>
+      <div class="oc-acts"><a class="oc-read" href="${esc(c.link)}" target="_blank" rel="noopener">${tr('Read the call ↗')}</a>
+        <button type="button" class="oc-savebig" data-save="${esc(c.id)}" aria-pressed="${on}">${MARK(on)}<span>${on ? tr('Saved') : tr('Save')}</span></button></div>
+      <p class="oc-note">${c.deadline ? (on ? tr('Saved. Your calendar file alerts you 7 days and 1 day before it closes.') : tr('Saved calls get a reminder a week before and the day before. Add to your calendar too.')) : tr('This call states no closing date we could read. Check it on the organiser’s page.')}
+        ${c.deadline ? `<button type="button" class="oc-link" data-ics="${esc(c.id)}">${tr('Add to calendar')}</button>` : ''}</p>
+      ${others.length ? `<h3 class="oc-cn">${tr('Also open at {place}', { place: isHe ? '<bdi>' + esc(c.place.name) + '</bdi>' : esc(c.place.name) })}</h3>${others.map(row).join('')}` : ''}
     </article>`;
   }
 
@@ -132,10 +136,10 @@ export async function init(ctx) {
     const t = s => String(s || '').replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
     const fold = l => { const out = []; while (l.length > 74) { out.push(l.slice(0, 74)); l = ' ' + l.slice(74); } out.push(l); return out; };
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Open Studio//Open calls//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
-      `UID:call-${c.id}@open-studio`, `DTSTAMP:${stamp}`, `DTSTART:${d}T090000`, `DTEND:${d}T093000`, `SUMMARY:${t('Closes today: ' + c.title)}`,
+      `UID:call-${c.id}@open-studio`, `DTSTAMP:${stamp}`, `DTSTART:${d}T090000`, `DTEND:${d}T093000`, `SUMMARY:${t(tr('Closes today: {title}', { title: c.title }))}`,
       `DESCRIPTION:${t([orgOf(c), where(c), c.link].filter(Boolean).join(' · '))}`, `URL:${c.link}`,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Closes in a week', 'TRIGGER:-P7D', 'END:VALARM',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Closes tomorrow', 'TRIGGER:-P1D', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + t(tr('Closes in a week')), 'TRIGGER:-P7D', 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + t(tr('Closes tomorrow')), 'TRIGGER:-P1D', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
     return lines.flatMap(fold).join('\r\n') + '\r\n';
   }
   function download(c) {
@@ -167,7 +171,7 @@ export async function init(ctx) {
   function tagText(it) {
     const first = it.calls[0], w = whenOf(first), more = it.calls.length > 1 ? ' +' + (it.calls.length - 1) : '';
     if (it.kind === 'res') return `${it.name}${it.calls.length > 1 ? ' ' + it.calls.length : ''}`;
-    return `${first.deadline ? w.block[0] + ' ' + w.block[1] : 'OPEN'} · ${short(orgOf(first) || it.place.name)}${more}`.toUpperCase();
+    return `${first.deadline ? w.block[0] + ' ' + w.block[1] : tr('OPEN')} · ${short(orgOf(first) || it.place.name)}${more}`.toUpperCase();
   }
   function build() {
     if (!layer) return;
@@ -181,8 +185,8 @@ export async function init(ctx) {
       el.style.setProperty('--c', c);
       if (!reduced()) el.style.setProperty('--i', Math.min(i, 12));
       el.innerHTML = res
-        ? `<i class="oc-pin dia" aria-hidden="true"></i><button type="button" class="oc-dia" data-oc-pin="${esc(it.key)}" aria-label="Residencies in ${esc(it.name)}: ${it.calls.length}"><span class="oc-t"><span class="oc-tt">${esc(tagText(it))}</span></span></button>`
-        : `<i class="oc-pin oc-round" aria-hidden="true"></i><button type="button" class="oc-tag" data-oc-pin="${esc(it.key)}" aria-label="Open call: ${esc(it.calls[0].title)}"><span class="oc-t"><span class="oc-tt">${esc(tagText(it))}</span></span></button>`;
+        ? `<i class="oc-pin dia" aria-hidden="true"></i><button type="button" class="oc-dia" data-oc-pin="${esc(it.key)}" aria-label="${tr('Residencies in {name}', { name: esc(it.name) })}: ${it.calls.length}"><span class="oc-t"><span class="oc-tt">${esc(tagText(it))}</span></span></button>`
+        : `<i class="oc-pin oc-round" aria-hidden="true"></i><button type="button" class="oc-tag" data-oc-pin="${esc(it.key)}" aria-label="${tr('Open call')}: ${esc(it.calls[0].title)}"><span class="oc-t"><span class="oc-tt">${esc(tagText(it))}</span></span></button>`;
       layer.append(el); nodes.push({ it, el, btn: el.querySelector('button'), w: 0 });
     });
     [...new Set(list.map(i => i.kind + '|' + i.edge))].forEach(key => {
@@ -298,8 +302,8 @@ export async function init(ctx) {
     const g = document.createElement('div');
     g.className = 'oc-guide'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-labelledby', 'ocgT');
     g.innerHTML = `<div class="oc-gc"><figure><img src="icons/guide/a6.jpg" alt="" width="480" height="677" decoding="async"></figure>
-      <p class="am-k2">New · for artists</p><h2 id="ocgT">${GUIDE.title}</h2><p>${GUIDE.text}</p>
-      <div class="oc-gb"><button type="button" class="oc-gno" data-g="later">Not now</button><button type="button" class="oc-gyes" data-g="show">Show me</button></div></div>`;
+      <p class="am-k2">${tr('New · for artists')}</p><h2 id="ocgT">${tr(GUIDE.title)}</h2><p>${tr(GUIDE.text)}</p>
+      <div class="oc-gb"><button type="button" class="oc-gno" data-g="later">${tr('Not now')}</button><button type="button" class="oc-gyes" data-g="show">${tr('Show me')}</button></div></div>`;
     const done = show => {
       lsSet(GUIDE_KEY, true);
       import('./auth.js').then(m => m.markSeen && m.markSeen('calls-guide')).catch(() => {});

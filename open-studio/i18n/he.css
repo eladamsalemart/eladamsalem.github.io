@@ -30,7 +30,7 @@ bdi{unicode-bidi:isolate}bdi.nw{white-space:nowrap}
 /* Hebrew has no true italic: a slanted Hebrew heading is a fake; headings stand upright */
 :root[lang=he] :is(h1,h2,h3){font-style:normal}
 :root[dir=rtl] .hs-list [dir=auto],:root[dir=rtl] .hs-list .m{text-align:right}
-:root[lang=he] .hs-list b,:root[lang=he] .hs-list b:dir(rtl),:root[lang=he] b[dir=auto],:root[lang=he] b[dir=rtl]{font:400 22px/1.25 var(--serif)}
+:root[lang=he] .hs-list b,:root[lang=he] .hs-list b:dir(rtl),:root[lang=he] b[dir=auto]:not(.nx *):not(.artist-row *),:root[lang=he] b[dir=rtl]{font:400 22px/1.25 var(--serif)}
 :root[lang=he] .hs .star .lab b[dir=rtl],:root[lang=he] .wc-t b[dir=rtl]{font:500 13px/1.3 'Heebo',var(--sans)}
 /* the sky stays exactly as drawn: its stars are placed from the left by the engine */
 :root[dir=rtl] .hs .skybox{direction:ltr}:root[dir=rtl] .hs .skybox .lab{direction:rtl}
@@ -55,3 +55,6 @@ main .wl-he{background:#2B2A4C;color:#F6F1E7}main .wl-en{background:#E6DFD0;colo
 :root[dir=rtl] #app:not([dir=ltr]) .row .t,:root[dir=rtl] #app:not([dir=ltr]) .covers>a>div{text-align:right}
 /* screens not translated yet (stage 2) are English, read from the left */
 #app[dir=ltr]{direction:ltr;text-align:left}
+/* Shows and Artists (13.12): titles as entered keep the page's right edge; dates in the Hebrew sans, not the Latin mono */
+:root[dir=rtl] #app:not([dir=ltr]) :is(.nx,.artist-row) b[dir=auto],:root[dir=rtl] #app:not([dir=ltr]) :is(.nx,.artist-row) .m[dir=auto]{text-align:right}
+:root[lang=he] .nx-when{font-family:'Heebo',var(--sans)}
