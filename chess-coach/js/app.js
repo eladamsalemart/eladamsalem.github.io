@@ -169,6 +169,7 @@
     const tp = (turn && turn.ply === ply) ? turn : null;
     if (tp) tp.moved = true;
     G.moves.push({ uci, san, by: 'you', note: null });
+    G.redo = []; // a new move replaces whatever was taken back
     busy = true; clearView();
     playSound(pos, m);
     renderAll(true);
@@ -253,15 +254,30 @@
     save(); clearView(); renderAll(); $('coach').scrollTop = 0;
   }
 
+  // Undo takes back your last move (and the computer's answer); redo puts them back, notes and all.
   function undo() {
     if (!G || !G.moves.length) return;
     epoch++; resetWorker();
-    while (G.moves.length) { const m = G.moves.pop(); if (m.by === 'you') break; }
+    const popped = [];
+    while (G.moves.length) { const m = G.moves.pop(); popped.unshift(m); if (m.by === 'you') break; }
     if (G.result) { G.result = null; S.games.pop(); PROF = null; }
     G.takebacks++;
-    busy = false; botThinking = false; turn = null; clearView();
-    save(); renderAll(); toast('המהלך בוטל');
+    if (popped.every(m => m.note)) (G.redo || (G.redo = [])).push(popped); else G.redo = [];
+    afterJump(); toast('המהלך בוטל');
     next();
+  }
+  function redo() {
+    if (!G || !G.redo || !G.redo.length) return;
+    epoch++; resetWorker();
+    G.moves.push(...G.redo.pop());
+    G.takebacks = Math.max(0, G.takebacks - 1);
+    afterJump(); toast('המהלך הוחזר');
+    if (!checkEnd()) next();
+  }
+  function afterJump() {
+    busy = false; botThinking = false; turn = null; clearView();
+    const e = findEvalAt(G.moves.length - 1); G.evalW = e != null ? e : 20;
+    save(); renderAll();
   }
 
   // ================= notes =================
@@ -559,12 +575,14 @@
   function renderHeader() {
     $('rYou').textContent = S.rating;
     $('rBot').textContent = 'מחשב ' + (G ? G.botRating : botRating());
+    $('undoBtn').classList.toggle('off', !(G && G.moves.some(m => m.by === 'you')));
+    $('redoBtn').classList.toggle('off', !(G && G.redo && G.redo.length));
   }
   function renderOpening() {
     const n = shownPly(), sans = sansTo(n);
     const op = Book.identify(sans);
     const inb = Book.inBook(sans);
-    $('openingName').innerHTML = op ? `📖 ${bt(op.n)}${inb ? '' : ' <span class="muted">· מחוץ לתיאוריה</span>'}` : (n ? '<span class="muted">פתיחה ללא שם</span>' : '📖 עמדת הפתיחה — הקש כדי ללמוד על הפתיחות');
+    $('openingName').innerHTML = op ? `📖 ${bt(op.n)}${inb ? '' : ' <span class="muted">· מחוץ לתיאוריה</span>'}` : (n ? '<span class="muted">פתיחה ללא שם</span> · מדריך פתיחות' : '📖 מדריך פתיחות והגנות — הקש');
   }
   function renderEval() {
     if (!G) return;
@@ -841,11 +859,58 @@
       if (l.ex) h += miniBoard(l.ex.fen, l.ex.arrows) + `<div class="cap">${md(l.ex.cap)}</div>`;
       if (l.tips && l.tips.length) h += `<h3>טיפים</h3><ul>${l.tips.map(t => `<li>${md(t)}</li>`).join('')}</ul>`;
       const ops = Book.list.filter(o => o.f === id);
-      if (ops.length) h += `<h3>קווים במשפחה הזאת</h3>` + ops.map(o => `<p><b>${bt(o.n)}</b> <span class="muted small">${bt(sanNumbered(o.m))}</span><br><span class="small">${bt(o.i)}</span>${o.t ? `<br><span class="small" style="color:var(--warn)">⚠ ${bt(o.t)}</span>` : ''}</p>`).join('');
+      if (ops.length) {
+        const cur = G && G.moves.length ? Book.identify(sansTo(G.moves.length)) : null;
+        h += `<h3>הווריאנטים (${ops.length}) — הקש כדי לפתוח</h3>` + ops.map(o => lineHtml(o, cur && cur.n === o.n)).join('');
+      }
       if (l.rel && l.rel.length) h += `<h3>להמשיך ללמוד</h3><div class="chips">${l.rel.filter(r => LS[r]).map(r => `<button class="chip ${S.read[r] ? 'done' : ''}" data-l="${r}">${S.read[r] ? '✓ ' : ''}${esc(LS[r].t)}</button>`).join('')}</div>`;
       h += `<p class="muted small" style="margin-top:14px">קטגוריה: ${esc(Lessons.CAT_LABEL[l.c] || l.c)}</p>`;
       body.innerHTML = h;
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+    } });
+  }
+  function lineEnd(m) {
+    const p = new E.Pos(E.START_FEN); let last = null;
+    for (const s of m.split(' ')) { const mv = p.parseSan(s); if (!mv) break; last = p.uci(mv); p.make(mv); }
+    return { fen: p.fen(), arr: last ? [[last.slice(0, 2), last.slice(2, 4)]] : [] };
+  }
+  function lineHtml(o, mine) {
+    const e = lineEnd(o.m);
+    return `<details class="line ${mine ? 'mine' : ''}"><summary><b>${bt(o.n)}</b>${mine ? ' <span class="tagmine">המשחק שלך</span>' : ''}<br><span class="muted small" dir="ltr">${esc(sanNumbered(o.m))}</span></summary>
+      ${miniBoard(e.fen, e.arr)}<p class="muted small" style="text-align:center;margin:0" dir="ltr">${esc(o.en)}</p>
+      <p>${bt(o.i)}</p><p><b>♔ התוכנית של הלבן:</b> ${bt(o.w)}</p><p><b>♚ התוכנית של השחור:</b> ${bt(o.b)}</p>${o.t ? `<p style="color:var(--warn)">⚠ <b>מלכודת / טיפ:</b> ${bt(o.t)}</p>` : ''}</details>`;
+  }
+
+  // ---- guide: every opening and defence by name ----
+  const DEFENSES = new Set(['op-petrov', 'op-philidor', 'op-sicilian', 'op-french', 'op-carokann', 'op-scandi', 'op-pirc', 'op-alekhine', 'op-slav', 'op-kid', 'op-grunfeld', 'op-nimzo', 'op-benoni', 'op-dutch']);
+  function famLines(k) { return Book.list.filter(o => o.f === k); }
+  function openGuide() {
+    openSheet({ title: 'מדריך פתיחות והגנות', render: body => {
+      const fams = Object.keys(LS).filter(k => LS[k].c === 'Openings' && famLines(k).length);
+      const row = k => {
+        const ls = famLines(k), o = ls[0];
+        const key = [LS[k].t, LS[k].s].concat(ls.map(x => x.n + ' ' + x.en)).join(' ').toLowerCase();
+        const mv = sanNumbered(o.m);
+        return `<button data-l="${k}" data-s="${esc(key)}" data-t="${esc((LS[k].t + ' ' + o.en).toLowerCase())}"><span class="ic">${DEFENSES.has(k) ? '♚' : '♔'}</span><span><b>${bt(LS[k].t)}</b><small>${LS[k].s.includes(mv) ? '' : `<bdi dir="ltr">${esc(mv)}</bdi> · `}${md(LS[k].s)}</small><small class="en" dir="ltr">${esc(o.en)} · ${plural(ls.length, 'וריאנט אחד', 'וריאנטים')}</small></span></button>`;
+      };
+      const first = k => famLines(k)[0].m.split(' ')[0];
+      const grp = (title, list) => list.length ? `<h3>${title}</h3><div class="list">${list.map(row).join('')}</div>` : '';
+      const W = fams.filter(k => !DEFENSES.has(k)), D = fams.filter(k => DEFENSES.has(k));
+      let h = `<input class="search" type="search" placeholder="חיפוש לפי שם — למשל סיציליאנית, Scandinavian">`;
+      h += `<p class="muted small">פתיחה = מה שהלבן בוחר. הגנה = איך השחור עונה. בכל אחת: הרעיון, התוכנית של כל צד, מלכודות, וכל הווריאנטים עם לוח.</p>`;
+      h += `<div class="sec">` + grp('♔ פתיחות של הלבן · <bdi dir="ltr">1.e4</bdi>', W.filter(k => first(k) === 'e4')) + grp('♔ פתיחות של הלבן · <bdi dir="ltr">1.d4</bdi>', W.filter(k => first(k) === 'd4')) + grp('♔ פתיחות אגף (<bdi dir="ltr">1.c4, 1.Nf3…</bdi>)', W.filter(k => !['e4', 'd4'].includes(first(k)))) +
+        grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.e4</bdi>', D.filter(k => first(k) === 'e4')) + grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.d4</bdi>', D.filter(k => first(k) !== 'e4')) + `</div><p class="muted small none hidden">לא נמצאה פתיחה בשם הזה.</p>`;
+      body.innerHTML = h;
+      body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+      const inp = body.querySelector('.search');
+      inp.oninput = () => {
+        const q = inp.value.trim().toLowerCase(); let any = 0;
+        const rows = [...body.querySelectorAll('.list button')];
+        const byName = q && rows.some(b => b.dataset.t.includes(q)); // a match on the name itself wins over a match inside a variation
+        rows.forEach(b => { const ok = !q || (byName ? b.dataset.t.includes(q) : b.dataset.s.includes(q)); b.style.display = ok ? '' : 'none'; any += ok; });
+        body.querySelectorAll('.sec h3').forEach(h3 => { const l = h3.nextElementSibling; h3.style.display = [...l.children].some(b => b.style.display !== 'none') ? '' : 'none'; });
+        body.querySelector('.none').classList.toggle('hidden', !!any);
+      };
     } });
   }
   function sanNumbered(m) { return m.split(' ').map((s, i) => (i % 2 === 0 ? (i / 2 + 1) + '.' : '') + s).join(' '); }
@@ -854,6 +919,7 @@
 
   function openOpening() {
     const sans = sansTo(shownPly()), op = Book.identify(sans);
+    if (!sans.length) { openGuide(); return; }
     openSheet({ title: op ? op.n : 'פתיחות', render: body => {
       let h = '';
       if (op) {
@@ -861,15 +927,16 @@
         h += `<p class="muted small"><span dir="ltr">${esc(op.en)}</span> · ${bt(sanNumbered(op.m))}</p><p>${bt(op.i)}</p>`;
         h += `<h3>התוכנית של הלבן${youW ? ' (אתה)' : ''}</h3><p>${bt(op.w)}</p><h3>התוכנית של השחור${!youW ? ' (אתה)' : ''}</h3><p>${bt(op.b)}</p>`;
         if (op.t) h += `<h3>מלכודת / טיפ</h3><p style="color:var(--warn)">⚠ ${bt(op.t)}</p>`;
-        h += `<div class="chips"><button class="chip" data-l="${op.f}">למד עוד: ${esc(LS[op.f].t)}</button></div>`;
+        h += `<div class="chips"><button class="chip" data-l="${op.f}">📖 כל הווריאנטים: ${esc(LS[op.f].t)}</button></div>`;
         if (!Book.inBook(sans)) h += `<p class="muted small" style="margin-top:10px">המשחק יצא מהתיאוריה המוכרת — מכאן זה עניין של עקרונות ותוכניות.</p>`;
       } else h += `<p>עדיין אין פתיחה עם שם. למטה המהלכים הראשונים הנפוצים ולאן הם מובילים.</p>`;
       const cont = Book.inBook(sans) ? Book.continuations(sans) : [];
       if (cont.length) h += `<h3>התיאוריה מכאן</h3>` + cont.slice(0, 8).map(c => `<p><b>${sanH(c.san)}</b> ← <b>${bt(c.best.n)}</b><br><span class="small">${bt(c.best.i)}</span></p>`).join('');
-      h += `<h3>משפחות פתיחות</h3><div class="chips">${Object.keys(LS).filter(k => LS[k].c === 'Openings').map(k => `<button class="chip" data-l="${k}">${bt(LS[k].t)}</button>`).join('')}</div>`;
+      h += `<div class="btnrow" style="margin-top:14px"><button class="btn pri" data-act="guide">📚 מדריך כל הפתיחות וההגנות</button></div>`;
       h += `<h3>עקרונות</h3><div class="chips">${['development', 'center', 'castling', 'early-queen', 'opening-traps', 'opening-repertoire'].map(k => `<button class="chip" data-l="${k}">${esc(LS[k].t)}</button>`).join('')}</div>`;
       body.innerHTML = h;
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+      body.querySelector('[data-act="guide"]').onclick = openGuide;
     } });
   }
 
@@ -973,6 +1040,10 @@
     if (!G || !G.moves.some(m => m.by === 'you')) { toast('אין מה לבטל'); return; }
     undo();
   };
+  $('redoBtn').onclick = () => {
+    if (!G || !G.redo || !G.redo.length) { toast('אין מהלך להחזיר'); return; }
+    redo();
+  };
 
   // ================= start =================
   buildBoard(); layout(); resetWorker();
@@ -986,6 +1057,6 @@
   }
   if (!S.calibrated && S.games.length) { S.calibrated = true; save(); }
   // expose for debugging/tests
-  window.__coach = { get S() { return S; }, profile: () => profile(), get G() { return G; }, get turn() { return turn; }, newGame, undo, posAt,
+  window.__coach = { get S() { return S; }, profile: () => profile(), get G() { return G; }, get turn() { return turn; }, newGame, undo, redo, openGuide, openLesson, posAt,
     loadFen(fen, you) { G = S.game = { id: Date.now(), you, start: fen, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 0 }; epoch++; resetWorker(); turn = null; clearView(); renderAll(); next(); } };
 })();

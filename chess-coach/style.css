@@ -185,3 +185,12 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;z-index:10;pointer-e
 details.prof{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 details.prof summary{cursor:pointer;font-weight:700;color:var(--blue);font-size:14px;list-style-position:inside}
 details.prof[open] summary{margin-bottom:4px}
+.tb.off{opacity:.3}
+.search{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px;margin:2px 0 8px;font-family:inherit}
+.list button small.en{font-size:11.5px;opacity:.75;text-align:start}
+details.line{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin:6px 0}
+details.line.mine{border-color:var(--acc2)}
+details.line summary{cursor:pointer;list-style-position:inside}
+details.line[open] summary{margin-bottom:6px}
+details.line p{margin:6px 0}
+.tagmine{font-size:11px;background:var(--acc2);color:#fff;border-radius:8px;padding:1px 7px;font-weight:700}
