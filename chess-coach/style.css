@@ -165,7 +165,6 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;z-index:10;pointer-e
 .levels .lv.on{color:var(--acc);border-color:var(--acc2)}
 .alert.teach{background:rgba(201,167,106,.1);border:1px solid rgba(201,167,106,.35)}
 .alert.repeat{background:rgba(233,178,76,.1);border:1px solid rgba(233,178,76,.35)}
-.status.arch{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:13.5px}
 /* profile */
 .work{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin:6px 0}
 .work .chips{margin-top:6px}
@@ -179,4 +178,10 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;z-index:10;pointer-e
 .seg.wrap{flex-wrap:wrap}
 .seg.wrap button{flex:1 0 28%;display:flex;flex-direction:column;align-items:center}
 .seg button small{font-size:11px;color:var(--mute);font-weight:400}
-.list button[disabled]{opacity:.55}
+.btn.ghost{background:transparent;color:var(--mute);margin-inline-start:auto}
+.card.intro{border-color:rgba(201,167,106,.45);background:linear-gradient(180deg,#2a281e,#1f231d)}
+.card.end{border-color:var(--acc2);background:linear-gradient(180deg,#1f3527,#1c2a22)}
+.card.intro p,.card.end p{margin:4px 0}
+details.prof{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+details.prof summary{cursor:pointer;font-weight:700;color:var(--blue);font-size:14px;list-style-position:inside}
+details.prof[open] summary{margin-bottom:4px}
