@@ -24,8 +24,6 @@
       <span class="rt"><b id="rYou">1000</b><small id="rBot">מחשב 1000</small></span>
     </div>
     <div class="spacer"></div>
-    <button class="tb" id="undoBtn" aria-label="חזרה אחורה — ביטול מהלך">↶</button>
-    <button class="tb" id="redoBtn" aria-label="קדימה — החזרת מהלך">↷</button>
   </header>
   <button class="opening" id="openingBar"><span id="openingName">עמדת הפתיחה</span><span class="chev">›</span></button>
   <main class="stage">
@@ -33,6 +31,15 @@
       <div class="board" id="board" aria-label="לוח שחמט"></div>
       <div class="evalbar" id="evalbar"><div id="evalFill"></div><span id="evalTxt">0.0</span></div>
       <div class="strip" id="strip"></div>
+      <div class="ctrl" id="ctrl">
+        <button id="navFirst" aria-label="לתחילת המשחק"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5l-8 7 8 7"/></svg><small>התחלה</small></button>
+        <button id="navPrev" class="big" aria-label="מהלך אחד אחורה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><small>אחורה</small></button>
+        <button id="navNext" class="big" aria-label="מהלך אחד קדימה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><small>קדימה</small></button>
+        <button id="navLast" aria-label="לעמדה הנוכחית"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l8 7-8 7"/></svg><small>עכשיו</small></button>
+        <span class="sep"></span>
+        <button id="undoBtn" aria-label="ביטול המהלך שלך"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><small>בטל</small></button>
+        <button id="redoBtn" aria-label="החזרת המהלך שבוטל"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg><small>החזר</small></button>
+      </div>
     </div>
     <section class="coach" id="coach" aria-live="polite"></section>
   </main>
@@ -51,6 +58,7 @@
 
 <script src="js/engine.js"></script>
 <script src="js/openings.js"></script>
+<script src="js/eco.js"></script>
 <script src="js/lessons.js"></script>
 <script src="js/coach.js"></script>
 <script src="js/profile.js"></script>
