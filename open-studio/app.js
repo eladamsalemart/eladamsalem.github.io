@@ -3,8 +3,13 @@
 // or from window.STUDIO_DATA in a baked preview.
 
 import { cvDoc, cvHas } from './cv.js';
+import { t as T, isHe, loc, arrow } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
 const app = document.getElementById('app');
+// the shell's own words (tabs, loading), in the chosen language
+document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T(e.textContent); });
+document.querySelectorAll('[data-ta]').forEach(e => e.setAttribute('aria-label', T(e.dataset.ta)));
+{ const ld = document.querySelector('#app .loading'); if (ld) ld.textContent = T(ld.textContent); }
 
 async function loadData() {
   if (window.STUDIO_DATA) return window.STUDIO_DATA;
@@ -278,19 +283,22 @@ const objectsOf = a => M.works.filter(w => w.artist === a && w.kind === 'object'
 const twinOf = a => M.artists.find(b => b !== a && b.name && a.name && b.name.trim().toLowerCase() === a.name.trim().toLowerCase());
 const showsOf = a => { const t = twinOf(a); return M.exhibitions.filter(e => (e.artists || [e.artist]).includes(a) || (t && t.alias && (e.artists || [e.artist]).includes(t))).sort((x, y) => (y.artist === a) - (x.artist === a)); };
 const byOf = e => (e.artists || [e.artist]).map(a => a.name).join(' × ');
-const dayName = t => { const d = Math.round((new Date(t).setHours(0, 0, 0, 0) - today()) / DAY); return d === 0 ? 'Tonight' : d === 1 ? 'Tomorrow' : t.toLocaleDateString('en-GB', { weekday: 'short' }); };
-const hm = t => t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-const evWhen = ev => { const d = dayName(ev.at); return `${ev.what} ${d === 'Tonight' || d === 'Tomorrow' ? d.toLowerCase() : d} · ${hm(ev.at)}`; };
-const dm = t => t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const dayName = t => { const d = Math.round((new Date(t).setHours(0, 0, 0, 0) - today()) / DAY); return d === 0 ? T('Tonight') : d === 1 ? T('Tomorrow') : t.toLocaleDateString(loc, { weekday: 'short' }); };
+const hm = t => t.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+const evWhen = ev => {
+  if (isHe) { const n = Math.round((new Date(ev.at).setHours(0, 0, 0, 0) - today()) / DAY); return `${T(ev.what)} ${n === 0 ? 'הערב' : n === 1 ? 'מחר' : 'ב' + ev.at.toLocaleDateString(loc, { weekday: 'long' })} ב־${hm(ev.at)}`; }
+  const d = dayName(ev.at); return `${ev.what} ${d === 'Tonight' || d === 'Tomorrow' ? d.toLowerCase() : d} · ${hm(ev.at)}`;
+};
+const dm = t => t.toLocaleDateString(loc, { day: 'numeric', month: isHe ? 'long' : 'short' });
 // what is happening now (a show open, an opening tonight, the last days, a note from the studio) is written by hand, as
 // on Home; everything else stays in type
 const lh = t => `<span class="lh">${esc(t)}</span>`;
 function when(e) {
   const st = status(e), left = Math.ceil((e.end - Date.now()) / DAY), ev = nextEvent(e);
-  if (e.kind === 'online' && st === 'on') return left <= 7 ? `Online · closing in ${left} days` : 'Online now · open all the time';
-  if (st === 'soon') return ev ? evWhen(ev) : `Opens ${dm(e.start)}`;
-  if (st === 'on') return ev && +ev.at - Date.now() < 2 * DAY ? evWhen(ev) : left <= 7 ? `Closing in ${left} ${left === 1 ? 'day' : 'days'}` : `On until ${dm(e.end)}`;
-  return e.space ? 'Closed · walk it in 3D' : `Closed ${e.end.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
+  if (e.kind === 'online' && st === 'on') return left <= 7 ? T('Online · closing in {n} days', { n: left }) : T('Online now · open all the time');
+  if (st === 'soon') return ev ? evWhen(ev) : T('Opens {date}', { date: dm(e.start) });
+  if (st === 'on') return ev && +ev.at - Date.now() < 2 * DAY ? evWhen(ev) : left <= 7 ? (left === 1 ? T('Closing in 1 day') : T('Closing in {n} days', { n: left })) : T('On until {date}', { date: dm(e.end) });
+  return e.space ? T('Closed · walk it in 3D') : T('Closed {date}', { date: e.end.toLocaleDateString(loc, { month: isHe ? 'long' : 'short', year: 'numeric' }) });
 }
 
 // following artists (kept on this phone); to start with, a few
@@ -362,17 +370,17 @@ const pic = p => p ? (M.thumbs[p] || src(p)) : '';
 function newsOf(a) {
   const on = showsOf(a).filter(e => status(e) !== 'past').sort((x, y) => x.start - y.start);
   for (const e of on) { const ev = nextEvent(e); if (ev) return `${evWhen(ev)}`; }
-  if (on[0]) return `${on[0].title}: ${when(on[0]).toLowerCase()}`;
+  if (on[0]) return `${isHe ? `\u2068${on[0].title}\u2069` : on[0].title}: ${when(on[0]).toLowerCase()}`;      // (Hebrew: the title is isolated, so its Latin letters never reorder the line)
   const clip = M.live.filter(p => p.artist === a).sort((x, y) => y.at - x.at)[0];
   return clip ? clip.text : '';
 }
-const noteOf = e => e.kind === 'online' && isOn(e) ? 'online now' : when(e);
+const noteOf = e => e.kind === 'online' && isOn(e) ? T('online now') : when(e);
 // a title as the art map read it, without what the place's site wrote round it ("title | dates | prize")
 const cleanTitle = t => String(t || '').split(/\s+\|\s+/)[0].trim();
 // the far sky: each artist you haven't met is the centre of a small cluster (their show, a work of theirs beside them),
 // the clusters laid out on a spiral, so what is near on the map is also kin
 const clusterAt = i => { const th = i * 2.39996 + 0.6, r = 250 + 150 * Math.sqrt(i); return [Math.cos(th) * r * 0.95, Math.sin(th) * r * 1.3, 20 + seeded(i + 3) * 110]; };
-const KIND_NAME = { artist: 'Artist', show: 'Show', tour: 'In 3D', place: 'Place', work: 'Work' };
+const KIND_NAME = { artist: T('Artist'), show: T('Show'), tour: T('In 3D'), place: T('Place'), work: T('Work') };
 const SIZE = { artist: [66, 54, 50], show: [62, 52, 48], tour: [62, 52, 48], work: [58, 50, 46], place: [44, 40, 34] };
 function skyOf() {
   const stars = [], ties = [], by = new Map(), slot = [0, 0, 0];
@@ -386,8 +394,8 @@ function skyOf() {
   };
   const off = (a, dx, dy) => a ? [a.x + dx, a.y + dy, a.z + 10] : null;
   const artist = (a, ring, note) => put('a:' + a.slug, { kind: 'artist', ring, name: a.name, sub: [a.discipline, a.city].filter(Boolean).join(' · '), note, img: pic(a.portrait), href: `#/artist/${a.slug}`, go: 'Open', slug: a.slug, tags: [a.city, a.discipline].filter(Boolean) });
-  const show = (e, ring, note, at) => put('e:' + e.slug, { kind: 'show', ring, at, name: e.title, sub: [byOf(e), e.kind === 'online' ? 'Online' : (e.venue || '').split(' — ')[0]].filter(Boolean).join(' · '), note, img: pic(e.images[0]), href: `${exHref(e)}`, go: 'Open', e, tags: [e.city].filter(Boolean) });
-  const room = (e, ring, note, at) => put('t:' + e.slug, { kind: 'tour', ring, at, name: e.title, sub: `${byOf(e)} · in 3D`, note, img: pic(e.images[0]), href: `#/exhibition/${e.slug}/space`, go: 'Walk in', e, tags: [e.city].filter(Boolean) });
+  const show = (e, ring, note, at) => put('e:' + e.slug, { kind: 'show', ring, at, name: e.title, sub: [byOf(e), e.kind === 'online' ? T('Online') : (e.venue || '').split(' — ')[0]].filter(Boolean).join(' · '), note, img: pic(e.images[0]), href: `${exHref(e)}`, go: 'Open', e, tags: [e.city].filter(Boolean) });
+  const room = (e, ring, note, at) => put('t:' + e.slug, { kind: 'tour', ring, at, name: e.title, sub: T('{artist} · in 3D', { artist: byOf(e) }), note, img: pic(e.images[0]), href: `#/exhibition/${e.slug}/space`, go: 'Walk in', e, tags: [e.city].filter(Boolean) });
   const piece = (w, ring, note, at) => put('w:' + w.slug, { kind: 'work', ring, at, name: w.title, sub: [w.artist.name, w.year].filter(Boolean).join(', '), note, img: pic(w.image), href: `#/work/${w.slug}`, go: 'Open', w, tags: [w.artist.city].filter(Boolean) });
   // where you were, newest first
   const near = [], seen = new Set();
@@ -395,11 +403,11 @@ function skyOf() {
     if (near.length === 5) break;
     const key = r.k + ':' + r.id; if (seen.has(key)) continue; seen.add(key);
     let s = null; const t = ago(r.t);
-    if (r.k === 'artist') { const a = M.artists.find(x => x.slug === r.id); if (a) s = artist(a, 0, newsOf(a) || `you visited ${t}`); }
-    else if (r.k === 'exhibition') { const e = M.exhibitions.find(x => x.slug === r.id); if (e) s = show(e, 0, status(e) !== 'past' ? noteOf(e) : `you were here ${t}`); }
-    else if (r.k === 'space') { const e = M.exhibitions.find(x => x.slug === r.id); if (e && e.space) s = room(e, 0, `you walked it ${t}`); }
-    else if (r.k === 'work') { const w = M.works.find(x => x.slug === r.id); if (w) s = piece(w, 0, `you looked at it ${t}`); }
-    else if (r.k === 'artplace') s = put('p:' + r.id, { kind: 'place', ring: 0, name: r.name || 'Art space', sub: 'On the art map', note: `you looked it up ${t}`, href: `#/map/place/${encodeURIComponent(r.id)}`, go: 'On the map' });
+    if (r.k === 'artist') { const a = M.artists.find(x => x.slug === r.id); if (a) s = artist(a, 0, newsOf(a) || T('you visited {t}', { t })); }
+    else if (r.k === 'exhibition') { const e = M.exhibitions.find(x => x.slug === r.id); if (e) s = show(e, 0, status(e) !== 'past' ? noteOf(e) : T('you were here {t}', { t })); }
+    else if (r.k === 'space') { const e = M.exhibitions.find(x => x.slug === r.id); if (e && e.space) s = room(e, 0, T('you walked it {t}', { t })); }
+    else if (r.k === 'work') { const w = M.works.find(x => x.slug === r.id); if (w) s = piece(w, 0, T('you looked at it {t}', { t })); }
+    else if (r.k === 'artplace') s = put('p:' + r.id, { kind: 'place', ring: 0, name: r.name || T('Art space'), sub: T('On the art map'), note: T('you looked it up {t}', { t }), href: `#/map/place/${encodeURIComponent(r.id)}`, go: 'On the map' });
     if (s) { s.ago = t; near.push(s); }
   }
   for (let i = 1; i < near.length; i++) ties.push([near[i - 1].id, near[i].id, 'used']);
@@ -417,7 +425,7 @@ function skyOf() {
     const e = showsOf(a).filter(x => status(x) !== 'past')[0] || showsOf(a)[0]; if (e) show(e, 2, noteOf(e), off(c, 105, 70));
     const w = worksOf(a).find(x => x.image); if (w) piece(w, 2, '', off(c, -105, 80));
   }
-  for (const e of M.exhibitions) if (e.space) room(e, 2, 'walk it in 3D');
+  for (const e of M.exhibitions) if (e.space) room(e, 2, T('walk it in 3D'));
   // the ties: an artist to their shows, rooms and works
   for (const s of stars) {
     const ofA = s.e ? (s.e.artists || [s.e.artist]) : s.w ? [s.w.artist] : [];
@@ -435,15 +443,15 @@ function walkRow(list, label) {
     const alt = e.images[0] ? src(e.images[0]) : room ? `data/rooms/${room}/view.jpg` : '';
     const sk = e.space ? (Object.keys(M.spaces || {}).find(k => M.spaces[k] === e.space) || e.slug) : '';   // (the room's folder: a second show with the same title has slug …-2, the room does not)
     const first = e.space ? `data/spaces/${sk}/preview.jpg` : '';
-    const pill = e.space ? `<span class="livepill"><i></i>${on ? 'Live now' : 'In 3D'}</span>` : on ? `<span class="livepill"><i></i>On now</span>` : '';
+    const pill = e.space ? `<span class="livepill"><i></i>${on ? T('Live now') : T('In 3D')}</span>` : on ? `<span class="livepill"><i></i>${T('On now', null, 'pill')}</span>` : '';
     return `<li><div class="wc${e.space ? ' has-room' : ''}" data-slug="${esc(e.slug)}" data-space="${esc(sk)}">
       <div class="wc-arch">${first ? `<img class="wc-poster" src="${esc(first)}" data-alt="${esc(alt)}" alt="" loading="lazy" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.closest('.wc').classList.add('nofilm')}">` : alt ? `<img class="wc-poster" src="${esc(alt)}" alt="" loading="lazy">` : ''}
         ${pill}
         <div class="wc-cap"><a class="wc-t" href="${exHref(e)}"><b${heb(e.title)}>${esc(e.title)}</b></a><span>${esc([byOf(e), e.city].filter(Boolean).join(' · '))}</span>${e.kind !== 'online' && e.venue ? `<span class="wc-venue">${esc(String(e.venue).split(' — ')[0])}</span>` : ''}</div>
       </div>
-      ${e.space ? `<a class="step" href="#/exhibition/${esc(e.slug)}/space">Step inside</a>` : ''}</div></li>`;
+      ${e.space ? `<a class="step" href="#/exhibition/${esc(e.slug)}/space">${T('Step inside')}</a>` : ''}</div></li>`;
   };
-  return `<ul class="walk" role="list" aria-label="${esc(label || 'Exhibitions')}">${list.map(card).join('')}</ul>`;
+  return `<ul class="walk" role="list" aria-label="${esc(label || T('Exhibitions'))}">${list.map(card).join('')}</ul>`;
 }
 // the pencil arch round each card, and the films: made when a card is mostly on screen, played only while it is
 function wireWalk(root) {
@@ -475,7 +483,7 @@ function wireWalk(root) {
 const mosKey = e => e.space ? (Object.keys(M.spaces || {}).find(k => M.spaces[k] === e.space) || e.slug) : e.slug;
 function roundWin(e, big) {
   const k = mosKey(e), alt = e.images[0] ? src(e.images[0]) : '';
-  return `<a class="mos-circ${big ? ' big' : ''}" href="#/exhibition/${esc(e.slug)}/space" data-space="${esc(k)}" aria-label="My Open Studio, a virtual exhibition by ${esc(byOf(e))}: step through the round window"><span class="mos-ring" aria-hidden="true"></span><span class="mos-disc"><img src="data/spaces/${esc(k)}/preview.jpg" data-alt="${esc(alt)}" alt="" loading="lazy" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}"></span></a>`;
+  return `<a class="mos-circ${big ? ' big' : ''}" href="#/exhibition/${esc(e.slug)}/space" data-space="${esc(k)}" aria-label="${esc(T('My Open Studio, a virtual exhibition by {by}: step through the round window', { by: byOf(e) }))}"><span class="mos-ring" aria-hidden="true"></span><span class="mos-disc"><img src="data/spaces/${esc(k)}/preview.jpg" data-alt="${esc(alt)}" alt="" loading="lazy" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}"></span></a>`;
 }
 function openStudioBlock(list) {
   const e = list[0];
@@ -510,37 +518,37 @@ function home() {
   const walk = running.length >= 4 ? running.slice(0, 8) : [...running, ...rooms.filter(e => !running.includes(e)).sort((a, b) => seenRoom(b) - seenRoom(a))].slice(0, 5);
   const mine = following().map(s => M.artists.find(a => a.slug === s)).filter(Boolean);
   const theirs = [...new Set(mine.flatMap(a => showsOf(a).filter(e => status(e) !== 'past')))].sort((a, b) => a.start - b.start).slice(0, 6);
-  const d0 = new Date(), day = `${d0.toLocaleDateString('en-GB', { weekday: 'short' })} ${d0.getDate()} ${d0.toLocaleDateString('en-GB', { month: 'short' })}`;
+  const d0 = new Date(), day = isHe ? d0.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }) : `${d0.toLocaleDateString('en-GB', { weekday: 'short' })} ${d0.getDate()} ${d0.toLocaleDateString('en-GB', { month: 'short' })}`;
   const openStudios = walk.filter(e => e.kind === 'online'), walkReal = walk.filter(e => e.kind !== 'online');
   return `<div class="hs">
-    <section class="hs-hero" aria-label="Your art world">
-      <div class="hs-top"><span class="brand-h">${LOGO}</span><span class="hs-day">${esc(day)}</span>${me ? `<a class="me" href="#/account" aria-label="Your account">${esc((me.name || me.email || '?')[0].toUpperCase())}</a>` : ''}</div>
+    <section class="hs-hero" aria-label="${T('Your art world')}">
+      <div class="hs-top"><span class="brand-h">${LOGO}</span><span class="hs-day">${esc(day)}</span>${me ? `<a class="me" href="#/account" aria-label="${T('Your account')}">${esc((me.name || me.email || '?')[0].toUpperCase())}</a>` : ''}</div>
       <h1 class="vh">Open Studio</h1>
       <div id="hsSky" class="skybox"></div>
-      <div class="sky-ui"><span class="hint">tap a face · pinch to zoom · drag sideways</span></div>
+      <div class="sky-ui"><span class="hint">${T('tap a face · pinch to zoom · drag sideways')}</span></div>
       <div class="pick" hidden aria-live="polite"></div>
-      <button type="button" class="sky-down"><span class="hand">your artists, shows and what’s near</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg></button>
+      <button type="button" class="sky-down"><span class="hand">${T('your artists, shows and what’s near')}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg></button>
     </section>
     <section class="hs-sec hs-mu" id="hsMuseum" aria-labelledby="hsMuH" hidden></section>
     ${openStudios.length ? `<section class="hs-sec hs-mos" aria-labelledby="hsMos">
       <div class="hs-h"><h2 id="hsMos" class="mos-title hand">MY OPEN STUDIO</h2></div>
-      <p class="hand mos-tag">come and meet our artists through their open studios</p>
+      <p class="hand mos-tag">${T('come and meet our artists through their open studios')}</p>
       <ul class="mos-row">${openStudios.map(e => `<li class="mos-w">${roundWin(e)}<b class="hand">${esc(byOf(e))}</b></li>`).join('')}</ul></section>` : ''}
     ${walkReal.length ? `<section class="hs-sec hs-walk" aria-labelledby="hsLive">
-      <div class="hs-h"><h2 id="hsLive">Real exhibitions, virtual tours</h2></div>
-      <p class="hand hs-sub">walk through shows that hung in real galleries and spaces</p>
-      ${walkRow(walkReal, 'Real exhibitions you can walk through')}</section>` : ''}
+      <div class="hs-h"><h2 id="hsLive">${T('Real exhibitions, virtual tours')}</h2></div>
+      ${T('walk through shows that hung in real galleries and spaces') ? `<p class="hand hs-sub">${T('walk through shows that hung in real galleries and spaces')}</p>` : ''}
+      ${walkRow(walkReal, T('Real exhibitions you can walk through'))}</section>` : ''}
     <section class="hs-sec hs-new" id="hsNew" aria-labelledby="hsNewH" hidden></section>
     ${mine.length ? `<section class="hs-sec" aria-labelledby="hsArtists">
-      <div class="hs-h"><h2 id="hsArtists">Your artists</h2><a class="hs-more" href="#/artists">All</a></div>
+      <div class="hs-h"><h2 id="hsArtists">${T('Your artists')}</h2><a class="hs-more" href="#/artists">${T('All')}</a></div>
       <ul class="ppl">${mine.map((a, i) => `<li style="--c:var(--hs-${['artist', 'show', 'place', 'tour'][i % 4]})"><a href="#/artist/${a.slug}">${im(a.portrait, '', 'width="64" height="64"', '64px')}<b>${esc(a.name)}</b><span class="what">${esc([a.discipline, a.city].filter(Boolean).join(' · '))}</span>${newsOf(a) ? `<span class="hand now">${esc(newsOf(a))}</span>` : ''}</a></li>`).join('')}</ul>
     </section>` : ''}
     ${theirs.length ? `<section class="hs-sec" aria-labelledby="hsTheirs">
-      <div class="hs-h"><h2 id="hsTheirs">Their shows, on now</h2></div>
-      <ul class="shows">${theirs.map(e => `<li><a href="${exHref(e)}">${im(e.images[0], '', '', '72vw')}<span class="when hand">${esc(when(e))}</span><b>${esc(e.title)}</b><span>${esc(byOf(e))}</span><span class="m">${esc([e.kind === 'online' ? 'Online' : (e.venue || '').split(' — ')[0], e.city].filter(Boolean).join(', '))}</span></a></li>`).join('')}</ul>
+      <div class="hs-h"><h2 id="hsTheirs">${T('Their shows, on now')}</h2></div>
+      <ul class="shows">${theirs.map(e => `<li><a href="${exHref(e)}">${im(e.images[0], '', '', '72vw')}<span class="when hand">${esc(when(e))}</span><b>${esc(e.title)}</b><span>${esc(byOf(e))}</span><span class="m">${esc([e.kind === 'online' ? T('Online') : (e.venue || '').split(' — ')[0], e.city].filter(Boolean).join(', '))}</span></a></li>`).join('')}</ul>
     </section>` : ''}
     <section class="hs-sec" id="hsNear" aria-labelledby="hsNearH" hidden></section>
-    <p class="hs-end hand">that’s your sky for today</p>
+    <p class="hs-end hand">${T('that’s your sky for today')}</p>
   </div>`;
 }
 
@@ -551,7 +559,7 @@ const artJson = window.__artJson = n => ((window.__artRaw = window.__artRaw || {
 const loadArt = () => artData || (artData = Promise.all(['places', 'exhibitions', 'places.hours'].map(artJson))
   .then(([pl, ex, hh]) => ({ places: new Map((pl && pl.places || []).map(p => [p.id, p])), shows: ex && ex.shows || [], events: ex && ex.events || [], hours: hh && hh.hours || {} })));
 const km = (a, b) => { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r; return Math.hypot(x, y) * 6371; };
-const far = d => d < 1.6 ? `${Math.max(1, Math.round(d * 1.3 / 4.8 * 60))} min walk` : `${d.toFixed(1)} km`;
+const far = d => d < 1.6 ? T('{n} min walk', { n: Math.max(1, Math.round(d * 1.3 / 4.8 * 60)) }) : T('{n} km', { n: d.toFixed(1) });
 // shows on today at the places nearest you, one a place
 async function nearShows(n) {
   const { places, shows } = await loadArt(), here = myPlace(), t = new Date().toISOString().slice(0, 10), pick = new Map();
@@ -562,7 +570,7 @@ async function nearShows(n) {
   }
   return [...pick.values()].sort((a, b) => a.d - b.d).slice(0, n);
 }
-const untilOf = s => { if (!s.end) return 'On now'; const left = Math.ceil((new Date(s.end + 'T23:59') - Date.now()) / DAY); return left <= 7 ? `${left} ${left === 1 ? 'day' : 'days'} left` : `Until ${dm(new Date(s.end + 'T12:00'))}`; };
+const untilOf = s => { if (!s.end) return T('On now'); const left = Math.ceil((new Date(s.end + 'T23:59') - Date.now()) / DAY); return left <= 7 ? (left === 1 ? T('1 day left') : T('{n} days left', { n: left })) : T('Until {date}', { date: dm(new Date(s.end + 'T12:00')) }); };
 
 // the pencil and the water, defined once: a little roughness on every drawn line, a soft bleed on every wash
 const HS_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="hsDefs">
@@ -574,7 +582,7 @@ const seeded = i => { const x = Math.sin(i * 999.7) * 43758.5453; return x - Mat
 const pencilRing = i => { const a = seeded(i) * 6; let d = ''; for (let k = 0; k <= 30; k++) { const t = a + k / 26 * Math.PI * 2, rr = 50 + Math.sin(k * 0.9 + i) * 1.6 + k * .05; d += `${k ? 'L' : 'M'}${(50 + Math.cos(t) * rr).toFixed(1)} ${(50 + Math.sin(t) * rr).toFixed(1)}`; } return `<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/></svg>`; };
 const heb = s => /[֐-׿]/.test(s) ? ' dir="rtl"' : '';
 const skyStar = s => `<span class="wash"></span><span class="sp"${s.img ? ` style="background-image:url('${esc(s.img)}')"` : ''}${s.img ? '' : ` data-l="${esc([...String(s.name)][0] || '')}"`}>${s.kind === 'tour' ? '<i class="b3">3D</i>' : ''}</span>${s.ring === 0 ? pencilRing([...s.id].reduce((h, c) => h + c.charCodeAt(0), 0)) : ''}<span class="lab"><b${heb(s.name)}>${esc(s.name)}</b><small>${esc([s.kindName, s.sub].filter(Boolean).join(' · '))}</small></span>`;
-const KIND = { artist: 'Artist', show: 'Show', tour: 'In 3D', place: 'Place', work: 'Work' };
+const KIND = KIND_NAME;
 const MOTES = Array.from({ length: 70 }, (_, i) => ({ x: (seeded(i + 1) - .5) * 1900, y: (seeded(i + 51) - .5) * 2300, z: (seeded(i + 101) - .5) * 1900, r: 0.6 + seeded(i + 151) * 1.6 }));
 
 let homeSky = null;
@@ -609,13 +617,13 @@ async function mountHome(root) {
     if (!s) { pick.hidden = true; return; }
     seen.add(s.id);
     const fol = s.slug && following().includes(s.slug);
-    pick.innerHTML = `<div class="pk-row">${s.img ? `<img src="${esc(s.img)}" alt="">` : `<i class="pk-dot k-${s.kind}"></i>`}<div class="pk-t"><span class="pk-k">${KIND[s.kind]}${s.ago ? ` · ${esc(s.ago)}` : ''}</span><b${heb(s.name)}>${esc(s.name)}</b><span${heb(s.sub || '')}>${esc(s.sub || '')}</span>${s.note ? `<span class="hand">${esc(s.note)}</span>` : ''}</div><button type="button" class="x" aria-label="Close">×</button></div>
-      <div class="pk-do">${s.slug ? `<button type="button" class="fo${fol ? ' on' : ''}" aria-pressed="${!!fol}">${fol ? 'Following' : 'Follow'}</button>` : ''}${s.href ? `<a class="go" href="${esc(s.href)}">${esc(s.go || 'Open')}</a>` : ''}<button type="button" class="nx">Related</button></div>`;
+    pick.innerHTML = `<div class="pk-row">${s.img ? `<img src="${esc(s.img)}" alt="">` : `<i class="pk-dot k-${s.kind}"></i>`}<div class="pk-t"><span class="pk-k">${[KIND[s.kind], s.ago].filter(Boolean).map(esc).join(' · ')}</span><b${heb(s.name)}>${esc(s.name)}</b><span${heb(s.sub || '')}>${esc(s.sub || '')}</span>${s.note ? `<span class="hand">${esc(s.note)}</span>` : ''}</div><button type="button" class="x" aria-label="${T('Close')}">×</button></div>
+      <div class="pk-do">${s.slug ? `<button type="button" class="fo${fol ? ' on' : ''}" aria-pressed="${!!fol}">${fol ? T('Following') : T('Follow')}</button>` : ''}${s.href ? `<a class="go" href="${esc(s.href)}">${esc(T(s.go || 'Open'))}</a>` : ''}<button type="button" class="nx">${T('Related')}</button></div>`;
     pick.hidden = false;
     pick.querySelector('.x').onclick = () => S.clear(true);
     pick.querySelector('.nx').onclick = () => step();
     const fb = pick.querySelector('.fo');
-    if (fb) fb.onclick = () => { const on = fb.getAttribute('aria-pressed') !== 'true'; setFollow(s.slug, on); fb.setAttribute('aria-pressed', on); fb.classList.toggle('on', on); fb.textContent = on ? 'Following' : 'Follow'; };
+    if (fb) fb.onclick = () => { const on = fb.getAttribute('aria-pressed') !== 'true'; setFollow(s.slug, on); fb.setAttribute('aria-pressed', on); fb.classList.toggle('on', on); fb.textContent = on ? T('Following') : T('Follow'); };
   }
   // the next star to go to: something tied or kin to this one that you haven't seen, else anything you haven't
   function step() {
@@ -630,7 +638,7 @@ async function mountHome(root) {
     const more = [], tie = [];
     list.forEach(({ s, p, d }) => {
       const at = clusterAt(slot[2]++);
-      const id = 'r:' + s.id; more.push({ id, kind: 'show', ring: 2, real: true, kindName: 'On now', name: cleanTitle(s.title), sub: `${p.name} · ${far(d)}`, note: untilOf(s), href: `#/map/place/${encodeURIComponent(p.id)}`, go: 'On the map', d: 30, lw: 150, tags: ['near'], x: at[0], y: at[1], z: at[2] });
+      const id = 'r:' + s.id; more.push({ id, kind: 'show', ring: 2, real: true, kindName: T('On now'), name: cleanTitle(s.title), sub: `${p.name} · ${far(d)}`, note: untilOf(s), href: `#/map/place/${encodeURIComponent(p.id)}`, go: 'On the map', d: 30, lw: 150, tags: ['near'], x: at[0], y: at[1], z: at[2] });
     });
     for (let i = 1; i < more.length; i++) if (seeded(i * 7) > .45) tie.push([more[i - 1].id, more[i].id, 'maybe']);
     S.add(more, tie);
@@ -772,12 +780,14 @@ function drawMuseum(box, slots) {
   if (!document.getElementById('hsMuCss')) document.head.insertAdjacentHTML('beforeend', MU_CSS);
   const doors = rooms.filter(r => r.img).slice(0, 3), names = rooms.map(r => r.title);
   const list = n <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${n - 2} more`;
-  box.innerHTML = `<div class="hs-h"><h2 id="hsMuH">Open All Night</h2><span class="hand side">${n === 1 ? 'one exhibition on now' : `${NUM[n].toLowerCase()} exhibitions on now`}</span></div>
-    <a class="mu-in" href="#/museum" aria-label="Walk into the museum: ${n} ${n === 1 ? 'exhibition' : 'exhibitions'} on now">
+  const nb = x => `<bdi class="nw">${esc(x)}</bdi>`;     // (Hebrew: each name isolated, "ו־B" travelling with its name)
+  const listHe = n === 1 ? nb(names[0]) : n === 2 ? `${nb(names[0])} <bdi class="nw">ו־${esc(names[1])}</bdi>` : `${nb(names[0])}, ${nb(names[1])} ${T('and {n} more', { n: n - 2 })}`;
+  box.innerHTML = `<div class="hs-h"><h2 id="hsMuH">${T('Open All Night')}</h2><span class="hand side">${n === 1 ? T('one exhibition on now') : T(`${NUM[n].toLowerCase()} exhibitions on now`)}</span></div>
+    <a class="mu-in" href="#/museum" aria-label="${n === 1 ? T('Walk into the museum: 1 exhibition on now') : T('Walk into the museum: {n} exhibitions on now', { n })}">
       <span class="mu-gate rest" data-n="${n}">${gateSvg(rooms.map((r, k) => r.colour || GATE_HUES[k % GATE_HUES.length]))}
         <video class="mu-film" muted loop playsinline preload="none" poster="data/museum/preview.jpg" aria-hidden="true"><source src="data/museum/preview.webm" type='video/webm; codecs="vp9"'><source src="data/museum/preview.mp4" type="video/mp4"></video>
-        <span class="mu-cap"><span><b${heb(n === 1 ? names[0] : list)}>${esc(n === 1 ? names[0] : list)}</b></span>
-        <span class="mu-go">Walk in</span></span></span></a>`;
+        <span class="mu-cap"><span><b${isHe ? '' : heb(n === 1 ? names[0] : list)}>${isHe ? listHe : esc(n === 1 ? names[0] : list)}</b></span>
+        <span class="mu-go">${T('Walk in')}</span></span></span></a>`;
   // the walk moves only while the gate is on the screen (Home stays still, and quick, the rest of the time)
   const gate = box.querySelector('.mu-gate');
   const film = gate && gate.querySelector('.mu-film');
@@ -804,13 +814,13 @@ function fillNew(box) {
   for (const a of M.artists) {
     if (mine.has(a.slug)) continue;
     const w = worksOf(a).find(x => x.image), e = showsOf(a).find(x => status(x) !== 'past') || showsOf(a)[0];
-    items.push({ k: 'Artist', n: a.name, s: [a.discipline, a.city].filter(Boolean).join(' · '), img: a.portrait || (w && w.image), href: `#/artist/${a.slug}`, round: 1 });
-    if (e && e.images[0]) items.push({ k: 'Show', n: e.title, s: byOf(e), img: e.images[0], href: `${exHref(e)}` });
-    if (w) items.push({ k: 'Work', n: w.title, s: [a.name, w.year].filter(Boolean).join(', '), img: w.image, href: `#/work/${w.slug}` });
+    items.push({ k: T('Artist'), n: a.name, s: [a.discipline, a.city].filter(Boolean).join(' · '), img: a.portrait || (w && w.image), href: `#/artist/${a.slug}`, round: 1 });
+    if (e && e.images[0]) items.push({ k: T('Show'), n: e.title, s: byOf(e), img: e.images[0], href: `${exHref(e)}` });
+    if (w) items.push({ k: T('Work'), n: w.title, s: [a.name, w.year].filter(Boolean).join(', '), img: w.image, href: `#/work/${w.slug}` });
   }
   const list = items.filter(i => i.img).slice(0, 18);
   if (!list.length) return;
-  box.innerHTML = `<div class="hs-h"><h2 id="hsNewH">Meet someone new</h2><a class="hs-more" href="#/artists">All</a></div>
+  box.innerHTML = `<div class="hs-h"><h2 id="hsNewH">${T('Meet someone new')}</h2><a class="hs-more" href="#/artists">${T('All')}</a></div>
     <ul class="meet">${list.map(i => `<li><a href="${esc(i.href)}">${im(i.img, '', i.round ? 'class="rd"' : '', '40vw')}<span class="mk">${i.k}</span><b${heb(i.n)}>${esc(i.n)}</b><span class="ms"${heb(i.s || '')}>${esc(i.s || '')}</span></a></li>`).join('')}</ul>`;
   box.hidden = false;
 }
@@ -840,10 +850,10 @@ async function fillNear(box) {
   const rx = W / 2 - 112, ry = H / 2 - 36;
   const pins = P.map(({ p, k, th }, i) => { const x = W / 2 + Math.cos(th) * k * rx, y = H / 2 + Math.sin(th) * k * ry, right = Math.cos(th) >= 0;
     return `<g class="pin" style="--c:var(--hs-${['show', 'artist', 'tour', 'place'][i % 4]})"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" class="pw"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/><text x="${(x + (right ? 12 : -12)).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}"${heb(p.name)}>${esc(p.name.length > 19 ? p.name.slice(0, 17).trim() + '…' : p.name)}</text></g>`; }).join('');
-  box.innerHTML = `<div class="hs-h"><h2 id="hsNearH">On now, near you</h2><span class="hand side">${esc(here.name && here.name !== 'Tel Aviv' ? 'around ' + here.name : 'in Tel Aviv')}</span></div>
-    <a class="hs-map" href="#/map" aria-label="Open the art map"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
+  box.innerHTML = `<div class="hs-h"><h2 id="hsNearH">${T('On now, near you')}</h2><span class="hand side">${esc(here.name && here.name !== 'Tel Aviv' ? T('around {name}', { name: here.name }) : T('in Tel Aviv'))}</span></div>
+    <a class="hs-map" href="#/map" aria-label="${T('Open the art map')}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
       <circle cx="${W / 2}" cy="${H / 2}" r="${(H / 2 - 30)}" class="o1"/><circle cx="${W / 2}" cy="${H / 2}" r="${(H / 2 - 64)}" class="o2"/>
-      <circle cx="${W / 2}" cy="${H / 2}" r="5" class="here"/><text x="${W / 2}" y="${H / 2 + 22}" text-anchor="middle" class="here-t">you</text>${pins}</svg><span>Open the map</span></a>
+      <circle cx="${W / 2}" cy="${H / 2}" r="5" class="here"/><text x="${W / 2}" y="${H / 2 + 22}" text-anchor="middle" class="here-t">${T('you')}</text>${pins}</svg><span>${T('Open the map')}</span></a>
     <ul class="hs-list">${list.map(({ s, p, d }) => `<li><a href="#/map/place/${encodeURIComponent(p.id)}"><b dir="auto">${esc(cleanTitle(s.title))}</b><span dir="auto">${esc(p.name)}</span><span class="m">${esc(untilOf(s))} · ${esc(far(d))}</span></a></li>`).join('')}</ul>`;
   box.hidden = false;
 }
@@ -932,7 +942,7 @@ function onViewBlock(e) {
       <div class="btns"><a class="btn f" href="#/exhibition/${e.slug}/space">Walk in</a>${tourOnly(e) ? '' : `<a class="btn g" href="${exHref(e)}">About the exhibition</a>`}</div></div>
   </section>`;
 }
-const ago = t => { const h = Math.round((Date.now() - t) / 3600000); return h < 1 ? 'just now' : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
+const ago = t => { const h = Math.round((Date.now() - t) / 3600000), d = Math.round(h / 24); return h < 1 ? T('just now') : h < 24 ? (h === 1 ? T('1h ago') : T('{h}h ago', { h })) : (d === 1 ? T('1d ago') : T('{d}d ago', { d })); };
 
 function archive(year, a = M.artist) {
   const mine = worksOf(a), base = a === M.artist ? '#/works' : `#/artist/${a.slug}/works`;
@@ -1250,14 +1260,14 @@ function mapPage(focus) {
   const show = focus && M.exhibitions.find(e => e.slug === focus);
   mapFocus = show ? `os-${show.slug}` : focus || null;
   return `<div class="am">
-    <div class="am-stage"><div class="am-map" role="application" aria-label="Map of Israel's art places, in 3D"></div>
-      <div class="am-top"><a class="am-mark" href="#/" aria-label="Open Studio, home">${LOGO.split('<span>')[0]}</a>
+    <div class="am-stage"><div class="am-map" role="application" aria-label="${esc(T('Map of Israel\'s art places, in 3D'))}"></div>
+      <div class="am-top"><a class="am-mark" href="#/" aria-label="${T('Open Studio, home')}">${LOGO.split('<span>')[0]}</a>
         <label class="am-city"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
-          <select id="amCity" aria-label="Where"><option>${esc(myPlace().name)}</option></select></label>
-        <button type="button" class="am-tilt" id="amTilt" aria-label="3D or flat">2D</button></div>
+          <select id="amCity" aria-label="${T('Where')}"><option>${esc(myPlace().name)}</option></select></label>
+        <button type="button" class="am-tilt" id="amTilt" aria-label="${T('3D or flat')}">2D</button></div>
       <div class="am-nav" role="status" aria-live="polite" hidden></div>
-      <button type="button" class="am-locate" id="amLocate" data-state="off" aria-label="Show where I am"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.6 2.9L13.5 21z" fill="currentColor"/></svg></button></div>
-    <div class="am-sheet"><p class="am-empty">Loading the art map…</p></div>
+      <button type="button" class="am-locate" id="amLocate" data-state="off" aria-label="${T('Show where I am')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.6 2.9L13.5 21z" fill="currentColor"/></svg></button></div>
+    <div class="am-sheet"><p class="am-empty">${T('Loading the art map…')}</p></div>
   </div>`;
 }
 let artMap = null;
@@ -1451,7 +1461,7 @@ function render() {
   if (look) document.body.dataset.look = look; else delete document.body.dataset.look;
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = look === 'night' ? '#0E0E10' : look === 'atlas' ? '#F3EEE5' : m.media.includes('dark') ? '#171613' : '#EFE9DD'; });
   document.querySelector('.bar').hidden = top;
-  if (!top) document.querySelector('.bar .wrap').innerHTML = `<button type="button" class="back" id="backBtn" style="border:0;background:none;cursor:pointer;padding:0"><span aria-hidden="true">←</span> Back</button><a class="brand" href="#/" aria-label="Open Studio, home">${LOGO}</a>`;
+  if (!top) document.querySelector('.bar .wrap').innerHTML = `<button type="button" class="back" id="backBtn" style="border:0;background:none;cursor:pointer;padding:0"><span aria-hidden="true">${arrow.back}</span> ${T('Back')}</button><a class="brand" href="#/" aria-label="${T('Open Studio, home')}">${LOGO}</a>`;
   const tabs = document.querySelector('.tabs');
   tabs.hidden = false; document.body.classList.add('has-tabs');
   tabs.querySelectorAll('a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

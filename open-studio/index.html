@@ -517,6 +517,8 @@ main .wl-lover .wl-ra{background:#F5C9B8;opacity:.95}
 main .wl-lover .wl-ra:after{content:"";position:absolute;inset:18px 14px 0;border-radius:15px 15px 0 0;background:#1F2A44}
 .wl-role[aria-busy="true"]{opacity:.7}
 .wl-dl{display:grid;gap:10px;margin:14px 0 6px}
+.wl-lg{display:flex;align-items:center;gap:8px;margin:2px 0 6px}.wl-lg>span{flex:1;font-size:16px;color:var(--muted)}
+.wl-lg button{min-height:44px;min-width:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:600 15px var(--sans);cursor:pointer}.wl-lg button[aria-pressed=true]{background:var(--ink);color:var(--wall);border-color:var(--ink)}
 .wl-dl div{display:grid;grid-template-columns:90px 1fr;gap:10px;font-size:16px}.wl-dl dt{color:var(--muted)}.wl-dl dd{margin:0;font-weight:600;word-break:break-all}
 main .wl-out{background:transparent;color:#B3261E;border-color:color-mix(in srgb,#B3261E 40%,transparent)}
 @media (prefers-reduced-motion:reduce){main .wl-arch img{animation:none}.wl-btn,.wl-go,.wl-role{transition:none}}
@@ -1475,17 +1477,19 @@ body.su-docked #app.ed{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 </style>
 
 <!-- app:head-end -->
+<script>/* the language (i18n/i18n.js), read before the first paint: <html lang dir>, and the Hebrew faces and right-to-left rules (i18n/he.css), loaded only for Hebrew and for a first visit that has not chosen yet */
+try{var L=localStorage.getItem('os-lang'),D=document.documentElement;if(L==='he'){D.lang='he';D.dir='rtl'}if(L==='he'||(L!=='en'&&!/^#\/(studio|admin)/.test(location.hash)))document.write('<link rel="stylesheet" href="i18n/he.css">')}catch(e){}</script>
 </head>
 <body>
 <!-- app:body -->
 <header class="bar gut"><div class="wrap"><a class="brand" href="#/" aria-label="Open Studio, home"><svg class="mark" viewBox="0 0 132 132" aria-hidden="true"><rect x="8" y="8" width="116" height="116" rx="36" fill="#1F2A44"/><path d="M42 106 V62 a24 24 0 0 1 48 0 V106 Z" fill="#F5C9B8"/></svg><span>Open Studio</span></a><span class="tag">Prototype</span></div></header>
 <main id="app"><div class="loading">Loading…</div></main>
-<nav class="tabs" aria-label="Main" hidden>
-  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</a>
-  <a href="#/artists" data-tab="artists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Artists</a>
-  <a href="#/shows" data-tab="shows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="1"/><path d="M8 21h8M12 18v3"/><path d="m9 8 6 3-6 3z"/></svg>Shows</a>
-  <a href="#/map" data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Map</a>
-  <a href="#/search" data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+<nav class="tabs" aria-label="Main" data-ta="Main" hidden>
+  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span data-t>Home</span></a>
+  <a href="#/artists" data-tab="artists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span data-t>Artists</span></a>
+  <a href="#/shows" data-tab="shows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="1"/><path d="M8 21h8M12 18v3"/><path d="m9 8 6 3-6 3z"/></svg><span data-t>Shows</span></a>
+  <a href="#/map" data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><span data-t>Map</span></a>
+  <a href="#/search" data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span data-t>Search</span></a>
 </nav>
 <!-- app:body-end -->
 <script type="module" src="app.js"></script>

@@ -3,6 +3,7 @@
 // building). Shows: data/art/exhibitions.json (read daily from the places' own sites) and Open Studio's own.
 // The base map is OpenFreeMap's vector tiles (OpenStreetMap data), drawn in the app's own paper palette.
 
+import { t as T, isHe as HE_ON, loc } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 export const KINDS = {
   museum: { label: 'Museums', one: 'Art museum', c: '#2F4FD0' },
   public: { label: 'Public galleries', one: 'Public gallery', c: '#E2553B' },
@@ -57,11 +58,11 @@ const km = (a, b) => {
   const h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
 };
-const away = d => d < 1.2 ? `${Math.max(1, Math.round(d * 12.5))} min walk` : `${d < 10 ? d.toFixed(1) : Math.round(d)} km`;
+const away = d => d < 1.2 ? T('{n} min walk', { n: Math.max(1, Math.round(d * 12.5)) }) : T('{n} km', { n: d < 10 ? d.toFixed(1) : Math.round(d) });
 const day = s => s ? new Date(s + 'T12:00:00') : null;
-const metres = m => m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`;
-const mins = sec => sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min`;
-const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const metres = m => m < 950 ? T('{n} m', { n: Math.max(10, Math.round(m / 10) * 10) }) : T('{n} km', { n: (m / 1000).toFixed(m < 9500 ? 1 : 0) });
+const mins = sec => sec < 3600 ? T('{n} min', { n: Math.max(1, Math.round(sec / 60)) }) : T('{h} h {n} min', { h: Math.floor(sec / 3600), n: Math.round(sec % 3600 / 60) });
+const clock = t => new Date(t).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
 // metres east and north of a point, near enough for a city's distances
 const flat = (o, q) => [(q[1] - o[1]) * 111320 * Math.cos(o[0] * Math.PI / 180), (q[0] - o[0]) * 110540];
 const bearingOf = (a, b) => { const [x, y] = flat(a, b); return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; };
@@ -93,12 +94,13 @@ const TURN = { left: 'Turn left', right: 'Turn right', 'slight left': 'Bear left
   'sharp right': 'Turn sharp right', straight: 'Continue straight', uturn: 'Make a U-turn' };
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 function say(st, dest) {
-  const m = st.maneuver, on = st.name ? ` onto <bdi>${esc(st.name)}</bdi>` : '';
-  if (m.type === 'depart') return `Head ${COMPASS[Math.round(m.bearing_after / 45) % 8]}${st.name ? ` on <bdi>${esc(st.name)}</bdi>` : ''}`;
-  if (m.type === 'arrive') return `Arrive at <bdi>${esc(dest)}</bdi>`;
-  if (m.type === 'roundabout' || m.type === 'rotary') return `At the roundabout, take exit ${m.exit || 1}${on}`;
-  if (m.type === 'continue' || m.type === 'new name') return m.modifier && m.modifier !== 'straight' ? `${TURN[m.modifier] || 'Continue'}${on}` : `Continue${on}`;
-  return `${TURN[m.modifier] || 'Continue'}${on}`;
+  const m = st.maneuver, nm = st.name ? `<bdi>${esc(st.name)}</bdi>` : '', on = st.name ? T(' onto {street}', { street: nm }) : '';
+  const turn = k => TURN[k] ? T(TURN[k]) : T('Continue', null, 'nav');
+  if (m.type === 'depart') return T('Head {dir}', { dir: T(COMPASS[Math.round(m.bearing_after / 45) % 8]) }) + (st.name ? T(' on {street}', { street: nm }) : '');
+  if (m.type === 'arrive') return T('Arrive at {dest}', { dest: `<bdi>${esc(dest)}</bdi>` });
+  if (m.type === 'roundabout' || m.type === 'rotary') return T('At the roundabout, take exit {n}', { n: m.exit || 1 }) + on;
+  if (m.type === 'continue' || m.type === 'new name') return m.modifier && m.modifier !== 'straight' ? `${turn(m.modifier)}${on}` : `${T('Continue', null, 'nav')}${on}`;
+  return `${turn(m.modifier)}${on}`;
 }
 const TURN_DEG = { uturn: 180, 'sharp right': 135, right: 90, 'slight right': 45, straight: 0, 'slight left': -45, left: -90, 'sharp left': -135 };
 const arrow = st => {
@@ -107,20 +109,21 @@ const arrow = st => {
   const deg = m.type === 'depart' ? 0 : TURN_DEG[m.modifier] ?? 0;
   return `<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${deg}deg)"><path d="M12 3 5 11h4.5v10h5V11H19z" fill="currentColor"/></svg>`;
 };
-const dm = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const wdm = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const dmy = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const MON = HE_ON ? 'long' : 'short';
+const dm = d => d.toLocaleDateString(loc, { day: 'numeric', month: MON });
+const wdm = d => d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: MON });
+const dmy = d => d.toLocaleDateString(loc, { day: 'numeric', month: MON, year: 'numeric' });
 const daysTo = d => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY);
 // a show's run today: what to say first ("Closes Sat", "12 days left", "Just opened") and how far through it is
 function runOf(s) {
   const left = s.end ? daysTo(s.end) : null, since = s.start ? -daysTo(s.start) : null;
-  const tag = left === 0 ? 'Last day today' : left === 1 ? 'Closes tomorrow' : left !== null && left <= 6 ? `Closes ${s.end.toLocaleDateString('en-GB', { weekday: 'short' })}`
-    : since === 0 ? 'Opened today' : since !== null && since <= 6 ? 'Just opened' : left !== null ? `${left} days left` : '';
+  const tag = left === 0 ? T('Last day today') : left === 1 ? T('Closes tomorrow') : left !== null && left <= 6 ? T('Closes {day}', { day: s.end.toLocaleDateString(loc, { weekday: HE_ON ? 'long' : 'short' }) })
+    : since === 0 ? T('Opened today') : since !== null && since <= 6 ? T('Just opened') : left !== null ? T('{n} days left', { n: left }) : '';
   const pct = left !== null && since !== null && left + since > 0 ? Math.round(100 * since / (since + left)) : null;
-  const range = s.start && s.end ? `${dm(s.start)} – ${dmy(s.end)}` : s.end ? `Until ${dmy(s.end)}` : s.start ? `Since ${dmy(s.start)}` : '';
+  const range = s.start && s.end ? `${dm(s.start)} – ${dmy(s.end)}` : s.end ? T('Until {date}', { date: dmy(s.end) }) : s.start ? T('Since {date}', { date: dmy(s.start) }) : '';
   return { left, since, tag, pct, range, soon: left !== null && left <= 6 };
 }
-const shortRun = s => { const r = runOf(s); return r.soon ? r.tag[0].toLowerCase() + r.tag.slice(1) : s.end ? `until ${dm(s.end)}` : ''; };
+const shortRun = s => { const r = runOf(s); return r.soon ? r.tag[0].toLowerCase() + r.tag.slice(1) : s.end ? T('until {date}', { date: dm(s.end) }) : ''; };
 // the shows on now, the most pressing first: closing this week, just opened, then by when they close; no dates last
 const byUrgency = (a, b) => { const x = runOf(a), y = runOf(b), k = r => r.soon ? 0 : r.since !== null && r.since <= 6 ? 1 : r.left !== null ? 2 : 3;
   return k(x) - k(y) || (x.left ?? 1e9) - (y.left ?? 1e9); };
@@ -301,8 +304,8 @@ export async function mountArtMap(root, ctx) {
     .filter(([, v]) => v.length >= 3).map(([n, v]) => ({ name: n, at: [v.reduce((s, a) => s + a[0], 0) / v.length, v.reduce((s, a) => s + a[1], 0) / v.length], n: v.length }))
     .sort((a, b) => b.n - a.n);
   const sel$ = root.querySelector('#amCity');
-  sel$.innerHTML = ['Near me', ...cities.map(c => c.name)].map(n => `<option ${n === me.name ? 'selected' : ''}>${esc(n)}</option>`).join('')
-    + (cities.some(c => c.name === me.name) || me.name === 'Near me' ? '' : `<option selected>${esc(me.name)}</option>`);
+  sel$.innerHTML = ['Near me', ...cities.map(c => c.name)].map(n => `<option value="${esc(n)}" ${n === me.name ? 'selected' : ''}>${esc(n === 'Near me' ? T('Near me') : n)}</option>`).join('')
+    + (cities.some(c => c.name === me.name) || me.name === 'Near me' ? '' : `<option value="${esc(me.name)}" selected>${esc(me.name)}</option>`);
 
   // the densest cluster of art places within reach: where the map opens
   const district = at => {
@@ -315,18 +318,18 @@ export async function mountArtMap(root, ctx) {
   };
   const near = () => places.map(p => ({ p, d: km(me.at, p.at) })).filter(x => kinds.has(x.p.kind)).sort((a, b) => a.d - b.d);
   const count = k => places.filter(p => p.kind === k).length;
-  const kindsRow = () => `<div class="am-kinds" role="group" aria-label="Kinds of places">${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${kinds.has(k)}" style="--c:${v.c}"><i></i>${esc(v.label)} <span>${count(k)}</span></button>`).join('')}</div>${calls ? calls.strip() : ''}`;
+  const kindsRow = () => `<div class="am-kinds" role="group" aria-label="${T('Kinds of places')}">${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${kinds.has(k)}" style="--c:${v.c}"><i></i>${esc(T(v.label))} <span>${count(k)}</span></button>`).join('')}</div>${calls ? calls.strip() : ''}`;
   if (isArtist) calls = await import('./artcalls.js').then(m => m.init({ root, places, km, away, repaint: () => paint(), choose: id => choose(id), me: () => me,
     deselect: () => { if (sel) choose(null); }, colour: p => KINDS[p.kind].c })).catch(e => { console.warn('open calls: not loaded', e); return null; });
 
   function row({ p, d: dist }) {
     const c = KINDS[p.kind].c, s = p.on[0];
-    const what = s ? `<span class="am-on${runOf(s).soon ? ' closing' : ''}"><bdi>${esc(s.title)}</bdi>${shortRun(s) ? `<i> · <span class="lh">${esc(shortRun(s))}</span></i>` : ''}${p.on.length > 1 ? ` <i>and ${p.on.length - 1} more</i>` : ''}</span>`
+    const what = s ? `<span class="am-on${runOf(s).soon ? ' closing' : ''}"><bdi>${esc(s.title)}</bdi>${shortRun(s) ? `<i> · <span class="lh">${esc(shortRun(s))}</span></i>` : ''}${p.on.length > 1 ? ` <i>${T('and {n} more', { n: p.on.length - 1 })}</i>` : ''}</span>`
       : p.soonEvents[0] ? `<span class="am-on soft"><bdi>${esc(p.soonEvents[0].title)}</bdi></span>` : '';
     const yours = appArtists(p, M).filter(a => a.followed);
     return `<button type="button" class="am-row${p.tier === 'listed' ? ' listed' : ''}" data-place="${esc(p.id)}" style="--c:${c}">
       <span class="am-glyph">${glyph(c)}</span>
-      <span class="am-rt"><b dir="auto">${esc(p.name)}</b><span class="am-m">${esc(KINDS[p.kind].one)}${p.city ? ` · ${esc(p.city)}` : ''} · ${esc(away(dist))}${follow.has(p.id) ? ' · <span class="am-f">Following</span>' : ''}</span>${what}${yours.length ? `<span class="am-yours-row">${esc(yours.map(a => a.name).join(', '))} · you follow</span>` : ''}</span></button>`;
+      <span class="am-rt"><b dir="auto">${esc(p.name)}</b><span class="am-m">${esc(T(KINDS[p.kind].one))}${p.city ? ` · ${esc(p.city)}` : ''} · ${esc(away(dist))}${follow.has(p.id) ? ` · <span class="am-f">${T('Following')}</span>` : ''}</span>${what}${yours.length ? `<span class="am-yours-row">${esc(yours.map(a => a.name).join(', '))} · ${T('you follow')}</span>` : ''}</span></button>`;
   }
 
   function list() {
@@ -336,18 +339,18 @@ export async function mountArtMap(root, ctx) {
     const evs = inReach.flatMap(x => x.p.soonEvents.map(e => ({ e, x }))).sort((a, b) => a.e.at - b.e.at).slice(0, 6);
     const nOn = places.filter(p => p.on.length).reduce((s, p) => s + p.on.length, 0);
     return `<header class="am-head">
-        <h1 class="am-title" dir="auto">${esc(live ? area || 'Around you' : me.name === 'Near me' ? 'Around you' : me.name)}</h1>
-        ${live ? '<p class="k am-here-k"><i class="am-livedot"></i>Live · where you are</p>' : ''}
-        <p class="am-sum"><b>${places.length}</b> art spaces <span>·</span> <b>${nOn}</b> shows on${d.showsUpdated ? ` <span>·</span> updated ${esc(dm(day(d.showsUpdated)))}` : ''}</p>
+        <h1 class="am-title" dir="auto">${esc(live ? area || T('Around you') : me.name === 'Near me' ? T('Around you') : me.name)}</h1>
+        ${live ? `<p class="k am-here-k"><i class="am-livedot"></i>${T('Live · where you are')}</p>` : ''}
+        <p class="am-sum"><b>${places.length}</b> ${T('art spaces')} <span>·</span> <b>${nOn}</b> ${T('shows on')}${d.showsUpdated ? ` <span>·</span> ${T('updated {date}', { date: esc(dm(day(d.showsUpdated))) })}` : ''}</p>
       </header>
       ${kindsRow()}
       ${calls ? calls.section() : ''}
       <div class="am-live">${live ? around() : ''}</div>
-      ${followed.length ? `<section class="am-sec"><h2>Places you follow</h2>${followed.map(row).join('')}</section>` : ''}
-      <section class="am-sec"><h2>${live ? 'On now, further out' : `On now${me.name === 'Near me' ? ' near you' : ''}`}</h2>${onNow.filter(x => !live || x.d >= WALK).length ? onNow.filter(x => !live || x.d >= WALK).slice(0, 12).map(row).join('') : '<p class="am-empty">Nothing listed yet for these places. We read their own sites every morning.</p>'}</section>
-      ${evs.length ? `<section class="am-sec"><h2>Openings and talks</h2>${evs.map(({ e, x }) => `<button type="button" class="am-ev" data-place="${esc(x.p.id)}" style="--c:${KINDS[x.p.kind].c}"><span class="am-date"><b>${e.at.getDate()}</b>${esc(e.at.toLocaleDateString('en-GB', { month: 'short' }))}</span><span class="am-rt"><b dir="auto">${esc(e.title)}</b><span class="am-m">${esc(x.p.name)}${e.time ? ` · ${esc(e.time)}` : ''}</span></span></button>`).join('')}</section>` : ''}
-      <section class="am-sec"><h2>More art spaces</h2><div data-more-list>${quiet.map((x, i) => i < 8 ? row(x) : row(x).replace('<button', '<button hidden')).join('')}</div>${quiet.length > 8 ? '<button type="button" class="am-more" data-more>Show more</button>' : ''}</section>
-      <p class="am-credit">Places: Open Studio's art-world list and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, checked monthly. What's on: read each morning from the places' own websites. Map: OpenFreeMap, OpenMapTiles, OpenStreetMap.</p>`;
+      ${followed.length ? `<section class="am-sec"><h2>${T('Places you follow')}</h2>${followed.map(row).join('')}</section>` : ''}
+      <section class="am-sec"><h2>${live ? T('On now, further out') : me.name === 'Near me' ? T('On now near you') : T('On now')}</h2>${onNow.filter(x => !live || x.d >= WALK).length ? onNow.filter(x => !live || x.d >= WALK).slice(0, 12).map(row).join('') : `<p class="am-empty">${T('Nothing listed yet for these places. We read their own sites every morning.')}</p>`}</section>
+      ${evs.length ? `<section class="am-sec"><h2>${T('Openings and talks')}</h2>${evs.map(({ e, x }) => `<button type="button" class="am-ev" data-place="${esc(x.p.id)}" style="--c:${KINDS[x.p.kind].c}"><span class="am-date"><b>${e.at.getDate()}</b>${esc(e.at.toLocaleDateString(loc, { month: 'short' }))}</span><span class="am-rt"><b dir="auto">${esc(e.title)}</b><span class="am-m">${esc(x.p.name)}${e.time ? ` · ${esc(e.time)}` : ''}</span></span></button>`).join('')}</section>` : ''}
+      <section class="am-sec"><h2>${T('More art spaces')}</h2><div data-more-list>${quiet.map((x, i) => i < 8 ? row(x) : row(x).replace('<button', '<button hidden')).join('')}</div>${quiet.length > 8 ? `<button type="button" class="am-more" data-more>${T('Show more')}</button>` : ''}</section>
+      <p class="am-credit">${T('Places: Open Studio\'s art-world list and {osm}, checked monthly. What\'s on: read each morning from the places\' own websites. Map: OpenFreeMap, OpenMapTiles, OpenStreetMap.', { osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' })}</p>`;
   }
 
   // where you are, live: the place you're standing in, and every show on within a walk, nearest first
@@ -359,22 +362,22 @@ export async function mountArtMap(root, ctx) {
     const spaces = all.filter(x => x.d < WALK).length;
     const showRow = ({ s, x }) => `<button type="button" class="am-row am-show" data-place="${esc(x.p.id)}" style="--c:${KINDS[x.p.kind].c}">
       <span class="am-glyph">${glyph(KINDS[x.p.kind].c)}</span>
-      <span class="am-rt"><b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span class="am-art" dir="auto">${esc(s.artists.join(', '))}</span>` : ''}<span class="am-m"><bdi>${esc(x.p.name)}</bdi> · ${esc(away(x.d))}</span>${shortRun(s) ? `<span class="am-when${runOf(s).soon ? ' closing' : ''}"><i></i>On now · <span class="lh">${esc(shortRun(s))}</span></span>` : ''}</span></button>`;
-    return `${here ? `<section class="am-here" style="--c:${KINDS[here.p.kind].c}"><p class="am-k2">You're at</p><h2 dir="auto">${esc(here.p.name)}</h2>
-        ${here.p.on.length ? `<ul class="am-shows">${here.p.on.map(s => `<li><b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span dir="auto">${esc(s.artists.join(', '))}</span>` : ''}${s.end ? `<span class="am-m">Until ${esc(dm(s.end))}</span>` : ''}</li>`).join('')}</ul>` : '<p class="am-empty">Nothing listed here today.</p>'}
-        <button type="button" class="am-more" data-place="${esc(here.p.id)}">About this place</button></section>` : ''}
-      <section class="am-sec"><h2>${here ? 'Also on around you' : 'On around you now'}</h2>${shows.length ? shows.slice(0, 14).map(showRow).join('')
-        : `<p class="am-empty">${spaces ? `${spaces} art space${spaces > 1 ? 's' : ''} within a walk, with nothing listed on today.` : 'No art spaces within a walk of here. The nearest are below.'}</p>`}</section>
-      ${tonight.length ? `<section class="am-sec"><h2>Tonight, near you</h2>${tonight.map(({ e, x }) => `<button type="button" class="am-ev" data-place="${esc(x.p.id)}" style="--c:${KINDS[x.p.kind].c}"><span class="am-date"><b>${esc(e.time || '·')}</b></span><span class="am-rt"><b dir="auto">${esc(e.title)}</b><span class="am-m"><bdi>${esc(x.p.name)}</bdi> · ${esc(away(x.d))}</span></span></button>`).join('')}</section>` : ''}`;
+      <span class="am-rt"><b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span class="am-art" dir="auto">${esc(s.artists.join(', '))}</span>` : ''}<span class="am-m"><bdi>${esc(x.p.name)}</bdi> · ${esc(away(x.d))}</span>${shortRun(s) ? `<span class="am-when${runOf(s).soon ? ' closing' : ''}"><i></i>${T('On now')} · <span class="lh">${esc(shortRun(s))}</span></span>` : ''}</span></button>`;
+    return `${here ? `<section class="am-here" style="--c:${KINDS[here.p.kind].c}"><p class="am-k2">${T('You\'re at')}</p><h2 dir="auto">${esc(here.p.name)}</h2>
+        ${here.p.on.length ? `<ul class="am-shows">${here.p.on.map(s => `<li><b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span dir="auto">${esc(s.artists.join(', '))}</span>` : ''}${s.end ? `<span class="am-m">${T('Until {date}', { date: esc(dm(s.end)) })}</span>` : ''}</li>`).join('')}</ul>` : `<p class="am-empty">${T('Nothing listed here today.')}</p>`}
+        <button type="button" class="am-more" data-place="${esc(here.p.id)}">${T('About this place')}</button></section>` : ''}
+      <section class="am-sec"><h2>${here ? T('Also on around you') : T('On around you now')}</h2>${shows.length ? shows.slice(0, 14).map(showRow).join('')
+        : `<p class="am-empty">${spaces ? (spaces > 1 ? T('{n} art spaces within a walk, with nothing listed on today.', { n: spaces }) : T('1 art space within a walk, with nothing listed on today.')) : T('No art spaces within a walk of here. The nearest are below.')}</p>`}</section>
+      ${tonight.length ? `<section class="am-sec"><h2>${T('Tonight, near you')}</h2>${tonight.map(({ e, x }) => `<button type="button" class="am-ev" data-place="${esc(x.p.id)}" style="--c:${KINDS[x.p.kind].c}"><span class="am-date"><b>${esc(e.time || '·')}</b></span><span class="am-rt"><b dir="auto">${esc(e.title)}</b><span class="am-m"><bdi>${esc(x.p.name)}</bdi> · ${esc(away(x.d))}</span></span></button>`).join('')}</section>` : ''}`;
   }
 
   // why a place shows nothing: said plainly, from this morning's read of its site
   function whyEmpty(p) {
-    const st = d.read.get(p.id) || '', when = d.showsUpdated ? dm(day(d.showsUpdated)) : 'today';
-    if (!p.website && !st) return 'No website for this place on the map yet, so there\u2019s nothing to read what\u2019s on from.';
-    if (st.startsWith('unreachable')) return `Their site didn\u2019t answer when we read it (${esc(when)}). We try again every morning.`;
-    if (st === 'robots.txt says no') return 'Their site asks not to be read automatically, so what\u2019s on is on their site itself.';
-    return `Their site lists no exhibition with dates for now (read ${esc(when)}).`;
+    const st = d.read.get(p.id) || '', when = d.showsUpdated ? dm(day(d.showsUpdated)) : T('today');
+    if (!p.website && !st) return T('No website for this place on the map yet, so there’s nothing to read what’s on from.');
+    if (st.startsWith('unreachable')) return T('Their site didn’t answer when we read it ({when}). We try again every morning.', { when: esc(when) });
+    if (st === 'robots.txt says no') return T('Their site asks not to be read automatically, so what’s on is on their site itself.');
+    return T('Their site lists no exhibition with dates for now (read {when}).', { when: esc(when) });
   }
 
   function card(p) {
@@ -382,29 +385,29 @@ export async function mountArtMap(root, ctx) {
     if (p.kind === 'studio') {
       const a = p.artist || {};
       return `<article class="am-card am-studio" style="--c:${c}">
-      <div class="am-card-top"><span class="am-kind"><i></i>Open studio</span><button type="button" class="am-x" aria-label="Close">×</button></div>
+      <div class="am-card-top"><span class="am-kind"><i></i>${T('Open studio')}</span><button type="button" class="am-x" aria-label="${T('Close')}">×</button></div>
       <h2 dir="auto">${esc(a.name || p.name)}</h2><p class="am-m">${esc([a.discipline, a.city].filter(Boolean).join(' · '))}</p>
-      <div class="am-actions">${a.slug ? `<a href="#/artist/${esc(a.slug)}">Artist page</a>` : ''}<button type="button" class="am-follow" aria-pressed="${follow.has(p.id)}">${follow.has(p.id) ? 'Following' : 'Follow'}</button></div>
-      <div class="am-links"><button type="button" class="am-share">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>'}<span>Share</span></button></div></article>`;
+      <div class="am-actions">${a.slug ? `<a href="#/artist/${esc(a.slug)}">${T('Artist page')}</a>` : ''}<button type="button" class="am-follow" aria-pressed="${follow.has(p.id)}">${follow.has(p.id) ? T('Following') : T('Follow')}</button></div>
+      <div class="am-links"><button type="button" class="am-share">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>'}<span>${T('Share')}</span></button></div></article>`;
     }
     const evOf = s => p.soonEvents.filter(e => s.title.length > 2 && e.title.includes(s.title.replace(/^["“]|["”]$/g, '')));
     const more = s => {
       const r = runOf(s), evs = evOf(s);
-      const rows = [s.start && [+s.start > Date.now() ? 'Opens' : 'Opened', `${wdm(s.start)} ${s.start.getFullYear()}${+s.start > Date.now() ? ` · in ${daysTo(s.start)} days` : r.since > 0 ? ` · ${r.since} days ago` : ''}`],
-        s.end && ['Closes', `${wdm(s.end)} ${s.end.getFullYear()}${r.left > 1 ? ` · in ${r.left} days` : ''}`],
-        !s.start && !s.end && ['Dates', 'Not given on their site: listed there as on now'],
-        s.artists.length && ['Artists', s.artists.join(', ')]].filter(Boolean);
+      const rows = [s.start && [+s.start > Date.now() ? T('Opens') : T('Opened'), `${wdm(s.start)} ${s.start.getFullYear()}${+s.start > Date.now() ? ` · ${T('in {n} days', { n: daysTo(s.start) })}` : r.since > 0 ? ` · ${T('{n} days ago', { n: r.since })}` : ''}`],
+        s.end && [T('Closes'), `${wdm(s.end)} ${s.end.getFullYear()}${r.left > 1 ? ` · ${T('in {n} days', { n: r.left })}` : ''}`],
+        !s.start && !s.end && [T('Dates'), T('Not given on their site: listed there as on now')],
+        s.artists.length && [T('Artists'), s.artists.join(', ')]].filter(Boolean);
       return `<div class="am-detail"><dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd dir="auto">${esc(v)}</dd></div>`).join('')}</dl>
         ${evs.length ? `<ul class="am-evs">${evs.map(e => `<li><b>${esc(wdm(e.at))}${e.time ? ` · ${esc(e.time)}` : ''}</b><span dir="auto">${esc(e.title)}</span></li>`).join('')}</ul>` : ''}
-        <div class="am-dlinks">${s.href ? `<a href="${esc(s.href)}">${s.space ? 'Walk it in 3D' : 'Open on Open Studio'}</a>` : ''}${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">On their site ↗</a>` : ''}</div>
-        ${s.source === 'makore' && !s.end ? '<p class="am-src">Named in a tour or talk listed this month.</p>' : ''}</div>`;
+        <div class="am-dlinks">${s.href ? `<a href="${esc(s.href)}">${s.space ? T('Walk it in 3D') : T('Open on Open Studio')}</a>` : ''}${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${T('On their site ↗')}</a>` : ''}</div>
+        ${s.source === 'makore' && !s.end ? `<p class="am-src">${T('Named in a tour or talk listed this month.')}</p>` : ''}</div>`;
     };
     const live = s => { const r = runOf(s); return `<li class="am-live${r.soon ? ' closing' : ''}"><details><summary>
-        <span class="am-live-k"><i class="am-pulse" aria-hidden="true"></i>On now${r.tag ? `<em class="lh">${esc(r.tag)}</em>` : ''}</span>
+        <span class="am-live-k"><i class="am-pulse" aria-hidden="true"></i>${T('On now')}${r.tag ? `<em class="lh">${esc(r.tag)}</em>` : ''}</span>
         <b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span class="am-art" dir="auto">${esc(s.artists.join(', '))}</span>` : ''}
         ${r.range ? `<span class="am-dates">${esc(r.range)}</span>` : ''}${r.pct !== null ? `<span class="am-run" style="--p:${r.pct}%" aria-hidden="true"><i></i></span>` : ''}
       </summary>${more(s)}</details></li>`; };
-    const soon = s => `<li class="am-soon"><details><summary><span class="am-soon-k">Opens ${esc(wdm(s.start))} · <span class="lh">in ${daysTo(s.start)} day${daysTo(s.start) === 1 ? '' : 's'}</span></span>
+    const soon = s => `<li class="am-soon"><details><summary><span class="am-soon-k">${T('Opens {date}', { date: esc(wdm(s.start)) })} · <span class="lh">${daysTo(s.start) === 1 ? T('in 1 day') : T('in {n} days', { n: daysTo(s.start) })}</span></span>
         <b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span class="am-art" dir="auto">${esc(s.artists.join(', '))}</span>` : ''}</summary>${more(s)}</details></li>`;
     const L = d.links[p.id] || {};
     const ICON = {
@@ -413,45 +416,45 @@ export async function mountArtMap(root, ctx) {
       facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4a21 21 0 0 0-2.4-.1c-2.4 0-4 1.4-4 4.1v2.1H8.6v3h2.7V21"/></svg>',
       share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>',
     };
-    const links = [p.website && ['site', p.website, 'Website'], L.instagram && ['instagram', L.instagram, 'Instagram'], L.facebook && ['facebook', L.facebook, 'Facebook']].filter(Boolean);
+    const links = [p.website && ['site', p.website, T('Website')], L.instagram && ['instagram', L.instagram, 'Instagram'], L.facebook && ['facebook', L.facebook, 'Facebook']].filter(Boolean);
     const theirs = appArtists(p, M).sort((a, b) => b.followed - a.followed);
     return `<article class="am-card" style="--c:${c}">
-      <div class="am-card-top"><span class="am-kind"><i></i>${esc(KINDS[p.kind].one)}${p.tier === 'listed' ? ' · listed on OpenStreetMap' : ''}</span><button type="button" class="am-x" aria-label="Close">×</button></div>
+      <div class="am-card-top"><span class="am-kind"><i></i>${esc(T(KINDS[p.kind].one))}${p.tier === 'listed' ? ` · ${T('listed on OpenStreetMap')}` : ''}</span><button type="button" class="am-x" aria-label="${T('Close')}">×</button></div>
       <h2 dir="auto">${esc(p.name)}</h2>${p.name_he && p.name_he !== p.name ? `<p class="am-he" dir="rtl">${esc(p.name_he)}</p>` : ''}
-      <p class="am-m">${[p.address, p.city].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(', ')}${p.address || p.city ? ' · ' : ''}${esc(away(dist))}${p.approx ? ' · approximate location' : ''}</p>
-      <div class="am-actions"><button type="button" class="am-follow" aria-pressed="${follow.has(p.id)}">${follow.has(p.id) ? 'Following' : 'Follow'}</button>
-        <button type="button" class="am-go">Directions</button></div>
-      <div class="am-links">${links.map(([k, u, t]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${ICON[k]}<span>${t}</span></a>`).join('')}<button type="button" class="am-share">${ICON.share}<span>Share</span></button></div>
-      ${theirs.length ? `<p class="am-yours">${theirs.map(a => `<a href="#/artist/${esc(a.slug)}">${esc(a.name)}</a>${a.followed ? ' <b>· you follow</b>' : ''}`).join(', ')}: on Open Studio, showing here</p>` : ''}
+      <p class="am-m">${[p.address, p.city].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(', ')}${p.address || p.city ? ' · ' : ''}${esc(away(dist))}${p.approx ? ` · ${T('approximate location')}` : ''}</p>
+      <div class="am-actions"><button type="button" class="am-follow" aria-pressed="${follow.has(p.id)}">${follow.has(p.id) ? T('Following') : T('Follow')}</button>
+        <button type="button" class="am-go">${T('Directions')}</button></div>
+      <div class="am-links">${links.map(([k, u, t]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${ICON[k]}<span>${t}</span></a>`).join('')}<button type="button" class="am-share">${ICON.share}<span>${T('Share')}</span></button></div>
+      ${theirs.length ? `<p class="am-yours">${theirs.map(a => `<a href="#/artist/${esc(a.slug)}">${esc(a.name)}</a>${a.followed ? ` <b>· ${T('you follow')}</b>` : ''}`).join(', ')}: ${T('on Open Studio, showing here')}</p>` : ''}
       ${p.on.length ? (() => { const on = [...p.on].sort(byUrgency), top = on.slice(0, 4), rest = on.slice(4);
-        return `<ul class="am-lives">${top.map(live).join('')}</ul>${rest.length ? `<details class="am-morelive"><summary>${rest.length} more on now</summary><ul class="am-lives">${rest.map(live).join('')}</ul></details>` : ''}`; })() : ''}
-      ${p.next.length ? `<h3>Coming up</h3><ul class="am-shows am-soons">${p.next.map(soon).join('')}</ul>` : ''}
-      ${p.soonEvents.length ? `<h3>Talks and openings</h3><ul class="am-shows">${p.soonEvents.map(e => `<li><b dir="auto">${esc(e.title)}</b><span class="am-m">${esc(dm(e.at))}${e.time ? ` · ${esc(e.time)}` : ''}</span></li>`).join('')}</ul>` : ''}
+        return `<ul class="am-lives">${top.map(live).join('')}</ul>${rest.length ? `<details class="am-morelive"><summary>${T('{n} more on now', { n: rest.length })}</summary><ul class="am-lives">${rest.map(live).join('')}</ul></details>` : ''}`; })() : ''}
+      ${p.next.length ? `<h3>${T('Coming up')}</h3><ul class="am-shows am-soons">${p.next.map(soon).join('')}</ul>` : ''}
+      ${p.soonEvents.length ? `<h3>${T('Talks and openings')}</h3><ul class="am-shows">${p.soonEvents.map(e => `<li><b dir="auto">${esc(e.title)}</b><span class="am-m">${esc(dm(e.at))}${e.time ? ` · ${esc(e.time)}` : ''}</span></li>`).join('')}</ul>` : ''}
       ${!p.shows.length && !p.soonEvents.length ? `<p class="am-empty">${whyEmpty(p)}</p>` : ''}
-      ${p.shows.some(s => s.url) ? `<p class="am-src">From the place's own site, read ${esc(d.showsUpdated ? dm(day(d.showsUpdated)) : 'today')}.</p>` : ''}
+      ${p.shows.some(s => s.url) ? `<p class="am-src">${T('From the place\'s own site, read {when}.', { when: esc(d.showsUpdated ? dm(day(d.showsUpdated)) : T('today')) })}</p>` : ''}
     </article>`;
   }
 
   function tripPanel() {
     const t = trip, p = t.dest, c = KINDS[p.kind].c;
-    const modes = `<div class="am-modes" role="group" aria-label="How to get there">${Object.entries(MODES).map(([k, v]) => `<button type="button" data-mode="${k}" aria-pressed="${t.mode === k}">${v.label}</button>`).join('')}</div>`;
-    if (t.error) return `<article class="am-card am-trip" style="--c:${c}"><div class="am-card-top"><span class="am-kind"><i></i>Directions</span><button type="button" class="am-x" data-end aria-label="Close">×</button></div>
+    const modes = `<div class="am-modes" role="group" aria-label="${T('How to get there')}">${Object.entries(MODES).map(([k, v]) => `<button type="button" data-mode="${k}" aria-pressed="${t.mode === k}">${T(v.label)}</button>`).join('')}</div>`;
+    if (t.error) return `<article class="am-card am-trip" style="--c:${c}"><div class="am-card-top"><span class="am-kind"><i></i>${T('Directions')}</span><button type="button" class="am-x" data-end aria-label="${T('Close')}">×</button></div>
       <h2 dir="auto">${esc(p.name)}</h2>${modes}<p class="am-empty">${esc(t.error)}</p></article>`;
-    if (!t.route) return `<article class="am-card am-trip" style="--c:${c}"><div class="am-card-top"><span class="am-kind"><i></i>Directions</span><button type="button" class="am-x" data-end aria-label="Close">×</button></div>
-      <h2 dir="auto">${esc(p.name)}</h2>${modes}<p class="am-empty">Finding the way…</p></article>`;
+    if (!t.route) return `<article class="am-card am-trip" style="--c:${c}"><div class="am-card-top"><span class="am-kind"><i></i>${T('Directions')}</span><button type="button" class="am-x" data-end aria-label="${T('Close')}">×</button></div>
+      <h2 dir="auto">${esc(p.name)}</h2>${modes}<p class="am-empty">${T('Finding the way…')}</p></article>`;
     const left = t.nav ? t.left : t.route.distance, secs = t.route.duration * (left / Math.max(1, t.route.distance));
-    const on = p.on.length ? `<h3>On at ${esc(p.name)}</h3><ul class="am-shows">${p.on.map(s => `<li><b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span dir="auto">${esc(s.artists.join(', '))}</span>` : ''}${s.end ? `<span class="am-m">Until ${esc(dm(s.end))}</span>` : ''}</li>`).join('')}</ul>` : '';
-    if (t.done) return `<article class="am-card am-trip" style="--c:${c}"><p class="am-k2">You've arrived</p><h2 dir="auto">${esc(p.name)}</h2>${on || '<p class="am-empty">Nothing listed here today.</p>'}
-      <div class="am-actions"><button type="button" class="am-follow" data-end>Done</button></div></article>`;
+    const on = p.on.length ? `<h3>${T('On at {place}', { place: esc(p.name) })}</h3><ul class="am-shows">${p.on.map(s => `<li><b dir="auto">${esc(s.title)}</b>${s.artists.length ? `<span dir="auto">${esc(s.artists.join(', '))}</span>` : ''}${s.end ? `<span class="am-m">${T('Until {date}', { date: esc(dm(s.end)) })}</span>` : ''}</li>`).join('')}</ul>` : '';
+    if (t.done) return `<article class="am-card am-trip" style="--c:${c}"><p class="am-k2">${T('You\'ve arrived')}</p><h2 dir="auto">${esc(p.name)}</h2>${on || `<p class="am-empty">${T('Nothing listed here today.')}</p>`}
+      <div class="am-actions"><button type="button" class="am-follow" data-end>${T('Done')}</button></div></article>`;
     return `<article class="am-card am-trip" style="--c:${c}">
-      <div class="am-card-top"><span class="am-kind"><i></i>${t.nav ? 'On the way to' : 'Directions to'}</span><button type="button" class="am-x" data-end aria-label="End">×</button></div>
+      <div class="am-card-top"><span class="am-kind"><i></i>${t.nav ? T('On the way to') : T('Directions to')}</span><button type="button" class="am-x" data-end aria-label="${T('End')}">×</button></div>
       <h2 dir="auto">${esc(p.name)}</h2>
-      <p class="am-eta"><b>${esc(mins(secs))}</b> <span>${esc(metres(left))} · arrive ${esc(clock(Date.now() + secs * 1000))}</span></p>
+      <p class="am-eta"><b>${esc(mins(secs))}</b> <span>${esc(metres(left))} · ${T('arrive {time}', { time: esc(clock(Date.now() + secs * 1000)) })}</span></p>
       ${t.nav ? '' : modes}
-      <div class="am-actions">${t.nav ? '<button type="button" class="am-follow" data-end>End</button><button type="button" data-recentre>Re-centre</button>' : '<button type="button" class="am-follow" data-start>Start</button>'}</div>
-      ${t.nav ? '' : `<details class="am-steps"><summary>${t.steps.length} steps</summary><ol>${t.steps.map(st => `<li><i>${arrow(st)}</i><span>${say(st, p.name)}<small>${st.distance ? esc(metres(st.distance)) : ''}</small></span></li>`).join('')}</ol></details>`}
+      <div class="am-actions">${t.nav ? `<button type="button" class="am-follow" data-end>${T('End')}</button><button type="button" data-recentre>${T('Re-centre')}</button>` : `<button type="button" class="am-follow" data-start>${T('Start')}</button>`}</div>
+      ${t.nav ? '' : `<details class="am-steps"><summary>${T('{n} steps', { n: t.steps.length })}</summary><ol>${t.steps.map(st => `<li><i>${arrow(st)}</i><span>${say(st, p.name)}<small>${st.distance ? esc(metres(st.distance)) : ''}</small></span></li>`).join('')}</ol></details>`}
       ${on}
-      <p class="am-src">Directions from OpenStreetMap (OSRM, FOSSGIS). Check the way as you go.</p></article>`;
+      <p class="am-src">${T('Directions from OpenStreetMap (OSRM, FOSSGIS). Check the way as you go.')}</p></article>`;
   }
 
   function paint() {
@@ -475,7 +478,7 @@ export async function mountArtMap(root, ctx) {
       window.__artTrip = () => trip;                  // for the phone test that walks a route
     }
   } catch (e) { console.warn('art map: no 3D map', e); }
-  if (!map) mapEl.innerHTML = '<p class="am-nomap">The 3D map needs WebGL, which this browser has turned off. The places are all listed below.</p>';
+  if (!map) mapEl.innerHTML = `<p class="am-nomap">${T('The 3D map needs WebGL, which this browser has turned off. The places are all listed below.')}</p>`;
 
   // An open studio is not a gallery: from afar a small crystal orb floats over the place, turning its colours slowly; a tap on it comes
   // close. Close, the orb gives way to the round window (the same as on Home and the artist's page): the room's film inside, the artist's
@@ -485,8 +488,8 @@ export async function mountArtMap(root, ctx) {
     const wins = places.filter(p => p.kind === 'studio' && p.film).map((p, i) => {
       const a = p.artist || {}, top = [a.name, a.discipline].filter(Boolean).join('  ·  ').toUpperCase(), k = esc(p.film);
       const el = document.createElement('div'); el.className = 'am-os';
-      el.innerHTML = `<button type="button" class="am-orb" aria-label="${esc(a.name || p.name)}: an open studio, come closer"><span class="am-orb-g"><i></i></span><span class="am-orb-s" aria-hidden="true"></span></button>
-        <a class="am-win" href="${esc(p.shows[0].href)}" aria-label="${esc([a.name, a.discipline].filter(Boolean).join(', '))}: step into the open studio">
+      el.innerHTML = `<button type="button" class="am-orb" aria-label="${esc(T('{artist}: an open studio, come closer', { artist: a.name || p.name }))}"><span class="am-orb-g"><i></i></span><span class="am-orb-s" aria-hidden="true"></span></button>
+        <a class="am-win" href="${esc(p.shows[0].href)}" aria-label="${esc(T('{artist}: step into the open studio', { artist: [a.name, a.discipline].filter(Boolean).join(', ') }))}">
           <svg class="am-win-t" viewBox="0 0 200 74" aria-hidden="true"><path id="amw${i}" d="M 18 72 A 86 86 0 0 1 182 72" fill="none"/><text><textPath href="#amw${i}" startOffset="50%" text-anchor="middle">${esc(top)}</textPath></text></svg>
           <span class="am-win-c"><img src="data/spaces/${k}/preview.jpg" alt=""></span></a>`;
       el.querySelector('.am-orb').onclick = e => { e.stopPropagation(); choose(p.id); map.flyTo({ center: [p.at[1], p.at[0]], zoom: NEAR + 0.9, duration: 1400 }); };
@@ -606,11 +609,11 @@ export async function mountArtMap(root, ctx) {
     const sh = sheet.querySelector('.am-share');
     if (sh) sh.onclick = async () => {
       const url = `${location.origin}${location.pathname}#/map/place/${encodeURIComponent(sel.id)}`;
-      const on = sel.on[0] ? `On now: ${sel.on[0].title}` : '';
+      const on = sel.on[0] ? `${T('On now')}: ${sel.on[0].title}` : '';
       try {
         if (navigator.share) await navigator.share({ title: sel.name, text: [sel.name, on].filter(Boolean).join(' · '), url });
-        else { await navigator.clipboard.writeText(url); toast('Link copied'); }
-      } catch (e) { if (e && e.name !== 'AbortError') toast('Couldn\u2019t share from here'); }
+        else { await navigator.clipboard.writeText(url); toast(T('Link copied')); }
+      } catch (e) { if (e && e.name !== 'AbortError') toast(T('Couldn’t share from here')); }
     };
     const go = sheet.querySelector('.am-go');
     if (go) go.onclick = () => plan(sel, km(live ? live.at : me.at, sel.at) < 2.5 ? 'foot' : 'car');
@@ -698,7 +701,7 @@ export async function mountArtMap(root, ctx) {
   function onFixError(e) {
     if (!live) {
       setTracking(false); watch = null; if (locate$) locate$.dataset.state = 'off';
-      toast(e && e.code === 1 ? 'Location is off for this site. Allow it in your browser’s settings to see what’s on around you.' : 'Couldn’t find where you are just now.');
+      toast(e && e.code === 1 ? T('Location is off for this site. Allow it in your browser’s settings to see what’s on around you.') : T('Couldn’t find where you are just now.'));
     }
   }
   function onCompass(e) {
@@ -707,7 +710,7 @@ export async function mountArtMap(root, ctx) {
     compass = h; if (live) drawMe();
   }
   function startLocate() {
-    if (!navigator.geolocation) return toast('This browser can’t tell where you are.');
+    if (!navigator.geolocation) return toast(T('This browser can’t tell where you are.'));
     if (watch == null) {
       if (locate$) locate$.dataset.state = 'wait';
       watch = navigator.geolocation.watchPosition(onFix, onFixError, { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 });
@@ -747,14 +750,14 @@ export async function mountArtMap(root, ctx) {
       const t0 = Date.now();
       await new Promise(ok => { const h = setInterval(() => { if (live || Date.now() - t0 > 20000 || watch == null) { clearInterval(h); ok(); } }, 250); });
       if (!trip || trip.dest !== dest) return;
-      if (!live) { trip.error = 'Directions start from where you are: allow this site your location, then try again.'; return paint(); }
+      if (!live) { trip.error = T('Directions start from where you are: allow this site your location, then try again.'); return paint(); }
     }
     trip = { dest, mode, route: null, error: '' };
     if (map && sel) map.setFeatureState({ source: 'art', id: sel.id }, { sel: false });
     paint();
     const r = await route(live.at, dest.at, mode);
     if (!trip || trip.dest !== dest || trip.mode !== mode) return;
-    if (!r) { trip.error = 'Couldn’t find a way there just now. Try again in a moment.'; return paint(); }
+    if (!r) { trip.error = T('Couldn’t find a way there just now. Try again in a moment.'); return paint(); }
     Object.assign(trip, r, { left: r.route.distance });
     drawRoute(); fitRoute(); paint();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -836,7 +839,7 @@ export async function mountArtMap(root, ctx) {
     t.dir = bearingOf(t.coords[Math.max(0, (best.i || 1) - 1)], t.coords[Math.min(t.coords.length - 1, (best.i || 1) + 1)]);
     banner(); navCamera();
     const eta = sheet.querySelector('.am-eta');
-    if (eta) { const secs = t.route.duration * (t.left / Math.max(1, t.route.distance)); eta.innerHTML = `<b>${esc(mins(secs))}</b> <span>${esc(metres(t.left))} · arrive ${esc(clock(Date.now() + secs * 1000))}</span>`; }
+    if (eta) { const secs = t.route.duration * (t.left / Math.max(1, t.route.distance)); eta.innerHTML = `<b>${esc(mins(secs))}</b> <span>${esc(metres(t.left))} · ${T('arrive {time}', { time: esc(clock(Date.now() + secs * 1000)) })}</span>`; }
   }
   function banner() {
     const t = trip;

@@ -2,6 +2,7 @@
 // then say who you are here: an artist or an art lover. The account lives in Supabase (auth only; the role is kept on
 // the account itself, in its user metadata). This phone remembers who is signed in (os-user) so the app can open at
 // once; Supabase's own session (os-auth) is what proves it.
+import { t, lang, isHe, chosen, setLang, bdi, arrow, loc } from './i18n/i18n.js';
 const SUPABASE = 'https://hlpzqeosdavfuzjgpwhy.supabase.co';
 const KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';            // the publishable key: meant to be in the app
 const USER_KEY = 'os-user';
@@ -44,6 +45,10 @@ function keep(user, extra = {}) {
 async function nextStep(c, user) {
   let p = null;
   try { const { data } = await c.from('profiles').select('*').eq('id', user.id).maybeSingle(); p = data; } catch (e) { console.warn(e); }
+  // the language: the one chosen on this phone goes onto the profile; a phone that has not chosen takes the profile's (Hebrew only)
+  const L = chosen();
+  if (L && (!p || p.lang !== L)) c.from('profiles').upsert({ id: user.id, lang: L }).then(() => {}, () => {});
+  else if (!L && p && p.lang === 'he') setLang('he');
   const provider = (user.app_metadata || {}).provider || 'email';
   const details = provider !== 'email' || !!(p && p.first_name && p.last_name);
   const role = (p && p.role) || (user.user_metadata || {}).role || '';
@@ -70,7 +75,7 @@ export function client() {
   if (!ready) ready = new Promise((ok, no) => {
     if (window.supabase) return ok();
     const s = document.createElement('script');
-    s.src = 'vendor/supabase/supabase.js'; s.onload = ok; s.onerror = () => no(new Error('The sign-in service didn’t load. Check the connection.'));
+    s.src = 'vendor/supabase/supabase.js'; s.onload = ok; s.onerror = () => no(new Error(t('The sign-in service didn’t load. Check the connection.')));
     document.head.appendChild(s);
   }).then(() => {
     const c = window.supabase.createClient(SUPABASE, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'os-auth' } });
@@ -100,7 +105,7 @@ export async function finishReturn() {
       }
       if (user) { keep(user); next = await nextStep(c, user); }
     } catch (e) { console.warn(e); }
-    if (!account()) err = 'That link was already used, or a newer email replaced it. Type the code from your latest email, or ask for a new one.';
+    if (!account()) err = t('That link was already used, or a newer email replaced it. Type the code from your latest email, or ask for a new one.');
   } else next = '#/welcome';
   history.replaceState(null, '', APP_URL() + next);
   if (err) sessionStorage.setItem('os-auth-error', err);
@@ -133,69 +138,82 @@ function shell(inner, cls = '') {
   return `<div class="wl ${cls}">${inner}</div>`;
 }
 
+// the language, chosen first (the app's first screen, once): Hebrew or English, kept on this phone and on the account
+function langStep() {
+  return shell(`
+    <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span></header>
+    <div class="wl-mid">
+      <h1 lang="he" dir="rtl">עברית או English?</h1>
+      <p class="wl-lede" lang="he" dir="rtl">תמיד אפשר להחליף.</p>
+      <div class="wl-roles">
+        <button type="button" class="wl-role wl-he" data-lang="he" lang="he" dir="rtl"><span class="wl-ra" aria-hidden="true"></span><b>עברית</b><span>האפליקציה בעברית</span></button>
+        <button type="button" class="wl-role wl-en" data-lang="en" lang="en" dir="ltr"><span class="wl-ra" aria-hidden="true"></span><b>English</b><span>The app in English</span></button>
+      </div>
+    </div>`, 'wl-pick wl-lang');
+}
 function welcome(on, err) {
   const art = ART[new Date().getDate() % ART.length];
   const btn = (k, label) => k === 'email' || on[k] ? `<button type="button" class="wl-btn wl-${k}" data-provider="${k}">${ICONS[k]}<span>${label}</span></button>` : '';
   return shell(`
     <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span></header>
     <figure class="wl-arch"><img src="${art.replace('.jpg', '-m.jpg')}" alt="" fetchpriority="high" decoding="async"></figure>
-    <h1>Art, on view now</h1>
-    <p class="wl-lede">The shows on today, the artists behind them, and their works at their real size.</p>
+    <h1>${t('Art, on view now')}</h1>
+    <p class="wl-lede">${t('The shows on today, the artists behind them, and their works at their real size.')}</p>
     ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
-    <div class="wl-btns">${btn('apple', 'Continue with Apple')}${btn('google', 'Continue with Google')}${btn('email', 'Continue with email')}</div>
-    <p class="wl-fine">Only you see your details. <a href="privacy.html">Privacy</a></p>`, 'wl-welcome');
+    <div class="wl-btns">${btn('apple', t('Continue with Apple'))}${btn('google', t('Continue with Google'))}${btn('email', t('Continue with email'))}</div>
+    <p class="wl-fine">${t('Only you see your details.')} <a href="privacy.html">${t('Privacy')}</a></p>`, 'wl-welcome');
 }
 
 function emailForm(prefill, err) {
   return shell(`
-    <a class="wl-back" href="#/welcome">← Back</a>
-    <h1>Your email</h1>
-    <p class="wl-lede">We'll send you a link and a code. No password to remember.</p>
+    <a class="wl-back" href="#/welcome">${arrow.back} ${t('Back')}</a>
+    <h1>${t('Your email')}</h1>
+    <p class="wl-lede">${t('We\'ll send you a link and a code. No password to remember.')}</p>
     <form class="wl-form" id="wlEmail" novalidate>
-      <label for="wl-email">Email</label>
-      <input id="wl-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required value="${esc(prefill)}" placeholder="you@example.com">
+      <label for="wl-email">${t('Email')}</label>
+      <input id="wl-email" name="email" dir="ltr" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required value="${esc(prefill)}" placeholder="you@example.com">
       ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
-      <button type="submit" class="wl-go">Send me a link</button>
+      <button type="submit" class="wl-go">${t('Send me a link')}</button>
     </form>`, 'wl-step');
 }
 
 function sent(email, err) {
   return shell(`
-    <a class="wl-back" href="#/welcome/email">← Use another email</a>
+    <a class="wl-back" href="#/welcome/email">${arrow.back} ${t('Use another email')}</a>
     <div class="wl-env" aria-hidden="true">${ICONS.email}</div>
-    <h1>Check your email</h1>
-    <p class="wl-lede">We sent a link to <b>${esc(email)}</b>. Open it on this phone, or type the code from the email here.</p>
+    <h1>${t('Check your email')}</h1>
+    <p class="wl-lede">${t('We sent a link to {email}. Open it on this phone, or type the code from the email here.', { email: `<b dir="ltr">${esc(email)}</b>` })}</p>
     <form class="wl-form" id="wlCode" novalidate>
-      <label for="wl-code">Code from the email</label>
-      <input id="wl-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456">
+      <label for="wl-code">${t('Code from the email')}</label>
+      <input id="wl-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456">
       ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
-      <button type="submit" class="wl-go">Continue</button>
+      <button type="submit" class="wl-go">${t('Continue')}</button>
     </form>
-    <button type="button" class="wl-link" id="wlResend" disabled>Send again in <span>60</span> s</button>`, 'wl-step');
+    <button type="button" class="wl-link" id="wlResend" disabled>${t('Send again in <span>60</span> s')}</button>`, 'wl-step');
 }
 
 // every country, by its two-letter code (ISO 3166-1); its name in English from the phone's own list
 const COUNTRIES = ('AF AX AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BQ BA BW BR IO BN BG BF BI CV KH CM CA KY CF TD CL CN CX CC CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT VA HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI KP KR XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG NU NF MK MP NO OM PK PW PS PA PG PY PE PH PN PL PT PR QA RE RO RU RW BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA GS SS ES LK SD SR SJ SE CH SY TW TJ TZ TH TL TG TK TO TT TN TR TM TC TV UG UA AE GB US UY UZ VU VE VN VG VI WF EH YE ZM ZW').split(' ');
-const GENDERS = [['woman', 'Woman'], ['man', 'Man'], ['non-binary', 'Non-binary'], ['prefer-not', 'Prefer not to say']];
+const GENDERS = [['woman', 'Woman'], ['man', 'Man'], ['non-binary', 'Non-binary'], ['prefer-not', 'Prefer not to say']];   // (shown through t())
 function countryOptions(chosen) {
-  let names; try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { names = { of: c => c }; }
-  const list = COUNTRIES.map(c => [c, names.of(c) || c]).sort((a, b) => a[1].localeCompare(b[1]));
+  let names; try { names = new Intl.DisplayNames([lang], { type: 'region' }); } catch { names = { of: c => c }; }
+  const list = COUNTRIES.map(c => [c, names.of(c) || c]).sort((a, b) => a[1].localeCompare(b[1], lang));
   const opt = ([c, n]) => `<option value="${c}"${c === chosen ? ' selected' : ''}>${esc(n)}</option>`;
   return opt(['IL', names.of('IL') || 'Israel']) + '<option disabled>──────────</option>' + list.filter(([c]) => c !== 'IL').map(opt).join('');
 }
 function details(p, err, full) {
   p = p || {};
   return shell(`
-    <h1>${full ? 'Your details' : 'What’s your name?'}</h1>
-    <p class="wl-lede">${full ? 'So the artists and shows you see are the right ones. Only you can see this.' : 'As you would like to be called here.'}</p>
+    <h1>${full ? t('Your details') : t('What’s your name?')}</h1>
+    <p class="wl-lede">${full ? t('So the artists and shows you see are the right ones. Only you can see this.') : t('As you would like to be called here.')}</p>
     <form class="wl-form wl-details" id="wlDetails" novalidate>
-      <div class="wl-two"><span><label for="wl-first">First name</label><input id="wl-first" name="first" autocomplete="given-name" value="${esc(p.first_name || '')}" required></span>
-        <span><label for="wl-last">Last name</label><input id="wl-last" name="last" autocomplete="family-name" value="${esc(p.last_name || '')}" required></span></div>
-      ${full ? `<div class="wl-two"><span><label for="wl-age">Age</label><input id="wl-age" name="age" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${esc(p.age || '')}"></span>
-        <span><label for="wl-country">Country you live in</label><select id="wl-country" name="country" autocomplete="country">${countryOptions(p.country || 'IL')}</select></span></div>
-      <fieldset class="wl-gender"><legend>Gender</legend>${GENDERS.map(([v, t]) => `<label><input type="radio" name="gender" value="${v}"${p.gender === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : ''}
+      <div class="wl-two"><span><label for="wl-first">${t('First name')}</label><input id="wl-first" name="first" autocomplete="given-name" value="${esc(p.first_name || '')}" required></span>
+        <span><label for="wl-last">${t('Last name')}</label><input id="wl-last" name="last" autocomplete="family-name" value="${esc(p.last_name || '')}" required></span></div>
+      ${full ? `<div class="wl-two"><span><label for="wl-age">${t('Age')}</label><input id="wl-age" name="age" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${esc(p.age || '')}"></span>
+        <span><label for="wl-country">${t('Country you live in')}</label><select id="wl-country" name="country" autocomplete="country">${countryOptions(p.country || 'IL')}</select></span></div>
+      <fieldset class="wl-gender"><legend>${t('Gender')}</legend>${GENDERS.map(([v, g]) => `<label><input type="radio" name="gender" value="${v}"${p.gender === v ? ' checked' : ''}><span>${t(g)}</span></label>`).join('')}</fieldset>` : ''}
       ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
-      <button type="submit" class="wl-go">Continue</button>
+      <button type="submit" class="wl-go">${t('Continue')}</button>
     </form>`, 'wl-step');
 }
 
@@ -203,11 +221,11 @@ function role(u) {
   return shell(`
     <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span></header>
     <div class="wl-mid">
-      <h1>Who are you here?</h1>
-      <p class="wl-lede">${u && u.email ? `Signed in as ${esc(u.email)}. ` : ''}You can change this later.</p>
+      <h1>${t('Who are you here?')}</h1>
+      <p class="wl-lede">${u && u.email ? `${t('Signed in as {email}.', { email: bdi(u.email) })} ` : ''}${t('You can change this later.')}</p>
       <div class="wl-roles">
-        <button type="button" class="wl-role wl-artist" data-role="artist"><span class="wl-ra" aria-hidden="true"></span><b>I make art</b><span>Artist · open your studio, show your works at their real size</span></button>
-        <button type="button" class="wl-role wl-lover" data-role="lover"><span class="wl-ra" aria-hidden="true"></span><b>I love art</b><span>Art lover · follow artists, find what's on, walk shows in 3D</span></button>
+        <button type="button" class="wl-role wl-artist" data-role="artist"><span class="wl-ra" aria-hidden="true"></span><b>${t('I make art')}</b><span>${t('Artist · open your studio, show your works at their real size')}</span></button>
+        <button type="button" class="wl-role wl-lover" data-role="lover"><span class="wl-ra" aria-hidden="true"></span><b>${t('I love art')}</b><span>${t('Art lover · follow artists, find what\'s on, walk shows in 3D')}</span></button>
       </div>
     </div>`, 'wl-pick');
 }
@@ -232,15 +250,15 @@ export const GUIDE_STEPS = { end: '#/studio', go: 'Open my studio', cards: [
 let gi = 0;
 function guide(kind) {
   const g = GUIDES[kind], n = g.cards.length; gi = Math.max(0, Math.min(n - 1, gi));
-  const [img, h, t] = g.cards[gi], last = gi === n - 1;
+  const [img, h, tx] = g.cards[gi], last = gi === n - 1;
   return shell(`
-    <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span><button type="button" class="wl-link wl-skip" data-g="end"${last ? ' hidden' : ''}>Skip</button></header>
+    <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span><button type="button" class="wl-link wl-skip" data-g="end"${last ? ' hidden' : ''}>${t('Skip')}</button></header>
     <div class="wl-mid wl-guide" data-kind="${kind}">
       <figure class="wl-gf"><img src="${img}" alt="" width="480" height="677"></figure>
-      <p class="wl-gn" aria-label="Step ${gi + 1} of ${n}">${g.cards.map((_, i) => `<i${i === gi ? ' class="on"' : ''}></i>`).join('')}</p>
-      <h1>${h}</h1>
-      <p class="wl-lede">${t}</p>
-      <div class="wl-gb">${gi ? '<button type="button" class="wl-btn wl-gback" data-g="-1">Back</button>' : ''}<button type="button" class="wl-go" data-g="${last ? 'end' : '1'}">${last ? g.go : 'Next'}</button></div>
+      <p class="wl-gn" aria-label="${t('Step {i} of {n}', { i: gi + 1, n })}">${g.cards.map((_, i) => `<i${i === gi ? ' class="on"' : ''}></i>`).join('')}</p>
+      <h1>${t(h)}</h1>
+      <p class="wl-lede">${t(tx)}</p>
+      <div class="wl-gb">${gi ? `<button type="button" class="wl-btn wl-gback" data-g="-1">${t('Back')}</button>` : ''}<button type="button" class="wl-go" data-g="${last ? 'end' : '1'}">${last ? t(g.go) : t('Next')}</button></div>
     </div>`, 'wl-pick');
 }
 
@@ -287,23 +305,24 @@ function promise() {
     <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span></header>
     <div class="pr-body">
       <span class="pr-arch" aria-hidden="true"></span>
-      <h1 class="pr-h">You’re the artist.<br>We’ll walk you there.</h1>
-      <ol class="pr-steps">${PROMISE.map(([h, t], i) => `<li class="${i === 0 ? 'done' : i === 1 ? 'now' : ''}" style="--i:${i}"><span class="pr-n" aria-hidden="true">${i === 0 ? tick : i + 1}</span><span class="pr-t"><b>${h}</b><span>${t}</span></span></li>`).join('')}</ol>
+      <h1 class="pr-h">${t('You’re the artist.<br>We’ll walk you there.')}</h1>
+      <ol class="pr-steps">${PROMISE.map(([h, tx], i) => `<li class="${i === 0 ? 'done' : i === 1 ? 'now' : ''}" style="--i:${i}"><span class="pr-n" aria-hidden="true">${i === 0 ? tick : i + 1}</span><span class="pr-t"><b>${t(h)}</b><span>${t(tx)}</span></span></li>`).join('')}</ol>
     </div>
-    <div class="wl-gb pr-gb"><button type="button" class="wl-btn pr-later" data-promise="later">Later</button><button type="button" class="wl-go" data-promise="start">Start</button></div>`, 'wl-promise');
+    <div class="wl-gb pr-gb"><button type="button" class="wl-btn pr-later" data-promise="later">${t('Later')}</button><button type="button" class="wl-go" data-promise="start">${t('Start')}</button></div>`, 'wl-promise');
 }
 
 function accountPage(u) {
   return shell(`
-    <a class="wl-back" href="#/">← Home</a>
-    <h1>Your account</h1>
-    <dl class="wl-dl">${u.name ? `<div><dt>Name</dt><dd>${esc(u.name)}</dd></div>` : ''}<div><dt>Email</dt><dd>${esc(u.email || '—')}</dd></div><div><dt>Here as</dt><dd>${u.role === 'artist' ? 'An artist' : 'An art lover'}</dd></div></dl>
+    <a class="wl-back" href="#/">${arrow.back} ${t('Home', null, 'acc')}</a>
+    <h1>${t('Your account')}</h1>
+    <dl class="wl-dl">${u.name ? `<div><dt>${t('Name')}</dt><dd dir="auto">${esc(u.name)}</dd></div>` : ''}<div><dt>${t('Email', null, 'acc')}</dt><dd dir="ltr">${esc(u.email || '—')}</dd></div><div><dt>${t('Here as')}</dt><dd>${u.role === 'artist' ? t('An artist') : t('An art lover')}</dd></div></dl>
+    <div class="wl-lg" role="group" aria-label="${t('Language')}"><span>${t('Language')}</span><button type="button" data-lang="he" lang="he" dir="rtl" aria-pressed="${isHe}">עברית</button><button type="button" data-lang="en" lang="en" dir="ltr" aria-pressed="${!isHe}">English</button></div>
     <div class="wl-btns">
-      <a class="wl-link" href="#/welcome/details">Change your details</a>
-      <button type="button" class="wl-link" data-around>Show me around</button>
-      ${u.role === 'artist' ? '<a class="wl-go" href="#/studio">Your studio</a>' : ''}<button type="button" class="wl-link" data-role="${u.role === 'artist' ? 'lover' : 'artist'}">${u.role === 'artist' ? 'I’m here as an art lover' : 'I make art'}</button>
-      <button type="button" class="wl-go wl-out" data-signout>Sign out</button>
-      <a class="wl-link" href="privacy.html">Privacy, and deleting your account</a>
+      <a class="wl-link" href="#/welcome/details">${t('Change your details')}</a>
+      <button type="button" class="wl-link" data-around>${t('Show me around')}</button>
+      ${u.role === 'artist' ? `<a class="wl-go" href="#/studio">${t('Your studio')}</a>` : ''}<button type="button" class="wl-link" data-role="${u.role === 'artist' ? 'lover' : 'artist'}">${u.role === 'artist' ? t('I’m here as an art lover') : t('I make art', null, 'acc')}</button>
+      <button type="button" class="wl-go wl-out" data-signout>${t('Sign out')}</button>
+      <a class="wl-link" href="privacy.html">${t('Privacy, and deleting your account')}</a>
     </div>`, 'wl-step');
 }
 
@@ -316,10 +335,10 @@ const say = e => (e && e.message || String(e || '')).replace(/^AuthApiError:\s*/
 // whole app; a person may ask again after a minute)
 const sendTrouble = e => {
   const m = say(e), code = e && (e.code || e.error_code) || '';
-  if (code === 'over_email_send_rate_limit' || /email rate limit/i.test(m)) return 'An email can go out once a minute. Wait a minute, then ask again (or use the code from the last email).';
-  if (/seconds|too many/i.test(m)) return 'An email just went to this address. Wait a minute, then ask again.';
-  if (/not authorized|not allowed/i.test(m)) return 'Emails can\u2019t go to this address yet. Try the address you opened Supabase with.';
-  return m || 'The email didn\u2019t go. Try again.';
+  if (code === 'over_email_send_rate_limit' || /email rate limit/i.test(m)) return t('An email can go out once a minute. Wait a minute, then ask again (or use the code from the last email).');
+  if (/seconds|too many/i.test(m)) return t('An email just went to this address. Wait a minute, then ask again.');
+  if (/not authorized|not allowed/i.test(m)) return t('Emails can’t go to this address yet. Try the address you opened Supabase with.');
+  return t('The email didn’t go. Try again.');
 };
 
 export async function screen(hash, app, go) {
@@ -351,6 +370,7 @@ export async function screen(hash, app, go) {
   else if (step === 'artist') { if (!u) return go('#/welcome'); app.innerHTML = promise(); }
   else {
     if (u && u.role) return go('#/');
+    if (!chosen() && !u && !previewing()) { app.innerHTML = langStep(); wire(app, go); document.title = 'Open Studio'; return; }   // (the first screen: which language)
     app.innerHTML = welcome({ email: true }, err);
     enabled().then(on => { if (location.hash === hash || (!location.hash.startsWith('#/welcome/') && hash === '#/welcome')) { const f = app.querySelector('.wl-welcome'); if (f) { app.innerHTML = welcome(on, err); wire(app, go); } } });
   }
@@ -391,7 +411,7 @@ function wire(app, go) {
     const k = b.dataset.provider;
     if (k === 'email') return go('#/welcome/email');
     if (previewing()) { pretend({ email: 'someone@gmail.com', provider: k, name: 'Someone New', details: true }); return go('#/welcome/intro'); }
-    busy(b, true, 'Opening…');
+    busy(b, true, t('Opening…'));
     try {
       const c = await client();
       const { error } = await c.auth.signInWithOAuth({ provider: k, options: { redirectTo: APP_URL() } });
@@ -405,8 +425,8 @@ function wire(app, go) {
     ef.onsubmit = async ev => {
       ev.preventDefault();
       const email = input.value.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { app.innerHTML = emailForm(email, 'That doesn’t look like an email address.'); return wire(app, go); }
-      const b = ef.querySelector('button'); busy(b, true, 'Sending…');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { app.innerHTML = emailForm(email, t('That doesn’t look like an email address.')); return wire(app, go); }
+      const b = ef.querySelector('button'); busy(b, true, t('Sending…'));
       if (previewing()) { pending = { email, at: Date.now() }; savePending(); return go('#/welcome/sent'); }
       try {
         const c = await client();
@@ -426,8 +446,8 @@ function wire(app, go) {
     cf.onsubmit = async ev => {
       ev.preventDefault();
       const token = input.value.replace(/\D/g, '');
-      if (token.length < 6) { app.innerHTML = sent(pending.email, 'Type the whole code from the email.'); return wire(app, go); }
-      const b = cf.querySelector('button'); busy(b, true, 'Checking…');
+      if (token.length < 6) { app.innerHTML = sent(pending.email, t('Type the whole code from the email.')); return wire(app, go); }
+      const b = cf.querySelector('button'); busy(b, true, t('Checking…'));
       if (previewing()) { pretend({ email: pending.email, provider: 'email', details: false, role: '' }); return go('#/welcome/details'); }
       try {
         const c = await client();
@@ -435,17 +455,17 @@ function wire(app, go) {
         if (error) throw error;
         keep(data.user);
         go(await nextStep(c, data.user));
-      } catch (e) { app.innerHTML = sent(pending.email, 'That code didn’t work. Check it, or ask for a new one.'); wire(app, go); }
+      } catch (e) { app.innerHTML = sent(pending.email, t('That code didn’t work. Check it, or ask for a new one.')); wire(app, go); }
     };
     const rs = app.querySelector('#wlResend');
     const left = () => Math.max(0, 60 - Math.round((Date.now() - (pending.at || 0)) / 1000));
-    const tick = () => { if (!rs.isConnected) return; const s = left(); if (s) { rs.querySelector('span').textContent = s; setTimeout(tick, 1000); } else { rs.disabled = false; rs.textContent = 'Send the email again'; } };
+    const tick = () => { if (!rs.isConnected) return; const s = left(); if (s) { rs.querySelector('span').textContent = s; setTimeout(tick, 1000); } else { rs.disabled = false; rs.textContent = t('Send the email again'); } };
     tick();
     rs.onclick = async () => {
-      if (previewing()) { pending.at = Date.now(); savePending(); rs.disabled = true; rs.innerHTML = 'Sent. Send again in <span>60</span> s'; return tick(); }
-      rs.disabled = true; rs.textContent = 'Sending…';
+      if (previewing()) { pending.at = Date.now(); savePending(); rs.disabled = true; rs.innerHTML = t('Sent. Send again in <span>60</span> s'); return tick(); }
+      rs.disabled = true; rs.textContent = t('Sending…');
       try { const c = await client(); const { error } = await c.auth.signInWithOtp({ email: pending.email, options: { emailRedirectTo: APP_URL() } }); if (error) throw error;
-        pending.at = Date.now(); savePending(); rs.innerHTML = 'Sent. Send again in <span>60</span> s'; tick();
+        pending.at = Date.now(); savePending(); rs.innerHTML = t('Sent. Send again in <span>60</span> s'); tick();
       } catch (e) { rs.disabled = false; rs.textContent = sendTrouble(e); }
     };
   }
@@ -455,9 +475,9 @@ function wire(app, go) {
     const f = new FormData(df), v = k => String(f.get(k) || '').trim();
     const full = !!df.querySelector('[name=age]'), p = { first_name: v('first'), last_name: v('last') };
     if (full) { p.age = v('age') ? parseInt(v('age'), 10) : null; p.country = v('country') || null; p.gender = v('gender') || null; }
-    const bad = !p.first_name || !p.last_name ? 'Your first and last name, please.' : full && p.age != null && !(p.age >= 13 && p.age <= 120) ? 'Your age in years (13 or over).' : '';
+    const bad = !p.first_name || !p.last_name ? t('Your first and last name, please.') : full && p.age != null && !(p.age >= 13 && p.age <= 120) ? t('Your age in years (13 or over).') : '';
     if (bad) { app.innerHTML = details(p, bad, full); return wire(app, go); }
-    const b = df.querySelector('.wl-go'); busy(b, true, 'Saving…');
+    const b = df.querySelector('.wl-go'); busy(b, true, t('Saving…'));
     if (previewing()) { profile = { ...p }; pretend({ details: true, name: `${p.first_name} ${p.last_name}` }); return go(afterDetails()); }
     try {
       const c = await client(), u = account();
@@ -468,7 +488,7 @@ function wire(app, go) {
       const { data } = await c.auth.getUser();
       keep(data.user || { id: u.id, email: u.email }, { details: true, name: `${p.first_name} ${p.last_name}` });
       go(afterDetails());
-    } catch (e) { console.warn(e); app.innerHTML = details(p, 'That didn\u2019t save. Check the connection and try again.', full); wire(app, go); }
+    } catch (e) { console.warn(e); app.innerHTML = details(p, t('That didn’t save. Check the connection and try again.'), full); wire(app, go); }
   };
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     b.setAttribute('aria-busy', 'true'); app.querySelectorAll('[data-role]').forEach(x => { x.disabled = true; });
@@ -478,6 +498,11 @@ function wire(app, go) {
     const k = app.querySelector('.wl-guide').dataset.kind, g = b.dataset.g;
     if (g === 'end') { gi = 0; return go(GUIDES[k].end); }
     gi += +g; app.innerHTML = guide(k); wire(app, go); const h = app.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  });
+  app.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {      // the first screen and the account page: choose, save, start again in it
+    const l = b.dataset.lang; if (l === lang && chosen()) return;
+    const u = account();
+    setLang(l, u && !previewing() ? () => client().then(c => c.from('profiles').upsert({ id: u.id, lang: l })) : null);
   });
   wireIntro(app, go);
   app.querySelectorAll('[data-promise]').forEach(b => b.onclick = () => { markSeen('promise'); go(b.dataset.promise === 'start' ? '#/studio' : '#/'); });
@@ -514,7 +539,7 @@ function fbPlace() {
     .filter(e => e !== fbBtn && !e.closest('.fb-wrap') && e.checkVisibility && e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height && r.bottom > 0 && r.top < H);
   const free = (x, y) => !boxes.some(r => x < r.right && x + S > r.left && y < r.bottom && y + S > r.top);
   let at = null;
-  for (const side of ['right', 'left']) {
+  for (const side of isHe ? ['left', 'right'] : ['right', 'left']) {         // (Hebrew: the brand stands at the right, so the note takes the left first)
     const x = side === 'right' ? W - S - M : M;
     for (let y = M + sat; y + S <= H - M; y += 4) if (free(x, y)) { at = { y, side }; break; }
     if (at) break;
@@ -557,7 +582,7 @@ async function fbCapture() {
   } catch (x) { console.warn('note picture', x); }
   return out;
 }
-const fbWhen = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fbWhen = d => new Date(d).toLocaleString(loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function fbUid() { const { data } = await (await client()).auth.getSession(); return data && data.session && data.session.user.id; }
 // a small dot on the control while the owner has answered a note and it hasn't been read
 async function fbDot() {
@@ -566,24 +591,24 @@ async function fbDot() {
     if (!(await fbUid())) return;          // (no real session: nothing to ask)
     const c = await client(), { count } = await c.from('feedback_replies').select('id', { count: 'exact', head: true }).eq('author', 'owner').is('seen_at', null);
     fbBtn.classList.toggle('fb-new', !!count);
-    fbBtn.setAttribute('aria-label', count ? 'Send a note about this screen (you have a reply)' : 'Send a note about this screen');
+    fbBtn.setAttribute('aria-label', count ? t('Send a note about this screen (you have a reply)') : t('Send a note about this screen'));
   } catch {}
 }
 // "Your notes": each note you sent, the owner's answers, and a box to answer back
 async function fbThreads(wrap) {
   const sheet = wrap.querySelector('.fb-sheet');
-  const head = '<div class="fb-h"><b>Your notes</b><button type="button" class="fb-x" aria-label="Close"><span aria-hidden="true">×</span></button></div>';
-  sheet.innerHTML = head + '<p class="fb-ok" role="status">Loading…</p>';
+  const head = `<div class="fb-h"><b>${t('Your notes and replies')}</b><button type="button" class="fb-x" aria-label="${t('Close')}"><span aria-hidden="true">×</span></button></div>`;
+  sheet.innerHTML = head + `<p class="fb-ok" role="status">${t('Loading…')}</p>`;
   sheet.querySelector('.fb-x').onclick = () => wrap.querySelector('.fb-back').click();
   const c = await client();
   const [n, r] = await Promise.all([c.from('feedback').select('id,created_at,kind,body,screen,status').order('created_at', { ascending: false }).limit(20),
     c.from('feedback_replies').select('id,feedback_id,author,body,created_at,seen_at').order('created_at')]);
   const notes = n.data || [], reps = r.data || [];
   const draw = () => {
-    sheet.innerHTML = head + (notes.length ? notes.map(x => `<section class="fb-t" data-id="${x.id}"><p class="fb-tm"><b>${x.kind === 'keep' ? 'Keep' : 'Improve'}</b> · ${esc(fbWhen(x.created_at))}${x.status === 'done' ? ' · done' : ''}</p><p class="fb-tb">${esc(x.body)}</p>` +
-        reps.filter(q => q.feedback_id === x.id).map(q => `<p class="fb-r ${q.author}"><span>${q.author === 'owner' ? 'Open Studio' : 'You'}</span>${esc(q.body)}</p>`).join('') +
-        '<div class="fb-rf"><input type="text" maxlength="2000" placeholder="Write back" aria-label="Write back"><button type="button" class="fb-send" disabled>Send</button></div></section>').join('')
-        : '<p class="fb-ok">No notes yet.</p>');
+    sheet.innerHTML = head + (notes.length ? notes.map(x => `<section class="fb-t" data-id="${x.id}"><p class="fb-tm"><b>${x.kind === 'keep' ? t('Keep') : t('Improve')}</b> · ${esc(fbWhen(x.created_at))}${x.status === 'done' ? ` · ${t('done')}` : ''}</p><p class="fb-tb">${esc(x.body)}</p>` +
+        reps.filter(q => q.feedback_id === x.id).map(q => `<p class="fb-r ${q.author}"><span>${q.author === 'owner' ? 'Open Studio' : t('You')}</span>${esc(q.body)}</p>`).join('') +
+        `<div class="fb-rf"><input type="text" maxlength="2000" placeholder="${t('Write back')}" aria-label="${t('Write back')}"><button type="button" class="fb-send" disabled>${t('Send')}</button></div></section>`).join('')
+        : `<p class="fb-ok">${t('No notes yet.')}</p>`);
     sheet.querySelector('.fb-x').onclick = () => wrap.querySelector('.fb-back').click();
     sheet.querySelectorAll('.fb-rf').forEach(f => {
       const i = f.querySelector('input'), b = f.querySelector('button'), id = +f.closest('.fb-t').dataset.id;
@@ -605,16 +630,16 @@ function fbSheet(opener) {
   const shot = fbCapture();         // started now, before the sheet covers the screen
   const wrap = document.createElement('div'); wrap.className = 'fb-wrap';
   wrap.innerHTML = `<div class="fb-back"></div><form class="fb-sheet" role="dialog" aria-modal="true" aria-labelledby="fbT">
-    <div class="fb-h"><b id="fbT">A note on this screen</b><button type="button" class="fb-x" aria-label="Close"><span aria-hidden="true">×</span></button></div>
-    <div class="fb-kinds" role="radiogroup" aria-label="What kind of note">
-      <button type="button" role="radio" aria-checked="false" data-kind="improve"><b>Improve</b><span>Something to fix</span></button>
-      <button type="button" role="radio" aria-checked="false" data-kind="keep"><b>Keep</b><span>Something to preserve</span></button></div>
-    <label class="fb-l" for="fbBody">Your note</label>
-    <textarea id="fbBody" rows="4" maxlength="2000" placeholder="What did you notice?"></textarea>
-    <p class="fb-hint">A picture of this screen goes with your note, so we see what you saw.</p>
+    <div class="fb-h"><b id="fbT">${t('A note on this screen')}</b><button type="button" class="fb-x" aria-label="${t('Close')}"><span aria-hidden="true">×</span></button></div>
+    <div class="fb-kinds" role="radiogroup" aria-label="${t('What kind of note')}">
+      <button type="button" role="radio" aria-checked="false" data-kind="improve"><b>${t('Improve')}</b><span>${t('Something to fix')}</span></button>
+      <button type="button" role="radio" aria-checked="false" data-kind="keep"><b>${t('Keep')}</b><span>${t('Something to preserve')}</span></button></div>
+    <label class="fb-l" for="fbBody">${t('Your note')}</label>
+    <textarea id="fbBody" rows="4" maxlength="2000" placeholder="${t('What did you notice?')}"></textarea>
+    <p class="fb-hint">${t('A picture of this screen goes with your note, so we see what you saw.')}</p>
     <p class="fb-err" role="alert" hidden></p>
-    <div class="fb-row"><span class="fb-where">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>Send</button></div>
-    <button type="button" class="fb-mine"${account() ? '' : ' hidden'}>Your notes and replies</button></form>`;
+    <div class="fb-row"><span class="fb-where" dir="ltr">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>${t('Send')}</button></div>
+    <button type="button" class="fb-mine"${account() ? '' : ' hidden'}>${t('Your notes and replies')}</button></form>`;
   document.body.appendChild(wrap); document.documentElement.classList.add('fb-open');
   const form = wrap.querySelector('form'), ta = wrap.querySelector('textarea'), send = wrap.querySelector('.fb-send'), err = wrap.querySelector('.fb-err');
   let kind = '';
@@ -627,7 +652,7 @@ function fbSheet(opener) {
   wrap.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { kind = b.dataset.kind; wrap.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-checked', String(x === b))); sync(); });
   ta.oninput = sync;
   form.onsubmit = async e => {
-    e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = 'Sending…'; err.hidden = true;
+    e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = t('Sending…'); err.hidden = true;
     try {
       const c = await client(); let got = await shot; const uid = await fbUid();
       if (!got.blob) got = { ...(await fbCapture()), cam: got.cam };           // the first try failed: try once more (the sheet is filtered out of the picture)
@@ -642,9 +667,9 @@ function fbSheet(opener) {
       const { error } = await c.from('feedback').insert({ ...(uid ? {} : { device_id: dev }), kind, body: ta.value.trim(), screen, window_name: win || null, shot_path, cam: why ? { ...(got.cam || {}), shot_error: why } : got.cam,
         viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio || 1}`, user_agent: navigator.userAgent.slice(0, 400), app_version: await fbVersion() });
       if (error) throw error;
-      form.innerHTML = `<p class="fb-ok" role="status"><b>Thank you.</b> Noted.${uid ? ' If we write back, a small dot appears on this button.' : ''}</p>`; setTimeout(close, 1800);
+      form.innerHTML = `<p class="fb-ok" role="status">${uid ? t('<b>Thank you.</b> Noted. If we write back, a small dot appears on this button.') : t('<b>Thank you.</b> Noted.')}</p>`; setTimeout(close, 1800);
     } catch (x) {
-      err.textContent = 'Couldn’t send. Check the connection, or sign in again, and try once more.'; err.hidden = false; send.textContent = 'Send'; sync(); console.warn(x);
+      err.textContent = t('Couldn’t send. Check the connection, or sign in again, and try once more.'); err.hidden = false; send.textContent = t('Send'); sync(); console.warn(x);
     }
   };
   setTimeout(() => wrap.querySelector('[data-kind]').focus(), 30);
@@ -652,7 +677,7 @@ function fbSheet(opener) {
 let fbDotAt = 0;
 export function mountFeedback() {
   if (!fbBtn) {
-    fbBtn = document.createElement('button'); fbBtn.type = 'button'; fbBtn.className = 'fb-btn'; fbBtn.setAttribute('aria-label', 'Send a note about this screen');
+    fbBtn = document.createElement('button'); fbBtn.type = 'button'; fbBtn.className = 'fb-btn'; fbBtn.setAttribute('aria-label', t('Send a note about this screen'));
     fbBtn.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v8.5H9l-3.5 3v-3h-2z"/></svg></span>';
     fbBtn.onclick = () => fbSheet(fbBtn);
     document.body.appendChild(fbBtn);
