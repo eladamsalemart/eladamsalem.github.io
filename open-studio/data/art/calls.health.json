@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-12",
+ "updated": "2026-12-13",
  "sources": {
   "erev-rav": {
-   "read": "2026-12-12",
+   "read": "2026-12-13",
    "found": 10,
    "kept": 8,
    "with_deadline": 7,
-   "residencies": 1,
+   "residencies": 2,
    "error": null
   },
   "igud": {
-   "read": "2026-12-12",
+   "read": "2026-12-13",
    "found": 0,
    "kept": 0,
    "with_deadline": 0,
@@ -18,7 +18,7 @@
    "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1035)>"
   },
   "artport": {
-   "read": "2026-12-12",
+   "read": "2026-12-13",
    "found": 1,
    "kept": 0,
    "with_deadline": 0,
@@ -26,7 +26,7 @@
    "error": null
   },
   "resartis": {
-   "read": "2026-12-12",
+   "read": "2026-12-13",
    "found": 300,
    "kept": 300,
    "with_deadline": 300,

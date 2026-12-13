@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12",
+ "updated": "2026-12-13",
  "sources": [
   {
    "source": "haifa-museum",
@@ -31,9 +31,9 @@
    "place": "petach-tikva-museum-of-art",
    "url": "https://www.petachtikvamuseum.com/he/",
    "read": "browser",
-   "status": "ok",
+   "status": "nothing found",
    "shows": 0,
-   "events": 1
+   "events": 0
   },
   {
    "source": "artists-house-tlv",
@@ -112,7 +112,7 @@
    "url": "https://www.tamuseum.org.il/he/exhibitions/",
    "read": "browser",
    "status": "ok",
-   "shows": 11,
+   "shows": 10,
    "events": 0
   },
   {
@@ -229,7 +229,7 @@
    "url": "https://www.bac.org.il",
    "auto": true,
    "status": "ok",
-   "shows": 1,
+   "shows": 0,
    "events": 1
   },
   {
@@ -390,7 +390,7 @@
    "place": "hecht-museum",
    "url": "http://mushecht.haifa.ac.il",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: TimeoutError",
    "shows": 0,
    "events": 0
   },
@@ -768,17 +768,17 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 86,
+   "messages": 95,
    "matched": 4,
-   "unmatched": 3,
+   "unmatched": 12,
    "shows": 0,
    "events": 0
   },
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 10,
-   "seconds": 990,
+   "calls": 17,
+   "seconds": 795,
    "status": "ok"
   },
   {
@@ -786,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 14
+   "events": 16
   }
  ]
 }
