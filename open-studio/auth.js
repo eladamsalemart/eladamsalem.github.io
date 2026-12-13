@@ -156,7 +156,7 @@ function welcome(on, err) {
   const btn = (k, label) => k === 'email' || on[k] ? `<button type="button" class="wl-btn wl-${k}" data-provider="${k}">${ICONS[k]}<span>${label}</span></button>` : '';
   return shell(`
     <header class="wl-brand">${LOGO_MARK}<span>Open Studio</span></header>
-    <figure class="wl-arch"><img src="${art.replace('.jpg', '-m.jpg')}" alt="" fetchpriority="high" decoding="async"></figure>
+    <figure class="wl-arch"><img src="${art.replace('.jpg', '-l.jpg')}" alt="" fetchpriority="high" decoding="async"></figure>
     <h1>${t('Art, on view now')}</h1>
     <p class="wl-lede">${t('The shows on today, the artists behind them, and their works at their real size.')}</p>
     ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
@@ -364,7 +364,7 @@ export async function screen(hash, app, go) {
       if (data && location.hash === '#/welcome/details' && !app.querySelector('#wl-first').value) { profile = data; app.innerHTML = details(data, '', u.details === true); wire(app, go); }
     }).catch(() => {});
   }
-  else if (step === 'intro') { if (!u && !/[?&](inspect|guest)(=|&|$)/.test(location.search)) return go('#/welcome'); app.innerHTML = '<div data-intro></div>'; }   // (?guest and ?inspect open it without an account, for checks)
+  else if (step === 'intro') { if (!u && !/[?&](inspect|guest)(=|&|$)/.test(location.search)) return go('#/welcome'); app.innerHTML = isHe ? '<div data-intro dir="ltr" lang="en"></div>' : '<div data-intro></div>'; }   // (?guest and ?inspect open it without an account, for checks)
   else if (step === 'role') { if (!u) return go('#/welcome'); app.innerHTML = role(u); }
   else if (step === 'tour') return go('#/');          // (the four-card guide is gone: the first-run tour on Home, tour.js, took its place)
   else if (step === 'artist') { if (!u) return go('#/welcome'); app.innerHTML = promise(); }

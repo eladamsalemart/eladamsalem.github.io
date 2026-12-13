@@ -89,7 +89,7 @@ body.tour-on .hs .star .lab small{display:none}   /* the tour names the stars; t
 function build() {
   if (ov) return;
   document.head.insertAdjacentHTML('beforeend', CSS);
-  document.body.insertAdjacentHTML('beforeend', `<div class="tour" id="tour"><div class="tv-cut"></div><div class="tv-shield"></div><svg class="tv-pen" aria-hidden="true"></svg><div class="tl" role="group" aria-label="Tour" hidden></div></div><div class="tv-note" role="status"></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="tour" id="tour"${document.documentElement.lang === 'he' ? ' dir="ltr" lang="en"' : ''}><div class="tv-cut"></div><div class="tv-shield"></div><svg class="tv-pen" aria-hidden="true"></svg><div class="tl" role="group" aria-label="Tour" hidden></div></div><div class="tv-note" role="status"${document.documentElement.lang === 'he' ? ' dir="ltr" lang="en"' : ''}></div>`);
   ov = $('#tour'); cut = $('.tv-cut', ov); shield = $('.tv-shield', ov); pen = $('.tv-pen', ov); tl = $('.tl', ov); note = $('.tv-note');
   tl.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;

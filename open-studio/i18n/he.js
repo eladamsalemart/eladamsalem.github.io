@@ -30,7 +30,7 @@ export default {
   'That didn’t save. Check the connection and try again.': 'זה לא נשמר. בדקו את החיבור ונסו שוב.',
   'Sending…': 'שולחים…', 'Checking…': 'בודקים…', 'Saving…': 'שומרים…', 'Opening…': 'פותחים…',
   'The sign-in service didn’t load. Check the connection.': 'שירות הכניסה לא נטען. בדקו את החיבור.',   // (new)
-  'That link was already used, or a newer email replaced it. Type the code from your latest email, or ask for a new one.': 'הקישור הזה כבר שומש, או שמייל חדש החליף אותו. הקלידו את הקוד מהמייל האחרון, או בקשו קוד חדש.',   // (new)
+  'That link was already used, or a newer email replaced it. Type the code from your latest email, or ask for a new one.': 'הקישור הזה כבר היה בשימוש, או שהגיע מייל חדש יותר. הקלידו את הקוד מהמייל האחרון, או בקשו קוד חדש.',   // (new)
 
   // details
   'What’s your name?': 'איך קוראים לכם?', 'As you would like to be called here.': 'כמו שתרצו שיקראו לכם כאן.',
@@ -70,11 +70,11 @@ export default {
   'Couldn’t send. Check the connection, or sign in again, and try once more.': 'זה לא נשלח. בדקו את החיבור, או היכנסו שוב, ונסו עוד פעם.',
 
   // Home
-  'Your art world': 'עולם האמנות',   // (new)
+  'Your art world': 'עולם האמנות שלי',   // (new)
   'tap a face · pinch to zoom · drag sideways': 'נגיעה פותחת · שתי אצבעות מרחיקות', 'your artists, shows and what’s near': 'למטה: האמנים, התערוכות, ומה ליד הבית',
   'come and meet our artists through their open studios': 'ביקור בסטודיו, בלי לתאם',
   'Real exhibitions, virtual tours': 'בתלייה המקורית', 'walk through shows that hung in real galleries and spaces': '',
-  'Real exhibitions you can walk through': 'תערוכות אמיתיות שאפשר להסתובב בהן',   // (new)
+  'Real exhibitions you can walk through': 'מסתובבים בתערוכות שהיו באמת',   // (new)
   'Exhibitions': 'תערוכות', 'Your artists': 'אמנים שאהבתי', 'All': 'כל האמנים', 'Their shows, on now': 'איפה הם מציגים', 'that’s your sky for today': 'זהו, להיום.',
   'Live now': 'פתוחה עכשיו', 'pill|On now': 'פתוחה עכשיו', 'Step inside': 'פנימה',
   'My Open Studio, a virtual exhibition by {by}: step through the round window': 'My Open Studio, תערוכה וירטואלית של {by}: להיכנס דרך החלון העגול',
@@ -85,7 +85,7 @@ export default {
   'Walk in': 'פנימה', 'Meet someone new': 'עוד לא נפגשתם',
   'On now, near you': 'פתוח היום, במרחק הליכה', 'around {name}': 'סביב {name}', 'in Tel Aviv': 'בתל אביב', 'Open the art map': 'לפתוח את המפה', 'you': 'אתם כאן', 'Open the map': 'לפתוח את המפה',
   // the sky
-  'Artist': '', 'Show': 'תערוכה', 'In 3D': 'סיור וירטואלי', 'Place': 'מקום', 'Work': 'עבודה', 'Open': 'לפתוח', 'Follow': 'לעקוב', 'Following': 'במעקב', 'Related': 'קשור',   // (Related: new)
+  'Artist': '', 'Show': 'תערוכה', 'In 3D': 'סיור וירטואלי', 'Place': 'מקום', 'Work': 'עבודה', 'Open': 'לפתוח', 'Follow': 'לעקוב', 'Following': 'במעקב', 'Related': 'קרוב לזה',   // (Related: new)
   'Online': 'ברשת', 'On now': 'מוצגת עכשיו', 'On the map': 'למפה',   // (On the map: new)
   '{artist} · in 3D': 'סיור בתערוכה של {artist}',
   'you visited {t}': 'הייתם כאן {t}', 'you were here {t}': 'הייתם כאן {t}', 'you walked it {t}': 'הסתובבתם בה {t}', 'you looked at it {t}': 'הסתכלתם עליה {t}',
@@ -109,7 +109,7 @@ export default {
   'Places you follow': 'מקומות שאתם עוקבים אחריהם', 'On now, further out': 'פתוח עכשיו, קצת יותר רחוק', 'On now near you': 'פתוח עכשיו סביבכם',
   'Nothing listed yet for these places. We read their own sites every morning.': 'עוד אין כאן תערוכות. אנחנו קוראים את האתרים שלהם כל בוקר.',
   'Openings and talks': 'פתיחות ושיחות גלריה', 'Talks and openings': 'פתיחות ושיחות גלריה', 'More art spaces': 'עוד מקומות לאמנות', 'Show more': 'להציג עוד',
-  'Places: Open Studio\'s art-world list and {osm}, checked monthly. What\'s on: read each morning from the places\' own websites. Map: OpenFreeMap, OpenMapTiles, OpenStreetMap.': 'המקומות: הרשימה של Open Studio ו־{osm}, נבדקת כל חודש. מה מוצג: נקרא מדי בוקר מהאתרים של המקומות עצמם. המפה: OpenFreeMap, OpenMapTiles, OpenStreetMap.',   // (new)
+  'Places: Open Studio\'s art-world list and {osm}, checked monthly. What\'s on: read each morning from the places\' own websites. Map: OpenFreeMap, OpenMapTiles, OpenStreetMap.': 'המקומות: הרשימה של Open Studio ו־{osm}, נבדקת כל חודש. מה מוצג: נבדק כל בוקר מהאתרים של המקומות עצמם. המפה: OpenFreeMap, OpenMapTiles, OpenStreetMap.',   // (new)
   'You\'re at': 'אתם ליד', 'About this place': 'על המקום', 'Nothing listed here today.': 'היום אין כאן תערוכה.',
   'Also on around you': 'עוד פתוח סביבכם', 'On around you now': 'פתוח עכשיו סביבכם', 'Tonight, near you': 'הערב, קרוב אליכם',
   '{n} art spaces within a walk, with nothing listed on today.': 'יש {n} מקומות לאמנות במרחק הליכה, ואין בהם כרגע תערוכה.',   // (new)
@@ -117,8 +117,8 @@ export default {
   'No art spaces within a walk of here. The nearest are below.': 'אין גלריות במרחק הליכה מכאן. הקרובות ביותר למטה.',
   'No website for this place on the map yet, so there’s nothing to read what’s on from.': 'עוד אין לנו את האתר של המקום הזה, אז אין מאיפה לדעת מה מוצג בו.',
   'Their site didn’t answer when we read it ({when}). We try again every morning.': 'האתר שלהם לא ענה כשניסינו לקרוא אותו ({when}). אנחנו מנסים שוב כל בוקר.',   // (new)
-  'Their site asks not to be read automatically, so what’s on is on their site itself.': 'האתר שלהם מבקש שלא יקראו אותו אוטומטית, אז מה מוצג אפשר לראות רק באתר עצמו.',   // (new)
-  'Their site lists no exhibition with dates for now (read {when}).': 'באתר שלהם אין כרגע תערוכה עם תאריכים (נקרא ב־{when}).',   // (new)
+  'Their site asks not to be read automatically, so what’s on is on their site itself.': 'האתר שלהם לא מאפשר קריאה אוטומטית, אז את מה שמוצג רואים רק שם.',   // (new)
+  'Their site lists no exhibition with dates for now (read {when}).': 'באתר שלהם אין כרגע תערוכה עם תאריכים (בדקנו ב־{when}).',   // (new)
   'Last day today': 'היום יום אחרון', 'Closes tomorrow': 'נעילה מחר', 'Closes {day}': 'נעילה ב{day}', 'Opened today': 'נפתחה היום', 'Just opened': 'נפתחה עכשיו',
   'Since {date}': 'מאז {date}', 'until {date}': 'עד {date}',   // (new)
   'Artist page': 'לדף האמן', 'Share': 'לשתף', 'you follow': 'אתם עוקבים',   // (you follow: new)
@@ -127,12 +127,12 @@ export default {
   'Walk it in 3D': 'להסתובב בה', 'Open on Open Studio': 'לפתוח ב־Open Studio', 'On their site ↗': 'באתר שלהם ↖', 'Named in a tour or talk listed this month.': 'מוזכר בסיור או בשיחה שמתקיימים החודש.',
   'Website': 'אתר', 'listed on OpenStreetMap': 'רשום ב־OpenStreetMap', 'approximate location': 'מיקום משוער', 'Directions': 'איך מגיעים',
   'on Open Studio, showing here': 'ב־Open Studio, מציגים כאן', '{n} more on now': 'עוד {n} מוצגות עכשיו', 'Coming up': 'בקרוב',
-  'From the place\'s own site, read {when}.': 'מהאתר של המקום עצמו, נקרא ב־{when}.',   // (new)
+  'From the place\'s own site, read {when}.': 'מהאתר של המקום, בדקנו ב־{when}.',   // (new)
   'How to get there': 'דרכי הגעה', 'Walk': 'ברגל', 'Cycle': 'באופניים', 'Drive': 'ברכב', 'Finding the way…': 'מחפשים את הדרך…',
   'On at {place}': 'מוצג ב־{place}', 'You\'ve arrived': 'הגעתם', 'On the way to': 'בדרך אל', 'Directions to': 'הדרך אל', 'arrive {time}': 'הגעה ב־{time}', '{n} steps': '{n} צעדים', 'Re-centre': 'למרכז',
   'Directions from OpenStreetMap (OSRM, FOSSGIS). Check the way as you go.': 'המסלול מ־OpenStreetMap ‏(OSRM, FOSSGIS). שימו לב לדרך תוך כדי הליכה.',
   'north': 'צפון', 'northeast': 'צפון־מזרח', 'east': 'מזרח', 'southeast': 'דרום־מזרח', 'south': 'דרום', 'southwest': 'דרום־מערב', 'west': 'מערב', 'northwest': 'צפון־מערב',
-  'Head {dir}': 'צאו לכיוון {dir}', ' on {street}': ' ב־{street}', ' onto {street}': ' אל {street}', 'Arrive at {dest}': 'הגעתם אל {dest}', 'At the roundabout, take exit {n}': 'בכיכר, צאו ביציאה {n}',   // (Head/on/onto/roundabout: new)
+  'Head {dir}': 'צאו לכיוון {dir}', ' on {street}': ' ב{street}', ' onto {street}': ' אל {street}', 'Arrive at {dest}': 'הגעתם אל {dest}', 'At the roundabout, take exit {n}': 'בכיכר, צאו ביציאה ה־{n}',   // (Head/on/onto/roundabout: new)
   'nav|Continue': 'המשיכו', 'Turn left': 'פנו שמאלה', 'Turn right': 'פנו ימינה', 'Bear left': 'היצמדו לשמאל', 'Bear right': 'היצמדו לימין', 'Turn sharp left': 'פנו חדה שמאלה', 'Turn sharp right': 'פנו חדה ימינה',
   'Continue straight': 'המשיכו ישר', 'Make a U-turn': 'עשו פרסה',
   'Link copied': 'הקישור הועתק', 'Couldn’t share from here': 'לא הצלחנו לשתף מכאן',
@@ -143,4 +143,18 @@ export default {
   'The 3D map needs WebGL, which this browser has turned off. The places are all listed below.': 'המפה צריכה WebGL, והדפדפן הזה כיבה אותו. כל המקומות ברשימה למטה.',
   '{artist}: an open studio, come closer': '{artist}: סטודיו פתוח, אפשר להתקרב', '{artist}: step into the open studio': '{artist}: להיכנס לסטודיו הפתוח',
   'Map of Israel\'s art places, in 3D': 'מפת מקומות האמנות בישראל', 'Where': 'איפה', '3D or flat': 'תלת־ממד או שטוח', 'Show where I am': 'להראות איפה אני', 'Loading the art map…': 'טוענים את המפה…',
+
+  // Hebrew stage 1, round 2 (13.12): the install card, the artist page, disciplines. (new): in the same voice, for the owner to fix.
+  'Get Open Studio': 'Open Studio על המסך', 'Open this page in Safari to install.': 'פותחים את הדף ב־Safari כדי להתקין.',
+  '1. Tap the Share icon {i} at the bottom of Safari.': '<bdi>1.</bdi> מקישים על סמל השיתוף {i} בתחתית Safari', '2. Choose “Add to Home Screen”.': '<bdi>2.</bdi> בוחרים ״הוספה למסך הבית״',
+  'Install the app on your phone.': 'מתקינים את האפליקציה בטלפון.', 'Install': 'להתקין',
+  'Installation view, {title}': 'מבט על התערוכה {title}', 'About & CV': 'אודות וקורות חיים',
+  'Live from the studio': 'מהסטודיו, עכשיו', '{n} new': '{n} חדשים', 'Video': 'וידאו', 'Story': 'סטורי', 'Online exhibition': 'תערוכה וירטואלית',
+  'Recent works': 'עבודות חדשות', '1 more work': 'עוד עבודה אחת', '{n} more works': 'עוד {n} עבודות', 'Undated': 'ללא תאריך', 'Other': 'אחר',
+  'Held in real places.': 'בגלריות ובחללים אמיתיים.', 'Objects': 'אובייקטים', 'Exhibition': 'תערוכה',
+  'come in, this is where I work': 'תיכנסו, הדלת פתוחה', 'A virtual exhibition by {by}': 'תערוכה וירטואלית של {by}',
+  '{n} works · open all night': '{n} עבודות · פתוחה כל הלילה', 'Step through': 'פנימה',
+  // disciplines (an artist's own field, as it shows on Home and the artist page); an unknown one stays as entered
+  'disc|Painting': 'ציור', 'disc|Works on paper': 'עבודות על נייר', 'disc|Prints & painting': 'הדפס וציור', 'disc|Painting & prints': 'ציור והדפס',
+  'disc|Prints & drawing': 'הדפס ורישום', 'disc|Painting & pastel': 'ציור ופסטל', 'disc|Prints': 'הדפס',
 };

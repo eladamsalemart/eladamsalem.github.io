@@ -50,3 +50,8 @@ main .wl-he{background:#2B2A4C;color:#F6F1E7}main .wl-en{background:#E6DFD0;colo
 :root[dir=rtl] .pr-steps li:not(:last-child):before{left:auto;right:15px}
 :root[dir=rtl] .wl-form select{padding:0 14px 0 40px;background-position:left 14px center}
 :root[lang=he] .mk:empty,:root[lang=he] .pk-k:empty{display:none}
+/* the artist's own English inside a Hebrew page (dir=auto keeps its start and punctuation): it sits on the right, like the Hebrew round it */
+:root[dir=rtl] #app:not([dir=ltr]) [dir=auto]:not(b):not(span){text-align:right}
+:root[dir=rtl] #app:not([dir=ltr]) .row .t,:root[dir=rtl] #app:not([dir=ltr]) .covers>a>div{text-align:right}
+/* screens not translated yet (stage 2) are English, read from the left */
+#app[dir=ltr]{direction:ltr;text-align:left}
