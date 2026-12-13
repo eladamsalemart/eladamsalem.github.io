@@ -193,7 +193,7 @@ export default {
   'What': 'מה', 'Intakes': 'מחזורי הגשה', 'closes {date}': 'נסגר ב־{date}', 'closes see the call': 'המועד בקול הקורא', 'Fee': 'דמי הגשה', 'Free': 'חינם', 'Found on': 'מקור',   // new
   'Read the call ↗': 'לקרוא את הקול הקורא ↖', 'Add to calendar': 'להוסיף ליומן', 'Also open at {place}': 'עוד פתוח ב־{place}',   // new
   'Saved. Your calendar file alerts you 7 days and 1 day before it closes.': 'נשמר. קובץ היומן יזכיר לכם שבוע ויום לפני המועד.',   // new
-  'Saved calls get a reminder a week before and the day before. Add to your calendar too.': 'קולות קוראים שמורים מזכירים לכם שבוע ויום לפני המועד. אפשר להוסיף גם ליומן.',   // new
+  'Saved calls get a reminder a week before and the day before. Add to your calendar too.': 'על כל קול קורא ששמרתם נזכיר לכם שבוע לפני המועד, ושוב יום לפני. אפשר גם להוסיף ליומן.',   // new
   'This call states no closing date we could read. Check it on the organiser’s page.': 'לא מצאנו בקול הקורא מועד הגשה. כדאי לבדוק בדף של המארגנים.',   // new
   'Check the call': 'בקול הקורא',   // new
   'Closes today: {title}': 'נעילה היום: {title}', 'Closes in a week': 'נעילה בעוד שבוע', 'Residencies in {name}': 'רזידנסי ב־{name}',   // new
