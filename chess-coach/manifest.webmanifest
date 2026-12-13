@@ -1,0 +1,19 @@
+{
+  "name": "מאמן שחמט",
+  "short_name": "מאמן שחמט",
+  "description": "שחק נגד המחשב, ואחרי כל מהלך המאמן מסביר מה עשית, מה עוד היה אפשר ומה התוכנית.",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111915",
+  "theme_color": "#111915",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
