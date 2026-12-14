@@ -1,6 +1,6 @@
 {
- "images": 392,
- "listed": 384,
+ "images": 380,
+ "listed": 372,
  "made_now": 0,
  "fails": [
   "data/museum/renaissance/works/botticelli-birth-of-venus-xl.jpg: 768px uastc: psnr 37.4 dE 0.668 shift 0.162",
