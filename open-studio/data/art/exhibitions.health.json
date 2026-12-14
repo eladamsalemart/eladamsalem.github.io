@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13",
+ "updated": "2026-12-14",
  "sources": [
   {
    "source": "haifa-museum",
@@ -219,8 +219,8 @@
    "place": "beeri-gallery",
    "url": "https://gallerybeeri.co.il/",
    "auto": true,
-   "status": "ok",
-   "shows": 3,
+   "status": "unreachable: TimeoutError",
+   "shows": 0,
    "events": 0
   },
   {
@@ -229,8 +229,8 @@
    "url": "https://www.bac.org.il",
    "auto": true,
    "status": "ok",
-   "shows": 0,
-   "events": 1
+   "shows": 1,
+   "events": 0
   },
   {
    "source": "site:beit-benyamini",
@@ -390,7 +390,7 @@
    "place": "hecht-museum",
    "url": "http://mushecht.haifa.ac.il",
    "auto": true,
-   "status": "unreachable: TimeoutError",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -723,8 +723,8 @@
    "place": "wikidata-Q135407831",
    "url": "https://tivon-lib.co.il/gallery/",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -768,7 +768,7 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 95,
+   "messages": 98,
    "matched": 4,
    "unmatched": 12,
    "shows": 0,
@@ -777,8 +777,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 17,
-   "seconds": 795,
+   "calls": 14,
+   "seconds": 662,
    "status": "ok"
   },
   {
@@ -786,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 16
+   "events": 14
   }
  ]
 }
