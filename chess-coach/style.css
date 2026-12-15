@@ -348,3 +348,8 @@ ol.pr li{margin:2px 0}
 .cline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13.5px}
 .cline.cap{background:#263a2e}
 .resignrow{display:flex;justify-content:flex-start}
+p.hp{margin:4px 0 0;font-size:13px}
+.pzinv{background:#1f2a36;border-color:#3d5a78}
+.pzd{font-weight:800;margin-inline-start:6px}
+.pzd.up{color:var(--acc)}.pzd.down{color:var(--bad)}
+.drilling .phasenow{display:none}
