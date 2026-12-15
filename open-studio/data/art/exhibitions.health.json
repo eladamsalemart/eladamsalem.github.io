@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-14",
+ "updated": "2026-12-15",
  "sources": [
   {
    "source": "haifa-museum",
@@ -219,8 +219,8 @@
    "place": "beeri-gallery",
    "url": "https://gallerybeeri.co.il/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
-   "shows": 0,
+   "status": "ok",
+   "shows": 3,
    "events": 0
   },
   {
@@ -768,17 +768,17 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 98,
+   "messages": 99,
    "matched": 4,
-   "unmatched": 12,
+   "unmatched": 13,
    "shows": 0,
    "events": 0
   },
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 14,
-   "seconds": 662,
+   "calls": 17,
+   "seconds": 1407,
    "status": "ok"
   },
   {
@@ -786,7 +786,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 14
+   "events": 12
   }
  ]
 }
