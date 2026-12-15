@@ -84,6 +84,18 @@
     return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, start: G.start, moves, opts, nullMove: !!nullMove }); });
   }
 
+  // the human-like opponent (Maia) lives in its own worker, so the model stays loaded between games
+  let maiaW = null;
+  function askMaia(model, nMoves, preload) {
+    if (!maiaW) {
+      maiaW = new Worker('js/maia-worker.js');
+      maiaW.onmessage = e => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); e.data.ok ? p.resolve(e.data.res) : p.reject(e.data.error); };
+    }
+    const id = ++reqId;
+    const moves = preload ? [] : G.moves.slice(0, nMoves).map(m => m.uci);
+    return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); maiaW.postMessage({ id, model, start: G.start, moves, preload: !!preload }); });
+  }
+
   function askFen(fen, opts) {
     const id = ++reqId;
     return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, start: fen, moves: [], opts, nullMove: false }); });
@@ -119,6 +131,26 @@
       maxDrop: clamp(120 + (1500 - R) * 0.2, 100, 300), // and how big it may be (1000 → about 2 pawns, not a whole piece)
       book: R < 900 ? 0.85 : 0.95
     };
+  }
+  // The opponent plays like a real person of its level: Maia (trained on millions of Lichess games of players
+  // at 1100 / 1500 / 1900) predicts the move a human of that level would choose; we sample from it.
+  // T (temperature) sets how consistent it is: low T = its most typical move, high T = more human slips.
+  // Calibrated by bot-vs-bot matches (the old engine bot at "1000" scored like Maia-1900!).
+  function humanParams(R) {
+    if (R >= 2150) return null; // above the human models' range — the engine plays
+    const band = (lo, hi, tLo, tHi) => tLo + (tHi - tLo) * clamp((R - lo) / (hi - lo), 0, 1);
+    if (R < 800) return { model: 1100, T: 1.0, label: 'מתחיל' };
+    if (R < 1100) return { model: 1100, T: band(800, 1100, 0.95, 0.6), label: '' };
+    if (R < 1400) return { model: 1500, T: band(1100, 1400, 0.95, 0.6), label: '' };
+    return { model: 1900, T: band(1400, 2150, 0.95, 0.25), label: '' };
+  }
+  function humanPick(pr, H, ply) {
+    const T = ply < 10 ? H.T * 0.7 : H.T; // the first moves: the main, classical lines people of this level play
+    const c = pr.filter((x, i) => i === 0 || x.p >= 0.03); // nothing a person of this level would almost never play
+    const w = c.map(x => Math.pow(x.p, 1 / T)), tot = w.reduce((a, b) => a + b, 0);
+    let r = Math.random() * tot;
+    for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; }
+    return c[0];
   }
   function bookMove() {
     const sans = sansTo(G.moves.length);
@@ -158,8 +190,9 @@
     G.goals = pickGoals();
     askLog = []; spokenKeys.clear(); if (window.speechSynthesis) speechSynthesis.cancel();
     epoch++; resetWorker(); clearView(); turn = null; busy = false; botThinking = false; tab = 'exp';
-    save(); closeSheet(); renderAll(); next();
+    save(); closeSheet(); renderAll(); warmMaia(); next();
   }
+  function warmMaia() { const H = G && humanParams(G.botRating); if (H) askMaia(H.model, 0, true).catch(() => {}); }
   const nextColor = () => (G && G.you === 0 ? 'b' : 'w'); // alternate colours, game after game
   // ---- goals: before each game the teacher picks what to practise (from your past games), and scores it after ----
   const DEFAULT_GOALS = [
@@ -262,6 +295,135 @@
   }
   const gameDrills = () => (S.drills || []).filter(d => d.gid === G.id);
   const warmDrills = () => (S.drills || []).filter(d => d.solved < 2 && d.gid !== G.id && d.due <= S.games.length).slice(0, 3);
+
+  // ================= puzzles: daily tactics (what every guide says lifts a 1000 player fastest) =================
+  // 1,312 Lichess puzzles (public domain, CC0) rated 500–1700, each one played 2,000+ times, with themes.
+  // Like chess.com/lichess: a puzzle rating that moves with you, 5 a day, a streak; like Aimchess: more of the themes you miss.
+  const PZ_THEME = {
+    mateIn1: ['מט במהלך אחד', 'mate-patterns', 'יש מט מיד. בדוק כל שח אפשרי — גם אלה שנראים מוזרים.'],
+    mateIn2: ['מט בשני מהלכים', 'mate-patterns', 'מהלך ראשון מכריח (לרוב שח), השני הוא מט.'],
+    backRankMate: ['מט בשורה האחורית', 'back-rank', 'המלך כלוא מאחורי הרגלים שלו — צריח או מלכה בשורה האחרונה נותנים מט.'],
+    hangingPiece: ['כלי תלוי', 'hanging-pieces', 'כלי של היריב לא מוגן (או מוגן פחות מדי) — פשוט לוקחים.'],
+    fork: ['מזלג', 'fork', 'כלי אחד תוקף שני כלים בבת אחת — היריב יכול להציל רק אחד.'],
+    pin: ['ריתוק', 'pin', 'כלי לא יכול לזוז, כי מאחוריו עומד כלי חשוב יותר (או המלך). תוקפים את הכלי המרותק.'],
+    skewer: ['שיפוד', 'skewer', 'תוקפים כלי יקר בקו; כשהוא בורח — לוקחים את מה שעומד מאחוריו.'],
+    discoveredAttack: ['התקפה מגולה', 'discovered-attack', 'זזים עם כלי אחד וחושפים התקפה של כלי שעמד מאחוריו — שני איומים בבת אחת.'],
+    doubleCheck: ['שח כפול', 'double-check', 'שני כלים נותנים שח ביחד — אי אפשר לחסום או להכות את שניהם, המלך חייב לזוז.'],
+    trappedPiece: ['כלי לכוד', 'trapped-piece', 'לכלי של היריב אין לאן לברוח — תוקפים אותו ותופסים.'],
+    capturingDefender: ['לוקחים את המגן', 'removing-defender', 'מכים את הכלי ששומר — ואז מה שהוא שמר נופל.'],
+    deflection: ['הסטה', 'deflection', 'מכריחים כלי מגן לעזוב את המשבצת שהוא שומר עליה.'],
+    attraction: ['פיתוי', 'decoy', 'מקריבים כדי למשוך כלי (לרוב המלך) למשבצת שבה הוא נתפס.'],
+    promotion: ['הכתרה', 'promotion', 'הרגלי מגיע לשורה האחרונה והופך למלכה — לפעמים שווה להקריב בשביל זה.']
+  };
+  const pzMain = th => th.find(t => PZ_THEME[t]) || 'hangingPiece';
+  let PZ = null;
+  function loadPuzzles() { if (!PZ) { PZ = fetch('js/puzzles.json').then(r => r.json()); PZ.catch(() => { PZ = null; }); } return PZ; }
+  function puzState() {
+    if (!S.puz) S.puz = { r: clamp(Math.round(S.rating - 100), 600, 1500), n: 0, ok: 0, th: {}, done: {}, day: '', streak: 0, today: 0 };
+    const P = S.puz;
+    if (P.dayCount !== dayStr(0)) P.today = 0;
+    if (P.day && P.day !== dayStr(0) && P.day !== dayStr(-1)) P.streak = 0; // a day was missed
+    return P;
+  }
+  function dayStr(off) { const t = new Date(Date.now() + off * 864e5); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); }
+  function pzWeight(t) { const x = S.puz.th[t]; return !x || x[1] < 2 ? 1.5 : 0.6 + 2 * (1 - x[0] / x[1]); }
+  function pickPuzzles(all, n) {
+    const P = puzState(), out = [];
+    const fresh = all.filter(p => !P.done[p[0]]), pool0 = fresh.length >= 20 ? fresh : all;
+    for (let k = 0; k < n; k++) {
+      let w = 100, pool = [];
+      while (pool.length < 8 && w < 1500) { pool = pool0.filter(p => Math.abs(p[3] - P.r) <= w && !out.includes(p)); w += 75; }
+      if (!pool.length) break;
+      const ws = pool.map(p => pzWeight(pzMain(p[4].split(' ')))), tot = ws.reduce((a, b) => a + b, 0);
+      let r = Math.random() * tot, pick = pool[0];
+      for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { pick = pool[i]; break; } }
+      out.push(pick);
+    }
+    return out.map(p => {
+      const pos = new E.Pos(p[1]), mv = p[2].split(' ');
+      pos.make(pos.parseUci(mv[0]));
+      const th = p[4].split(' ');
+      return { kind: 'puz', pid: p[0], fen: pos.fen(), you: pos.side, last: mv[0], line: mv.slice(1), rating: p[3], th, main: pzMain(th) };
+    });
+  }
+  async function startPuzzles() {
+    try { const all = await loadPuzzles(); startDrill(pickPuzzles(all, 5), 'הפאזלים של היום'); }
+    catch (e) { toast('הפאזלים לא נטענו — צריך חיבור לרשת פעם אחת'); }
+  }
+  function puzMove(m) {
+    const it = drillItem(), p = drill.pos, uci = p.uci(m), san = p.san(m), want = it.line[drill.step];
+    const q = p.clone(); q.make(m); const mate = q.status() === 'checkmate';
+    sel = -1;
+    if (uci === want || mate) {
+      playSound(p, m); p.make(m); drill.last = uci; drill.step++; arrows = [];
+      if (mate || drill.step >= it.line.length) return puzDone(true);
+      drill.msg = `✅ <b>${sanH(san)}</b> — נכון! עכשיו היריב עונה…`; busy = true; renderAll();
+      const ep = epoch;
+      setTimeout(() => {
+        if (ep !== epoch || !drill || drillItem() !== it) return;
+        const r = p.parseUci(it.line[drill.step]); playSound(p, r); p.make(r); drill.last = it.line[drill.step]; drill.step++;
+        busy = false; drill.msg = '✅ נכון. היריב ענה — <b>מה עכשיו?</b>'; renderAll();
+      }, 650);
+      return;
+    }
+    drill.tries++; drill.failed = true; arrows = [uciArrow(uci, 'red')];
+    if (drill.tries >= 2) return puzShow();
+    drill.msg = `${sanH(san)} — לא זה. ${drill.hint ? 'נסה שוב.' : 'נסה שוב, או קח רמז.'}`;
+    renderAll();
+  }
+  function puzShow() {
+    const it = drillItem(), p = drill.pos, ep = epoch; drill.failed = true; drill.state = 'playing'; busy = true;
+    drill.msg = '👀 הנה הפתרון…'; renderAll();
+    const stepOnce = () => {
+      if (ep !== epoch || !drill || drillItem() !== it) return;
+      if (drill.step >= it.line.length) { busy = false; return puzDone(false); }
+      const u = it.line[drill.step], m = p.parseUci(u); const mine = drill.step % 2 === 0;
+      arrows = mine ? [uciArrow(u, 'green')] : []; renderAll();
+      setTimeout(() => { if (ep !== epoch || !drill || drillItem() !== it) return; playSound(p, m); p.make(m); drill.last = u; drill.step++; renderAll(); setTimeout(stepOnce, 500); }, mine ? 900 : 300);
+    };
+    setTimeout(stepOnce, 400);
+  }
+  function puzDone(solved) {
+    const it = drillItem(), P = puzState(), clean = solved && !drill.failed;
+    const score = clean ? (drill.hint ? 0.5 : 1) : 0;
+    const exp = 1 / (1 + Math.pow(10, (it.rating - P.r) / 400)), K = P.n < 20 ? 32 : 16;
+    const delta = Math.round(K * (score - exp));
+    P.r = clamp(P.r + delta, 400, 2400); P.n++; if (clean) { P.ok++; drill.solved++; }
+    const x = P.th[it.main] || (P.th[it.main] = [0, 0]); x[1]++; if (clean) x[0]++;
+    P.done[it.pid] = 1;
+    const d = dayStr(0);
+    if (P.day !== d) { P.streak = P.day === dayStr(-1) ? (P.streak || 0) + 1 : 1; P.day = d; P.today = 0; }
+    P.dayCount = d; P.today = (P.today || 0) + 1;
+    drill.state = clean ? 'right' : 'shown'; drill.delta = delta; busy = false;
+    if (clean) drill.msg = `✅ <b>פתרת!</b>${drill.hint ? ' (עם רמז)' : ''}`;
+    save(); renderAll();
+  }
+  function puzCard() {
+    const it = drillItem(), N = drill.items.length, P = puzState(), T = PZ_THEME[it.main];
+    let h = `<div class="card drill puz"><div class="ch"><span class="who">🧩 פאזל ${drill.k + 1}/${N}</span><span class="san">דירוג פאזלים <b>${P.r}</b>${P.streak ? ` · 🔥 ${P.streak}` : ''}</span><span class="spacer"></span><button class="btn ghost" data-act="dexit">✕ סיום</button></div>`;
+    if (drill.state === 'ask' || drill.state === 'playing') {
+      h += `<div class="oneline">${it.you === 0 ? '⚪ לבן' : '⚫ שחור'} משחק — <b>מצא את המהלך הכי חזק.</b> <span class="muted">(קושי ${it.rating})</span></div>`;
+      if (drill.state === 'ask' && drill.step === 0 && !drill.msg) h += `<p class="small muted" style="margin:4px 0">היריב בדיוק שיחק (מסומן בצהוב). קודם שאל: יש לי <b>שח</b>? <b>הכאה</b>? <b>איום</b>?</p>`;
+      if (drill.msg) h += `<div class="alert ${/לא זה/.test(drill.msg) ? 'dang' : 'hintbox'}">${drill.msg}</div>`;
+      if (drill.hint >= 1) h += `<div class="alert hintbox">💡 <b>הנושא: ${T[0]}</b> — ${T[2]}</div>`;
+      if (drill.hint >= 2) { const u = it.line[drill.step] || '', pc = drill.pos.b[E.nameSq(u.slice(0, 2))] & 7; if (u) h += `<div class="alert hintbox">💡 שחק עם ${C.DEF[pc]} שב-<bdi>${u.slice(0, 2)}</bdi>.</div>`; }
+      if (drill.state === 'ask') h += `<div class="btnrow">${drill.hint < 2 ? `<button class="btn hint" data-act="dhint">💡 ${drill.hint ? 'עוד רמז' : 'רמז'}</button>` : ''}<button class="btn" data-act="dshow">👀 הראה פתרון</button></div>`;
+    } else {
+      h += drill.state === 'right' ? `<div class="alert book">${drill.msg} <span class="pzd up">+${Math.max(0, drill.delta)}</span></div>` : `<div class="alert dang">❌ הפעם לא. <span class="pzd down">${drill.delta}</span> <span class="muted small">— זה בסדר, ככה לומדים לזהות את התבנית.</span></div>`;
+      h += `<div class="alert teach">🧠 <b>הנושא: ${T[0]}</b><br>${T[2]}${learnChip(T[1])}</div>`;
+      const st = P.th[it.main]; if (st && st[1] >= 2) h += `<p class="small muted" style="margin:4px 0">ב${T[0]} פתרת ${st[0]} מתוך ${st[1]}.${st[0] / st[1] < 0.5 ? ' המאמן יביא לך עוד כאלה.' : ''}</p>`;
+      h += `<div class="btnrow"><button class="btn pri" data-act="dnext">${drill.k + 1 < N ? 'לפאזל הבא ›' : 'סיום'}</button><a class="btn ghost" href="https://lichess.org/training/${it.pid}" target="_blank" rel="noopener">↗ lichess</a></div>`;
+    }
+    return h + '</div>';
+  }
+  function puzInvite() {
+    const P = puzState(), left = Math.max(0, 5 - (P.today || 0));
+    return `<div class="alert pzinv">🧩 <b>${left ? `${left} פאזלים יומיים` : 'סיימת את הפאזלים של היום!'}</b>${P.streak ? ` · 🔥 רצף ${P.streak} ${P.streak === 1 ? 'יום' : 'ימים'}` : ''}<br><span class="small">${P.n ? puzSummary() : 'טקטיקה קצרה כל יום — ההרגל שהכי מקדם שחקנים ברמה 1000: מזלגות, ריתוקים, כלים תלויים ומטים.'}</span><div class="btnrow"><button class="btn${left ? ' pri' : ''}" data-act="puz">🧩 ${left ? 'לפאזלים' : 'עוד 5 פאזלים'}</button></div></div>`;
+  }
+  function puzSummary() {
+    const P = puzState(), rows = Object.entries(P.th).filter(([t]) => PZ_THEME[t]).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]);
+    return `🧩 דירוג פאזלים <b>${P.r}</b> · נפתרו ${P.ok}/${P.n}${rows.length ? '<br><span class="small muted">הכי קשה לך: ' + rows.slice(0, 2).map(([t, x]) => `${PZ_THEME[t][0]} (${x[0]}/${x[1]})`).join(', ') + '</span>' : ''}`;
+  }
   function startDrill(items, label) {
     if (!items.length) return;
     epoch++; resetWorker(); busy = false; botThinking = false;
@@ -272,7 +434,7 @@
   }
   function loadDrill() {
     const it = drillItem();
-    Object.assign(drill, { pos: new E.Pos(it.fen), last: it.last, state: 'ask', tries: 0, hint: 0, msg: '' });
+    Object.assign(drill, { pos: new E.Pos(it.fen), last: it.last, state: 'ask', tries: 0, hint: 0, msg: '', step: 0, failed: false, delta: 0 });
     arrows = []; arrowKey = null; sel = -1;
   }
   function endDrill() {
@@ -281,6 +443,7 @@
     save(); renderAll(); next();
   }
   async function drillMove(m) {
+    if (drillItem().kind === 'puz') return puzMove(m);
     const it = drillItem(), p = drill.pos, uci = p.uci(m), san = p.san(m);
     sel = -1; playSound(p, m);
     const okm = it.ok.find(o => o.uci === uci);
@@ -309,6 +472,7 @@
     arrows = []; save(); renderAll();
   }
   function drillCard() {
+    if (drillItem().kind === 'puz') return puzCard();
     const it = drillItem(), N = drill.items.length;
     let h = `<div class="card drill"><div class="ch"><span class="who">🎯 תרגול ${drill.k + 1}/${N}</span><span class="san">${esc(drill.label)}</span><span class="spacer"></span><button class="btn ghost" data-act="dexit">✕ סיום</button></div>`;
     const cl = C.CLS[it.cls];
@@ -329,6 +493,15 @@
   function drillAction(a) {
     if (!drill) return;
     if (a === 'dexit') return endDrill();
+    if (drillItem().kind === 'puz') {
+      if (a === 'dhint') { drill.hint = Math.min(2, drill.hint + 1); arrows = []; }
+      if (a === 'dshow') return puzShow();
+      if (a === 'dnext') {
+        if (drill.k + 1 >= drill.items.length) { const n = drill.items.length, ok = drill.solved; endDrill(); toast(`פתרת ${ok} מתוך ${n} · דירוג פאזלים ${S.puz.r}`); return; }
+        drill.k++; loadDrill();
+      }
+      return renderAll();
+    }
     if (a === 'dhint') { drill.hint = 1; arrows = []; }
     if (a === 'dshow') { const it = drillItem(); drill.state = 'shown'; it.due = S.games.length; arrows = it.ok.map((o, k) => uciArrow(o.uci, k ? 'blue' : 'green')); save(); }
     if (a === 'dnext') {
@@ -380,7 +553,17 @@
     busy = true; botThinking = true; renderCoach();
     const t0 = Date.now();
     try {
-      let uci = bookMove(); const fromBook = !!uci;
+      let uci = null, humanP = null;
+      const H = humanParams(G.botRating);
+      if (H) {
+        try {
+          const pr = await askMaia(H.model, ply);
+          if (ep !== epoch) return;
+          const pick = humanPick(pr, H, ply);
+          if (pick) { uci = pick.uci; humanP = pick.p; }
+        } catch (e) { if (e === 'reset') return; console.warn('maia', e); }
+      }
+      if (!uci) uci = bookMove();
       if (!uci) {
         const P = botParams(G.botRating);
         const res = await ask(ply, { maxDepth: P.depth, timeMs: P.time, multiPV: 99 });
@@ -392,7 +575,8 @@
       if (ep !== epoch) return;
       const m = pos.parseUci(uci);
       const san = pos.san(m);
-      const note = buildBotNote(pos, m, ply, fromBook);
+      const note = buildBotNote(pos, m, ply);
+      if (humanP != null) note.hp = Math.round(humanP * 100);
       G.moves.push({ uci, san, by: 'it', note });
       botThinking = false; busy = false;
       clearView();
@@ -803,7 +987,7 @@
     $('redoBtn').style.display = G && G.redo && G.redo.length ? '' : 'none';
   }
   function renderOpening() {
-    if (drill) { $('openingName').innerHTML = '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
+    if (drill) { $('openingName').innerHTML = drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
     const n = shownPly(), sans = sansTo(n);
     const leave = theoryLeave(sans);
     const at = openingAt(leave ? sans.slice(0, leave - 1) : sans);
@@ -1053,6 +1237,7 @@
         h += `<div class="sub">מתחילים ברמה שלך — מה הדירוג שלך בערך (למשל ב-chess.com)?</div><div class="seg wrap">${opts.map(([r, t]) => `<button data-r="${r}" class="${S.rating === r ? 'on' : ''}">${r}${t ? `<small>${t}</small>` : ''}</button>`).join('')}</div>`;
       }
       h += `<div class="alert teach">${goalsHtml(false)}<span class="small muted">בסוף המשחק אגיד לך איך עמדת בהם.</span></div>`;
+      h += puzInvite();
       return h + `</div>`;
     }
     const pts = [];
@@ -1064,6 +1249,7 @@
     h += `<div class="alert teach">${goalsHtml(false)}<span class="small muted">בסוף המשחק אגיד לך איך עמדת בהם.</span></div>`;
     const wd = warmDrills().length;
     if (wd) h += `<div class="alert hintbox">🔥 <b>חימום לפני המשחק:</b> ${plural(wd, 'עמדה אחת', 'עמדות')} מהמשחקים הקודמים שבהן טעית. מצא את המהלך הנכון — ככה הטעות לא חוזרת.<div class="btnrow"><button class="btn" data-act="drill-warm">🔥 לחימום (${wd})</button></div></div>`;
+    h += puzInvite();
     if (P.n < 3) h += `<p class="small muted">עוד ${plural(3 - P.n, 'משחק אחד', 'משחקים')} ואכיר אותך טוב יותר.</p>`;
     h += profileDetails('pi');
     return h + `</div>`;
@@ -1329,7 +1515,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 11</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 12</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -1538,6 +1724,7 @@
     const m = G.moves[i], n = m.note, own = (review ? 'v' : 'm') + i;
     let h = `<div class="mh"><span class="bigbadge bot">🤖</span><div class="rvt"><b>${sanH(moveNo(i) + m.san)}</b> <span class="muted small">המהלך של המחשב</span></div></div>`;
     if (n && n.pts[0] && !(n.book && openingInfo(i))) h += `<p class="say">${n.pts[0].t}</p>`;
+    if (n && n.hp != null) h += `<p class="hp">🧠 ${n.hp >= 50 ? 'המהלך הכי טבעי' : n.hp >= 15 ? 'מהלך נפוץ' : 'מהלך פחות צפוי'} לשחקן ברמה הזאת <span class="muted">(${n.hp}% מהשחקנים היו בוחרים בו)</span></p>`;
     h += openingLine(i);
     const qs = [['bot:' + i, '🤔 מה הוא מאיים?']];
     if (openingInfo(i)) qs.push(['op:' + i, isDefense(openingInfo(i).name) ? '🛡 מה המשמעות של ההגנה?' : '📖 מה המשמעות של הפתיחה?']);
@@ -1666,6 +1853,7 @@
     if (a === 'retry') { G.pause = null; undo(); return; }
     if (a === 'cont') { G.pause = null; clearView(); save(); renderAll(); botTurn(); return; }
     if (a === 'drill-game') return startDrill(gameDrills(), 'הטעויות מהמשחק הזה');
+    if (a === 'puz') return startPuzzles();
     if (a === 'drill-warm') return startDrill(warmDrills(), 'חימום ממשחקים קודמים');
     if (a === 'hint') { if (turn) { turn.hint = Math.min(3, turn.hint + 1); renderCoach(); } }
     else if (a === 'peek') { if (turn) { turn.botPeek = true; tab = 'exp'; renderCoach(); } }
@@ -1962,6 +2150,7 @@
     h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">▶ עבור על המהלכים</button></div>`;
     const nd = gameDrills().length;
     if (nd) h += `<div class="alert teach" style="margin-top:8px">🎯 יש ${plural(nd, 'רגע אחד', 'רגעים')} שבהם היה מהלך טוב יותר. מצא אותם לבד — ככה משתפרים הכי מהר.<div class="btnrow"><button class="btn pri" data-act="drill-game">🎯 תרגל את הרגעים הקשים (${nd})</button></div></div>`;
+    h += puzInvite();
     h += phaseStory();
     h += `<details class="more" data-k="endmore" ${openDet.endmore ? 'open' : ''}><summary>📊 הסיכום המלא: יעדים, מספרים ומה ללמוד</summary>`;
     h += goalsHtml(true);
@@ -2034,7 +2223,7 @@
     // drop a move whose coaching never finished (app was closed mid-analysis)
     const lastM = G.moves[G.moves.length - 1];
     if (lastM && lastM.by === 'you' && !lastM.note && !G.result) G.moves.pop();
-    renderAll(); next();
+    renderAll(); warmMaia(); next();
   }
   if (!S.calibrated && S.games.length) { S.calibrated = true; save(); }
   // expose for debugging/tests
