@@ -16,7 +16,9 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Giotto_-_Scrovegni_-_-36-_-_Lamentation_%28The_Mourning_of_Christ%29_adj.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Giotto di Bondone; photo/scan via Wikimedia Commons (Web Gallery of Art:   Image  Info about artworkwga QS:P11807)",
-  "period": "proto"
+  "period": "proto",
+  "scan_px": 1000,
+  "xl": false
  },
  {
   "slug": "masaccio-holy-trinity",
@@ -35,7 +37,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/16/Masaccio%2C_Holy_Trinity%2C_1425-28%2C_Santa_Maria_Novella%2C_Florence.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Masaccio; photo/scan via Wikimedia Commons (Own work MenkinAlRire Taken on 13 September 2021)",
-  "period": "early"
+  "period": "early",
+  "scan_px": 3840
  },
  {
   "slug": "botticelli-birth-of-venus",
@@ -54,7 +57,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Sandro Botticelli; photo/scan via Wikimedia Commons (Adjusted levels from File:Sandro Botticelli - La nascita di)",
-  "period": "early"
+  "period": "early",
+  "scan_px": 3840
  },
  {
   "slug": "botticelli-primavera",
@@ -73,7 +77,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/3/3c/Botticelli-primavera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Sandro Botticelli; photo/scan via Wikimedia Commons (http://www.googleartproject.com/collection/uffizi-gallery/ar)",
-  "period": "early"
+  "period": "early",
+  "scan_px": 3840
  },
  {
   "slug": "mantegna-lamentation-dead-christ",
@@ -92,7 +97,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Andrea_Mantegna_-_Lamentation_of_Christ_-_Pinacoteca_di_Brera_%28Milan%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Andrea Mantegna; photo/scan via Wikimedia Commons (The Yorck Project (2002)       10.000 Meisterwerke der Maler)",
-  "period": "early"
+  "period": "early",
+  "scan_px": 2024
  },
  {
   "slug": "leonardo-mona-lisa",
@@ -111,7 +117,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Leonardo da Vinci; photo/scan via Wikimedia Commons (Cropped and relevelled from File:Mona Lisa, by Leonardo da V)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3840
  },
  {
   "slug": "leonardo-lady-with-an-ermine",
@@ -130,7 +137,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/f9/Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Leonardo da Vinci; photo/scan via Wikimedia Commons (https://artsandculture.google.com/asset/lady-with-an-ermine/)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3840
  },
  {
   "slug": "raphael-school-of-athens",
@@ -149,7 +157,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/4/49/%22The_School_of_Athens%22_by_Raffaello_Sanzio_da_Urbino.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Raphael; photo/scan via Wikimedia Commons (Stitched together from vatican.va)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3820
  },
  {
   "slug": "raphael-sistine-madonna",
@@ -168,7 +177,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/05/Raphael_-_The_Sistine_Madonna_-_Google_Arts_%26_Culture.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Raphael; photo/scan via Wikimedia Commons (Google Arts &amp; Culture  — CgEiMJRg7ZS6DA (Original text:)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3840
  },
  {
   "slug": "michelangelo-creation-of-adam",
@@ -187,7 +197,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Michelangelo; photo/scan via Wikimedia Commons (See below.)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3524
  },
  {
   "slug": "michelangelo-doni-tondo",
@@ -206,7 +217,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/4/48/Michelangelo_Buonarroti_-_Tondo_Doni_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Michelangelo; photo/scan via Wikimedia Commons (Google Arts &amp; Culture  — mwEx1TY1xbJCwg)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 2024
  },
  {
   "slug": "titian-venus-of-urbino",
@@ -225,7 +237,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Tiziano_-_Venere_di_Urbino_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Titian; photo/scan via Wikimedia Commons (Google Arts &amp; Culture  — bQGS8pnP5vr2Jg)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3000
  },
  {
   "slug": "giorgione-the-tempest",
@@ -244,7 +257,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Giorgione_-_Das_Gewitter.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Giorgione; photo/scan via Wikimedia Commons (Internet)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3696
  },
  {
   "slug": "bellini-feast-of-the-gods",
@@ -263,7 +277,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/7/72/Giovanni_Bellini_and_Titian_-_The_Feast_of_the_Gods_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Giovanni Bellini (with Titian); photo/scan via Wikimedia Commons (Google Arts &amp; Culture  — ywHcWNzYJW7wUA)",
-  "period": "high"
+  "period": "high",
+  "scan_px": 3840
  },
  {
   "slug": "pontormo-deposition",
@@ -282,7 +297,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Jacopo_Pontormo_-_Deposition_-_WGA18113.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Jacopo Pontormo; photo/scan via Wikimedia Commons (Web Gallery of Art:   Image  Info about artworkwga QS:P11807)",
-  "period": "mannerism"
+  "period": "mannerism",
+  "scan_px": 1480
  },
  {
   "slug": "bronzino-allegory-venus-cupid",
@@ -301,7 +317,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Angelo_Bronzino_-_Venus%2C_Cupid%2C_Folly_and_Time_-_National_Gallery%2C_London.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Agnolo Bronzino; photo/scan via Wikimedia Commons (https://www.nationalgallery.org.uk/paintings/bronzino-an-all)",
-  "period": "mannerism"
+  "period": "mannerism",
+  "scan_px": 3840
  },
  {
   "slug": "parmigianino-madonna-long-neck",
@@ -320,7 +337,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Parmigianino_-_Madonna_dal_collo_lungo_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Parmigianino; photo/scan via Wikimedia Commons (Google Arts &amp; Culture  — gAEsEn4eJXVHyg)",
-  "period": "mannerism"
+  "period": "mannerism",
+  "scan_px": 2074
  },
  {
   "slug": "van-eyck-arnolfini-portrait",
@@ -339,7 +357,8 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/3/33/Van_Eyck_-_Arnolfini_Portrait.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Jan van Eyck; photo/scan via Wikimedia Commons (Web site of National Gallery, London)",
-  "period": "northern"
+  "period": "northern",
+  "scan_px": 3840
  },
  {
   "slug": "bruegel-hunters-in-the-snow",
@@ -358,6 +377,7 @@
   "original_url": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_%28Winter%29_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
   "licence": "Public domain (Commons: artist died 70+ years ago; 2D reproduction of PD artwork)",
   "author_credit": "Pieter Bruegel the Elder; photo/scan via Wikimedia Commons (WgFmzFNNN74nUg at Google Cultural Institute maximum zoom lev)",
-  "period": "northern"
+  "period": "northern",
+  "scan_px": 3840
  }
 ]
