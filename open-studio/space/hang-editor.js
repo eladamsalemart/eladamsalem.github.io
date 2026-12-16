@@ -11,7 +11,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cm = m => Math.round(m * 100);
 const PNAME = { s: 'Small', m: 'Medium', l: 'Large' };
-const SNAP = 0.06, GAP = 0.15;
+const SNAP = 0.06, GAP = 0.15, EQ_SNAP = 0.03;      // (EQ_SNAP: how far, in metres, a work is pulled to the exact middle between its neighbours)
 
 // design: { title, room, paint, centre }; library: every work the artist has (id, title, image, thumb, width, height, kind);
 // state: { ids, placements, plinths }; shape(work): the work as buildRoom wants it
@@ -127,11 +127,24 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       }
       a = Math.max(w / 2, Math.min(len - w / 2, a));
       y = Math.max(h / 2 + 0.1, Math.min(wl.size[1] - h / 2 - 0.1, y));
+      { const g = gapsAt(wl, a, y, id); if (g.l >= 0.05 && g.r >= 0.05 && Math.abs(g.r - g.l) / 2 < EQ_SNAP) { a += (g.r - g.l) / 2; ga = null; } }      // equal distance both sides: a gentle snap to the exact middle
       for (const [b0, b1] of blocks[wl.name] || []) {      // not over a window, glass or the door
         if (a + w / 2 > b0 && a - w / 2 < b1) { a = (a < (b0 + b1) / 2) ? b0 - w / 2 : b1 + w / 2; ga = null; }
       }
       a = Math.max(w / 2, Math.min(len - w / 2, a));
-      return { a, y, ga, gy };
+      const g = gapsAt(wl, a, y, id), eq = g.l >= 0.03 && Math.abs(g.l - g.r) < 0.004 ? g : null;
+      return { a, y, ga, gy, eq };
+    }
+    // the free space to the left and right of a work at (a, y): to its nearest neighbour whose height overlaps it, or to the wall's end
+    function gapsAt(wl, a, y, id) {
+      const [w, h] = sizes[id], len = wl.size[0], x0 = a - w / 2, x1 = a + w / 2;
+      let lx = 0, rx = len;
+      for (const o of onWall(wl.name, id)) {
+        const q = st.placements[o], [ow, oh] = sizes[o]; if (Math.abs(q.y - y) >= (oh + h) / 2) continue;
+        const e0 = q.a - ow / 2, e1 = q.a + ow / 2;
+        if (e1 <= x0 + 0.002 && e1 > lx) lx = e1; else if (e0 >= x1 - 0.002 && e0 < rx) rx = e0;
+      }
+      return { l: x0 - lx, r: rx - x1, lx, rx, x0, x1, y };
     }
     function freeSpot(wl, a, w, strict) {
       const iv = [...onWall(wl.name).map(o => [st.placements[o].a - sizes[o][0] / 2 - GAP, st.placements[o].a + sizes[o][0] / 2 + GAP]), ...(blocks[wl.name] || [])];
@@ -174,6 +187,44 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       api.dirty();
     }
 
+    // Smart guide, in the wall's own plane: when both free gaps are equal, a thin line across each with end caps, a small equals
+    // mark in its middle and its length in cm. Thin ink under a light halo, so it reads on any wall paint.
+    let gapObj = null;
+    function gapMark(wl, eq) {
+      const T = api.THREE;
+      if (!gapObj || gapObj.ink.parent !== api.scene) {
+        const mk = (color, opacity, order) => { const m = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, side: T.DoubleSide })); m.renderOrder = order; m.frustumCulled = false; m.visible = false; api.scene.add(m); return m; };
+        const tag = () => { const d = document.createElement('div'); d.className = 'he-gap'; d.setAttribute('aria-hidden', 'true'); d.hidden = true; api.root.appendChild(d); return d; };
+        if (gapObj) gapObj.tags.forEach(t => t.remove());
+        gapObj = { halo: mk(0xFBFBF9, 0.85, 996), ink: mk(0xe0533a, 1, 997), tags: [tag(), tag()] };
+      }
+      if (!wl || !eq) { gapObj.halo.visible = gapObj.ink.visible = false; gapObj.tags.forEach(t => { t.hidden = true; }); api.dirty(); return; }
+      const O = V(wl.origin), U = V(wl.u), N = V(wl.normal).multiplyScalar(0.014), y = eq.y;
+      const segs = [[eq.lx, eq.x0], [eq.x1, eq.rx]], quads = [];
+      const bar = (xa, ya, xb, yb, t) => { const dx = xb - xa, dy = yb - ya, L = Math.hypot(dx, dy) || 1, nx = -dy / L * t / 2, ny = dx / L * t / 2; quads.push([xa - nx, ya - ny, xb - nx, yb - ny, xb + nx, yb + ny, xa + nx, ya + ny]); };
+      const build = t => {
+        quads.length = 0;
+        for (const [p, q] of segs) {
+          const m = (p + q) / 2;
+          bar(p, y, q, y, t); bar(p, y - 0.07, p, y + 0.07, t); bar(q, y - 0.07, q, y + 0.07, t);      // the line and its two end caps
+          bar(m - 0.012, y - 0.035, m - 0.012, y + 0.035, t); bar(m + 0.012, y - 0.035, m + 0.012, y + 0.035, t);      // the equal mark
+        }
+        const pos = []; for (const k of quads) { const P = [0, 1, 2, 3].map(i => O.clone().addScaledVector(U, k[i * 2]).add(N).setY(k[i * 2 + 1])); for (const i of [0, 1, 2, 0, 2, 3]) pos.push(P[i].x, P[i].y, P[i].z); }
+        return new T.Float32BufferAttribute(pos, 3);
+      };
+      gapObj.halo.geometry.dispose(); gapObj.ink.geometry.dispose();
+      gapObj.halo.geometry = new T.BufferGeometry(); gapObj.halo.geometry.setAttribute('position', build(0.026));
+      gapObj.ink.geometry = new T.BufferGeometry(); gapObj.ink.geometry.setAttribute('position', build(0.011));
+      gapObj.halo.visible = gapObj.ink.visible = true;
+      const rr = api.canvas.getBoundingClientRect(), rb = api.root.getBoundingClientRect();
+      segs.forEach(([p, q], i) => {
+        const v = O.clone().addScaledVector(U, (p + q) / 2).add(N).setY(y + 0.11).project(api.camera), t = gapObj.tags[i];
+        t.textContent = cm(q - p) + ' cm'; t.hidden = false;
+        t.style.left = (rr.left - rb.left + (v.x + 1) / 2 * rr.width) + 'px'; t.style.top = (rr.top - rb.top + (1 - v.y) / 2 * rr.height) + 'px';
+      });
+      api.dirty();
+    }
+
     // --- moving ---------------------------------------------------------------------------------------------------------
     function putWork(id, wl, a, y) { const p = pieceOf(id); if (p) api.movePiece(p, wl, a, y); st.placements[id] = { ...(id === WALL_TEXT ? st.placements[id] || {} : {}), wall: wl.name, a: +a.toFixed(3), y: +y.toFixed(3) }; }
     function putPlinth(id, x, z) { const q = stPlinth(id); q.x = +x.toFixed(3); q.z = +z.toFixed(3); const b = plinthOf(id); if (b) api.movePlinth(b, x, z); }
@@ -199,7 +250,8 @@ export async function openHangEditor({ design, library, state, src, shape, openS
         if (drag.k === 'work') {
           const w = wallRay(); if (!w) return true;
           const same = w.wall.name === drag.wall, r = constrain(w.wall, w.a - (same ? drag.off[0] : 0), w.y - (same ? drag.off[1] : 0), drag.id);
-          putWork(drag.id, w.wall, r.a, r.y); guide(w.wall, r.ga, r.gy);
+          putWork(drag.id, w.wall, r.a, r.y); guide(w.wall, r.ga, r.gy); gapMark(w.wall, r.eq);
+          if (r.eq && !drag.eq) { try { navigator.vibrate && navigator.vibrate(8); } catch {} } drag.eq = !!r.eq;
         } else {
           const f = floorRay(); if (!f) return true;
           const r = constrainPlinth(f.x - drag.off[0], f.z - drag.off[1], drag.id); putPlinth(drag.id, r.x, r.z);
@@ -216,7 +268,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
         }
         if (e.pointerId !== drag.pid) return true;
         if (drag.moved >= 5) { push(drag.pre); save(); }
-        guide(null); drag = null; return true;
+        guide(null); gapMark(null); drag = null; return true;
       }
       return false;
     }
