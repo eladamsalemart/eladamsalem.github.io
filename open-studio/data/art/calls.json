@@ -1,205 +1,7 @@
 {
- "updated": "2026-12-15T23:00:50+00:00",
- "read": "2026-12-15",
+ "updated": "2026-12-16T15:26:09+00:00",
+ "read": "2026-12-16",
  "calls": [
-  {
-   "kind": "residency",
-   "title": "ARCUS Research Summer 2027 – Short-term Residency Program in Japan",
-   "link": "https://resartis.org/open-call/arcus-research-summer-2027-short-term-residency-program-in-japan/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Japan",
-   "lat": 35.7,
-   "lng": 139.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "badcd30b6a",
-   "seen": "2026-12-10"
-  },
-  {
-   "kind": "residency",
-   "title": "ARCUS Research Winter 2028 – Short-term Residency Program in Japan",
-   "link": "https://resartis.org/open-call/arcus-research-short-term-residency-program-in-winter-2028/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Japan",
-   "lat": 35.7,
-   "lng": 139.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "7d43f8cc2d",
-   "seen": "2026-12-10"
-  },
-  {
-   "kind": "residency",
-   "title": "Ilhabela Island, Brazil, 2027 MULTIDISCIPLINARY RESIDENCE –",
-   "link": "https://resartis.org/open-call/2026-2027-multidisciplinary-residence-ilhabela-island-brazil/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Brazil",
-   "lat": -23.5,
-   "lng": -46.6,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "7c5a9f3a15",
-   "seen": "2026-12-10"
-  },
-  {
-   "kind": "residency",
-   "title": "Indigenous Fashion Creation Residency: Embellishments and Accessories",
-   "link": "https://resartis.org/open-call/indigenous-fashion-creation-residency-embellishments-and-accessories/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Canada",
-   "lat": 45.4,
-   "lng": -75.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "bb0ad9c0a0",
-   "seen": "2026-12-10"
-  },
-  {
-   "kind": "residency",
-   "title": "January Last min. Partially sponsored residency at La Storta housing and exhibition space in the heart of Venice",
-   "link": "https://resartis.org/open-call/open-call-2026-27-live-create-exhibit-in-venice-fully-partially-sponsored-residencies-special-program/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "453c36e0c0",
-   "seen": "2026-12-14"
-  },
-  {
-   "kind": "residency",
-   "title": "Last Minute Call",
-   "link": "https://resartis.org/open-call/last-minute-call/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Greece",
-   "lat": 38.0,
-   "lng": 23.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "471336c98f",
-   "seen": "2026-12-11"
-  },
-  {
-   "kind": "residency",
-   "title": "Last min. December – January New year special sponsored residency – a cool Apartment and Exhibition Space at the heart of Venice",
-   "link": "https://resartis.org/open-call/in-the-heart-of-venice-upstairs-a-cool-studio-apartment-downstairs-a-space-to-exhibit-and-sell-32/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "d6724328d4",
-   "seen": "2026-12-14"
-  },
-  {
-   "kind": "residency",
-   "title": "OBRAS: Residency in Portugal (Jan 4 – April 13, 2027)",
-   "link": "https://resartis.org/open-call/obras-residency-in-rural-portugal-15-septemeber-15-december-2026/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Portugal",
-   "lat": 38.7,
-   "lng": -9.1,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "0d727867a2",
-   "seen": "2026-12-10"
-  },
-  {
-   "kind": "residency",
-   "title": "PigPrints: Assisted and Intensive printmaking residencies in Milan",
-   "link": "https://resartis.org/open-call/pigprints-assisted-and-intensive-printmaking-residencies-in-milan/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-16",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "d9aa3b8ad8",
-   "seen": "2026-12-13"
-  },
   {
    "kind": "residency",
    "title": "Belgrade PETIT Studio Residency WRITERS, CURATORS, THINKER, PHOTOGRAPHERS, ARTISTS DESIGNERS",
@@ -251,6 +53,28 @@
   },
   {
    "kind": "residency",
+   "title": "Christmastime printing in Milan? Last minute residency opportunity -December 2026",
+   "link": "https://resartis.org/open-call/printmaking-in-milan-last-minute-residency-opportunity-in-july-2026/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-17",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "6aa6cb3156",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "residency",
    "title": "Respite Time at Dorland Mountain Arts",
    "link": "https://resartis.org/open-call/your-time-at-dorland-mountain-arts/",
    "source": "resartis",
@@ -270,6 +94,50 @@
    "relay": null,
    "id": "bb760b42b3",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "project",
+   "title": "Artist Voices International Open Call",
+   "link": "https://curatorspace.com/opportunities/detail/artist-voices-international-open-call/11343",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-18",
+   "country": "France",
+   "city": "Oyonnax",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "84f0003361",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "curatorial",
+   "title": "Call for curators or curator/artists to create a short group show as part of our 2027 programme",
+   "link": "https://curatorspace.com/opportunities/detail/call-for-curators-or-curatorartists-to-create-a-short-group-show-as-part-of-our--programme/11275",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-18",
+   "country": "United Kingdom",
+   "city": "London",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "61d991442e",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -379,6 +247,18 @@
    "fee": null,
    "relay": null,
    "id": "b24fde1907",
+   "intakes": [
+    {
+     "label": "2026-12-18",
+     "deadline": "2026-12-18",
+     "link": "https://resartis.org/open-call/pigprints-printmaking-residency-in-milan-2/"
+    },
+    {
+     "label": "2026-12-19",
+     "deadline": "2026-12-19",
+     "link": "https://resartis.org/open-call/pigprints-printmaking-residency-in-milan/"
+    }
+   ],
    "seen": "2026-12-15"
   },
   {
@@ -554,6 +434,28 @@
    "relay": null,
    "id": "17d8e920e8",
    "seen": "2026-12-13"
+  },
+  {
+   "kind": "prize",
+   "title": "Festive Season 2026 - 2027",
+   "link": "https://curatorspace.com/opportunities/detail/festive-season/11393",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-19",
+   "country": null,
+   "city": null,
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "b50b017505",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -734,6 +636,28 @@
    "seen": "2026-12-14"
   },
   {
+   "kind": "project",
+   "title": "EMERGING VOICES 2026 — International Contemporary Art Book",
+   "link": "https://curatorspace.com/opportunities/detail/emerging-voices---international-contemporary-art-book/11407",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-20",
+   "country": null,
+   "city": null,
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "78a51924ba",
+   "seen": "2026-12-16"
+  },
+  {
    "kind": "residency",
    "title": "Express Print Residency / Spring- Barcelona – 2027",
    "link": "https://resartis.org/open-call/express-print-residency-summer-barcelona-2026/",
@@ -756,6 +680,28 @@
    "seen": "2026-12-10"
   },
   {
+   "kind": "solo",
+   "title": "INTERNATIONAL SOLO EXHIBITION — OPEN THEME",
+   "link": "https://curatorspace.com/opportunities/detail/international-solo-exhibition--open-theme/11241",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-20",
+   "country": null,
+   "city": null,
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "553c3c3212",
+   "seen": "2026-12-16"
+  },
+  {
    "kind": "residency",
    "title": "Last Call- January 2027_Interdisciplinary artists, Ecovillage, Andalusia",
    "link": "https://resartis.org/open-call/visual-artists-open-call-for-october-2026_ecovillage_-andalusia/",
@@ -776,6 +722,28 @@
    "relay": null,
    "id": "ebaf0a3666",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "group",
+   "title": "Memory & Dreamscape — International Online Group Exhibition 2026",
+   "link": "https://curatorspace.com/opportunities/detail/memory--dreamscape--international-online-group-exhibition/11413",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-20",
+   "country": "United Kingdom",
+   "city": "london",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "254457a345",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -953,6 +921,28 @@
    "relay": null,
    "id": "7b90e3eb05",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "project",
+   "title": "Wild Nature",
+   "link": "https://curatorspace.com/opportunities/detail/wild-nature/11403",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-20",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "9d003d5280",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -1137,6 +1127,50 @@
    "relay": null,
    "id": "45cc4d626c",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "residency",
+   "title": "M A X I S",
+   "link": "https://curatorspace.com/opportunities/detail/m-a-x-i-s/11173",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-21",
+   "country": "United Kingdom",
+   "city": "Moffat",
+   "lat": 51.5,
+   "lng": -0.1,
+   "approx": true,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "9d81c996f7",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "project",
+   "title": "Mono",
+   "link": "https://curatorspace.com/opportunities/detail/mono/11360",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-21",
+   "country": "United Kingdom",
+   "city": "Cockermouth",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "1f3f7f5184",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -1393,6 +1427,72 @@
    "seen": "2026-12-13"
   },
   {
+   "kind": "project",
+   "title": "Christmas & Celebration",
+   "link": "https://curatorspace.com/opportunities/detail/christmas--celebration/11395",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-23",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "5ded581273",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "project",
+   "title": "Emerging Weaver – Paid Creative Development Opportunity",
+   "link": "https://curatorspace.com/opportunities/detail/lasting-threads-farfield-mill-textile-competition/11379",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-23",
+   "country": "United Kingdom",
+   "city": "Sedbergh",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "77658a7ec2",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "project",
+   "title": "Loneliness",
+   "link": "https://curatorspace.com/opportunities/detail/loneliness/11398",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-23",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "8614b81e7c",
+   "seen": "2026-12-16"
+  },
+  {
    "kind": "residency",
    "title": "Residencies in Rural Tuscany for 2027",
    "link": "https://resartis.org/open-call/autumn-and-winter-residencies-in-rural-tuscany-for-2026/",
@@ -1472,6 +1572,28 @@
   },
   {
    "kind": "residency",
+   "title": "AEGEAN FUTURES – 2027 Art Residency in Greece",
+   "link": "https://resartis.org/open-call/aegean-futures-2027-art-residency-in-greece/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-27",
+   "country": "Greece",
+   "lat": 38.0,
+   "lng": 23.7,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "5bec12a293",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "residency",
    "title": "February Retreat 2027 – ARiR Guiniguada, Gran Canaria",
    "link": "https://resartis.org/open-call/february-retreat-2027-arir-guiniguada-gran-canaria-2/",
    "source": "resartis",
@@ -1491,6 +1613,28 @@
    "relay": null,
    "id": "80d788f1bc",
    "seen": "2026-12-15"
+  },
+  {
+   "kind": "residency",
+   "title": "Fungi and the Micro-Wonders: Understories in the Architecture of Coexistence – NAHR – California Spring 2027",
+   "link": "https://resartis.org/open-call/minerals-our-inorganic-matter-nahr-california-fall-2026/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-28",
+   "country": "United States",
+   "lat": 40.7,
+   "lng": -74.0,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "9160dd841a",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -2122,6 +2266,28 @@
   },
   {
    "kind": "residency",
+   "title": "HALF PRICE FEBRUARY 2027 RESIDENCY AT MERZ",
+   "link": "https://resartis.org/open-call/half-price-february-2027-residency-at-merz/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "United Kingdom",
+   "lat": 51.5,
+   "lng": -0.1,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "80b307735e",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "residency",
    "title": "Kala Yatra International Artist Residency, 2025 -2026",
    "link": "https://resartis.org/open-call/kala-yatra-international-artist-residency-2025-2026/",
    "source": "resartis",
@@ -2383,6 +2549,28 @@
    "relay": null,
    "id": "b0396e818b",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "residency",
+   "title": "Open Call Residency Spring ’27, LATERA (ITALY)",
+   "link": "https://resartis.org/open-call/open-call-for-summer-residency-italy/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "99fc12dc80",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -2663,6 +2851,28 @@
   },
   {
    "kind": "residency",
+   "title": "‘In Simplicitate Libertas’ 1-Week UNESCO Site Discovery",
+   "link": "https://resartis.org/open-call/in-simplicitate-libertas-1-week-unesco-site-discovery/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "2e478b08a6",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "residency",
    "title": "Artist-in-Residence 2027",
    "link": "https://resartis.org/open-call/artist-in-residence-2027/",
    "source": "resartis",
@@ -2682,6 +2892,28 @@
    "relay": null,
    "id": "fd8279585e",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "residency",
+   "title": "OPEN CALL: self-guided – all artists – ART14 Residency",
+   "link": "https://resartis.org/open-call/open-call-self-guided-all-artists-art14-residency/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-01",
+   "country": "United States",
+   "lat": 40.7,
+   "lng": -74.0,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "0c8ab164c8",
+   "seen": "2026-12-16"
   },
   {
    "kind": "residency",
@@ -6244,6 +6476,28 @@
     "resartis"
    ],
    "deadline": "2027-12-31",
+   "country": "Spain",
+   "lat": 40.4,
+   "lng": -3.7,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "c68fc75755",
+   "seen": "2026-12-15"
+  },
+  {
+   "kind": "residency",
+   "title": "Stress.Studio Residency — Athens, Greece",
+   "link": "https://resartis.org/open-call/stress-studio-residency-athens-greece/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-12-31",
    "country": null,
    "lat": null,
    "lng": null,
@@ -6254,8 +6508,8 @@
    "opens": null,
    "fee": null,
    "relay": null,
-   "id": "c68fc75755",
-   "seen": "2026-12-15"
+   "id": "f74729ea59",
+   "seen": "2026-12-16"
   },
   {
    "kind": "group",

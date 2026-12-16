@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-15",
+ "updated": "2026-12-16",
  "sources": [
   {
    "source": "haifa-museum",
@@ -453,9 +453,9 @@
    "place": "jerusalem-print-workshop",
    "url": "http://www.jerusalemprintworkshop.org",
    "auto": true,
-   "status": "ok",
+   "status": "nothing found",
    "shows": 0,
-   "events": 1
+   "events": 0
   },
   {
    "source": "site:kabri-gallery",
@@ -768,17 +768,24 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 99,
-   "matched": 4,
-   "unmatched": 13,
+   "messages": 104,
+   "matched": 5,
+   "unmatched": 7,
+   "open_call_mail": 8,
+   "unmatched_senders": {
+    "5675537.brevosend.com": 3,
+    "prtfl.co.il": 2,
+    "resartis.org": 1,
+    "return-email.com": 1
+   },
    "shows": 0,
    "events": 0
   },
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 17,
-   "seconds": 1407,
+   "calls": 75,
+   "seconds": 3998,
    "status": "ok"
   },
   {
