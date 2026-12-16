@@ -62,6 +62,8 @@ jobs:
         continue-on-error: true
         env:
           OLLAMA_MODEL: qwen2.5:7b
+          ART_MAIL_USER: ooopenstudio@gmail.com
+          ART_MAIL_PASSWORD: ${{ secrets.ART_MAIL_PASSWORD }}
         run: python3 studio/app/artmap/calls.py
       - name: Commit to studio
         run: |
