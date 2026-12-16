@@ -435,3 +435,16 @@ p.hp{margin:4px 0 0;font-size:13px}
 .log .cline{padding:4px 8px;margin:0;min-height:0}
 .ctop .qs.turnq{flex-wrap:nowrap;gap:4px}
 .ctop .qs.turnq .q{flex:1 1 auto;padding:5px 6px;font-size:12.5px;white-space:nowrap;min-width:0}
+
+/* ===== v15: the board never jumps — the bubble keeps one fixed height ===== */
+.ctop{height:var(--tb,220px);max-height:none;overscroll-behavior:contain}
+.ctop.hidden{display:none}
+.ctop .tt.step .say{font-size:15px}
+.ctop .legend{opacity:.95}
+.lnav .hb.play{background:#2c4a5e;border-color:#5b8cb5;color:#fff;min-width:92px}
+.lnav .hb.play.on{background:#5a3a1e;border-color:#c98a3a}
+.ctop .th.nowrap{flex-wrap:nowrap}
+.ctop .th.nowrap .hb{flex:none;padding:4px 8px}
+.ctop .lnav{position:sticky;bottom:-7px;background:var(--card);padding:5px 0 6px;margin-bottom:-2px;z-index:2;box-shadow:0 -6px 8px -4px var(--card)}
+.ctop .pausebar.qs.turnq{padding:5px 6px}
+.ctop .pausebar.qs.turnq .q.main{flex:1.6 1 auto}
