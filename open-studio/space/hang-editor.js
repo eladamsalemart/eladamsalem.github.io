@@ -6,11 +6,14 @@
 // Works with touch and mouse: one finger drags a work or a plinth, a drag on the empty wall looks around, two fingers
 // pinch to zoom (all the viewer's own).
 import { buildRoom, sizeOf, PLINTHS, PLINTH_LIMITS, plinthDims, STAND, isStand, WALL_TEXT, TEXT_FONTS } from './synth.js';
+import { t as T } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
 
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cm = m => Math.round(m * 100);
-const PNAME = { s: 'Small', m: 'Medium', l: 'Large' };
+const CM = () => T('cm');      // (inside gapMark, T is THREE)
+const PNAME = { s: T('Small', null, 'size'), m: T('Medium', null, 'size'), l: T('Large', null, 'size') };
 const SNAP = 0.06, GAP = 0.15, EQ_SNAP = 0.03;      // (EQ_SNAP: how far, in metres, a work is pulled to the exact middle between its neighbours)
 
 // design: { title, room, paint, centre }; library: every work the artist has (id, title, image, thumb, width, height, kind);
@@ -52,7 +55,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     if (was) { was.close(); made.revoke(); }
     made = next; pose = keepPose;
     ctl = controller();
-    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { made.revoke(); onExit(); }, editor: ctl, exitLabel: 'Done' });
+    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { made.revoke(); onExit(); }, editor: ctl, exitLabel: T('Done') });
     window.__spaceView = view; window.__he = ctl;
   }
 
@@ -219,7 +222,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       const rr = api.canvas.getBoundingClientRect(), rb = api.root.getBoundingClientRect();
       segs.forEach(([p, q], i) => {
         const v = O.clone().addScaledVector(U, (p + q) / 2).add(N).setY(y + 0.11).project(api.camera), t = gapObj.tags[i];
-        t.textContent = cm(q - p) + ' cm'; t.hidden = false;
+        t.textContent = cm(q - p) + ' ' + CM(); t.hidden = false;
         t.style.left = (rr.left - rb.left + (v.x + 1) / 2 * rr.width) + 'px'; t.style.top = (rr.top - rb.top + (1 - v.y) / 2 * rr.height) + 'px';
       });
       api.dirty();
@@ -316,12 +319,12 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       // hung somewhere else than where the artist looked, or far away: turn to it, and walk up to it
       if (turn && ctl && ctl.api) ctl.api.setPose(near ? ctl.api.clamp(V(near)).toArray() : ctl.api.pose().at, turn);
     }
-    const goLabel = () => picked.size ? `Add ${picked.size} ${picked.size === 1 ? 'work' : 'works'} to the show` : 'Tap the works you want';
+    const goLabel = () => picked.size ? N(picked.size, 'Add 1 work to the show', 'Add {n} works to the show') : T('Tap the works you want');
     function pickSync() {      // the tray as it is, after a tap: the frames, the button's count, "Choose all" or "Clear"
       ui.pop.querySelectorAll('[data-add]').forEach(b => b.setAttribute('aria-pressed', picked.has(b.dataset.add)));
       const go = ui.pop.querySelector('[data-addgo]'), all = ui.pop.querySelector('[data-addall]'), n = ui.pop.querySelectorAll('[data-add]').length;
       if (go) { go.textContent = goLabel(); go.disabled = !picked.size; }
-      if (all) all.textContent = picked.size === n ? 'Clear' : 'Choose all';
+      if (all) all.textContent = picked.size === n ? T('Clear') : T('Choose all');
     }
     function pickWork(id) { if (picked.has(id)) picked.delete(id); else picked.add(id); pickSync(); }
     function pickAll() { const ids = [...ui.pop.querySelectorAll('[data-add]')].map(b => b.dataset.add); if (picked.size === ids.length) picked.clear(); else ids.forEach(i => picked.add(i)); pickSync(); }
@@ -330,7 +333,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       const ids = library.filter(w => picked.has(w.id) && !st.ids.includes(w.id)).map(w => w.id); if (!ids.length) return;
       picked.clear();
       pop = ''; outerPop = ''; refresh();                                       // (the tray closes at once: no grey button that looks stuck)
-      const done = busyPill(`Hanging ${ids.length} ${ids.length === 1 ? 'work' : 'works'}…`);
+      const done = busyPill(N(ids.length, 'Hanging 1 work…', 'Hanging {n} works…'));
       try {
         if (ids.length === 1) { await addWork(ids[0]); return; }
         const pre = clone(st); for (const id of ids) await addWork(id, true);
@@ -420,7 +423,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
         if (w) putWork(id, w, st.placements[id].a, Math.max(h / 2 + 0.1, Math.min(w.size[1] - h / 2 - 0.1, y)));
       }
       push(pre); save(); pop = ''; ui.pop.hidden = true; refresh();
-      note(`${lineScope === 'room' ? 'Every work in the room' : 'This wall'} now hangs on one ${mode === 'c' ? 'centre' : mode === 't' ? 'top' : 'bottom'} line, ${cm(line)} cm high.`);
+      note(T(`${lineScope === 'room' ? 'Every work in the room' : 'This wall'} now hangs on one ${mode === 'c' ? 'centre' : mode === 't' ? 'top' : 'bottom'} line, {h} cm high.`, { h: cm(line) }));
     }
     // where along the wall: in the middle, equal gaps (to the ends and between the works), or a set distance from an end
     function along(how) {
@@ -431,9 +434,9 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       else if (how === 'l20' || how === 'r20') { const d = 0.2; putWork(sel.id, wl, how === 'l20' ? d + w / 2 : L - d - w / 2, y); }
       else {
         const ids = [sel.id, ...onWall(name, sel.id)].sort((p, q) => st.placements[p].a - st.placements[q].a), total = ids.reduce((t, id) => t + sizes[id][0], 0), gap = (L - total) / (ids.length + 1);
-        if (gap < 0.03) return note('The works do not fit with equal gaps: take one off this wall first.');
+        if (gap < 0.03) return note(T('The works do not fit with equal gaps: take one off this wall first.'));
         let x = gap; for (const id of ids) { putWork(id, wl, x + sizes[id][0] / 2, st.placements[id].y); x += sizes[id][0] + gap; }
-        note(`Equal gaps: ${cm(gap)} cm to the ends and between the works.`);
+        note(T('Equal gaps: {n} cm to the ends and between the works.', { n: cm(gap) }));
       }
       push(pre); save(); if (how !== 'gaps') { pop = ''; ui.pop.hidden = true; } refresh();
     }
@@ -442,12 +445,12 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       if (!sel || sel.k !== 'work') return;
       const name = st.placements[sel.id].wall, wl = wallOf(name), L = wl.size[0];
       const ids = [sel.id, ...onWall(name, sel.id)].sort((p, q) => st.placements[p].a - st.placements[q].a);
-      if (ids.length < 2) return note('Spacing needs two or more works on the same wall.');
+      if (ids.length < 2) return note(T('Spacing needs two or more works on the same wall.'));
       const total = ids.reduce((t, id) => t + sizes[id][0], 0), span = total + gap * (ids.length - 1);
-      if (span > L - 0.1) return note('That gap does not fit on this wall.');
+      if (span > L - 0.1) return note(T('That gap does not fit on this wall.'));
       const pre = clone(st); let x = (L - span) / 2;
       for (const id of ids) { putWork(id, wl, x + sizes[id][0] / 2, st.placements[id].y); x += sizes[id][0] + gap; }
-      push(pre); save(); refresh(); note(`${cm(gap)} cm between the works, the group in the middle of the wall.`);
+      push(pre); save(); refresh(); note(T('{n} cm between the works, the group in the middle of the wall.', { n: cm(gap) }));
     }
     // five centimetres at a time
     function nudge(k) {
@@ -488,16 +491,16 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     function even() {
       if (!sel || sel.k !== 'work') return;
       const wname = st.placements[sel.id].wall, wl = wallOf(wname), ids = [sel.id, ...onWall(wname, sel.id)].sort((p, q) => st.placements[p].a - st.placements[q].a);
-      if (ids.length < 3) return note('Spacing needs three or more works on the same wall.');
+      if (ids.length < 3) return note(T('Spacing needs three or more works on the same wall.'));
       const left = st.placements[ids[0]].a - sizes[ids[0]][0] / 2, last = ids[ids.length - 1], right = st.placements[last].a + sizes[last][0] / 2;
       const total = ids.reduce((t, id) => t + sizes[id][0], 0), gap = (right - left - total) / (ids.length - 1);
-      if (gap < 0.03) return note('The works are too close together to space evenly: take one off this wall first.');
+      if (gap < 0.03) return note(T('The works are too close together to space evenly: take one off this wall first.'));
       const pre = clone(st); let x = left;
       for (const id of ids) { putWork(id, wl, x + sizes[id][0] / 2, st.placements[id].y); x += sizes[id][0] + gap; }
-      push(pre); save(); refresh(); note(`Spaced evenly, ${cm(gap)} cm between works.`);
+      push(pre); save(); refresh(); note(T('Spaced evenly, {n} cm between works.', { n: cm(gap) }));
     }
     async function doUndo() {
-      const pre = undo.pop(); if (!pre) return note('Nothing to undo.');
+      const pre = undo.pop(); if (!pre) return note(T('Nothing to undo.'));
       const same = sig(pre) === sig(st); Object.assign(st, pre); save();
       if (!same) { sel = null; outerSel = null; await open(); return; }
       for (const id of st.ids) { const p = st.placements[id]; if (p && pieceOf(id)) api.movePiece(pieceOf(id), wallOf(p.wall), p.a, p.y); }
@@ -565,10 +568,10 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       }
       if (startAt) {      // where the visitor comes in: what they see first is decided from here
         const c = v.to(startAt[0], startAt[2]);
-        out += `<g class="hp-in"><circle cx="${f(c[0])}" cy="${f(c[1])}" r="4"/><text x="${f(c[0] + (c[0] < v.w / 2 ? 9 : -9))}" y="${f(c[1] + 3.5)}" text-anchor="${c[0] < v.w / 2 ? 'start' : 'end'}">Way in</text></g>`;
+        out += `<g class="hp-in"><circle cx="${f(c[0])}" cy="${f(c[1])}" r="4"/><text x="${f(c[0] + (c[0] < v.w / 2 ? 9 : -9))}" y="${f(c[1] + 3.5)}" text-anchor="${c[0] < v.w / 2 ? 'start' : 'end'}">${T('Way in')}</text></g>`;
       }
       // the room's measures, as on an architect's plan
-      const m = n => (Math.round(n * 10) / 10) + ' m', c0 = v.to(v.x0, v.z0), c1 = v.to(v.x1, v.z1), lx = Math.min(c0[0], c1[0]), rx = Math.max(c0[0], c1[0]), ty = Math.min(c0[1], c1[1]), by = Math.max(c0[1], c1[1]);
+      const m = n => (Math.round(n * 10) / 10) + ' ' + T('m'), c0 = v.to(v.x0, v.z0), c1 = v.to(v.x1, v.z1), lx = Math.min(c0[0], c1[0]), rx = Math.max(c0[0], c1[0]), ty = Math.min(c0[1], c1[1]), by = Math.max(c0[1], c1[1]);
       out += `<text class="hp-dim" x="${f((lx + rx) / 2)}" y="${f(ty - 12)}" text-anchor="middle">${m(v.turn ? v.z1 - v.z0 : v.x1 - v.x0)}</text><text class="hp-dim" transform="translate(${f(lx - 12)} ${f((ty + by) / 2)}) rotate(-90)" text-anchor="middle">${m(v.turn ? v.x1 - v.x0 : v.z1 - v.z0)}</text>`;
       ui.svg.setAttribute('viewBox', `0 0 ${f(v.w)} ${f(v.h)}`); ui.svg.innerHTML = out + top + spin;
     }
@@ -676,41 +679,41 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     function popHtml() {
       if (pop === 'add') {
         const rest = library.filter(w => !st.ids.includes(w.id));
-        return rest.length ? `<p class="he-h">Add to the show${sel && sel.k === 'plinth' && !stPlinth(sel.id).work ? ': objects go on the selected plinth' : ''}${rest.length > 1 ? `<button type="button" class="he-all" data-addall>${rest.every(w => picked.has(w.id)) ? 'Clear' : 'Choose all'}</button>` : ''}</p><div class="he-grid">${rest.map(w => `<button type="button" data-add="${esc(w.id)}" aria-pressed="${picked.has(w.id)}"><img src="${thumb(w)}" alt=""><span>${esc(w.title)}</span>${w.kind === 'object' ? '<i>object</i>' : ''}<b class="he-ck" aria-hidden="true">✓</b></button>`).join('')}</div><button type="button" class="he-addgo" data-addgo ${rest.some(w => picked.has(w.id)) ? '' : 'disabled'}>${goLabel()}</button>`
-          : '<p class="he-note">Every work you have is already in the show. Bring more in under Works.</p>';
+        return rest.length ? `<p class="he-h">${sel && sel.k === 'plinth' && !stPlinth(sel.id).work ? T('Add to the show: objects go on the selected plinth') : T('Add to the show')}${rest.length > 1 ? `<button type="button" class="he-all" data-addall>${rest.every(w => picked.has(w.id)) ? T('Clear') : T('Choose all')}</button>` : ''}</p><div class="he-grid">${rest.map(w => `<button type="button" data-add="${esc(w.id)}" aria-pressed="${picked.has(w.id)}"><img src="${thumb(w)}" alt=""><span>${esc(w.title)}</span>${w.kind === 'object' ? `<i>${T('object')}</i>` : ''}<b class="he-ck" aria-hidden="true">✓</b></button>`).join('')}</div><button type="button" class="he-addgo" data-addgo ${rest.some(w => picked.has(w.id)) ? '' : 'disabled'}>${goLabel()}</button>`
+          : `<p class="he-note">${T('Every work you have is already in the show. Bring more in under Works.')}</p>`;
       }
-      const step = (label, val, key, less = '−', more = '+') => `<div class="he-step"><span>${label}</span><button type="button" data-st="${key}:-1" aria-label="${label}: less">${less}</button><b>${val}</b><button type="button" data-st="${key}:1" aria-label="${label}: more">${more}</button></div>`;
+      const step = (label, val, key, less = '−', more = '+') => `<div class="he-step"><span>${label}</span><button type="button" data-st="${key}:-1" aria-label="${T('{x}: less', { x: label })}">${less}</button><b>${val}</b><button type="button" data-st="${key}:1" aria-label="${T('{x}: more', { x: label })}">${more}</button></div>`;
       if (pop === 'stand') {
         const q = sel && sel.k === 'stand' && stPlinth(sel.id);
-        if (!q) return `<p class="he-h">A wall that stands in the room: paintings hang on both sides</p><div class="he-row he-row1"><button type="button" data-st="add:1"><b>Stand a wall here</b><span>3 m wide, in front of you</span></button></div>`;
-        return `<div class="he-steps">${step('Width', q.len.toFixed(2) + ' m', 'len')}${step('Angle', Math.round(q.rot) + '°', 'rot')}${step('Move sideways', '25 cm', 'side', '←', '→')}${step('Move away', '25 cm', 'away', '↓', '↑')}</div>
-          <div class="he-acts"><button type="button" data-st="here:1">Bring it here</button><button type="button" data-st="add:1">Another wall</button><button type="button" class="he-del" data-st="rm:1">Remove</button></div>`;
+        if (!q) return `<p class="he-h">${T('A wall that stands in the room: paintings hang on both sides')}</p><div class="he-row he-row1"><button type="button" data-st="add:1"><b>${T('Stand a wall here')}</b><span>${T('3 m wide, in front of you')}</span></button></div>`;
+        return `<div class="he-steps">${step(T('Width'), q.len.toFixed(2) + ' ' + T('m'), 'len')}${step(T('Angle'), Math.round(q.rot) + '°', 'rot')}${step(T('Move sideways'), T('25 cm'), 'side', '←', '→')}${step(T('Move away'), T('25 cm'), 'away', '↓', '↑')}</div>
+          <div class="he-acts"><button type="button" data-st="here:1">${T('Bring it here')}</button><button type="button" data-st="add:1">${T('Another wall')}</button><button type="button" class="he-del" data-st="rm:1">${T('Remove')}</button></div>`;
       }
       if (pop === 'text' && sel && sel.id === WALL_TEXT && st.placements[WALL_TEXT]) {
         const t = st.placements[WALL_TEXT], ink = t.ink || '#1e1c18', bg = t.bg || '#f6f5f1';
         const sw = (attr, list, cur) => list.map(([k, n, c]) => `<button type="button" ${attr}="${k}" aria-label="${n}" aria-pressed="${cur === k}" style="background:${c}"></button>`).join('');
-        return `<div class="he-steps">${step('Width', Math.round((+t.w || 1.5) * 100) + ' cm', 'tw')}</div>
-          <div class="he-scope he-fonts" role="group" aria-label="Font">${Object.entries(TEXT_FONTS).map(([k, [n, f]]) => `<button type="button" data-tfont="${k}" aria-pressed="${(t.font || 'sans') === k}" style="font-family:${f.replace(/"/g, "'")}">${n}</button>`).join('')}</div>
-          <div class="he-cols"><span>Text</span>${sw('data-tink', [['#1e1c18', 'Black', '#1e1c18'], ['#4a463d', 'Graphite', '#4a463d'], ['#ffffff', 'White', '#ffffff'], ['#2f6e52', 'Green', '#2f6e52'], ['#8a2f2a', 'Red', '#8a2f2a']], ink)}<label class="he-pick" aria-label="Any text colour"><input type="color" data-tinkc value="${ink}"></label></div>
-          <div class="he-cols"><span>Ground</span><button type="button" data-tbg="none" aria-label="Clear: the letters on the wall" aria-pressed="${bg === 'none'}" class="he-clear"></button>${sw('data-tbg', [['#f6f5f1', 'Paper', '#f6f5f1'], ['#ffffff', 'White', '#ffffff'], ['#1e1c18', 'Black', '#1e1c18'], ['#d9cfbd', 'Sand', '#d9cfbd']], bg)}<label class="he-pick" aria-label="Any ground colour"><input type="color" data-tbgc value="${bg === 'none' ? '#f6f5f1' : bg}"></label></div>`;
+        return `<div class="he-steps">${step(T('Width'), Math.round((+t.w || 1.5) * 100) + ' ' + T('cm'), 'tw')}</div>
+          <div class="he-scope he-fonts" role="group" aria-label="${T('Font')}">${Object.entries(TEXT_FONTS).map(([k, [n, f]]) => `<button type="button" data-tfont="${k}" aria-pressed="${(t.font || 'sans') === k}" style="font-family:${f.replace(/"/g, "'")}">${T(n, null, 'font')}</button>`).join('')}</div>
+          <div class="he-cols"><span>${T('Text')}</span>${sw('data-tink', [['#1e1c18', T('Black', null, 'colour'), '#1e1c18'], ['#4a463d', T('Graphite', null, 'colour'), '#4a463d'], ['#ffffff', T('White', null, 'colour'), '#ffffff'], ['#2f6e52', T('Green', null, 'colour'), '#2f6e52'], ['#8a2f2a', T('Red', null, 'colour'), '#8a2f2a']], ink)}<label class="he-pick" aria-label="${T('Any text colour')}"><input type="color" data-tinkc value="${ink}"></label></div>
+          <div class="he-cols"><span>${T('Ground')}</span><button type="button" data-tbg="none" aria-label="${T('Clear: the letters on the wall')}" aria-pressed="${bg === 'none'}" class="he-clear"></button>${sw('data-tbg', [['#f6f5f1', T('Paper', null, 'colour'), '#f6f5f1'], ['#ffffff', T('White', null, 'colour'), '#ffffff'], ['#1e1c18', T('Black', null, 'colour'), '#1e1c18'], ['#d9cfbd', T('Sand', null, 'colour'), '#d9cfbd']], bg)}<label class="he-pick" aria-label="${T('Any ground colour')}"><input type="color" data-tbgc value="${bg === 'none' ? '#f6f5f1' : bg}"></label></div>`;
       }
       if (pop === 'plinth' && sel && sel.k === 'plinth' && stPlinth(sel.id)) {
         const d = plinthDims(stPlinth(sel.id));
-        return `<div class="he-steps">${step('Width', d[0] + ' cm', 'pw')}${step('Length', d[1] + ' cm', 'pd')}${step('Height', d[2] + ' cm', 'ph')}<div class="he-step he-pre"><span>Made sizes</span>${Object.keys(PLINTHS).map(k => `<button type="button" data-plinth="${k}" aria-label="${PNAME[k]}: ${PLINTHS[k].join(' × ')} cm">${k.toUpperCase()}</button>`).join('')}</div></div>
-          <div class="he-cols"><span>Colour</span>${[['', 'White', '#e9e6df'], ['grey', 'Grey', '#9b9b98'], ['black', 'Black', '#232325'], ['wood', 'Wood', '#b08a5e']].map(([k, n, c]) => `<button type="button" data-col="${k}" aria-label="${n}" aria-pressed="${(stPlinth(sel.id).colour || '') === k}" style="background:${c}"></button>`).join('')}</div>`;
+        return `<div class="he-steps">${step(T('Width'), d[0] + ' ' + T('cm'), 'pw')}${step(T('Length'), d[1] + ' ' + T('cm'), 'pd')}${step(T('Height'), d[2] + ' ' + T('cm'), 'ph')}<div class="he-step he-pre"><span>${T('Made sizes')}</span>${Object.keys(PLINTHS).map(k => `<button type="button" data-plinth="${k}" aria-label="${PNAME[k]}: ${PLINTHS[k].join(' × ')} ${T('cm')}">${T(k.toUpperCase(), null, 'plsize')}</button>`).join('')}</div></div>
+          <div class="he-cols"><span>${T('Colour')}</span>${[['', T('White', null, 'colour'), '#e9e6df'], ['grey', T('Grey', null, 'colour'), '#9b9b98'], ['black', T('Black', null, 'colour'), '#232325'], ['wood', T('Wood', null, 'colour'), '#b08a5e']].map(([k, n, c]) => `<button type="button" data-col="${k}" aria-label="${n}" aria-pressed="${(stPlinth(sel.id).colour || '') === k}" style="background:${c}"></button>`).join('')}</div>`;
       }
-      if (pop === 'plinth') return `<p class="he-h">${sel && sel.k === 'plinth' ? 'Change the plinth’s size' : 'Stand a plinth on the floor'}</p><div class="he-row">${Object.entries(PLINTHS).map(([k, [w, d, h]]) => `<button type="button" data-plinth="${k}"><b>${PNAME[k]}</b><span>${w} × ${d} cm, ${h} high</span></button>`).join('')}</div>`;
+      if (pop === 'plinth') return `<p class="he-h">${sel && sel.k === 'plinth' ? T('Change the plinth’s size') : T('Stand a plinth on the floor')}</p><div class="he-row">${Object.entries(PLINTHS).map(([k, [w, d, h]]) => `<button type="button" data-plinth="${k}"><b>${PNAME[k]}</b><span>${T('{w} × {d} cm, {h} high', { w, d, h })}</span></button>`).join('')}</div>`;
       if (pop === 'line') {
         const ch = (list, attr, cls = '') => `<div class="he-row ${cls}">${list.map(([k, n]) => `<button type="button" ${attr}="${k}"><b>${n}</b></button>`).join('')}</div>`;
-        const tabs = `<div class="he-scope he-tabs" role="tablist" aria-label="Arrange">${[['height', 'Height line'], ['along', 'Position'], ['gaps', 'Gaps']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${arrTab === k}" aria-pressed="${arrTab === k}">${n}</button>`).join('')}</div>`;
-        if (arrTab === 'along') return `${tabs}<p class="he-h">Place the selected work along its wall</p>${ch([['mid', 'In the middle'], ['gaps', 'Equal gaps, ends too'], ['l20', '20 cm from the left end'], ['r20', '20 cm from the right end']], 'data-along', 'he-row2')}`;
-        if (arrTab === 'gaps') return `${tabs}<p class="he-h">A fixed gap between the works of this wall (the group stays in the middle)</p>${ch([['0.1', '10 cm'], ['0.2', '20 cm'], ['0.3', '30 cm'], ['0.5', '50 cm']], 'data-gap', 'he-row4')}${ch([['spread', 'Spread evenly between the outer works']], 'data-along', 'he-row1')}`;
-        return `${tabs}<div class="he-laser"><button type="button" class="he-sw" data-las="tog" aria-pressed="${laser.on}"><i></i>Laser ${laser.on ? 'on' : 'off'}</button>
-            <div class="he-las-step"><button type="button" data-las="-5" aria-label="5 cm lower">−5</button><button type="button" data-las="-1" aria-label="1 cm lower">−1</button><output aria-live="polite"><b>${Math.round(laser.h * 100)}</b> cm</output><button type="button" data-las="1" aria-label="1 cm higher">+1</button><button type="button" data-las="5" aria-label="5 cm higher">+5</button></div></div>
-          ${ch([['p140', '140'], ['p150', '150'], ['p160', '160'], ['sel', 'Selected work']], 'data-las', 'he-row4')}
-          <div class="he-scope" role="group" aria-label="Which works" style="margin-top:10px">${[['wall', 'This wall'], ['room', 'Whole room']].map(([k, n]) => `<button type="button" data-scope="${k}" aria-pressed="${lineScope === k}">${n}</button>`).join('')}</div>
-          ${ch([['c', 'Centre on the line'], ['t', 'Top on the line'], ['b', 'Bottom on the line']], 'data-lline')}
-          <p class="he-h" style="margin-top:10px">Or like the selected work</p>${ch([['c', 'Centre'], ['t', 'Top'], ['b', 'Bottom']], 'data-line')}`;
+        const tabs = `<div class="he-scope he-tabs" role="tablist" aria-label="${T('Arrange')}">${[['height', T('Height line')], ['along', T('Position')], ['gaps', T('Gaps')]].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${arrTab === k}" aria-pressed="${arrTab === k}">${n}</button>`).join('')}</div>`;
+        if (arrTab === 'along') return `${tabs}<p class="he-h">${T('Place the selected work along its wall')}</p>${ch([['mid', T('In the middle')], ['gaps', T('Equal gaps, ends too')], ['l20', T('20 cm from the left end')], ['r20', T('20 cm from the right end')]], 'data-along', 'he-row2')}`;
+        if (arrTab === 'gaps') return `${tabs}<p class="he-h">${T('A fixed gap between the works of this wall (the group stays in the middle)')}</p>${ch([['0.1', T('10 cm')], ['0.2', T('20 cm')], ['0.3', T('30 cm')], ['0.5', T('50 cm')]], 'data-gap', 'he-row4')}${ch([['spread', T('Spread evenly between the outer works')]], 'data-along', 'he-row1')}`;
+        return `${tabs}<div class="he-laser"><button type="button" class="he-sw" data-las="tog" aria-pressed="${laser.on}"><i></i>${laser.on ? T('Laser on') : T('Laser off')}</button>
+            <div class="he-las-step"><button type="button" data-las="-5" aria-label="${T('5 cm lower')}">−5</button><button type="button" data-las="-1" aria-label="${T('1 cm lower')}">−1</button><output aria-live="polite"><b>${Math.round(laser.h * 100)}</b> ${T('cm')}</output><button type="button" data-las="1" aria-label="${T('1 cm higher')}">+1</button><button type="button" data-las="5" aria-label="${T('5 cm higher')}">+5</button></div></div>
+          ${ch([['p140', '140'], ['p150', '150'], ['p160', '160'], ['sel', T('Selected work')]], 'data-las', 'he-row4')}
+          <div class="he-scope" role="group" aria-label="${T('Which works')}" style="margin-top:10px">${[['wall', T('This wall')], ['room', T('Whole room')]].map(([k, n]) => `<button type="button" data-scope="${k}" aria-pressed="${lineScope === k}">${n}</button>`).join('')}</div>
+          ${ch([['c', T('Centre on the line')], ['t', T('Top on the line')], ['b', T('Bottom on the line')]], 'data-lline')}
+          <p class="he-h" style="margin-top:10px">${T('Or like the selected work')}</p>${ch([['c', T('Centre')], ['t', T('Top')], ['b', T('Bottom')]], 'data-line')}`;
       }
       return '';
     }
@@ -721,29 +724,29 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       ui.bar.querySelectorAll('[data-a=add],[data-a=plinth],[data-a=stand],[data-a=line]').forEach(b => b.setAttribute('aria-pressed', String(pop === b.dataset.a)));
       ui.pop.classList.toggle('he-full', pop === 'add'); ui.pop.classList.toggle('he-tall', pop === 'line');                  // (choosing works: the tray fills the screen under the bar)
       if (pop) { ui.pop.hidden = false; ui.pop.innerHTML = popHtml(); } else if (!noteT || ui.pop.querySelector('.he-note') == null) ui.pop.hidden = true;
-      drawPlan(); ui.std.hidden = !(plan && sel && sel.k === 'stand'); const isText = !!(sel && sel.k === 'work' && sel.id === WALL_TEXT); ui.more.hidden = !(sel && (sel.k === 'plinth' || isText)); ui.more.textContent = isText ? 'Size, font, colour' : 'Size, colour';
+      drawPlan(); ui.std.hidden = !(plan && sel && sel.k === 'stand'); const isText = !!(sel && sel.k === 'work' && sel.id === WALL_TEXT); ui.more.hidden = !(sel && (sel.k === 'plinth' || isText)); ui.more.textContent = isText ? T('Size, font, colour') : T('Size, colour');
       if (!sel || (sel.k === 'stand' && !plan)) { ui.sel.hidden = true; return; }      // (in the room a standing wall's panel has its own Remove)
       ui.sel.hidden = false; ui.nudge.hidden = !work;
       if (work) {
         const w = byId(sel.id), p = st.placements[sel.id], [sw, sh] = sizes[sel.id];
-        ui.sel.querySelector('.he-t').innerHTML = `<b>${esc(w ? w.title : '')}</b><span>${cm(sw)} × ${cm(sh)} cm</span><span>${cm(p.a - sw / 2)} cm from the left · ${cm(p.y)} cm high</span>`;
+        ui.sel.querySelector('.he-t').innerHTML = `<b>${esc(w ? w.title : '')}</b><span>${cm(sw)} × ${cm(sh)} ${T('cm')}</span><span>${T('{a} cm from the left · {h} cm high', { a: cm(p.a - sw / 2), h: cm(p.y) })}</span>`;
       } else {
         const q = stPlinth(sel.id), o = q && q.work ? byId(q.work) : null;
-        if (sel.k === 'stand') { ui.sel.querySelector('.he-t').innerHTML = q ? `<b>Standing wall</b><span>${q.len.toFixed(2)} m wide · ${Math.round(q.rot)}°</span><span>Paintings hang on both sides</span>` : ''; return; }
-        ui.sel.querySelector('.he-t').innerHTML = q ? `<b>${q.dims ? 'Plinth' : PNAME[q.size] + ' plinth'}</b><span>${plinthDims(q).join(' × ')} cm</span><span>${o ? esc(o.title) : 'Empty: add an object to it'}</span>` : '';
+        if (sel.k === 'stand') { ui.sel.querySelector('.he-t').innerHTML = q ? `<b>${T('Standing wall')}</b><span>${T('{w} m wide · {r}°', { w: q.len.toFixed(2), r: Math.round(q.rot) })}</span><span>${T('Paintings hang on both sides')}</span>` : ''; return; }
+        ui.sel.querySelector('.he-t').innerHTML = q ? `<b>${q.dims ? T('Plinth') : T('{size} plinth', { size: PNAME[q.size] })}</b><span>${plinthDims(q).join(' × ')} ${T('cm')}</span><span>${o ? esc(o.title) : T('Empty: add an object to it')}</span>` : '';
       }
     }
     function attach(a) {
       api = a;
-      if (!st.ids.length && library.length && api.root.querySelector('.sv-hint')) api.root.querySelector('.sv-hint').innerHTML = 'Tap a work above to hang it<br>Then drag it where you want it';
+      if (!st.ids.length && library.length && api.root.querySelector('.sv-hint')) api.root.querySelector('.sv-hint').innerHTML = T('Tap a work above to hang it<br>Then drag it where you want it');
       const box = document.createElement('div'); box.className = 'he';
-      box.innerHTML = `<div class="he-bar" role="toolbar" aria-label="Hang the works">
-          <button type="button" data-a="add"><b>Add</b><span>work</span></button><button type="button" data-a="plinth"><b>Plinth</b><span>floor</span></button><button type="button" data-a="stand"><b>Wall</b><span>standing</span></button>
-          <button type="button" data-a="line"><b>Arrange</b><span>line · gaps</span></button><button type="button" data-a="undo"><b>Undo</b><span>last</span></button></div>
-        <div class="hp" hidden><p class="hp-h">Drag a work to a wall. Drag standing walls and plinths, turn a wall by its ends. Then walk in.</p><svg class="hp-svg" aria-label="Plan of the room"></svg><button type="button" class="hp-fit" hidden>Whole room</button><div class="hp-zoom"><button type="button" class="hp-zi" aria-label="Zoom in">+</button><button type="button" class="hp-zo" aria-label="Zoom out">−</button></div><button type="button" class="hp-go">Walk in</button></div>
-        <button type="button" class="hp-open">Plan</button>
+      box.innerHTML = `<div class="he-bar" role="toolbar" aria-label="${T('Hang the works')}">
+          <button type="button" data-a="add"><b>${T('Add', null, 'bar')}</b><span>${T('work', null, 'bar')}</span></button><button type="button" data-a="plinth"><b>${T('Plinth', null, 'bar')}</b><span>${T('floor', null, 'bar')}</span></button><button type="button" data-a="stand"><b>${T('Wall', null, 'bar')}</b><span>${T('standing', null, 'bar')}</span></button>
+          <button type="button" data-a="line"><b>${T('Arrange', null, 'bar')}</b><span>${T('line · gaps', null, 'bar')}</span></button><button type="button" data-a="undo"><b>${T('Undo', null, 'bar')}</b><span>${T('last', null, 'bar')}</span></button></div>
+        <div class="hp" hidden><p class="hp-h">${T('Drag a work to a wall. Drag standing walls and plinths, turn a wall by its ends. Then walk in.')}</p><svg class="hp-svg" aria-label="${T('Plan of the room')}"></svg><button type="button" class="hp-fit" hidden>${T('Whole room')}</button><div class="hp-zoom"><button type="button" class="hp-zi" aria-label="${T('Zoom in')}">+</button><button type="button" class="hp-zo" aria-label="${T('Zoom out')}">−</button></div><button type="button" class="hp-go">${T('Walk in')}</button></div>
+        <button type="button" class="hp-open">${T('Plan')}</button>
         <div class="he-pop" hidden></div>
-        <div class="he-sel" hidden><div class="he-t"></div><div class="he-nudge" hidden role="group" aria-label="Nudge the work by 5 cm"><button type="button" data-nudge="l" aria-label="5 cm left">◀</button><button type="button" data-nudge="r" aria-label="5 cm right">▶</button><button type="button" data-nudge="u" aria-label="5 cm up">▲</button><button type="button" data-nudge="d" aria-label="5 cm down">▼</button></div><div class="he-std" hidden><button type="button" data-st="len:-1" aria-label="Narrower">−</button><button type="button" data-st="len:1" aria-label="Wider">+</button><button type="button" data-st="rot:3" aria-label="Turn 45 degrees">Turn</button></div><button type="button" class="he-more" hidden>Size, colour</button><button type="button" class="he-rm">Remove</button></div>`;
+        <div class="he-sel" hidden><div class="he-t"></div><div class="he-nudge" hidden role="group" aria-label="${T('Nudge the work by 5 cm')}"><button type="button" data-nudge="l" aria-label="${T('5 cm left')}">◀</button><button type="button" data-nudge="r" aria-label="${T('5 cm right')}">▶</button><button type="button" data-nudge="u" aria-label="${T('5 cm up')}">▲</button><button type="button" data-nudge="d" aria-label="${T('5 cm down')}">▼</button></div><div class="he-std" hidden><button type="button" data-st="len:-1" aria-label="${T('Narrower')}">−</button><button type="button" data-st="len:1" aria-label="${T('Wider')}">+</button><button type="button" data-st="rot:3" aria-label="${T('Turn 45 degrees')}">${T('Turn')}</button></div><button type="button" class="he-more" hidden>${T('Size, colour')}</button><button type="button" class="he-rm">${T('Remove')}</button></div>`;
       api.root.append(box);
       ui = { bar: box.querySelector('.he-bar'), pop: box.querySelector('.he-pop'), sel: box.querySelector('.he-sel'), hp: box.querySelector('.hp'), svg: box.querySelector('.hp-svg'), fit: box.querySelector('.hp-fit'), std: box.querySelector('.he-std'), more: box.querySelector('.he-more'), nudge: box.querySelector('.he-nudge') };
       ui.more.onclick = () => { const k = sel && sel.id === WALL_TEXT ? 'text' : 'plinth'; pop = pop === k ? '' : k; refresh(); };

@@ -1,4 +1,8 @@
 import { envFor, tintHex } from './outdoors.js';
+import { t as T, isHe } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js: room names, sizes, paints, the words painted in the rooms)
+const DIR = isHe ? 'rtl' : 'inherit';
+// a room's label as the rooms index writes it ('Hall under a skylight, 15 × 10 m'): the words translated, the measure kept
+const roomLabel = s => { s = String(s || ''); const i = s.lastIndexOf(', '); return i < 0 ? T(s, null, 'roomsize') : T(s.slice(0, i), null, 'roomsize') + ', ' + s.slice(i + 2).replace(/ m$/, isHe ? ' מ׳' : ' m'); };
 // Virtual rooms: spaces that exist only in Open Studio, for exhibitions an artist (or a curator) designs here.
 //
 // A design is small: a room, a wall colour, the works in walking order and the height they hang at.
@@ -10,15 +14,15 @@ import { envFor, tintHex } from './outdoors.js';
 
 export const ROOMS = {
   'white-cube': {
-    name: 'White Cube', size: '11 × 7 m', blurb: 'A clean gallery: polished concrete, white walls, a spot over every work.',
+    name: T('White Cube'), size: T('11 × 7 m'), blurb: T('A clean gallery: polished concrete, white walls, a spot over every work.'),
     w: 11, d: 7, h: 3.6, paint: 'white', floor: 'concrete', ceiling: 'track', light: 'spots', door: 1.7,
   },
   'long-hall': {
-    name: 'Long Hall', size: '18 × 6.5 m', blurb: 'A tall hall under skylights, an oak floor, soft daylight all along.',
+    name: T('Long Hall'), size: T('18 × 6.5 m'), blurb: T('A tall hall under skylights, an oak floor, soft daylight all along.'),
     w: 18, d: 6.5, h: 5.2, paint: 'bone', floor: 'oak', ceiling: 'skylight', light: 'daylight', door: 2.2,
   },
   'vault': {
-    name: 'The Vault', size: '9 × 9 m', blurb: 'A dark, quiet room of dark stone; each work in its own light.',
+    name: T('The Vault'), size: T('9 × 9 m'), blurb: T('A dark, quiet room of dark stone; each work in its own light.'),
     w: 9, d: 9, h: 4.4, paint: 'charcoal', floor: 'stone', ceiling: 'dark', light: 'narrow', door: 1.5,
   },
 };
@@ -26,23 +30,23 @@ export const ROOMS = {
 // sizes: every surface of the empty room photographed square on, with its own light and, through its windows, a real
 // view (data/rooms/<slug>/). The works are hung here, at their real size, with the light of the room's fixtures.
 export const KINDS = {
-  'white-cube': ['White cube', 'White walls, polished concrete, a track spot over every work.'],
-  'loft': ['Industrial loft', 'Painted brick, a worn concrete floor, daylight from a sawtooth roof.'],
-  'skylit-hall': ['Skylit museum hall', 'Lime plaster and oak under a vault of daylight.'],
-  'salon': ['Salon', 'Deep coloured walls, parquet, works in two rows under a lantern.'],
-  'concrete': ['Raw concrete', 'Cast concrete with the marks of its formwork, light from above.'],
-  'studio': ['Artist studio', 'Limewashed brick, old boards, a tall north window onto the street.'],
-  'apartment': ["Collector's home", 'A living room: parquet, a sofa, a window onto a quiet street.'],
-  'black-box': ['Black box', 'A dark room; each work in its own light.'],
-  'glass-pavilion': ['Glass pavilion', 'Terrazzo and white walls, a wall of glass onto a park.'],
-  'japanese': ['Japanese room', 'Earth plaster, tatami, shoji slid open onto a garden.'],
+  'white-cube': [T('White cube'), T('White walls, polished concrete, a track spot over every work.')],
+  'loft': [T('Industrial loft'), T('Painted brick, a worn concrete floor, daylight from a sawtooth roof.')],
+  'skylit-hall': [T('Skylit museum hall'), T('Lime plaster and oak under a vault of daylight.')],
+  'salon': [T('Salon'), T('Deep coloured walls, parquet, works in two rows under a lantern.')],
+  'concrete': [T('Raw concrete'), T('Cast concrete with the marks of its formwork, light from above.')],
+  'studio': [T('Artist studio'), T('Limewashed brick, old boards, a tall north window onto the street.')],
+  'apartment': [T("Collector's home"), T('A living room: parquet, a sofa, a window onto a quiet street.')],
+  'black-box': [T('Black box'), T('A dark room; each work in its own light.')],
+  'glass-pavilion': [T('Glass pavilion'), T('Terrazzo and white walls, a wall of glass onto a park.')],
+  'japanese': [T('Japanese room'), T('Earth plaster, tatami, shoji slid open onto a garden.')],
 };
 // THE ARCHIVE SWITCH (owner, 10.11): only these kinds are offered to artists, in this order. Every other kind keeps all its
 // data and files in data/rooms and stays loadable (shows already in one still open); it is just not offered. To bring a
 // kind back, add its key here. The 2/3-rooms variants follow their kind.
 export const ACTIVE_KINDS = ['white-cube', 'concrete', 'glass-pavilion'];
 export const isActiveKind = k => ACTIVE_KINDS.includes(k);
-const SIZE = { small: 'Small', large: 'Large', medium: 'Medium' };
+const SIZE = { small: T('Small', null, 'size'), large: T('Large', null, 'size'), medium: T('Medium', null, 'size') };
 const BAKED = new URL('../data/rooms/', import.meta.url).href;
 try {
   const idx = await (await fetch(BAKED + 'index.json', { cache: 'no-cache' })).json();
@@ -50,7 +54,7 @@ try {
     if (ROOMS[slug]) continue;           // (the three drawn rooms keep their names)
     const variant = slug === m.type ? 'medium' : slug.slice(m.type.length + 1);
     ROOMS[slug] = {
-      name: (KINDS[m.type] || [m.type])[0], size: m.label, blurb: (KINDS[m.type] || ['', ''])[1], kind: m.type, variant, sizeName: SIZE[variant] || variant,
+      name: (KINDS[m.type] || [m.type])[0], size: roomLabel(m.label), blurb: (KINDS[m.type] || ['', ''])[1], kind: m.type, variant, sizeName: SIZE[variant] || variant,
       w: m.w, d: m.d, h: m.h, door: m.door ? m.door.to - m.door.from : 0, doorSpan: m.door ? [m.door.from, m.door.to] : null,
       doorHeight: m.door ? m.door.height : 0, blocks: m.blocks || {}, plates: m.plates || [], light: m.light, floorReflect: m.floorReflect,
       baked: BAKED + slug + '/', cover: BAKED + slug + '/view.jpg', paint: 'white', archived: !isActiveKind(m.type),
@@ -61,14 +65,14 @@ try {
     if (!r.baked || r.cells) continue;
     const bl = r.blocks || {};
     if (Object.keys(bl).length > 3 || ((bl['wall-x0'] || []).length && (bl['wall-z1'] || []).length)) continue;      // (glass on every side: no wall to partition with)
-    for (const n of [2, 3]) ROOMS[`${slug}-${n}r`] = { ...r, cells: n, cell: r.w, w: r.w * n, rooms: n, size: `${n} rooms in a row · ${r.size}`, sizeName: `${r.sizeName}, ${n} rooms` };
+    for (const n of [2, 3]) ROOMS[`${slug}-${n}r`] = { ...r, cells: n, cell: r.w, w: r.w * n, rooms: n, size: T('{n} rooms in a row · {size}', { n, size: r.size }), sizeName: T('{name}, {n} rooms', { name: r.sizeName, n }) };
   }
 } catch { /* no rooms published yet: the three drawn ones */ }
 const loadImg = u => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = u; });
 
 export const PAINTS = {
-  white: ['White', '#f2f0eb'], bone: ['Bone', '#ebe4d6'], sage: ['Sage', '#c7cdbd'], clay: ['Clay', '#c99a80'],
-  oxblood: ['Oxblood', '#6a2b2b'], ink: ['Ink', '#28324b'], charcoal: ['Charcoal', '#3d3c3f'],
+  white: [T('White', null, 'paint'), '#f2f0eb'], bone: [T('Bone', null, 'paint'), '#ebe4d6'], sage: [T('Sage', null, 'paint'), '#c7cdbd'], clay: [T('Clay', null, 'paint'), '#c99a80'],
+  oxblood: [T('Oxblood', null, 'paint'), '#6a2b2b'], ink: [T('Ink', null, 'paint'), '#28324b'], charcoal: [T('Charcoal', null, 'paint'), '#3d3c3f'],
 };
 
 const MARGIN = 0.7, GAP = 0.9, MIN_GAP = 0.5, DEPTH = 0.035;
@@ -504,9 +508,9 @@ function drawWorkLight(R) {
 // Returns { spec, left (works that didn't fit), revoke() }.
 // a sculpture or vessel stands on a plinth, whatever the artist filed it as (kind object, category Sculpture, a deep piece, or a
 // medium that is clay, bronze, stone...); a painting, drawing or print never does
-const FLAT = /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|print|drawing|ink|photograph|collage|etching|lithograph/i;
+const FLAT = /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|print|drawing|ink|photograph|collage|etching|lithograph|שמן|אקריליק|על בד|גואש|טמפרה|צבעי מים|פסטל|הדפס|רישום|דיו|צילום|קולאז|תחריט|ליתוגרפ/i;
 export const isObject = w => w.kind === 'object' || /sculpt|object|ceramic|installation/i.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || ''))
-  || (!w.category && !FLAT.test(w.medium || '') && /ceramic|clay|porcelain|bronze|sculpt|marble|plaster|terracotta|stoneware/i.test(w.medium || ''));
+  || (!w.category && !FLAT.test(w.medium || '') && /ceramic|clay|porcelain|bronze|sculpt|marble|plaster|terracotta|stoneware|קרמיקה|חימר|חרס|פורצלן|ברונזה|פיסול|שיש|גבס|טרקוטה/i.test(w.medium || ''));
 // The exhibition's own words on a wall, set as gallery wall text is (IBM Plex Sans, ragged, about 50 characters a line, dark on a matte
 // pale panel). The wall text is the artist's to place, like a work: its placement, under WALL_TEXT, also holds its look (w in metres,
 // font, ink, bg, or bg 'none' for the letters straight on the wall). A show whose artist never placed it keeps the old way: the first
@@ -567,7 +571,7 @@ export async function buildRoom(design, src) {
   const textOn = design.editing ? design.works.some(w => w.id === WALL_TEXT) : !!(lab.wall && !lab.off);
   const paint0 = (PAINTS[design.paint] || PAINTS[ROOMS[design.room].paint])[1];
   const tImg = textOn ? await wallTextImage(design, lab) : null;
-  if (tImg) sized.push({ work: { id: WALL_TEXT, title: 'Wall text', kind: 'wall-text' }, w: tImg.wm * 100, h: tImg.hm * 100, aspect: tImg.wm / tImg.hm, at: lab.wall ? lab : null });
+  if (tImg) sized.push({ work: { id: WALL_TEXT, title: T('Wall text'), kind: 'wall-text' }, w: tImg.wm * 100, h: tImg.hm * 100, aspect: tImg.wm / tImg.hm, at: lab.wall ? lab : null });
   const { R, walls, placed, left, stands } = hang(design, sized);
   const tAt = placed.findIndex(p => p.work.id === WALL_TEXT), tPlace = tAt >= 0 ? placed[tAt] : null;
   if (tPlace && !design.editing) placed.splice(tAt, 1);
@@ -628,7 +632,7 @@ export async function buildRoom(design, src) {
   const spec = {
     ...(R.kind === 'apartment' ? { furniture: { kind: 'apartment', w: R.cell || R.w, d: R.d } } : {}),
     plinthRoom: { h: R.h, dark: R.kind === 'black-box' || R.light === 'narrow' },
-    version: 2, title: design.title, source: `${ROOMS[design.room].name}, a virtual room`, virtual: true, ordered: true, ...(R.baked ? { baked: { kind: R.kind, plates: (R.plates || []).flatMap(p => R.cells > 1 && p.wall !== 'wall-x0' && p.wall !== 'wall-x1' ? Array.from({ length: R.cells }, (_, k) => ({ ...p, wall: `${p.wall}-c${k}`, texture: R.baked + p.file })) : [{ ...p, texture: R.baked + p.file }]) },
+    version: 2, title: design.title, source: T('{name}, a virtual room', { name: ROOMS[design.room].name }), virtual: true, ordered: true, ...(R.baked ? { baked: { kind: R.kind, plates: (R.plates || []).flatMap(p => R.cells > 1 && p.wall !== 'wall-x0' && p.wall !== 'wall-x1' ? Array.from({ length: R.cells }, (_, k) => ({ ...p, wall: `${p.wall}-c${k}`, texture: R.baked + p.file })) : [{ ...p, texture: R.baked + p.file }]) },
       ...(R.cells > 1 ? { partitions: Array.from({ length: R.cells - 1 }, (_, i) => ({ x: (i + 1) * R.cell, t: PART, door: (R.doorSpan || [R.d / 2 - 0.7, R.d / 2 + 0.7]) })) } : {}) } : {}),
     room: { x0: 0, x1: R.w, z0: 0, z1: R.d, height: R.h }, surfaces, works, views: [], floorReflect, plaster: await keep(plaster),
     stands: stands.map(s => ({ ...s, t: STAND.t })),
@@ -790,7 +794,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
       let fs = 0.3 * PPM; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 3.0 * PPM && fs > 10) { fs -= 1; x.font = `500 ${fs}px Georgia, serif`; }
       x.fillStyle = 'rgba(40,36,30,0.82)'; x.fillText(t, cx, cy - 0.05 * PPM);
       x.fillStyle = rooms[i].colour; x.fillRect(cx - 0.35 * PPM, cy + 0.2 * PPM, 0.7 * PPM, 3);
-      x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = `${0.14 * PPM}px Georgia, serif`; x.fillText(`${rooms[i].works.length} works`, cx, cy + 0.38 * PPM);
+      x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = `${0.14 * PPM}px Georgia, serif`; x.direction = DIR; x.fillText(T('{n} works', { n: rooms[i].works.length }), cx, cy + 0.38 * PPM); x.direction = 'inherit';
     }
     return jpg(c);
   };
@@ -804,8 +808,8 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
     const g = x.createLinearGradient(0, 0, 0, 2.6 * 80); g.addColorStop(0, rgba(hslHex(hue, 0.5, 0.72), 0.55)); g.addColorStop(1, rgba(hslHex(hue, 0.5, 0.72), 0)); x.fillStyle = g; x.fillRect(0, 0, w, 2.6 * 80);
     const ao = x.createLinearGradient(0, h - 56, 0, h); ao.addColorStop(0, 'rgba(70,58,44,0)'); ao.addColorStop(1, 'rgba(70,58,44,0.2)'); x.fillStyle = ao; x.fillRect(0, h - 56, w, 56);
     x.fillStyle = 'rgba(60,50,40,0.3)'; x.fillRect(0, h - 11, w, 1.5);
-    if (title) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(40,36,30,0.85)'; x.font = '500 46px Georgia, serif'; x.fillText('The Street', w / 2, h * 0.5);
-      x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = '17px Georgia, serif'; x.fillText('the exhibitions open off this walk', w / 2, h * 0.5 + 40); }
+    if (title) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(40,36,30,0.85)'; x.font = '500 46px Georgia, serif'; x.direction = DIR; x.fillText(T('The Street'), w / 2, h * 0.5);
+      x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = '17px Georgia, serif'; x.fillText(T('the exhibitions open off this walk'), w / 2, h * 0.5 + 40); x.direction = 'inherit'; }
     noise(x, w, h, 3000, 0.05);
     return jpg(c);
   };
@@ -927,7 +931,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
       const lines = String(r.text).split(/\n+/).join(' ').match(/.{1,46}(\s|$)/g) || [];
       const c = canvas(640, 520), x = c.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 520); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top';
       x.font = 'italic 600 34px Georgia, serif'; x.fillText(String(r.title).slice(0, 30), 30, 28); x.font = '400 20px Georgia, serif';
-      if (r.curator) { x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText('Curated by ' + r.curator, 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)'; }
+      if (r.curator) { x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(T('Curated by {name}', { name: r.curator }), 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)'; }
       lines.slice(0, 11).forEach((ln, k) => x.fillText(ln.trim(), 30, 122 + k * 32));
       const nz = isN ? -1 : 1, cx = isN ? mb + 1.3 : ma - 1.3;
       surfaces.push({ name: `r${i}-intro`, kind: 'wall', texture: jpg(c, 0.92), origin: [cx - nz * 0.8, 2.6, zf + nz * 0.012], u: [nz, 0, 0], v: [0, -1, 0], size: [1.6, 1.3], normal: [0, 0, nz], openings: [] });
@@ -955,7 +959,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
     });
   }
   const spec = {
-    version: 2, title: 'The Street', source: 'Open Studio museum', virtual: true, ordered: true, far: 90, noSpots: true,
+    version: 2, title: T('The Street'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 90, noSpots: true,
     baked: { kind: 'white-cube', plates: [] },                  // (the viewer's fine plaster grain over the walls, as in the baked rooms)
     room: { x0: 0, x1: L, z0: 0, z1: ZS, height: H }, surfaces, works, views: [], floorReflect: [0, 0], solids,
     start: { pos: [2.8, ZC], look: [L, ZC] },
@@ -1043,7 +1047,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
       let fs = 0.34 * PPM; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 3.4 * PPM && fs > 10) { fs -= 1; x.font = `500 ${fs}px Georgia, serif`; }
       x.fillStyle = 'rgba(40,36,30,0.85)'; x.fillText(t, cx, cy - 0.05 * PPM);
       x.fillStyle = d.room.colour; x.fillRect(cx - 0.4 * PPM, cy + 0.22 * PPM, 0.8 * PPM, 3);
-      x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = `${0.15 * PPM}px Georgia, serif`; x.fillText(`${d.room.works.length} works`, cx, cy + 0.42 * PPM);
+      x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = `${0.15 * PPM}px Georgia, serif`; x.direction = DIR; x.fillText(T('{n} works', { n: d.room.works.length }), cx, cy + 0.42 * PPM); x.direction = 'inherit';
     }
     if (extra) extra(x, w, h);
     return jpg(c);
@@ -1052,8 +1056,8 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
     const S = SIDE[k];
     wall('hall-' + k, S.mid[0], S.mid[1], -S.o[0], -S.o[1], S.len, { holes: doors.filter(d => d.side === k).map(d => [d.m - MOUTH / 2, d.m + MOUTH / 2]),
       tex: hallWall(k, k === 's' ? (x, w, h) => {            // the way in: the museum's name, behind you as you come in
-        x.fillStyle = 'rgba(40,36,30,0.85)'; x.font = `500 ${0.5 * PPM}px Georgia, serif`; x.fillText('The Museum', w / 2, h - 2.5 * PPM);
-        x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = `${0.17 * PPM}px Georgia, serif`; x.fillText(`${rooms.length} exhibitions open off this hall`, w / 2, h - 2.0 * PPM); } : null) });
+        x.fillStyle = 'rgba(40,36,30,0.85)'; x.font = `500 ${0.5 * PPM}px Georgia, serif`; x.direction = DIR; x.fillText(T('The Museum'), w / 2, h - 2.5 * PPM);
+        x.fillStyle = 'rgba(40,36,30,0.5)'; x.font = `${0.17 * PPM}px Georgia, serif`; x.fillText(T('{n} exhibitions open off this hall', { n: rooms.length }), w / 2, h - 2.0 * PPM); x.direction = 'inherit'; } : null) });
   }
 
   // --- the hall's floor (pale terrazzo, daylight pooled in the middle, each threshold's colour spilled at its door) and its ceiling (one skylight in a grid of beams)
@@ -1119,7 +1123,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
       const lines = String(r.text).split(/\n+/).join(' ').match(/.{1,46}(\s|$)/g) || [];
       const cv = canvas(640, 520), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 520); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top';
       x.font = 'italic 600 34px Georgia, serif'; x.fillText(String(r.title).slice(0, 30), 30, 28); x.font = '400 20px Georgia, serif';
-      if (r.curator) { x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText('Curated by ' + r.curator, 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)'; }
+      if (r.curator) { x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(T('Curated by {name}', { name: r.curator }), 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)'; }
       lines.slice(0, 11).forEach((ln, k) => x.fillText(ln.trim(), 30, 122 + k * 32));
       const q = P(M2 + 2.3 < A1 ? M2 + 2.1 : -M2 - 0.5, VD + 0.012);      // (beside the door, on the side that has the wall for it)
       surfaces.push({ name: `r${i}-intro`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0], 2.6, q[1]], u: [-R[0], 0, -R[1]], v: [0, -1, 0], size: [1.6, 1.3], normal: [o[0], 0, o[1]], openings: [] });
@@ -1158,7 +1162,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
   objs.forEach((ob, k) => plinthsOut.push({ id: 'hall-p' + k, x: at[k][0], z: at[k][1], size: PLINTHS.m, key: 'm', work: ob.id, obj: { id: ob.id, title: ob.title, image: ob.image, w: ob.w, h: ob.h } }));
 
   const spec = {
-    version: 2, title: 'The Museum', source: 'Open Studio museum', virtual: true, ordered: true, far: 60, noSpots: true,
+    version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 60, noSpots: true,
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: H },
     room: { x0: 0, x1: TX, z0: 0, z1: TZ, height: H }, surfaces, works, views: [], floorReflect: [0, 0], solids,
     stands: stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })),
@@ -1294,7 +1298,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       const lines = String(r.text).split(/\n+/).join(' ').match(/.{1,46}(\s|$)/g) || [];
       const cv = canvas(640, 520), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 520); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top';
       x.font = 'italic 600 34px Georgia, serif'; x.fillText(String(r.title).slice(0, 30), 30, 28); x.font = '400 20px Georgia, serif';
-      if (r.curator) { x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText('Curated by ' + r.curator, 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)'; }
+      if (r.curator) { x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(T('Curated by {name}', { name: r.curator }), 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)'; }
       lines.slice(0, 11).forEach((ln, k) => x.fillText(ln.trim(), 30, 122 + k * 32));
       const q = P(M2 + 2.3 < A1 ? M2 + 2.1 : -M2 - 0.5, VD + 0.012);
       surfaces.push({ name: `r${i}-intro`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0], 2.6, q[1]], u: [-R[0], 0, -R[1]], v: [0, -1, 0], size: [1.6, 1.3], normal: [o[0], 0, o[1]], openings: [] });
@@ -1380,7 +1384,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
         const fw = wall(`${sec.id}-far`, ...P(aC, b1), -o[0], -o[1], w, { h, tex: wtex });
         wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.03), o[0], o[1], w, { h, tex: stoneTex, noSolid: true });
         if (sec.after) { const cv = canvas(640, 260), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 260); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top'; x.font = 'italic 600 40px Georgia, serif'; x.fillText('Next: ' + sec.after, 30, 40);
-          x.font = '400 24px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; x.fillText('A new wing opens here.', 30, 110);
+          x.font = '400 24px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; if (isHe) { x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(T('A new wing opens here.'), 610, 110); x.direction = 'inherit'; x.textAlign = 'left'; } else x.fillText('A new wing opens here.', 30, 110);
           const c = fw.at(w / 2), u = [fw.n[1], 0, -fw.n[0]]; surfaces.push({ name: `${sec.id}-next`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + fw.n[0] * 0.012 - u[0] * 1.6, 2.7, c[1] + fw.n[1] * 0.012 - u[2] * 1.6], u, v: [0, -1, 0], size: [3.2, 1.3], normal: [fw.n[0], 0, fw.n[1]], openings: [] }); }
       }
       // the bay's wall text, beside the way in, on the left wall
@@ -1411,7 +1415,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
   }
   const lamps = [70, 110, ...Array.from({ length: 7 }, (_, k) => 135 + 19.3 + k * 38.6)].map(a => [CX + 9.5 * Math.cos(a * Math.PI / 180), CZ + 9.5 * Math.sin(a * Math.PI / 180)]);
   const spec = {
-    version: 2, title: 'The Museum', source: 'Open Studio museum', virtual: true, ordered: true, far: 150, noSpots: true, sky: ['#9fbfd9', '#e9eef0'],
+    version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 150, noSpots: true, sky: ['#9fbfd9', '#e9eef0'],
     slow: PLAN.spaces.map(sp => { const o = sp.type === 'house' ? [Math.cos(sp.dir * Math.PI / 180), Math.sin(sp.dir * Math.PI / 180)] : sp.dir, R = [-o[1], o[0]], [l0, l1, d0, d1] = sp.type === 'house' ? [-4.6, 4.6, -0.8, 8.4] : [-5.5, 11.5, -0.5, 41.5];       // where the visitor is inside an exhibition: the walk slows to a stroll (the hall itself is run across)
       return [[l0, d0], [l1, d0], [l1, d1], [l0, d1]].map(([a, d]) => [+(sp.door[0] + R[0] * a + o[0] * d).toFixed(2), +(sp.door[1] + R[1] * a + o[1] * d).toFixed(2)]); }),
     outdoors: { hour: env.hour, centre: [CX, CZ], lamps, treeline: 'data/rooms/outside/treeline.webp', treeRadius: 70, treeHeight: 30 },
@@ -1734,7 +1738,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   //     building (plaster skin, a door with depth, the text beside it); stepping through the door is stepping into the original design.
   //     r.original = { design } (an artist's virtual room, built by buildRoom) | { spec } or { tour: url } (a photographed real space), base: path prefix for data/ files
   const buildOriginal = async (i, d, r, ft, col) => {
-    const sp = await originalSpec(r.original, src), rm = sp.room, H = rm.height || 3.6, { o, c, r: R } = d, T = 0.22, DW = 1.9;
+    const sp = await originalSpec(r.original, src), rm = sp.room, H = rm.height || 3.6, { o, c, r: R } = d, WT = 0.22, DW = 1.9;
     const virt = !!sp.surfaces.find(s => s.name === 'wall-x1' && (s.openings || []).length);
     // the door wall of the original and where its door is (local x/z), then the frame: local inward direction -> the pavilion's `o`
     let n, dc, dw = DW, dh = 2.7, ways = null, dws = null;          // ways: every opening of the door wall that is a way in (local centre, width, height); dws: the door wall and its openings
@@ -1805,16 +1809,16 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       const isDoor = Math.abs(out[0] * n[0] + out[1] * n[1] + 1) < 0.01, nv = V([out[0], 0, out[1]]);
       let holes = [];
       let shapes = [];
-      if (isDoor) { shapes = (ways || [{ c: dc, w: dw, h: dh }]).map(g => { const Dw = W(g.c[0], g.c[1]), s = (Dw[0] - A[0]) * ux + (Dw[1] - A[1]) * uz; return { h: [s - g.w / 2 + T, s + g.w / 2 + T, 0, g.h], arch: !!g.arch, rise: g.rise }; }).sort((p, q) => p.h[0] - q.h[0]); holes = shapes.map(x => x.h); }
+      if (isDoor) { shapes = (ways || [{ c: dc, w: dw, h: dh }]).map(g => { const Dw = W(g.c[0], g.c[1]), s = (Dw[0] - A[0]) * ux + (Dw[1] - A[1]) * uz; return { h: [s - g.w / 2 + WT, s + g.w / 2 + WT, 0, g.h], arch: !!g.arch, rise: g.rise }; }).sort((p, q) => p.h[0] - q.h[0]); holes = shapes.map(x => x.h); }
       if (glazed && isDoor) shapes = shapes.concat(glazed.panes.map(([f, t, sl, hh]) => { const P0 = W(gw.origin[0] + gw.u[0] * f, gw.origin[2] + gw.u[2] * f), P1 = W(gw.origin[0] + gw.u[0] * t, gw.origin[2] + gw.u[2] * t), s0 = (P0[0] - A[0]) * ux + (P0[1] - A[1]) * uz, s1 = (P1[0] - A[0]) * ux + (P1[1] - A[1]) * uz;
-        return { h: [Math.min(s0, s1) + T, Math.max(s0, s1) + T, sl, hh], arch: false }; }));
-      let at = 0; for (const [f, t] of [...holes.map(h => [h[0] - T, h[1] - T]), [L, L]].sort((p, q) => p[0] - q[0])) { if (f > at + 0.01) solids.push([A[0] + ux * at, A[1] + uz * at, A[0] + ux * f, A[1] + uz * f]); at = Math.max(at, t); }
-      wall(`${pre}skin${k}`, (A[0] + B[0]) / 2 + nv[0] * T, (A[1] + B[1]) / 2 + nv[2] * T, nv[0], nv[2], L + 2 * T, { h: H, tex: skin, holes: holes.map(h => [L - h[1], L - h[0], h[2], h[3]]), noSolid: true });
+        return { h: [Math.min(s0, s1) + WT, Math.max(s0, s1) + WT, sl, hh], arch: false }; }));
+      let at = 0; for (const [f, t] of [...holes.map(h => [h[0] - WT, h[1] - WT]), [L, L]].sort((p, q) => p[0] - q[0])) { if (f > at + 0.01) solids.push([A[0] + ux * at, A[1] + uz * at, A[0] + ux * f, A[1] + uz * f]); at = Math.max(at, t); }
+      wall(`${pre}skin${k}`, (A[0] + B[0]) / 2 + nv[0] * WT, (A[1] + B[1]) / 2 + nv[2] * WT, nv[0], nv[2], L + 2 * WT, { h: H, tex: skin, holes: holes.map(h => [L - h[1], L - h[0], h[2], h[3]]), noSolid: true });
       // (no plaster-grain layer here: next to the tour's smooth plaster it read noisy, with a seam where its tile repeated; the lead's review, 23.11)
-      if (shapes.length) surfaces[surfaces.length - 1].openings = shapes.map(x => ({ from: L + 2 * T - x.h[1], to: L + 2 * T - x.h[0], height: x.h[3], sill: x.h[2] || 0, arch: x.arch, rise: x.rise, depth: T + 0.03, through: true, bare: !x.arch }));
+      if (shapes.length) surfaces[surfaces.length - 1].openings = shapes.map(x => ({ from: L + 2 * WT - x.h[1], to: L + 2 * WT - x.h[0], height: x.h[3], sill: x.h[2] || 0, arch: x.arch, rise: x.rise, depth: WT + 0.03, through: true, bare: !x.arch }));
     });
     // a recessed shadow gap at the foot and a dark line under the top, like every house
-    directory.push({ title: r.title, kind: 'room', note: `${(sp.works || []).length} works`, at: [c[0] - o[0] * 5.4, c[1] - o[1] * 5.4], look: Dp });
+    directory.push({ title: r.title, kind: 'room', note: T('{n} works', { n: (sp.works || []).length }), at: [c[0] - o[0] * 5.4, c[1] - o[1] * 5.4], look: Dp });
     // its text beside the door, on the skin
     const paras = textOf(r), he = /[֐-׿]/.test(paras.join('')), cv = canvas(640, 860), x = cv.getContext('2d');
     x.fillStyle = 'rgba(250,248,244,1)'; x.fillRect(0, 0, 640, 860); x.strokeStyle = col; x.lineWidth = 8; x.strokeRect(4, 4, 632, 852);
@@ -1822,11 +1826,11 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     let fs = 62; x.font = `italic 600 ${fs}px Georgia, serif`; while (x.measureText(r.title).width > 560 && fs > 28) { fs -= 2; x.font = `italic 600 ${fs}px Georgia, serif`; }
     x.fillText(r.title, X0, 40); let yy = 40 + fs + 22;
     { const by = byLine(r); if (by) { let bf = 34; x.font = `italic 400 ${bf}px Georgia, serif`; while (x.measureText(by).width > 560 && bf > 22) { bf -= 2; x.font = `italic 400 ${bf}px Georgia, serif`; } x.fillStyle = 'rgba(40,36,30,0.86)'; x.fillText(by, X0, yy); yy += bf + 16; } }
-    const sub = r.curator ? 'Curated by ' + r.curator : r.sub; if (sub) { x.font = '400 28px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; x.fillText(String(sub).slice(0, 44), X0, yy); yy += 48; }
+    const sub = r.curator ? T('Curated by {name}', { name: r.curator }) : r.sub; if (sub) { x.font = '400 28px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; x.fillText(String(sub).slice(0, 44), X0, yy); yy += 48; }
     x.fillStyle = 'rgba(40,36,30,0.92)'; x.font = '400 34px Georgia, serif';
     const lines = []; let ln = ''; for (const w of paras.join(' ').split(/\s+/)) { const t = ln ? ln + ' ' + w : w; if (x.measureText(t).width > 560) { lines.push(ln); ln = w; } else ln = t; }
     if (ln) lines.push(ln); const room = Math.floor((790 - yy) / 44); lines.slice(0, room).forEach((l, k) => x.fillText(k === room - 1 && lines.length > room ? l + ' …' : l, X0, yy + k * 44));
-    x.font = '600 26px system-ui, sans-serif'; x.fillStyle = col; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText(he ? 'Tap to read · לחצו לקריאה' : 'Tap to read', 320, 812);
+    x.font = '600 26px system-ui, sans-serif'; x.fillStyle = col; x.textAlign = 'center'; x.direction = isHe ? 'rtl' : 'ltr'; x.fillText(isHe ? T('Tap to read') : he ? 'Tap to read · לחצו לקריאה' : 'Tap to read', 320, 812);
     // where it hangs: flush on the plaster skin of the door wall (the owner, 23.11: it hung half in the air past the wall's end), in a run of solid wall that holds it
     //   whole with a margin, the run nearest the main way in; never across an opening or past a corner
     let pw = 1.3; const M = 0.3;
@@ -1838,11 +1842,11 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       const at = ([a, b]) => Math.min(Math.max(mid, a + M + pw / 2), b - M - pw / 2);
       const pick = fit.sort((p, q) => Math.abs(at(p) - mid) - Math.abs(at(q) - mid))[0]; if (pick) sLoc = at(pick); }
     const ph = pw * 860 / 640, side = dw / 2 + 0.35 + pw / 2;
-    const q = sLoc != null ? (() => { const s0 = dws.s, w = W(s0.origin[0] + s0.u[0] * sLoc, s0.origin[2] + s0.u[2] * sLoc); return [w[0] - o[0] * (T + 0.004), w[1] - o[1] * (T + 0.004)]; })()
-      : [c[0] + R[0] * side + o[0] * (0.25 - T - 0.004), c[1] + R[1] * side + o[1] * (0.25 - T - 0.004)];      // (on the skin: the door wall stands 0.25 behind the door line, the skin T in front of it)
+    const q = sLoc != null ? (() => { const s0 = dws.s, w = W(s0.origin[0] + s0.u[0] * sLoc, s0.origin[2] + s0.u[2] * sLoc); return [w[0] - o[0] * (WT + 0.004), w[1] - o[1] * (WT + 0.004)]; })()
+      : [c[0] + R[0] * side + o[0] * (0.25 - WT - 0.004), c[1] + R[1] * side + o[1] * (0.25 - WT - 0.004)];      // (on the skin: the door wall stands 0.25 behind the door line, the skin WT in front of it)
     const o0 = [q[0] - R[0] * pw / 2, 0.9 + ph, q[1] - R[1] * pw / 2], u = [R[0], 0, R[1]], nrm = [-o[0], 0, -o[1]];
     surfaces.push({ name: `${pre}text`, kind: 'wall', texture: jpg(cv, 0.92), origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, openings: [] });
-    hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? 'Curated by ' + r.curator : (r.sub || ''), artists: r.artists || [], text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: null });
+    hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? T('Curated by {name}', { name: r.curator }) : (r.sub || ''), artists: r.artists || [], text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: null });
   };
   for (const { d, r, k: i } of houseList) {
     const { o, c } = d, R = d.r, P = (a, b) => [c[0] + R[0] * a + o[0] * b, c[1] + R[1] * a + o[1] * b];
@@ -1869,7 +1873,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       x.fillStyle = dark ? 'rgba(250,248,244,0.95)' : 'rgba(40,36,30,0.88)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 120, t = r.title; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 940 && fs > 24) { fs -= 4; x.font = `500 ${fs}px Georgia, serif`; }
       x.fillText(t, 512, 108); x.fillStyle = col; x.fillRect(512 - 90, 190, 180, 8); const q = P(0, VD - 0.01), th = Math.min(0.8, rh - DOOR_H - 0.2), y1 = DOOR_H + 0.1 + th;
       surfaces.push({ name: `r${i}-title`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0] - R[0] * 1.8, y1, q[1] - R[1] * 1.8], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [3.6, th], normal: [-o[0], 0, -o[1]], openings: [] }); }
-    directory.push({ title: r.title, kind: 'room', note: `${r.works.length} works`, at: P(0, -5.4), look: P(0, VD + 3.5) });
+    directory.push({ title: r.title, kind: 'room', note: T('{n} works', { n: r.works.length }), at: P(0, -5.4), look: P(0, VD + 3.5) });
     const put = (work, wm, hm, run, ac, y) => hangAt(work, wm, hm, run.at(ac), run.n, y, r.labels ? { side: ac + wm / 2 + 0.55 > run.len ? -1 : 1,
       lines: [work.title, [work.artist && (work.artist.name || work.artist), work.year].filter(Boolean).join(', '), work.medium || '', work.note || ''].filter(Boolean) } : null);
     const manual = r.works.filter(w => w.s != null), autoW = r.works.filter(w => w.s == null).slice(0, 8);
@@ -1891,16 +1895,16 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         let fs = 54; const ty = String(r.title); x.font = `italic 600 ${fs}px Georgia, serif`; while (x.measureText(ty).width > 480 && fs > 26) { fs -= 2; x.font = `italic 600 ${fs}px Georgia, serif`; }
         x.fillText(ty, X0, 36); let yy = 36 + fs + 18;
         { const by = byLine(r); if (by) { let bf = 28; x.font = `italic 400 ${bf}px Georgia, serif`; while (x.measureText(by).width > 480 && bf > 18) { bf -= 2; x.font = `italic 400 ${bf}px Georgia, serif`; } x.fillStyle = 'rgba(40,36,30,0.86)'; x.fillText(by, X0, yy); yy += bf + 14; } }
-        if (r.curator || r.sub) { x.font = '400 22px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(String(r.curator ? 'Curated by ' + r.curator : r.sub).slice(0, 40), X0, yy); yy += 40; }
+        if (r.curator || r.sub) { x.font = '400 22px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(String(r.curator ? T('Curated by {name}', { name: r.curator }) : r.sub).slice(0, 40), X0, yy); yy += 40; }
         x.fillStyle = 'rgba(40,36,30,0.88)'; x.font = '400 29px Georgia, serif';
         const words = paras.join(' ').split(/\s+/), lines = []; let ln = '';
         for (const w of words) { const t = ln ? ln + ' ' + w : w; if (x.measureText(t).width > 485) { lines.push(ln); ln = w; } else ln = t; }
         if (ln) lines.push(ln); const room = Math.floor((680 - yy) / 38);
         lines.slice(0, room).forEach((l, k) => x.fillText(k === room - 1 && lines.length > room ? l + ' …' : l, X0, yy + k * 38));
-        x.font = '600 22px system-ui, sans-serif'; x.fillStyle = col; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText(he ? 'Tap to read · לחצו לקריאה' : 'Tap to read', 280, 702);
+        x.font = '600 22px system-ui, sans-serif'; x.fillStyle = col; x.textAlign = 'center'; x.direction = isHe ? 'rtl' : 'ltr'; x.fillText(isHe ? T('Tap to read') : he ? 'Tap to read · לחצו לקריאה' : 'Tap to read', 280, 702);
         const q = P(2.45, VD - 0.01), pw = 1.4, ph = pw * 760 / 560, o0 = [q[0], 0.95 + ph, q[1]], u = [R[0], 0, R[1]], nrm = [-o[0], 0, -o[1]];
         surfaces.push({ name: `r${i}-text`, kind: 'wall', texture: jpg(cv, 0.92), origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, openings: [] });
-        hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? 'Curated by ' + r.curator : (r.sub || ''), artists: r.artists || [], text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: r.enter || null });
+        hotspots.push({ id: r.slug, title: r.title, sub: r.curator ? T('Curated by {name}', { name: r.curator }) : (r.sub || ''), artists: r.artists || [], text: paras, lang: he ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: r.enter || null });
       } }
     // a house that holds a copy of an artist's own exhibition (r.enter): an arched picture of its original space on the back wall, and a tap walks into that space
     if (r.enter && r.enter.image) {
@@ -1913,7 +1917,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       if (img) { const s = Math.max((cw - 2 * pad) / img.width, (ch - 2 * pad) / img.height); x.drawImage(img, cw / 2 - img.width * s / 2, ch / 2 - img.height * s / 2, img.width * s, img.height * s); } else { x.fillStyle = '#2b2824'; x.fillRect(0, 0, cw, ch); }
       const g = x.createLinearGradient(0, ch - 260, 0, ch); g.addColorStop(0, 'rgba(20,16,12,0)'); g.addColorStop(1, 'rgba(20,16,12,0.55)'); x.fillStyle = g; x.fillRect(0, ch - 260, cw, 260);
       x.restore();
-      x.fillStyle = 'rgba(250,248,244,0.96)'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '600 34px system-ui, sans-serif'; x.fillText(r.enter.label || 'Walk into the original space', cw / 2, ch - 70);
+      x.fillStyle = 'rgba(250,248,244,0.96)'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '600 34px system-ui, sans-serif'; x.direction = DIR; x.fillText(r.enter.label || T('Walk into the original space'), cw / 2, ch - 70); x.direction = 'inherit';
       const q = P(-PW / 2, VD + RD - 0.03), o0 = [q[0], 0.15 + PH, q[1]], u = [R[0], 0, R[1]], nrm = [-o[0], 0, -o[1]];
       surfaces.push({ name: `r${i}-portal`, kind: 'wall', texture: jpg(cv, 0.93), origin: o0, u, v: [0, -1, 0], size: [PW, PH], normal: nrm, openings: [] });
       hotspots.push({ id: r.slug + '-portal', title: r.title, kind: 'portal', direct: true, origin: o0, u, v: [0, -1, 0], size: [PW, PH], normal: nrm, enter: r.enter });
@@ -1991,7 +1995,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   for (const sec of placed) {
     const dx = sec.door.x ?? CX, dz = sec.door.z ?? CZ + 12, o = sec.door.o || [0, 1], R = [-o[1], o[0]], P = (a, b) => [dx + R[0] * a + o[0] * b, dz + R[1] * a + o[1] * b];
     const cr = sec.credits || {}, bays = sec.bays, stoneTex = plain(tintHex('#c9bba3', envIn));
-    directory.push({ title: sec.title, kind: 'history', note: 'the wing: ' + (sec.years || ''), at: P(0, -5.0), look: P(0, 8) });
+    directory.push({ title: sec.title, kind: 'history', note: T('the wing: ') + (sec.years || ''), at: P(0, -5.0), look: P(0, 8) });
     // what the walker's frame means for a wall facing +o (u runs to -a) or -o (u runs to +a): the position along the wall of the point a
     const along = (plus, aC, len, a) => plus ? (aC + len / 2) - a : a - (aC - len / 2);
     const finish = {
@@ -2019,7 +2023,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         const q = P(oc, -0.31), th = Math.min(0.9, h - DOOR_H - 0.2), y1 = DOOR_H + 0.1 + th;
         surfaces.push({ name: `${sec.id}-title`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0] - R[0] * 1.8, y1, q[1] - R[1] * 1.8], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [3.6, th], normal: [-o[0], 0, -o[1]], openings: [] });
         // the wing's text at its entrance, beside the door (every exhibition has its text at the way in): what it is and what its rooms are
-        { const paras = [[sec.title, sec.years].filter(Boolean).join(', ') + '.', ...(sec.before && sec.after ? [`From the ${sec.before} to the ${sec.after}.`] : []), `${bays.length} rooms: ` + bays.map(q => q.title).join('; ') + '.'];
+        { const paras = [[sec.title, sec.years].filter(Boolean).join(', ') + '.', ...(sec.before && sec.after ? [T('From the {a} to the {b}.', { a: sec.before, b: sec.after })] : []), T('{n} rooms: ', { n: bays.length }) + bays.map(q => q.title).join('; ') + '.'];
           const pw = 1.1, ph = pw * 860 / 640, cv2 = canvas(640, 860), x2 = cv2.getContext('2d');
           x2.fillStyle = 'rgba(250,248,244,1)'; x2.fillRect(0, 0, 640, 860); x2.strokeStyle = '#8a7a62'; x2.lineWidth = 8; x2.strokeRect(4, 4, 632, 852);
           x2.fillStyle = 'rgba(40,36,30,0.94)'; x2.textBaseline = 'top'; let f2 = 62; x2.font = `italic 600 ${f2}px Georgia, serif`; while (x2.measureText(sec.title).width > 560 && f2 > 28) { f2 -= 2; x2.font = `italic 600 ${f2}px Georgia, serif`; }
@@ -2045,7 +2049,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         const fw = wall(`${sec.id}-far`, ...P(aC, b1), -o[0], -o[1], w, { h, tex: wtex });
         wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.03), o[0], o[1], w, { h, tex: stoneTex, noSolid: true });
         if (sec.after) { const cv = canvas(640, 260), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 260); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top'; x.font = 'italic 600 40px Georgia, serif'; x.fillText('Next: ' + sec.after, 30, 40);
-          x.font = '400 24px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; x.fillText('A new wing opens here.', 30, 110);
+          x.font = '400 24px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; if (isHe) { x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(T('A new wing opens here.'), 610, 110); x.direction = 'inherit'; x.textAlign = 'left'; } else x.fillText('A new wing opens here.', 30, 110);
           const c = fw.at(w / 2), u = [fw.n[1], 0, -fw.n[0]]; surfaces.push({ name: `${sec.id}-next`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + fw.n[0] * 0.012 - u[0] * 1.6, 2.7, c[1] + fw.n[1] * 0.012 - u[2] * 1.6], u, v: [0, -1, 0], size: [3.2, 1.3], normal: [fw.n[0], 0, fw.n[1]], openings: [] }); }
       }
       // the bay's wall text, beside the way in, on the left wall
@@ -2079,9 +2083,9 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const q of surfaces) { if (own.test(q.name)) q.detail = { texture: PAINTED_TILE, m: 1.6, k: 1.6 }; else if (outer.test(q.name)) q.detail = { texture: PLASTER_TILE, m: 1.6, k: 2.6 }; }
     endZ = Math.max(endZ, dz + b0 + 4); void prev; void sects;
   }
-  directory.unshift({ title: 'The Square', kind: 'place', note: 'the heart of the museum', at: PLAN.start.pos, look: PLAN.start.look });
+  directory.unshift({ title: T('The Square'), kind: 'place', note: T('the heart of the museum'), at: PLAN.start.pos, look: PLAN.start.look });
   const spec = {
-    version: 2, title: 'The Museum', source: 'Open Studio museum', virtual: true, ordered: true, far: 190, noSpots: true,
+    version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 190, noSpots: true,
     outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', hall: [HX, HZ], entrance: PLAN.entrance.at },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,

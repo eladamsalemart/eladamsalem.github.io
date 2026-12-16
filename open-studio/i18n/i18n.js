@@ -35,3 +35,26 @@ export function setLang(l, then) {
   try { localStorage.setItem(KEY, l === 'he' ? 'he' : 'en'); } catch {}
   if (then) { Promise.resolve(then()).catch(() => {}).finally(() => location.reload()); } else location.reload();
 }
+// An artwork's medium, as an artist typed it in English ("Oil and ink on canvas"), read in Hebrew: only when every word is a
+// known art word (the material, "on", the support); anything else stays exactly as the artist wrote it. English: unchanged.
+const MAT = { oil: 'שמן', oils: 'שמן', acrylic: 'אקריליק', acrylics: 'אקריליק', ink: 'דיו', watercolour: 'צבעי מים', watercolor: 'צבעי מים', pastel: 'פסטל', 'oil pastel': 'פסטל שמן',
+  charcoal: 'פחם', pencil: 'עיפרון', graphite: 'גרפיט', gouache: 'גואש', tempera: 'טמפרה', 'mixed media': 'טכניקה מעורבת', ceramic: 'קרמיקה', ceramics: 'קרמיקה',
+  bronze: 'ברונזה', collage: 'קולאז׳', photograph: 'צילום', photography: 'צילום', print: 'הדפס', etching: 'תחריט', lithograph: 'ליתוגרפיה', woodcut: 'חיתוך עץ',
+  linocut: 'חיתוך לינולאום', 'spray paint': 'צבע ספריי', marker: 'טוש', wax: 'שעווה', encaustic: 'אנקאוסטיקה', clay: 'חימר', plaster: 'גבס', marble: 'שיש', stone: 'אבן', wood: 'עץ', resin: 'שרף', 'gold leaf': 'עלי זהב' };
+const SUP = { canvas: 'בד', linen: 'פשתן', paper: 'נייר', board: 'לוח', panel: 'לוח עץ', wood: 'עץ', cardboard: 'קרטון', 'three canvases': 'שלושה בדים', 'two canvases': 'שני בדים', 'four canvases': 'ארבעה בדים' };
+export function medium(s) {
+  if (!HE || !s) return s;
+  const x = String(s).trim(), own = HE['medium|' + x]; if (own) return own;
+  const parts = x.split(/\s*\+\s*/), out = [];
+  for (const p of parts) {
+    const [m, sup] = p.toLowerCase().split(/\s+on\s+/), mats = m.split(/\s*(?:,|\band\b|&)\s*/).filter(Boolean);
+    const [s1, ...more] = sup ? sup.split(/\s+and\s+/) : [];          // ("on canvas and ceramics": the support, then more materials)
+    if (!mats.length || mats.some(w => !MAT[w]) || (sup && (!SUP[s1] || more.some(w => !MAT[w])))) return s;
+    const he = mats.map(w => MAT[w]); let line = he.length > 1 ? he.slice(0, -1).join(', ') + ' ו' + he[he.length - 1] : he[0];
+    if (sup) line += ' על ' + SUP[s1] + more.map(w => ' ו' + MAT[w]).join('');
+    out.push(line);
+  }
+  return out.join(' + ');
+}
+// a size as recorded ("120 × 90 cm"), with the Hebrew unit
+export const cmText = s => isHe ? String(s ?? '').replace(/\bcm\b/g, 'ס״מ') : s;

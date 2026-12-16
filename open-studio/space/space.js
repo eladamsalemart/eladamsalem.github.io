@@ -12,6 +12,9 @@
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const EYE = 1.6, WALK = 1.9, MARGIN = 0.3;     // WALK: metres a second (was 1.3: too slow in a 24 m hall; a stroll through a gallery)
 
+import { t as T, arrow, medium as MED } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+// a tour's source line as the pipeline writes it ('Built from 6 installation photos'), in the app's language
+const srcText = s => { const m = /^Built from (\d+) installation photos$/.exec(s || ''); return m ? T('Built from {n} installation photos', { n: m[1] }) : T(s || ''); };
 export async function openSpace({ spec, works, src, onClose, onOpenWork, choose, editor, exitLabel, onHotspot, follow }) {
   if (spec.bakedTemplate) return (await import('./baked.js')).openBaked({ spec, works, src, onClose, onOpenWork });      // a room baked in real light (?baked): its own viewer, loaded only here
   const THREE = await import('three');
@@ -21,31 +24,31 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
 
   // --- overlay -------------------------------------------------------------
   const root = document.createElement('div');
-  root.className = 'sv walk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${spec.title}, 3D space`);
+  root.className = 'sv walk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', T('{title}, 3D space', { title: spec.title }));
   root.innerHTML = `
-    <div class="sv-top"><button type="button" class="sv-x">← Exit</button>
-      <div class="sv-t"><b>${spec.title}</b><span>${spec.source}</span></div>
-      <button type="button" class="sv-person" aria-pressed="false" title="A person, for scale" aria-label="Show a person for scale"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.2" r="2.4"/><path d="M8.6 8.2h6.8l1.3 6.6-1.9.4-.9-4.2V22h-2.2v-7.6h-.4V22H9.1V11l-.9 4.2-1.9-.4z"/></svg></button>
-      <button type="button" class="sv-gyro" hidden aria-pressed="false" title="Look around by moving the phone">◎</button>
-      <button type="button" class="sv-wide" aria-pressed="false" title="Step back: see more of the room" aria-label="Wide view, like the 0.5 lens">0.5×</button>
+    <div class="sv-top"><button type="button" class="sv-x">${arrow.back} ${T('Exit')}</button>
+      <div class="sv-t"><b dir="auto">${spec.title}</b><span>${srcText(spec.source)}</span></div>
+      <button type="button" class="sv-person" aria-pressed="false" title="${T('A person, for scale')}" aria-label="${T('Show a person for scale')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.2" r="2.4"/><path d="M8.6 8.2h6.8l1.3 6.6-1.9.4-.9-4.2V22h-2.2v-7.6h-.4V22H9.1V11l-.9 4.2-1.9-.4z"/></svg></button>
+      <button type="button" class="sv-gyro" hidden aria-pressed="false" title="${T('Look around by moving the phone')}" aria-label="${T('Look around by moving the phone')}">◎</button>
+      <button type="button" class="sv-wide" aria-pressed="false" title="${T('Step back: see more of the room')}" aria-label="${T('Wide view, like the 0.5 lens')}">0.5×</button>
       <button type="button" class="sv-vr" hidden>VR</button></div>
-    <div class="sv-turn" hidden role="status"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><g class="ph"><rect x="22" y="8" width="20" height="48" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="50" r="1.6" fill="currentColor"/></g><path d="M50 20a22 22 0 0 1 4 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M55.5 28.5 54 34l-5-2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Turn your phone sideways</b><span>The room fills the whole screen</span></div>
-    <div class="sv-modes seg" role="group" aria-label="Move by"><button type="button" data-mode="walk" aria-pressed="true">Walk</button><button type="button" data-mode="works" aria-pressed="false">Works</button><button type="button" data-mode="photos" aria-pressed="false">Photos</button></div>
-    <svg class="sv-map" role="img" aria-label="Floor plan: the room, its works and where you stand. Tap a work to go to it."></svg>
-    <div class="sv-dir" hidden role="dialog" aria-label="The plan and every exhibition"></div>
-    <div class="sv-read" hidden role="dialog" aria-label="Exhibition text"></div>
-    <figure class="sv-photo" hidden><img alt=""><figcaption>Original photo</figcaption></figure>
+    <div class="sv-turn" hidden role="status"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><g class="ph"><rect x="22" y="8" width="20" height="48" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="50" r="1.6" fill="currentColor"/></g><path d="M50 20a22 22 0 0 1 4 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M55.5 28.5 54 34l-5-2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${T('Turn your phone sideways')}</b><span>${T('The room fills the whole screen')}</span></div>
+    <div class="sv-modes seg" role="group" aria-label="${T('Move by')}"><button type="button" data-mode="walk" aria-pressed="true">${T('Walk', null, 'mode')}</button><button type="button" data-mode="works" aria-pressed="false">${T('Works', null, 'mode')}</button><button type="button" data-mode="photos" aria-pressed="false">${T('Photos', null, 'mode')}</button></div>
+    <svg class="sv-map" role="img" aria-label="${T('Floor plan: the room, its works and where you stand. Tap a work to go to it.')}"></svg>
+    <div class="sv-dir" hidden role="dialog" aria-label="${T('The plan and every exhibition')}"></div>
+    <div class="sv-read" hidden role="dialog" aria-label="${T('Exhibition text')}"></div>
+    <figure class="sv-photo" hidden><img alt=""><figcaption>${T('Original photo')}</figcaption></figure>
     <span class="sv-dot" aria-hidden="true"></span>
-    <div class="sv-joy" role="application" aria-label="Walk: drag the knob to move"><i></i></div>
-    <div class="sv-hint">Drag to look around<br>Joystick to walk · Tap the floor to go there</div>
+    <div class="sv-joy" role="application" aria-label="${T('Walk: drag the knob to move')}"><i></i></div>
+    <div class="sv-hint">${T('Drag to look around<br>Joystick to walk · Tap the floor to go there')}</div>
     <div class="sv-card" hidden><div class="sv-info"></div>
-      <div class="sv-nav"><button type="button" class="sv-prev" aria-label="Previous">←</button><span class="sv-count"></span><button type="button" class="sv-play" aria-pressed="false" aria-label="Play: go from work to work">▶</button><button type="button" class="sv-next" aria-label="Next">→</button></div></div>
+      <div class="sv-nav"><button type="button" class="sv-prev" aria-label="${T('Previous')}">${arrow.back}</button><span class="sv-count"></span><button type="button" class="sv-play" aria-pressed="false" aria-label="${T('Play: go from work to work')}">▶</button><button type="button" class="sv-next" aria-label="${T('Next')}">${arrow.next}</button></div></div>
     ${choose ? `<div class="sv-choose"><button type="button" class="btn f">${choose.label}</button></div>` : ''}
-    <div class="sv-loading">Building the room…</div>`;
+    <div class="sv-loading">${T('Building the room…')}</div>`;
   document.body.append(root);
   const $ = s => root.querySelector(s);
   if (!(spec.views || []).length) $('[data-mode="photos"]').hidden = true;     // (a virtual room has no photos)
-  if (matchMedia('(pointer: fine)').matches) $('.sv-hint').innerHTML = 'Drag to look around<br>W A S D or arrows to walk · Click the floor to go there';
+  if (matchMedia('(pointer: fine)').matches) $('.sv-hint').innerHTML = T('Drag to look around<br>W A S D or arrows to walk · Click the floor to go there');
 
   let dirty = true;                                               // something changed: draw the next frame
   // the fountain's water (fountain.js registers `ctl`): drawn every frame while the visitor moves, at WATER_FPS while the camera stands still with it in view (a phone
@@ -1096,8 +1099,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const off = () => { turn.hidden = true; };
     root.__turn = () => { if (port.matches && !editor) { turn.hidden = false; setTimeout(off, 4500); turn.addEventListener('pointerdown', off); root.addEventListener('pointerdown', off, { once: true }); } };       // (shown once the room is built)
     port.addEventListener && port.addEventListener('change', off); }
-  const fmtSize = p => `${Math.round(p.h.size[1])} × ${Math.round(p.h.size[0])} cm`;   // as recorded
-  const workInfo = p => `<b>${p.w.title}</b><span>${[p.w.artist && p.w.artist.name, p.w.year].filter(Boolean).join(', ')}${p.w.medium ? ' · ' + p.w.medium : ''}</span><span class="sv-s">${fmtSize(p)}</span>${p.w.slug ? '<button type="button" class="sv-open">Open work</button>' : ''}`;
+  const fmtSize = p => `${Math.round(p.h.size[1])} × ${Math.round(p.h.size[0])} ${T('cm')}`;   // as recorded
+  const workInfo = p => `<b>${p.w.title}</b><span>${[p.w.artist && p.w.artist.name, p.w.year].filter(Boolean).join(', ')}${p.w.medium ? ' · ' + MED(p.w.medium) : ''}</span><span class="sv-s">${fmtSize(p)}</span>${p.w.slug ? `<button type="button" class="sv-open">${T('Open work')}</button>` : ''}`;
   function aimFrom(from, to) { const d = new THREE.Vector3().subVectors(to, from); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }
   aimFrom(pos, look);
   function goFree() { if (!free) { aimFrom(pos, look); tPos.copy(pos); free = true; tUp.set(0, 1, 0); } }
@@ -1128,7 +1131,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const a = camera.aspect, hf = 2 * Math.atan(Math.tan(v.fov * Math.PI / 360) * (v.aspect || 1.5));
       tFov = a >= (v.aspect || 1.5) ? v.fov : Math.min(100, 2 * Math.atan(Math.tan(hf / 2) / a) * 180 / Math.PI * 0.72);
       photo.hidden = false; photo.querySelector('img').src = src(v.photo);
-      $('.sv-info').innerHTML = `<b>Photo ${idx + 1}</b><span>From the photo's own camera, as measured: compare the space with the real room.</span>`;
+      $('.sv-info').innerHTML = `<b>${T('Photo {n}', { n: idx + 1 })}</b><span>${T('From the photo\'s own camera, as measured: compare the space with the real room.')}</span>`;
     }
   }
   // --- a person, for scale: 175 cm, standing in front of the work in view (or ahead), looking at it -------
@@ -1238,10 +1241,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
 .sv-dir-l button i{flex:none;width:24px;height:24px;border-radius:12px;background:#8a4b2c;color:#fff;font:700 12px/24px system-ui,sans-serif;text-align:center;font-style:normal}.sv-dir-l button.h i{background:#1c67e3}.sv-dir-l button.p i{background:#3a3d40}
 .sv-dir-l button b{font-weight:600}.sv-dir-l button span{margin-left:auto;font-size:12px;color:#6d675d}
 </style>`);
-    map.classList.add('tap'); map.setAttribute('role', 'button'); map.setAttribute('tabindex', '0'); map.setAttribute('aria-label', 'Floor plan. Tap it for the list of every exhibition.');
-    map.insertAdjacentHTML('beforeend', `<text class="tapt" x="${rw * ms + 8}" y="${rd * ms + 9}" text-anchor="end">tap: all exhibitions</text>`);
+    map.classList.add('tap'); map.setAttribute('role', 'button'); map.setAttribute('tabindex', '0'); map.setAttribute('aria-label', T('Floor plan. Tap it for the list of every exhibition.'));
+    map.insertAdjacentHTML('beforeend', `<text class="tapt" x="${rw * ms + 8}" y="${rd * ms + 9}" text-anchor="end">${T('tap: all exhibitions')}</text>`);
     map.setAttribute('viewBox', `0 0 ${rw * ms + 12} ${rd * ms + 16}`);
-    const KIND = { room: 'Exhibitions', history: 'History: a walk through time', place: 'Places' };
+    const KIND = { room: T('Exhibitions'), history: T('History: a walk through time'), place: T('Places') };
     const jump = en => {
       setMode('walk'); goFree(); walkTo = null;
       const at = new THREE.Vector3(en.at[0], EYE, en.at[1]); pos.copy(at); tPos.copy(at); aimFrom(pos, new THREE.Vector3(en.look[0], EYE - 0.05, en.look[1]));
@@ -1256,7 +1259,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       big.insertAdjacentHTML('beforeend', pins);
       let list = '', last = '';
       DIR.forEach((en, k) => { const kind = en.kind || 'room'; if (kind !== last) { list += `<h4>${KIND[kind] || kind}</h4>`; last = kind; } list += `<button type="button" data-k="${k}" class="${kind === 'history' ? 'h' : kind === 'place' ? 'p' : ''}"><i>${k + 1}</i><b>${en.title}</b>${en.note ? `<span>${en.note}</span>` : ''}</button>`; });
-      dirEl.innerHTML = `<div class="sv-dir-h"><b>The museum</b><button type="button" class="sv-dir-x" aria-label="Close the plan">×</button></div><div class="sv-dir-p"></div><div class="sv-dir-l">${list}</div>`;
+      dirEl.innerHTML = `<div class="sv-dir-h"><b>${T('The museum')}</b><button type="button" class="sv-dir-x" aria-label="${T('Close the plan')}">×</button></div><div class="sv-dir-p"></div><div class="sv-dir-l">${list}</div>`;
       dirEl.querySelector('.sv-dir-p').append(big);
       dirEl.hidden = false; dirEl.scrollTop = 0;
     };
@@ -1373,10 +1376,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (onHotspot && onHotspot(h) === true) return;
     const el = $('.sv-read'); if (!el) return;
     const rtl = h.lang === 'he';
-    el.innerHTML = `<div class="sv-read-h"><b>${esc(h.title)}</b><button class="sv-read-x" aria-label="Close">×</button></div>${h.sub ? `<p class="sv-read-s">${esc(h.sub)}</p>` : ''}<div class="sv-read-b" dir="${rtl ? 'rtl' : 'ltr'}">${(h.text || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>${(h.artists || []).length ? `<div class="sv-read-by">${h.artists.map(a => `<div class="sv-by"><a class="sv-by-a" ${a.slug ? `href="#/artist/${esc(a.slug)}"` : ''}>${a.photo ? `<img src="${esc(a.photo)}" alt="">` : `<i>${esc(String(a.name).charAt(0))}</i>`}<b>${esc(a.name)}</b></a>${follow && a.slug ? `<button type="button" class="sv-fo${follow.is(a.slug) ? ' on' : ''}" data-slug="${esc(a.slug)}" aria-pressed="${!!follow.is(a.slug)}">${follow.is(a.slug) ? 'Following' : 'Follow'}</button>` : ''}</div>`).join('')}</div>` : ''}${h.enter ? `<button class="sv-read-go">${esc(h.enter.label || 'Walk in')}</button>` : ''}`;
+    el.innerHTML = `<div class="sv-read-h"><b>${esc(h.title)}</b><button class="sv-read-x" aria-label="${T('Close')}">×</button></div>${h.sub ? `<p class="sv-read-s">${esc(h.sub)}</p>` : ''}<div class="sv-read-b" dir="${rtl ? 'rtl' : 'ltr'}">${(h.text || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>${(h.artists || []).length ? `<div class="sv-read-by">${h.artists.map(a => `<div class="sv-by"><a class="sv-by-a" ${a.slug ? `href="#/artist/${esc(a.slug)}"` : ''}>${a.photo ? `<img src="${esc(a.photo)}" alt="">` : `<i>${esc(String(a.name).charAt(0))}</i>`}<b>${esc(a.name)}</b></a>${follow && a.slug ? `<button type="button" class="sv-fo${follow.is(a.slug) ? ' on' : ''}" data-slug="${esc(a.slug)}" aria-pressed="${!!follow.is(a.slug)}">${follow.is(a.slug) ? T('Following') : T('Follow')}</button>` : ''}</div>`).join('')}</div>` : ''}${h.enter ? `<button class="sv-read-go">${esc(h.enter.label || T('Walk in'))}</button>` : ''}`;
     el.hidden = false; el.scrollTop = 0;
     el.querySelector('.sv-read-x').onclick = () => { el.hidden = true; };
-    el.querySelectorAll('.sv-fo').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; follow.set(b.dataset.slug, on); b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.textContent = on ? 'Following' : 'Follow'; });
+    el.querySelectorAll('.sv-fo').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; follow.set(b.dataset.slug, on); b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.textContent = on ? T('Following') : T('Follow'); });
     el.querySelectorAll('.sv-by-a[href]').forEach(a => a.onclick = () => { el.hidden = true; });
     const go = el.querySelector('.sv-read-go'); if (go) go.onclick = () => { el.hidden = true; if (onHotspot) onHotspot({ ...h, go: true }); };
   }
@@ -1637,7 +1640,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   setMode('walk'); show();
   if (exitLabel) $('.sv-x').textContent = exitLabel;
   if (editor) {
-    $('.sv-modes').hidden = true; $('.sv-hint').innerHTML = 'Tap a work or a plinth, then drag it. Tap a standing wall to move it<br>Drag the wall behind to look around';
+    $('.sv-modes').hidden = true; $('.sv-hint').innerHTML = T('Tap a work or a plinth, then drag it. Tap a standing wall to move it<br>Drag the wall behind to look around');
     // what the hang editor may do to the room: move a work to a place on a wall, a plinth on the floor
     const dM = 0.035 + 0.004;
     editor.attach({

@@ -4,6 +4,7 @@
 // then the live sky again with the empty place that is yours and the two buttons. auth.js owns what the buttons do (the role), and when it was seen.
 // The film is chosen by measuring the line (hi 1170 px, light 780 px, else three stills); reduced motion, Save-Data: the stills only.
 import { sky } from '../sky.js';
+import { t as T, isHe } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 
 const BASE = new URL('./', import.meta.url).href;
 const Q = new URLSearchParams(location.search);
@@ -107,7 +108,7 @@ export function preload() { styles(); Load.start().catch(() => {}); }
 // --- the screen ----------------------------------------------------------------------------------------------------------------------------------------------------
 const MARKUP = (first) => `
   <div id="sky"><div id="skybox"></div></div>
-  <div class="yours" id="yours"><div class="b"><div class="glow"></div><svg viewBox="-6 -6 112 112" aria-hidden="true"><path id="yoursRing"/></svg></div><span class="lh">yours</span></div>
+  <div class="yours" id="yours"><div class="b"><div class="glow"></div><svg viewBox="-6 -6 112 112" aria-hidden="true"><path id="yoursRing"/></svg></div><span class="lh">${T('yours')}</span></div>
   <div id="take" aria-hidden="true">
     <img class="still" id="st1" alt=""><img class="still" id="st2" alt=""><img class="still" id="st3" alt="">
     <video id="vA" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
@@ -116,25 +117,25 @@ const MARKUP = (first) => `
     <div id="notes"></div>
   </div>
   <svg id="ring" aria-hidden="true"><path/></svg>
-  <div class="hello" id="hello" aria-live="polite"><span class="w"><span id="hw1">Welcome to Open</span><span id="hw2">${first ? `Studio, <span class="live">${esc(first)}.</span>` : 'Studio.'}</span></span><p id="hwLine">A world of art, made by people.</p></div>
-  <div class="cap dark" id="c1" style="bottom:calc(46px + var(--sb))"><h2>Real exhibitions, on the map, today.</h2><p class="credit">Tel Aviv · 29 art places · 39 shows on this week</p></div>
-  <div class="cap light" id="c2" style="bottom:calc(64px + var(--sb))"><h2>Artists’ own exhibitions. Walk in from your phone.</h2><p class="credit">Ritual · Elad Amsalem · in 3D</p></div>
-  <div class="cap light" id="c3" style="bottom:calc(64px + var(--sb))"><h2>A museum of shows that could never hang in one place.</h2><p class="credit">The museum · under one sky</p></div>
+  <div class="hello" id="hello" aria-live="polite"><span class="w"><span id="hw1">${T('Welcome to Open')}</span><span id="hw2">${first ? T('Studio, <span class="live">{name}.</span>', { name: esc(first) }) : T('Studio.')}</span></span><p id="hwLine">${T('A world of art, made by people.')}</p></div>
+  <div class="cap dark" id="c1" style="bottom:calc(46px + var(--sb))"><h2>${T('Real exhibitions, on the map, today.')}</h2><p class="credit">${T('Tel Aviv · 29 art places · 39 shows on this week')}</p></div>
+  <div class="cap light" id="c2" style="bottom:calc(64px + var(--sb))"><h2>${T('Artists’ own exhibitions. Walk in from your phone.')}</h2><p class="credit">${T('Ritual · Elad Amsalem · in 3D')}</p></div>
+  <div class="cap light" id="c3" style="bottom:calc(64px + var(--sb))"><h2>${T('A museum of shows that could never hang in one place.')}</h2><p class="credit">${T('The museum · under one sky')}</p></div>
   <div id="tap" aria-hidden="true"></div>
-  <div id="chrome"><div class="prog" id="prog"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><button class="skip" id="skip" type="button">Skip</button></div>
-  <div class="hint" id="hint">Hold to pause · Tap for next</div>
-  <section class="scr" id="room" aria-label="There’s room for you">
+  <div id="chrome"><div class="prog" id="prog"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><button class="skip" id="skip" type="button">${T('Skip')}</button></div>
+  <div class="hint" id="hint">${T('Hold to pause · Tap for next')}</div>
+  <section class="scr" id="room" aria-label="${T('There’s room for you')}">
     <div class="sheet"><div class="fade" style="top:-70px"></div>
-      <p class="lede in-up" id="r1">Artists and the people who love their work, in one place.</p>
-      <h1 class="in-up" id="r2">There’s room for you.</h1>
-      <div class="btns in-up" id="r3"><button class="btn pill" id="bArtist" type="button" data-pick="artist">I make art</button><button class="btn ghost pill" id="bLook" type="button" data-pick="lover">I’m an art lover</button></div>
+      <p class="lede in-up" id="r1">${T('Artists and the people who love their work, in one place.')}</p>
+      <h1 class="in-up" id="r2">${T('There’s room for you.')}</h1>
+      <div class="btns in-up" id="r3"><button class="btn pill" id="bArtist" type="button" data-pick="artist">${T('I make art')}</button><button class="btn ghost pill" id="bLook" type="button" data-pick="lover">${T('I’m an art lover')}</button></div>
     </div>
   </section>`;
 
 // opts: { name, onEnd() (the person reached the choice: it was seen), onPick(role) }. Returns a function that stops everything.
 export function mount(host, opts = {}) {
   const first = String(opts.name || '').trim().split(/\s+/)[0] || '';
-  host.innerHTML = `<div id="oi" class="hs" role="region" aria-label="Welcome to Open Studio">${MARKUP(first)}</div>`;
+  host.innerHTML = `<div id="oi" class="hs" role="region" aria-label="${T('Welcome to Open Studio')}">${MARKUP(first)}</div>`;
   const root = host.querySelector('#oi'), $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   const W = () => root.clientWidth, H = () => root.clientHeight;
   const rm = RM(), live = () => root.isConnected;
@@ -190,8 +191,9 @@ export function mount(host, opts = {}) {
     if (P.phase === 'hello') {
       if (!P.held) P.helloT += dt;
       const t = P.helloT;
-      if (!rm) { $('#hw1').style.clipPath = `inset(-24px ${(100 - 100 * clamp((t - .35) / .8, 0, 1)).toFixed(2)}% -24px -12px)`;
-        $('#hw2').style.clipPath = `inset(-24px ${(100 - 100 * clamp((t - 1.15) / .6, 0, 1)).toFixed(2)}% -24px -12px)`; }
+      if (!rm) { const reveal = k => isHe ? `inset(-24px -12px -24px ${(100 - 100 * k).toFixed(2)}%)` : `inset(-24px ${(100 - 100 * k).toFixed(2)}% -24px -12px)`;      // (Hebrew is written from the right: the pencil starts there)
+        $('#hw1').style.clipPath = reveal(clamp((t - .35) / .8, 0, 1));
+        $('#hw2').style.clipPath = reveal(clamp((t - 1.15) / .6, 0, 1)); }
       if (t > 2.0) $('#hwLine').classList.add('on');
       setProg(0, t / HELLO);
       if (t >= HELLO) {
@@ -281,7 +283,7 @@ export function mount(host, opts = {}) {
   // the pencil notes on the map (gone by 5.0 s, before the circle into Ritual opens over them): live type in the hand, following the places as the camera falls (the film's track, per frame)
   function notes(t) {
     const box = $('#notes'), NOTES = F.notes, BEATS = F.beats;
-    if (!notesBuilt) { notesBuilt = true; box.innerHTML = NOTES.map(([p, txt]) => `<span class="note" data-p="${p}">${txt}</span>`).join(''); }
+    if (!notesBuilt) { notesBuilt = true; box.innerHTML = NOTES.map(([p, txt]) => `<span class="note" data-p="${p}">${T(txt)}</span>`).join(''); }
     const f = Math.min(F.track.length - 1, Math.round(t * 30)), sx = W() / 390, sy = H() / 844, cover = Math.max(sx, sy), ox = (W() - 390 * cover) / 2, oy = (H() - 844 * cover) / 2;
     [...box.children].forEach((n, i) => { const [p, , a, dx, dy] = NOTES[i], q = F.track[P.phase === 'stills' ? F.track.length - 1 : f][p];
       const k = OUT(clamp((t - a) / .45, 0, 1)) * (1 - clamp((t - (BEATS[0][1] - .4)) / .3, 0, 1));
@@ -320,7 +322,7 @@ export function mount(host, opts = {}) {
     if (P.phase === 'film') playFrom(to); else P.t = to;
   }
   tap.addEventListener('pointerdown', () => { downAt = performance.now(); clearTimeout(holdT); holdT = setTimeout(() => hold(true), 200); });
-  const up = e => { clearTimeout(holdT); if (P.held) { hold(false); return; } if (performance.now() - downAt < 200) nextBeat(e.clientX - root.getBoundingClientRect().left < W() * .25 ? -1 : 1); };
+  const up = e => { clearTimeout(holdT); if (P.held) { hold(false); return; } if (performance.now() - downAt < 200) nextBeat((isHe ? root.getBoundingClientRect().right - e.clientX : e.clientX - root.getBoundingClientRect().left) < W() * .25 ? -1 : 1); };
   tap.addEventListener('pointerup', up); tap.addEventListener('pointercancel', () => { clearTimeout(holdT); if (P.held) hold(false); });
   tap.addEventListener('contextmenu', e => e.preventDefault());
   $('#skip').onclick = e => { e.stopPropagation(); if (P.phase === 'hello' || P.phase === 'film' || P.phase === 'stills') end(true); };

@@ -2,15 +2,16 @@
 //   { details: {born, birthplace, lives, website, email}, sections: [{k, items: [{year, title, place, city}]}] }
 // An old CV was a flat list of {year, title, venue, group}: cvNorm() reads both and loses nothing.
 
+import { t as T } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 export const CV_SECTIONS = [
-  { k: 'education', t: 'Education', hint: 'Degree or certificate, school, year.', ph: { title: 'BFA, Painting', place: 'Bezalel Academy of Arts and Design' } },
-  { k: 'solo', t: 'Solo exhibitions', hint: 'Shows that were only yours.', ph: { title: 'Show title', place: 'Gallery or museum' } },
-  { k: 'group', t: 'Group exhibitions', hint: 'Shows with other artists.', ph: { title: 'Show title', place: 'Gallery or museum' } },
-  { k: 'residency', t: 'Residencies', hint: 'Time spent working somewhere else.', ph: { title: 'Residency', place: 'Programme or institution' } },
-  { k: 'award', t: 'Awards & grants', hint: 'Prizes, grants and scholarships.', ph: { title: 'Name of the award', place: 'Who gave it' } },
-  { k: 'publication', t: 'Publications & press', hint: 'Catalogues, reviews and articles about your work.', ph: { title: 'Title of the piece', place: 'Author or publication' } },
-  { k: 'collection', t: 'Collections', hint: 'Public and private collections that hold your work.', ph: { title: 'Collection', place: 'Institution' } },
-  { k: 'other', t: 'Other', hint: 'Anything else you would put on a CV.', ph: { title: 'What', place: 'Where' } },
+  { k: 'education', t: T('Education'), hint: T('Degree or certificate, school, year.'), ph: { title: T('BFA, Painting'), place: T('Bezalel Academy of Arts and Design') } },
+  { k: 'solo', t: T('Solo exhibitions'), hint: T('Shows that were only yours.'), ph: { title: T('Show title'), place: T('Gallery or museum') } },
+  { k: 'group', t: T('Group exhibitions'), hint: T('Shows with other artists.'), ph: { title: T('Show title'), place: T('Gallery or museum') } },
+  { k: 'residency', t: T('Residencies', null, 'cv'), hint: T('Time spent working somewhere else.'), ph: { title: T('Residency'), place: T('Programme or institution') } },
+  { k: 'award', t: T('Awards & grants'), hint: T('Prizes, grants and scholarships.'), ph: { title: T('Name of the award'), place: T('Who gave it') } },
+  { k: 'publication', t: T('Publications & press'), hint: T('Catalogues, reviews and articles about your work.'), ph: { title: T('Title of the piece'), place: T('Author or publication') } },
+  { k: 'collection', t: T('Collections'), hint: T('Public and private collections that hold your work.'), ph: { title: T('Collection'), place: T('Institution') } },
+  { k: 'other', t: T('Other'), hint: T('Anything else you would put on a CV.'), ph: { title: T('What'), place: T('Where') } },
 ];
 const KEYS = CV_SECTIONS.map(s => s.k);
 const clean = v => String(v == null ? '' : v).trim();
@@ -66,7 +67,7 @@ export const cvMerge = (cv, more) => {
 const where = it => [it.place, it.city].filter(Boolean).join(', ');
 const lineHtml = it => `<span class="y">${esc(it.year)}</span><span class="t"><b>${esc(it.title)}</b>${it.group ? `<em>${esc(it.group)}</em>` : ''}${where(it) ? `<i>${esc(where(it))}</i>` : ''}</span>`;
 const detailsHtml = d => {
-  const rows = [d.born || d.birthplace ? `<p>Born ${esc([d.born, d.birthplace].filter(Boolean).join(', '))}</p>` : '', d.lives ? `<p>Lives and works in ${esc(d.lives)}</p>` : '',
+  const rows = [d.born || d.birthplace ? `<p>${T('Born {x}', { x: esc([d.born, d.birthplace].filter(Boolean).join(', ')) })}</p>` : '', d.lives ? `<p>${T('Lives and works in {x}', { x: esc(d.lives) })}</p>` : '',
     d.website ? `<p><a href="${esc(/^https?:/i.test(d.website) ? d.website : 'https://' + d.website)}" target="_blank" rel="noopener">${esc(d.website.replace(/^https?:\/\//i, ''))}</a></p>` : '', d.email ? `<p>${esc(d.email)}</p>` : ''].join('');
   return rows ? `<div class="cvd-d">${rows}</div>` : '';
 };
@@ -77,7 +78,7 @@ export const cvDoc = (cv, edit) => {
   return `<div class="cvd${edit ? ' cvd-edit' : ''}">${edit ? '' : detailsHtml(m.details)}${CV_SECTIONS.map((def, si) => {
     const items = m.sections[si].items;
     if (!edit && !items.length) return '';
-    return `<section class="cvd-s" data-k="${def.k}"><h3>${esc(def.t)}</h3>${items.length ? `<ol>${items.map((it, i) => `<li>${edit ? `<button type="button" class="cvd-l" data-k="${def.k}" data-i="${i}" aria-label="Edit: ${esc(it.title || it.year)}">${lineHtml(it)}</button>` : `<div class="cvd-l">${lineHtml(it)}</div>`}</li>`).join('')}</ol>` : edit ? `<p class="cvd-hint">${esc(def.hint)}</p>` : ''}${edit ? `<button type="button" class="cvd-add" data-add="${def.k}" aria-label="Add to ${esc(def.t)}">+ Add</button>` : ''}</section>`;
+    return `<section class="cvd-s" data-k="${def.k}"><h3>${esc(def.t)}</h3>${items.length ? `<ol>${items.map((it, i) => `<li>${edit ? `<button type="button" class="cvd-l" data-k="${def.k}" data-i="${i}" aria-label="${T('Edit: {x}', { x: esc(it.title || it.year) })}">${lineHtml(it)}</button>` : `<div class="cvd-l">${lineHtml(it)}</div>`}</li>`).join('')}</ol>` : edit ? `<p class="cvd-hint">${esc(def.hint)}</p>` : ''}${edit ? `<button type="button" class="cvd-add" data-add="${def.k}" aria-label="${T('Add to {x}', { x: esc(def.t) })}">${T('+ Add')}</button>` : ''}</section>`;
   }).join('')}</div>`;
 };
 
@@ -85,6 +86,7 @@ export const CV_CSS = `
 .cvd{display:grid;gap:26px;font-size:15px;line-height:1.35}
 .cvd-d{display:grid;gap:2px;color:var(--muted)}.cvd-d p{margin:0}.cvd-d a{color:inherit}
 .cvd-s h3{margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid var(--ink);font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+:root[lang=he] .cvd-s h3{font:500 15px var(--sans);letter-spacing:0;text-transform:none}
 .cvd ol{list-style:none;margin:0;padding:0}
 .cvd-l{display:grid;grid-template-columns:76px minmax(0,1fr);gap:0 14px;padding:9px 0;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit}
 .cvd-l .y{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px;overflow-wrap:anywhere}

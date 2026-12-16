@@ -352,7 +352,7 @@ export async function screen(hash, app, go) {
     // (owner, 10.12, note #62: no control room on the phone for now; #/admin itself still opens by its address)
     if (!previewing() && matchMedia('(hover: hover) and (pointer: fine)').matches) client().then(c => c.rpc('is_admin')).then(({ data }) => {
       const b = app.querySelector('.wl-btns');
-      if (data === true && b && location.hash.startsWith('#/account') && !b.querySelector('[href="#/admin"]')) b.insertAdjacentHTML('afterbegin', '<a class="wl-go" href="#/admin">Control room</a>');
+      if (data === true && b && location.hash.startsWith('#/account') && !b.querySelector('[href="#/admin"]')) b.insertAdjacentHTML('afterbegin', `<a class="wl-go" href="#/admin">${t('Control room')}</a>`);
     }).catch(() => {});
   } else if (step === 'email') app.innerHTML = emailForm(pending.email, err);
   else if (step === 'sent') { if (!pending.email) return go('#/welcome/email'); app.innerHTML = sent(pending.email, err); }
@@ -364,7 +364,7 @@ export async function screen(hash, app, go) {
       if (data && location.hash === '#/welcome/details' && !app.querySelector('#wl-first').value) { profile = data; app.innerHTML = details(data, '', u.details === true); wire(app, go); }
     }).catch(() => {});
   }
-  else if (step === 'intro') { if (!u && !/[?&](inspect|guest)(=|&|$)/.test(location.search)) return go('#/welcome'); app.innerHTML = isHe ? '<div data-intro dir="ltr" lang="en"></div>' : '<div data-intro></div>'; }   // (?guest and ?inspect open it without an account, for checks)
+  else if (step === 'intro') { if (!u && !/[?&](inspect|guest)(=|&|$)/.test(location.search)) return go('#/welcome'); app.innerHTML = '<div data-intro></div>'; }   // (?guest and ?inspect open it without an account, for checks)
   else if (step === 'role') { if (!u) return go('#/welcome'); app.innerHTML = role(u); }
   else if (step === 'tour') return go('#/');          // (the four-card guide is gone: the first-run tour on Home, tour.js, took its place)
   else if (step === 'artist') { if (!u) return go('#/welcome'); app.innerHTML = promise(); }

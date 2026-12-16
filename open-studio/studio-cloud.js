@@ -3,6 +3,7 @@
 // (virtual_shows). Row-level security lets each artist write only their own; a page is shown to visitors once
 // Open Studio approves it. artist.js keeps the same shape of studio (S) for the demo, in the browser.
 import { client } from './auth.js';
+import { t as T } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js: the messages an artist reads)
 
 const FN = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/import-media';
 const slugify = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'artist';
@@ -52,7 +53,7 @@ export async function create(fields) {
     if (!/duplicate|unique/i.test(error.message) || /artists_pkey/.test(error.message)) throw error;
     slug = `${slugify(fields.name)}-${i}`;
   }
-  throw new Error('No free address for this name');
+  throw new Error(T('No free address for this name'));
 }
 
 // --- images: brought to a sensible size in the browser, then kept in the artist's own folder ------------------------
@@ -146,7 +147,7 @@ async function push(S) {
     const { data: back } = await c.from('virtual_shows').select('title,room,works,plinths').eq('id', v.id).maybeSingle();
     const hung = list => (list || []).map(w => `${w.id}@${w.wall || ''}:${+w.a || 0}:${+w.y || 0}`).sort().join('|');
     if (!back || back.title !== (v.title || 'Untitled') || (back.room || '') !== (v.room || '') || (back.plinths || []).length !== (v.plinths || []).length || hung(back.works) !== hung(works))
-      throw new Error('the cloud copy of this exhibition is not the one on your screen');
+      throw new Error(T('the cloud copy of this exhibition is not the one on your screen'));
   }
   const goneV = (was.virtual || []).filter(v => !(S.virtual || []).some(x => x.id === v.id)).map(v => v.id);
   if (goneV.length) { const { error } = await c.from('virtual_shows').delete().in('id', goneV); if (error) throw error; }
@@ -171,7 +172,7 @@ export async function uploadTourFile(exId, file) {
   const { c, user } = await session();
   const ext = (file.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase(), path = `${user.id}/${exId}/${crypto.randomUUID()}${ext}`;
   const { error } = await c.storage.from('tour-material').upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (error) throw new Error(/size|large|exceed/i.test(error.message) ? `${file.name} is larger than 50 MB: shorten the video, or film at 1080p.` : error.message);
+  if (error) throw new Error(/size|large|exceed/i.test(error.message) ? T('{name} is larger than 50 MB: shorten the video, or film at 1080p.', { name: file.name }) : error.message);
   return { path, name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo', size: file.size };
 }
 export async function removeTourFile(path) {
@@ -193,21 +194,21 @@ export async function find(kind, url) {
   const { token } = await session();
   const r = await fetch(FN, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, url }) });
   const d = await r.json().catch(() => ({ error: 'The import service didn’t answer.' }));
-  if (!r.ok || d.error) throw new Error(d.error || 'That didn’t work.');
+  if (!r.ok || d.error) throw new Error(T(d.error || 'That didn’t work.'));
   return d;
 }
 // an image from elsewhere, passed through the same function
 export async function fetchImage(url) {
   const { token } = await session();
   const r = await fetch(`${FN}?img=${encodeURIComponent(url)}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error('The image couldn’t be fetched');
+  if (!r.ok) throw new Error(T('The image couldn’t be fetched'));
   return r.blob();
 }
 // Google Drive, chosen: Google's own picker (Google Cloud project open-studio-513508). The artist lets Open Studio see
 // only the files they pick (scope drive.file), picks images, and the browser downloads them with that permission;
 // nothing passes through our server. The key is a browser key, held to eladamsalem.com and to the Picker.
 const GOOGLE = { client: '565397252258-9r716pqru9bcpmkob8kp9bidvi28p3hf.apps.googleusercontent.com', key: 'AIzaSyDZXfrowjZkGHNYVr8J8x4obL1MMP-yuxQ', app: '565397252258' };
-const script = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = () => no(new Error('Google didn’t load.')); document.head.append(s); });
+const script = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = () => no(new Error(T('Google didn’t load.'))); document.head.append(s); });
 let driveReady = null, driveToken = null;
 // loaded ahead, when the import page opens: the sign-in window must open straight from the tap, or the phone blocks it
 export function prepareDrive() {
@@ -217,11 +218,11 @@ export function prepareDrive() {
 // call from a tap; resolves with the picked images ([] when the artist closes the picker), each { title, blob, preview }
 export function fromDrive(onProgress = () => {}) {
   return new Promise((ok, no) => {
-    if (!window.google?.accounts?.oauth2 || !window.google?.picker) { prepareDrive(); return no(new Error('Google Drive is still loading. Try again in a moment.')); }
+    if (!window.google?.accounts?.oauth2 || !window.google?.picker) { prepareDrive(); return no(new Error(T('Google Drive is still loading. Try again in a moment.'))); }
     const pick = token => {
       const view = new google.picker.DocsView(google.picker.ViewId.DOCS_IMAGES).setIncludeFolders(true).setMode(google.picker.DocsViewMode.GRID);
       new google.picker.PickerBuilder().addView(view).enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
-        .setOAuthToken(token).setDeveloperKey(GOOGLE.key).setAppId(GOOGLE.app).setTitle('Choose images of your work')
+        .setOAuthToken(token).setDeveloperKey(GOOGLE.key).setAppId(GOOGLE.app).setTitle(T('Choose images of your work'))
         .setCallback(async d => {
           if (d.action === google.picker.Action.CANCEL) return ok([]);
           if (d.action !== google.picker.Action.PICKED) return;
@@ -240,8 +241,8 @@ export function fromDrive(onProgress = () => {}) {
     };
     if (driveToken && driveToken.until > Date.now()) return pick(driveToken.value);
     google.accounts.oauth2.initTokenClient({ client_id: GOOGLE.client, scope: 'https://www.googleapis.com/auth/drive.file',
-      callback: r => { if (r.error || !r.access_token) return no(new Error('Google Drive wasn’t opened.')); driveToken = { value: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000 }; pick(r.access_token); },
-      error_callback: e => no(new Error(e?.type === 'popup_closed' ? 'Google Drive wasn’t opened.' : 'Google Drive couldn’t be opened. Allow pop-ups for this site and try again.')) }).requestAccessToken();
+      callback: r => { if (r.error || !r.access_token) return no(new Error(T('Google Drive wasn’t opened.'))); driveToken = { value: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000 }; pick(r.access_token); },
+      error_callback: e => no(new Error(e?.type === 'popup_closed' ? T('Google Drive wasn’t opened.') : T('Google Drive couldn’t be opened. Allow pop-ups for this site and try again.'))) }).requestAccessToken();
   });
 }
 // Instagram, connected: the artist signs in with Facebook once, then their posts can be listed any time
@@ -252,7 +253,7 @@ export async function instagram(action) {
   const r = await fetch(IG, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, back: location.href.split(/[?#]/)[0] }) });
   const d = await r.json().catch(() => ({ error: 'Instagram didn’t answer.' }));
-  if (!r.ok || d.error) throw Object.assign(new Error(d.error || 'That didn’t work.'), { reconnect: !!d.reconnect });
+  if (!r.ok || d.error) throw Object.assign(new Error(T(d.error || 'That didn’t work.')), { reconnect: !!d.reconnect });
   return d;
 }
 // Instagram: the artist's own export ("Download your information", JSON). Its posts list each image and caption.

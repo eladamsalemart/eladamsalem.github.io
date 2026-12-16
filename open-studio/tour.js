@@ -6,6 +6,7 @@
 //
 // What it keeps (this phone: localStorage os-tour; the account: profiles.onboarding through auth.js markSeen):
 //   start (the role chosen at sign-up, until part 1 ends), flags tour / tour-artists / tour-map / tour-follow, dots (a tab opened).
+import { t as T } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 const LS = 'os-tour', FLAGS = ['tour', 'tour-artists', 'tour-map', 'tour-follow'];
 const $ = (s, r = document) => r.querySelector(s);
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -64,6 +65,7 @@ const CSS = `<style id="tourCss">
 .tl .pill.g{background:transparent;color:var(--ink,#1B1A17);border:1.5px solid var(--line,#CFC7B6)}
 .tl .pill:active,.tl .lk:active{transform:scale(.97)}
 .tl .lh{font:21px/1 'Waiting for the Sunrise',cursive;color:var(--hs-hand,#4C5290)}
+:root[lang=he] .tl .lh{font:19px/1 'Waiting for the Sunrise','Gveret Levin',cursive;color:#1B1A17}
 .tv-note{position:fixed;left:20px;right:20px;top:calc(76px + env(safe-area-inset-top,0px));z-index:61;max-width:390px;margin:0 auto;background:var(--paper,#F6F1E7);color:var(--ink,#1B1A17);border:1px solid var(--line,#CFC7B6);padding:12px 16px;font-size:14px;line-height:1.4;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .18s cubic-bezier(.23,1,.32,1),transform .18s cubic-bezier(.23,1,.32,1)}
 .tv-note.in{opacity:1;transform:none;transition-duration:.22s}
 .tabs a{position:relative}
@@ -89,7 +91,7 @@ body.tour-on .hs .star .lab small{display:none}   /* the tour names the stars; t
 function build() {
   if (ov) return;
   document.head.insertAdjacentHTML('beforeend', CSS);
-  document.body.insertAdjacentHTML('beforeend', `<div class="tour" id="tour"${document.documentElement.lang === 'he' ? ' dir="ltr" lang="en"' : ''}><div class="tv-cut"></div><div class="tv-shield"></div><svg class="tv-pen" aria-hidden="true"></svg><div class="tl" role="group" aria-label="Tour" hidden></div></div><div class="tv-note" role="status"${document.documentElement.lang === 'he' ? ' dir="ltr" lang="en"' : ''}></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="tour" id="tour"><div class="tv-cut"></div><div class="tv-shield"></div><svg class="tv-pen" aria-hidden="true"></svg><div class="tl" role="group" aria-label="${T('Tour')}" hidden></div></div><div class="tv-note" role="status"></div>`);
   ov = $('#tour'); cut = $('.tv-cut', ov); shield = $('.tv-shield', ov); pen = $('.tv-pen', ov); tl = $('.tl', ov); note = $('.tv-note');
   tl.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
@@ -213,17 +215,17 @@ const firstRow = () => { const rows = [...document.querySelectorAll('#app .artis
 const home = h => /^#?\/?$/.test(h || '');
 
 // ---------- the stops ----------
-const SKYWORDS = [['Artists', ','], ['their shows', ','], ['the places that hang them', ','], ['the works', '.']];
-const skyBody = () => '<p>' + SKYWORDS.map(([t, p], i) => t.split(' ').map((w, j, a) => `<span class="w" data-w="${i}">${w}${j === a.length - 1 ? p : ''}</span>`).join(' ')).join(' ') + '</p><p>Tap a face for its card. Home remembers what you open; pinch out to meet someone new.</p>';
+const SKYWORDS = [[T('Artists', null, 'sky'), ','], [T('their shows'), ','], [T('the places that hang them'), ','], [T('the works'), '.']];
+const skyBody = () => '<p>' + SKYWORDS.map(([t, p], i) => t.split(' ').map((w, j, a) => `<span class="w" data-w="${i}">${w}${j === a.length - 1 ? p : ''}</span>`).join(' ')).join(' ') + `</p><p>${T('Tap a face for its card. Home remembers what you open; pinch out to meet someone new.')}</p>`;
 const STOPS = {
-  sky: { route: '#/', title: 'Everything here is connected', body: skyBody },
+  sky: { route: '#/', title: T('Everything here is connected'), body: skyBody },
   museum: { route: '#/', find: () => $('#hsMuseum .mu-gate'), box: () => $('#hsMuseum .mu-in') || $('#hsMuseum'), ring: { pad: [10, 9, 10, 9], rad: [128, 128, 23, 23], start: .5 },
-    title: 'The Museum', body: () => '<p>Real and virtual exhibitions in one building, and halls on the history of art. Tap Walk in, any time, to step inside.</p>' },
+    title: T('The Museum'), body: () => `<p>${T('Real and virtual exhibitions in one building, and halls on the history of art. Tap Walk in, any time, to step inside.')}</p>` },
   studios: { route: '#/', find: () => $('.hs-mos .mos-circ'), box: () => $('.hs-mos'), round: true,
-    title: 'Open studios', body: () => '<p>Every artist here keeps one: a room they hang themselves and change from time to time. Step in, it’s open.</p>', artist: '<p class="yours">Yours will hang here too.</p>' },
-  artists: { route: '#/artists', find: firstRow, title: 'The artists', body: () => '<p>Everyone showing on Open Studio. Tap a name for their work and their shows.</p>', ring: { pad: [9, 9, 9, 9] } },
-  map: { route: '#/map', find: () => $('#amLocate'), title: 'What’s on, around you', body: () => '<p>Galleries and museums near you, and what’s on <span class="lh">today</span>. Updated every day. Tap the arrow to see where you are.</p>', ring: { pad: [9, 9, 9, 9], rad: [24, 24, 24, 24] } },
-  follow: { route: () => S.followHash, find: () => $('#app [data-follow]'), title: 'Follow someone', body: () => '<p>Tap Follow. Their new work and shows come to your Home.</p>', ring: { pad: [9, 4, 9, 9] } },
+    title: T('Open studios', null, 'tour'), body: () => `<p>${T('Every artist here keeps one: a room they hang themselves and change from time to time. Step in, it’s open.')}</p>`, artist: `<p class="yours">${T('Yours will hang here too.')}</p>` },
+  artists: { route: '#/artists', find: firstRow, title: T('The artists'), body: () => `<p>${T('Everyone showing on Open Studio. Tap a name for their work and their shows.')}</p>`, ring: { pad: [9, 9, 9, 9] } },
+  map: { route: '#/map', find: () => $('#amLocate'), title: T('What’s on, around you'), body: () => `<p>${T('Galleries and museums near you, and what’s on <span class="lh">today</span>. Updated every day. Tap the arrow to see where you are.')}</p>`, ring: { pad: [9, 9, 9, 9], rad: [24, 24, 24, 24] } },
+  follow: { route: () => S.followHash, find: () => $('#app [data-follow]'), title: T('Follow someone'), body: () => `<p>${T('Tap Follow. Their new work and shows come to your Home.')}</p>`, ring: { pad: [9, 4, 9, 9] } },
 };
 
 export const state = S;
@@ -296,7 +298,7 @@ function watchHome() {
 async function stop() {
   const id = S.walk[S.i], d = STOPS[id], n = S.walk.length, token = S.busy = {}; S.lock = true;
   clearPen(); await unlabel(); cut.classList.remove('lit');
-  const html = () => `<span class="n">${S.i + 1} / ${n}</span><h2>${d.title}</h2>${d.body()}${S.path === 'artist' && d.artist ? d.artist : ''}<div class="tr"><button type="button" class="lk" data-a="skip">Skip</button><button type="button" class="pill" data-a="next">Next</button></div>`;
+  const html = () => `<span class="n"><bdi dir="ltr">${S.i + 1} / ${n}</bdi></span><h2>${d.title}</h2>${d.body()}${S.path === 'artist' && d.artist ? d.artist : ''}<div class="tr"><button type="button" class="lk" data-a="skip">${T('Skip')}</button><button type="button" class="pill" data-a="next">${T('Next')}</button></div>`;
   // the screen this stop lives on
   if (id === 'follow' && !S.followHash) S.followHash = ctx.firstUnfollowed();
   const route = typeof d.route === 'function' ? d.route() : d.route;
@@ -439,10 +441,10 @@ async function handover() {
   if (S.busy !== token) return;
   document.body.classList.remove('tour-on'); syncDots();
   const btns = S.path === 'artist'
-    ? '<div class="tr"><button type="button" class="lk" data-a="end">Look around</button><button type="button" class="pill" data-a="studio">Open my studio</button></div>'
-    : '<div class="tr end"><button type="button" class="pill" data-a="end">Look around</button></div>';
+    ? `<div class="tr"><button type="button" class="lk" data-a="end">${T('Look around')}</button><button type="button" class="pill" data-a="studio">${T('Open my studio')}</button></div>`
+    : `<div class="tr end"><button type="button" class="pill" data-a="end">${T('Look around')}</button></div>`;
   const tr = rectOf(tabs);
-  const L = label(`<h2>Two more, when you want them</h2><p>The artists, and the map of what’s on. A dot shows where. Follow anyone you like from their page.</p>${btns}`, { top: h => tr[1] - 16 - h });
+  const L = label(`<h2>${T('Two more, when you want them')}</h2><p>${T('The artists, and the map of what’s on. A dot shows where. Follow anyone you like from their page.')}</p>${btns}`, { top: h => tr[1] - 16 - h });
   void L;
   S.lock = false;
 }
@@ -452,23 +454,23 @@ async function replayEnd() {
   if (!home(location.hash)) { location.hash = '#/'; await wait(300); }
   jump(0); resetSky();
   const btns = S.path === 'artist'
-    ? '<div class="tr"><button type="button" class="lk" data-a="end">Later</button><button type="button" class="pill" data-a="studio">Open my studio</button></div>'
-    : '<div class="tr end"><button type="button" class="pill" data-a="end">Look around</button></div>';
-  label(`<h2>${S.path === 'artist' ? 'Now, your studio.' : 'That’s the place. Look around.'}</h2>${btns}`, { top: h => Math.round((H - h) / 2) });
+    ? `<div class="tr"><button type="button" class="lk" data-a="end">${T('Later')}</button><button type="button" class="pill" data-a="studio">${T('Open my studio')}</button></div>`
+    : `<div class="tr end"><button type="button" class="pill" data-a="end">${T('Look around')}</button></div>`;
+  label(`<h2>${S.path === 'artist' ? T('Now, your studio.') : T('That’s the place. Look around.')}</h2>${btns}`, { top: h => Math.round((H - h) / 2) });
   if (S.busy !== token) return;
 }
 async function endTour(skipped) {
   S.busy = {}; S.lock = false; clearPen(); await unlabel();
   if (skipped || S.mode === 'end' || S.mode === 'replay') { for (const f of FLAGS) setFlag(f); const o = st(); delete o.start; o.dotOff = { artists: true, map: true }; put(o); }
   resetSky(); S.mode = null; await veilOff(); syncDots();
-  if (skipped) { if (!home(location.hash)) location.hash = '#/'; note.textContent = 'Any time: your account, then Show me around.'; note.classList.add('in'); await wait(3200); note.classList.remove('in'); }
+  if (skipped) { if (!home(location.hash)) location.hash = '#/'; note.textContent = T('Any time: your account, then Show me around.'); note.classList.add('in'); await wait(3200); note.classList.remove('in'); }
 }
 
 // ---------- part 2: one tip where it is used, gone when it is done (no veil: the page stays lit) ----------
 const TIPS = {
-  artists: { find: firstRow, title: 'The artists', body: '<p>Tap a name for their work and their shows.</p>', ring: { pad: [9, 9, 9, 9] } },
-  follow: { find: () => $('#app [data-follow]'), title: 'Follow someone', body: '<p>Their new work and shows come to your Home.</p>', ring: { pad: [9, 4, 9, 9] } },
-  map: { find: () => $('#amLocate'), title: 'What’s on, around you', body: '<p>Tap the arrow to see where you are and what’s on <span class="lh">today</span>. Updated every day.</p>', ring: { pad: [9, 9, 9, 9], rad: [24, 24, 24, 24] }, wait: 5000 },
+  artists: { find: firstRow, title: T('The artists'), body: `<p>${T('Tap a name for their work and their shows.')}</p>`, ring: { pad: [9, 9, 9, 9] } },
+  follow: { find: () => $('#app [data-follow]'), title: T('Follow someone'), body: `<p>${T('Their new work and shows come to your Home.')}</p>`, ring: { pad: [9, 4, 9, 9] } },
+  map: { find: () => $('#amLocate'), title: T('What’s on, around you'), body: `<p>${T('Tap the arrow to see where you are and what’s on <span class="lh">today</span>. Updated every day.')}</p>`, ring: { pad: [9, 9, 9, 9], rad: [24, 24, 24, 24] }, wait: 5000 },
 };
 async function openTip(m) {
   const token = S.busy = {}, hash = location.hash, d = TIPS[m];
@@ -480,7 +482,7 @@ async function openTip(m) {
   S.tip = { id: m, token, tgt };
   const rb = await ring(rectOf(tgt), d.ring);
   if (S.busy !== token) return;
-  label(`<h2>${d.title}</h2>${d.body}<div class="tr"><button type="button" class="lk" data-a="nomore" data-m="${m}">No more tips</button><button type="button" class="pill g" data-a="got" data-m="${m}">Got it</button></div>`, { near: rb, tip: true, limit: H - 61 - 8 });
+  label(`<h2>${d.title}</h2>${d.body}<div class="tr"><button type="button" class="lk" data-a="nomore" data-m="${m}">${T('No more tips')}</button><button type="button" class="pill g" data-a="got" data-m="${m}">${T('Got it')}</button></div>`, { near: rb, tip: true, limit: H - 61 - 8 });
   // done by the action itself: the person taps what the ring marks
   const done = () => { if (S.tip && S.tip.id === m) doneMark(m, false, true, m === 'follow'); };
   S.tip.off = () => tgt.removeEventListener('click', done, true);

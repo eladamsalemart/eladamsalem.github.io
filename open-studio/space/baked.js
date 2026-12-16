@@ -13,6 +13,7 @@
 // Moving: stop and look. Tap the floor to glide there, drag to look, tap a work to step up to it, tap it again to look closer
 // (deep zoom: OpenSeadragon on the work's DZI when it has one (`work.dzi`), else its sharpest image, same lift-off and card).
 // No joystick. Tested against studio/design/tours-reset/proof-b (the room, the way of moving) and proof-c (the deep zoom).
+import { t as T } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 
 const OSD = 'https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js';
 const TEMPLATES = new URL('../data/spaces/templates/', import.meta.url);
@@ -61,7 +62,7 @@ export async function bakedSpec(virtual, n = 0) {
   for (const name of names) {
     const [sj, st] = await Promise.all([`${name}/slots.json`, `${name}/stops.json`].map(u => fetch(new URL(u, TEMPLATES)).then(r => r.ok ? r.json() : null).catch(() => null)));
     if (!sj) continue; if (!fitSlots(sj, st && st.door && st.door.wall, n)) continue;
-    return { bakedTemplate: name, title: virtual.title || 'Virtual exhibition', source: 'A virtual room, baked in real light', room: {}, views: [], works: n };
+    return { bakedTemplate: name, title: virtual.title || T('Virtual exhibition'), source: T('A virtual room, baked in real light'), room: {}, views: [], works: n };
   }
   return null;
 }
@@ -115,9 +116,9 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   root.innerHTML = `<div class="sv-top"><button type="button" class="sv-x">← Exit</button><div class="sv-t"><b></b><span></span></div></div>
     <div class="bk-cap" role="status"><b></b><span></span></div>
     <div class="bk-z" aria-hidden="true"><div class="osd"></div><div class="ghost" hidden><img alt=""></div>
-      <button type="button" class="x" aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
-      <div class="card"><h1></h1><div class="by"></div><div class="more"><div class="meta m1"></div><div class="meta m2"></div></div><div class="hint">Pinch to look closer</div></div></div>
-    <div class="sv-loading">Lighting the room…</div>`;
+      <button type="button" class="x" aria-label="${T('Close')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+      <div class="card"><h1></h1><div class="by"></div><div class="more"><div class="meta m1"></div><div class="meta m2"></div></div><div class="hint">${T('Pinch to look closer')}</div></div></div>
+    <div class="sv-loading">${T('Lighting the room…')}</div>`;
   document.body.append(root);
   const $ = s => root.querySelector(s);
   $('.sv-t b').textContent = spec.title; $('.sv-t span').textContent = spec.source;
@@ -334,15 +335,15 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     window.__imgZoom = z;
     if (z < 1.15 * fit && !dragging) touched = false;
     Z.classList.toggle('deep', touched || z > 1.15 * fit);
-    if (z < fit * 1.4) hint.textContent = 'Pinch to look closer'; else { const mm = mmPerPx / z; hint.textContent = `1 px = ${mm < 0.1 ? mm.toFixed(3) : mm.toFixed(2)} mm of paint`; }
+    if (z < fit * 1.4) hint.textContent = T('Pinch to look closer'); else { const mm = mmPerPx / z; hint.textContent = T('1 px = {mm} mm of paint', { mm: mm < 0.1 ? mm.toFixed(3) : mm.toFixed(2) }); }
   }
   async function openZoom(i) {
     if (zoomOpen || zbusy) return; const p = pieces[i]; zbusy = true; zi = i;
     const w = p.w, b = onWall(p), fr = frameRect(p.aspect);
     card.querySelector('h1').textContent = w.title || ''; card.querySelector('.by').textContent = byline(w);
     Z.querySelector('.m1').textContent = [w.medium || w.materials, `${Math.round(p.size.w)} × ${Math.round(p.size.h)} cm`].filter(Boolean).join(' · ');
-    Z.querySelector('.m2').textContent = w.dzi ? 'Deep zoom image' : 'Full-resolution image';
-    hint.textContent = 'Pinch to look closer'; touched = false; revealed = false; ghostDone = false;
+    Z.querySelector('.m2').textContent = w.dzi ? T('Deep zoom image') : T('Full-resolution image');
+    hint.textContent = T('Pinch to look closer'); touched = false; revealed = false; ghostDone = false;
     gimg.src = src(w.image); ghost.hidden = false; ghost.style.width = b.w + 'px'; ghost.style.height = b.h + 'px'; ghost.style.transition = 'none'; ghost.style.transform = `translate(${b.x}px,${b.y}px) scale(1)`;
     osdEl.classList.remove('live'); Z.classList.add('on'); Z.setAttribute('aria-hidden', 'false'); zoomOpen = true; p.pic.visible = false; dirty = true;
     void ghost.offsetWidth; Z.classList.add('bg'); ghostTo(fr, fr.w / b.w, .7);
@@ -373,7 +374,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   if (!COARSE && 'requestIdleCallback' in window) requestIdleCallback(() => loadOSD().catch(() => {}), { timeout: 3000 });
 
   // ---- the loop (draws only while something moves; the floor's mirror is part of the frame)
-  caption(spec.title, 'Tap the floor to walk · drag to look · tap a work');
+  caption(spec.title, T('Tap the floor to walk · drag to look · tap a work'));
   const dbg = q.has('debug') ? Object.assign(document.createElement('div'), { className: 'dbg' }) : null; if (dbg) { dbg.style.cssText = 'position:absolute;top:104px;left:10px;font:11px monospace;color:#fff;background:rgba(0,0,0,.5);padding:3px 6px;border-radius:4px;pointer-events:none'; root.append(dbg); }
   const frames = { n: 0, ms: 0, last: 0, first: 0 };
   renderer.setAnimationLoop(now => {

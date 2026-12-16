@@ -58,3 +58,29 @@ main .wl-he{background:#2B2A4C;color:#F6F1E7}main .wl-en{background:#E6DFD0;colo
 /* Shows and Artists (13.12): titles as entered keep the page's right edge; dates in the Hebrew sans, not the Latin mono */
 :root[dir=rtl] #app:not([dir=ltr]) :is(.nx,.artist-row) b[dir=auto],:root[dir=rtl] #app:not([dir=ltr]) :is(.nx,.artist-row) .m[dir=auto]{text-align:right}
 :root[lang=he] .nx-when{font-family:'Heebo',var(--sans)}
+/* ---- Hebrew stage 2 (15.12): the studio, the builder, the viewer, the story and the intro, read from the right ---- */
+/* the story viewer: the tap that goes on is on the left, as Hebrew turns a page */
+:root[dir=rtl] .lv-prev{left:auto;right:0}:root[dir=rtl] .lv-next{right:auto;left:0}
+/* corner marks sit at the reading start */
+:root[dir=rtl] .badge{left:auto;right:8px}:root[dir=rtl] .nx-live{left:auto;right:14px}
+:root[dir=rtl] .st-pick input{left:auto;right:6px}:root[dir=rtl] .st-photos button{right:auto;left:4px}:root[dir=rtl] .ov-rm{right:auto;left:-8px}
+/* the viewer's top row: Exit at the start, the person/gyro/wide group pushed to the end */
+:root[dir=rtl] .sv-person{margin-left:0;margin-right:auto}
+/* lists that were aligned by hand to the left */
+:root[dir=rtl] :is(.wk-b,.ed-src>*,.sh-opt,.ad-rm,.ov-size,.am-live summary>*,.am-soon summary>*,.am-detail dd){text-align:right}
+:root[dir=rtl] .ed-src>*{padding:10px 2px 10px 28px}:root[dir=rtl] .ed-src>*::after{content:'←';right:auto;left:4px}
+:root[dir=rtl] .sh-opt::after{content:"\2190"}
+:root[dir=rtl] .tl .lk{margin-left:0;margin-right:-10px}
+/* labels in the studio: no mono, no tracking, no capitals in Hebrew */
+:root[lang=he] :is(.st .tag,.ex-tag,.ov-cap b,.ed-chip,.su-s,.ov-steps .n,.he-h,.hp-h,.he-step span,.he-cols span,.ed-order-h b){letter-spacing:0;text-transform:none}
+:root[lang=he] :is(.st .tag,.ex-tag){font:500 14px/1.4 var(--sans)}
+/* the intro film: the pencil writes from the right, captions in the Hebrew faces */
+:root[dir=rtl] #oi .hello .w span{clip-path:inset(-24px -12px -24px 100%)}
+:root[dir=rtl] #oi .hello .w{transform-origin:right bottom;font-family:'OS Hand','Waiting for the Sunrise','Gveret Levin',cursive}
+:root[lang=he] #oi .hello p{font-style:normal}
+:root[lang=he] #oi .cap .credit{font:500 13px/1.3 var(--sans);letter-spacing:0;text-transform:none}
+:root[dir=rtl] #oi .back{left:auto;right:12px}
+/* the hang editor's notes and the first-run tour's hand: ink, in the Hebrew hand */
+:root[lang=he] .su-coach .lh{font-family:'Waiting for the Sunrise','Gveret Levin',cursive;color:#1B1A17}
+:root[dir=rtl] .su-stars li::before{right:auto;left:50%}      /* (the dashed line runs back to the previous star, which in Hebrew is on the right) */
+:root[dir=rtl] .hp-svg{direction:ltr}      /* (the plan is a drawing: its labels anchor as drawn; Hebrew words still read from the right) */

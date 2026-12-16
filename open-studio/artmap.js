@@ -175,7 +175,7 @@ function style() {
   });
   return {
     version: 8, glyphs: GLYPHS,
-    sources: { omt: { type: 'vector', url: TILES, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' } },
+    sources: { omt: { type: 'vector', url: TILES, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' + (HE_ON ? 'נתונים: ' : 'Data from ') + '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' } },
     layers: [
       { id: 'paper', type: 'background', paint: { 'background-color': '#F3EEE5' } },
       { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#DCE5C9', 'fill-opacity': 0.9 } },
@@ -470,7 +470,8 @@ export async function mountArtMap(root, ctx) {
     if (!gl.supported || gl.supported({ failIfMajorPerformanceCaveat: false }) !== false) {
       const start = sel ? sel.at : district(me.at);
       map = new gl.Map({ container: mapEl, style: style(), center: [start[1], start[0]], zoom: sel ? 16.4 : 15.1,
-        pitch: 58, bearing: -24, maxPitch: 72, attributionControl: false, dragRotate: true, pitchWithRotate: true });
+        pitch: 58, bearing: -24, maxPitch: 72, attributionControl: false, dragRotate: true, pitchWithRotate: true,
+        ...(HE_ON ? { locale: { 'Map.Title': 'מפה', 'AttributionControl.ToggleAttribution': 'קרדיטים של המפה', 'AttributionControl.MapFeedback': 'משוב על המפה', 'NavigationControl.ZoomIn': 'להגדיל', 'NavigationControl.ZoomOut': 'להקטין', 'NavigationControl.ResetBearing': 'צפון למעלה', 'GeolocateControl.FindMyLocation': 'איפה אני', 'FullscreenControl.Enter': 'מסך מלא', 'FullscreenControl.Exit': 'יציאה ממסך מלא', 'ScrollZoomBlocker.CtrlMessage': 'Ctrl וגלגלת להגדלה', 'TouchPanBlocker.Message': 'שתי אצבעות כדי להזיז את המפה' } } : {}) });
       map.addControl(new gl.AttributionControl({ compact: true }), 'bottom-left');
       map.touchZoomRotate.enableRotation();
       map.on('error', e => console.warn('art map:', e.error && (e.error.message || e.error.status), e.sourceId || ''));

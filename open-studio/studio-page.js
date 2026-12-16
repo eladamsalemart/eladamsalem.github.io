@@ -1,4 +1,6 @@
 import { cvNorm, cvStore, cvCount, cvHas, cvDoc, CV_SECTIONS } from './cv.js';
+import { t as T, arrow, medium as MED } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
 // Your page is your studio. The artist's own public page (app.js's artistPage, untouched in look) with an edit mode on
 // top: tap the portrait to change it, tap the statement or the About text to write in place, tap a work or an
 // exhibition to change it in a light sheet, drag a work by its grip to reorder, and a short checklist says what the
@@ -49,8 +51,6 @@ body.previewing .ed-bar{top:34px}
 .ed-step{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;font:700 18px var(--sans);margin-top:6px}.ed-step span{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--wall);display:grid;place-items:center;font-size:17px}
 .ed-two{display:grid;gap:10px;margin-top:6px}
 .ed .list .row{position:relative;cursor:pointer}
-.ed .list .row>span:last-child{display:grid;place-items:center;width:44px;height:44px;margin:-8px -8px -8px 0;color:var(--muted);touch-action:none;cursor:grab;font-size:20px;letter-spacing:-2px}
-.ed .list .row>span:last-child::before{content:"\\2807\\2807"}
 .ed .list .row.drag{background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:5;position:relative}
 .ed .covers a{cursor:pointer}
 .ed-order{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:12px 12px 6px;background:var(--paper)}
@@ -131,29 +131,29 @@ const hook = () => { if (!document.getElementById('edCss')) { const s = document
 // one on the Exhibitions and Bring-work-in screens (coach()). Paused / off / folded is kept per account: profiles.onboarding.setup
 // (jsonb) when signed in, and on this phone either way (os-setup-v1:<id>).
 export const STATEMENT_MIN = 40;
-const STARS = ['Page', 'Works', 'Show', 'Review', 'Opening'];
+const STARS = [T('Page', null, 'star'), T('Works', null, 'star'), T('Show', null, 'star'), T('Review', null, 'star'), T('Opening', null, 'star')];
 const TIPS = {
-  cover: 'Start with you: the photo people see first.', statement: 'A few lines, in your own voice.', cv: 'Fill in your CV: where you studied, your shows, awards.',
-  works: 'Bring your work in: phone, website, Drive.', real: 'A show in a real place? Add it here.', virtual: 'Hang your works in a room of your own.', review: 'It is ready. Send it: we read it first.',
+  cover: T('Start with you: the photo people see first.'), statement: T('A few lines, in your own voice.'), cv: T('Fill in your CV: where you studied, your shows, awards.'),
+  works: T('Bring your work in: phone, website, Drive.'), real: T('A show in a real place? Add it here.'), virtual: T('Hang your works in a room of your own.'), review: T('It is ready. Send it: we read it first.'),
 };
 function setupStepsRaw(S) {
   const A = S.artist || {}, nW = (S.works || []).length, vx = S.virtual || [], st = S.status;
   const real = (S.exhibitions || []).length, virt = vx.filter(v => v.title || (v.works || []).length).length;
   return [
-    { k: 'cover', star: 0, w: 10, t: 'Your cover photo', go: 'Add a photo', done: !!(A.hero || A.photo),
-      why: 'The first picture people see on your page.', how: 'A portrait of you, or you in your studio. Portrait or square, at least 1200 px wide (we keep it up to 1600), so it stays sharp on a full-width cover. You can drag it to choose what shows.' },
-    { k: 'statement', star: 0, w: 10, t: 'Your statement', go: 'Write it', done: (A.statement || '').trim().length >= STATEMENT_MIN,
-      why: 'Visitors read it first: what you make, and why.', how: `One short paragraph for the top of your page, in your own voice: three to five sentences, at least ${STATEMENT_MIN} characters. Your full statement goes in About. It does not have to be perfect; you can change it any time.` },
-    { k: 'cv', star: 0, w: 10, t: 'About & CV', go: 'Add your CV', done: cvCount(A.cv) > 0,
-      why: 'Galleries and curators look for it.', how: 'Education, solo and group shows, awards, residencies: one line each, a year and a title. Add what you have; there is always more to add later.' },
-    { k: 'works', star: 1, w: 20, t: 'Bring your works in', go: 'Add works', done: nW >= 3, sub: nW && nW < 3 ? `${nW} of 3` : '',
-      why: 'The page is made of them. At least 3.', how: 'Photograph each work straight on, the whole work in the frame, at least 2000 px wide. Add its width and height in cm, so it can hang in a room. Bring them from your phone, your website, Google Drive or Instagram’s download file.' },
-    { k: 'real', star: 2, w: 15, t: 'A real exhibition', go: 'Add a real show', done: real > 0,
-      why: 'A show in a real place is what people come for.', how: 'Its title, the venue, the dates, and photos of the works as they hung (twelve or more from around the room) or a short walk-through video. With enough photos Open Studio can build a 3D walk of the room.' },
-    { k: 'virtual', star: 2, w: 20, t: 'Your virtual exhibition', go: 'Make one', done: virt > 0,
-      why: 'Your own open studio, in a room made for it.', how: 'Pick a room, then hang 6 to 20 works in it and walk through it yourself. It goes on your page once Open Studio approves it.' },
-    { k: 'review', star: 3, w: 15, t: 'Send for review', go: 'Send for review', done: st === 'pending' || st === 'approved',
-      why: 'We read your page first, then it goes live.', how: 'Needs a cover photo, a statement and 3 works. Open Studio writes back here if anything should change.' },
+    { k: 'cover', star: 0, w: 10, t: T('Your cover photo'), go: T('Add a photo'), done: !!(A.hero || A.photo),
+      why: T('The first picture people see on your page.'), how: T('A portrait of you, or you in your studio. Portrait or square, at least 1200 px wide (we keep it up to 1600), so it stays sharp on a full-width cover. You can drag it to choose what shows.') },
+    { k: 'statement', star: 0, w: 10, t: T('Your statement'), go: T('Write it'), done: (A.statement || '').trim().length >= STATEMENT_MIN,
+      why: T('Visitors read it first: what you make, and why.'), how: T('One short paragraph for the top of your page, in your own voice: three to five sentences, at least {n} characters. Your full statement goes in About. It does not have to be perfect; you can change it any time.', { n: STATEMENT_MIN }) },
+    { k: 'cv', star: 0, w: 10, t: T('About & CV'), go: T('Add your CV'), done: cvCount(A.cv) > 0,
+      why: T('Galleries and curators look for it.'), how: T('Education, solo and group shows, awards, residencies: one line each, a year and a title. Add what you have; there is always more to add later.') },
+    { k: 'works', star: 1, w: 20, t: T('Bring your works in'), go: T('Add works'), done: nW >= 3, sub: nW && nW < 3 ? T('{n} of 3', { n: nW }) : '',
+      why: T('The page is made of them. At least 3.'), how: T('Photograph each work straight on, the whole work in the frame, at least 2000 px wide. Add its width and height in cm, so it can hang in a room. Bring them from your phone, your website, Google Drive or Instagram’s download file.') },
+    { k: 'real', star: 2, w: 15, t: T('A real exhibition'), go: T('Add a real show'), done: real > 0,
+      why: T('A show in a real place is what people come for.'), how: T('Its title, the venue, the dates, and photos of the works as they hung (twelve or more from around the room) or a short walk-through video. With enough photos Open Studio can build a 3D walk of the room.') },
+    { k: 'virtual', star: 2, w: 20, t: T('Your virtual exhibition'), go: T('Make one'), done: virt > 0,
+      why: T('Your own open studio, in a room made for it.'), how: T('Pick a room, then hang 6 to 20 works in it and walk through it yourself. It goes on your page once Open Studio approves it.') },
+    { k: 'review', star: 3, w: 15, t: T('Send for review'), go: T('Send for review'), done: st === 'pending' || st === 'approved',
+      why: T('We read your page first, then it goes live.'), how: T('Needs a cover photo, a statement and 3 works. Open Studio writes back here if anything should change.') },
   ];
 }
 // The artist may mark a step done by hand (owner, 9.12): kept in the onboarding state; never the review step.
@@ -169,7 +169,7 @@ export const starState = (steps, S, i) => {
   return g.every(s => s.done) ? 'on' : g.some(s => s.done) ? 'half' : '';
 };
 export const STAR_NAMES = STARS;
-const OPENING_HINT = 'Opening: the last star lights when Open Studio approves your page and it goes live.';
+const OPENING_HINT = T('Opening: the last star lights when Open Studio approves your page and it goes live.');
 
 // what the artist chose about the guide (paused, off, folded), kept per account
 const OKEY = id => 'os-setup-v1:' + id;
@@ -229,7 +229,7 @@ export function coach(o) {
   const sel = pick && pick[next.k]; if (!sel) return;
   const target = app.querySelector(sel); if (!target) return;
   const el = document.createElement('div'); el.className = 'su-coach'; el.setAttribute('role', 'note');
-  el.innerHTML = `<small>Step ${steps.indexOf(next) + 1} of 7</small><p class="lh">${TIPS[next.k]}</p><span class="su-pt" aria-hidden="true"></span><div class="su-cb"><button type="button" data-c="next">Next</button><button type="button" data-c="later">Later</button></div>`;
+  el.innerHTML = `<small>${T('Step {i} of {n}', { i: steps.indexOf(next) + 1, n: 7 })}</small><p class="lh">${TIPS[next.k]}</p><span class="su-pt" aria-hidden="true"></span><div class="su-cb"><button type="button" data-c="next">${T('Next')}</button><button type="button" data-c="later">${T('Later')}</button></div>`;
   document.body.append(el); target.classList.add('su-pulse');
   const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'file')); };
   const hit = (a, b, pad = 6) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
@@ -279,22 +279,22 @@ export function mount(c) {
   const toast = (t, undo) => {
     document.querySelectorAll('.ed-toast').forEach(x => x.remove());
     const e = document.createElement('div'); e.className = 'ed-toast'; e.setAttribute('role', 'status'); const m = document.createElement('span'); m.textContent = t; e.append(m);
-    if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = () => { e.remove(); undo(); }; e.append(b); }
+    if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = T('Undo'); b.onclick = () => { e.remove(); undo(); }; e.append(b); }
     document.body.append(e); setTimeout(() => e.remove(), undo ? 8000 : 3200);
   };
   // a photo on its way to the account: the row says so, and says when it is there (or that it failed)
   const onUp = ev => { if (ev.detail && ev.detail.state !== 'uploading') drawWorks(); };
   window.removeEventListener('studio-upload', window.__edUp); window.__edUp = onUp; window.addEventListener('studio-upload', onUp);
   window.removeEventListener('studio-save-failed', window.__edRow); window.__edRow = () => drawWorks(); window.addEventListener('studio-save-failed', window.__edRow);
-  window.onbeforeunload = () => S.works.some(pending) ? 'Photos are still uploading.' : undefined;
-  const onFail = ev => toast(`Couldn’t save: ${ev.detail}`);
+  window.onbeforeunload = () => S.works.some(pending) ? T('Photos are still uploading.') : undefined;
+  const onFail = ev => toast(T('Couldn’t save: {why}', { why: ev.detail }));
   window.removeEventListener('studio-save-failed', window.__edFail); window.__edFail = onFail; window.addEventListener('studio-save-failed', onFail);
 
   // --- the state of the page, in one chip ------------------------------------------------------------------
-  const STATE = { approved: ['Live', 'ok'], pending: ['Review', ''], changes: ['Changes', 'no'], hidden: ['Hidden', 'no'], draft: ['Draft', ''] };
+  const STATE = { approved: [T('Live'), 'ok'], pending: [T('Review', null, 'chip'), ''], changes: [T('Changes', null, 'chip'), 'no'], hidden: [T('Hidden', null, 'chip'), 'no'], draft: [T('Draft'), ''] };
   const state = () => STATE[S.status] || STATE.draft;
   const ready = () => setupReady(setupSteps(S));
-  const STEP_DONE = { cover: 'Change photo', statement: 'Edit', cv: 'Edit CV', works: 'Add more', real: 'Add another', virtual: 'Open', review: '' };
+  const STEP_DONE = { cover: T('Change photo'), statement: T('Edit'), cv: T('Edit CV'), works: T('Add more'), real: T('Add another'), virtual: T('Open'), review: '' };
   let rowOpen = null;                                       // the row open in the setup card: the next step, until the artist opens another
   const vxPlace = () => { const vs = S.virtual || [], on = vs.find(v => v.onview); return on || !vs.length ? '#/studio/onview' : '#/studio/virtual/new'; };
   const star = on => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.5l1.7 6.8 6.8 1.7-6.8 1.7L10 18.5l-1.7-6.8L1.5 10l6.8-1.7z" fill="${on === 'on' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>${on === 'half' ? '<circle cx="10" cy="10" r="2.2" fill="currentColor"/>' : ''}</svg>`;
@@ -303,36 +303,36 @@ export function mount(c) {
   const card = () => {
     const steps = setupSteps(S), pct = setupPct(steps), next = steps.find(x => !x.done), ob = obGet(S), st = S.status;
     const folded = ob.fold === undefined ? true : !!ob.fold, open = rowOpen || (next && next.k), missing = steps.filter(x => !x.done).length;
-    const line = st === 'approved' ? 'Your page is live. Every change shows to visitors at once.' : st === 'pending' ? 'We read it first, then it goes live. We’ll write here if anything should change.'
-      : st === 'hidden' ? esc(S.note || 'Your page isn’t shown at the moment.') : st === 'changes' ? `Open Studio asks for a few changes: ${esc(S.note || '')}`
-      : next ? `${missing} ${missing === 1 ? 'step' : 'steps'} missing. Next: ${esc(next.t)}` : 'Everything is in.';
-    const wait = st === 'pending' && pct === 100, C = 2 * Math.PI * 22, ring = `<svg class="su-ring${pct === 100 && st === 'approved' ? ' full' : ''}" viewBox="0 0 52 52" width="52" height="52" role="img" aria-label="${pct} percent"><circle cx="26" cy="26" r="22" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="26" cy="26" r="22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 26 26)"/>${wait ? '<text x="26" y="31" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">…</text>' : ''}</svg>`;
-    const stars = `<ol class="su-stars" aria-label="Five stars">${STAR_NAMES.map((n, i) => `<li class="${starState(steps, S, i)}"${i === 4 ? ` title="${OPENING_HINT}"` : ''}>${star(starState(steps, S, i))}<span>${n}</span></li>`).join('')}</ol>`;
-    const need = steps.filter(s => ['cover', 'statement', 'works'].includes(s.k) && !s.done).map(s => ({ cover: 'the cover photo', statement: 'the statement', works: '3 works' })[s.k]);
+    const line = st === 'approved' ? T('Your page is live. Every change shows to visitors at once.') : st === 'pending' ? T('We read it first, then it goes live. We’ll write here if anything should change.')
+      : st === 'hidden' ? esc(S.note || T('Your page isn’t shown at the moment.')) : st === 'changes' ? T('Open Studio asks for a few changes: {note}', { note: esc(S.note || '') })
+      : next ? N(missing, '1 step missing. Next: {t}', '{n} steps missing. Next: {t}', { t: esc(next.t) }) : T('Everything is in.');
+    const wait = st === 'pending' && pct === 100, C = 2 * Math.PI * 22, ring = `<svg class="su-ring${pct === 100 && st === 'approved' ? ' full' : ''}" viewBox="0 0 52 52" width="52" height="52" role="img" aria-label="${T('{n} percent', { n: pct })}"><circle cx="26" cy="26" r="22" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="26" cy="26" r="22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 26 26)"/>${wait ? '<text x="26" y="31" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">…</text>' : ''}</svg>`;
+    const stars = `<ol class="su-stars" aria-label="${T('Five stars')}">${STAR_NAMES.map((n, i) => `<li class="${starState(steps, S, i)}"${i === 4 ? ` title="${OPENING_HINT}"` : ''}>${star(starState(steps, S, i))}<span>${n}</span></li>`).join('')}</ol>`;
+    const need = steps.filter(s => ['cover', 'statement', 'works'].includes(s.k) && !s.done).map(s => ({ cover: T('the cover photo'), statement: T('the statement'), works: T('3 works') })[s.k]);
     const act = s => {
-      if (s.k === 'review') return st === 'pending' ? '<button class="btn g" type="button" data-st="draft">Take it back</button>' : st === 'approved' ? '<button class="btn g" type="button" data-share>Share your page</button>'
-        : ready() ? `<button class="btn f" type="button" data-st="pending">${st === 'changes' ? 'Send again' : 'Send for review'}</button>` : `<p class="su-need">First add ${need.join(', ').replace(/, ([^,]*)$/, ' and $1')}.</p>`;
-      const label = s.done ? STEP_DONE[s.k] : s.go, mark = s.marked ? `<button class="su-mark" type="button" data-sumark="${s.k}" data-off>Not done yet</button>` : !s.done ? `<button class="su-mark" type="button" data-sumark="${s.k}">Mark as done</button>` : ''; return `<button class="btn ${next && next.k === s.k ? 'f' : 'g'}" type="button" data-su="${s.k}">${label}</button>${mark}`;
+      if (s.k === 'review') return st === 'pending' ? `<button class="btn g" type="button" data-st="draft">${T('Take it back')}</button>` : st === 'approved' ? `<button class="btn g" type="button" data-share>${T('Share your page')}</button>`
+        : ready() ? `<button class="btn f" type="button" data-st="pending">${st === 'changes' ? T('Send again') : T('Send for review')}</button>` : `<p class="su-need">${T('First add {list}.', { list: need.join(', ').replace(/, ([^,]*)$/, T(' and $1')) })}</p>`;
+      const label = s.done ? STEP_DONE[s.k] : s.go, mark = s.marked ? `<button class="su-mark" type="button" data-sumark="${s.k}" data-off>${T('Not done yet')}</button>` : !s.done ? `<button class="su-mark" type="button" data-sumark="${s.k}">${T('Mark as done')}</button>` : ''; return `<button class="btn ${next && next.k === s.k ? 'f' : 'g'}" type="button" data-su="${s.k}">${label}</button>${mark}`;
     };
     let todoSaid = false;
     const rows = steps.map((s, i) => {
       if (folded && !(next && next.k === s.k)) return '';
-      const isNext = next && next.k === s.k, o = open === s.k, state = s.done ? 'Done' : isNext ? 'Next' : todoSaid ? '' : (todoSaid = true, 'To do');
+      const isNext = next && next.k === s.k, o = open === s.k, state = s.done ? T('Done', null, 'step') : isNext ? T('Next', null, 'step') : todoSaid ? '' : (todoSaid = true, T('To do'));
       return `<li class="su-r ${s.done ? 'done' : isNext ? 'next' : ''}${o ? ' open' : ''}"><button type="button" class="su-rh" data-suopen="${s.k}" aria-expanded="${o}"><span class="su-n" aria-hidden="true">${s.done ? '✓' : i + 1}</span><span class="su-t">${esc(s.t)}${s.sub ? ` <em>${s.sub}</em>` : ''}</span><span class="su-s">${state}</span></button>
-        ${o ? `<div class="su-rb"><p class="su-why">${esc(s.why)}</p><details class="su-hd"><summary>How</summary><p>${esc(s.how)}</p></details><div class="su-act">${act(s)}</div></div>` : ''}</li>`;
+        ${o ? `<div class="su-rb"><p class="su-why">${esc(s.why)}</p><details class="su-hd"><summary>${T('How')}</summary><p>${esc(s.how)}</p></details><div class="su-act">${act(s)}</div></div>` : ''}</li>`;
     }).join('');
-    const tips = (st === 'draft' || st === 'changes') && ob.coach === 'later' ? '<p class="su-tips">Tips are paused. <button type="button" data-sutips>Resume</button><button type="button" data-suoff>Don’t show again</button></p>' : (st === 'draft' || st === 'changes') && ob.coach === 'off' ? '<p class="su-tips">Tips are off. <button type="button" data-sutips>Turn on</button></p>' : '';
-    return `<section class="su ${st === 'approved' ? 'live' : ''}" aria-label="Setting up your open studio"><div class="su-top">${ring}<div><h2${wait ? ' class="wait"' : ''}>${wait ? 'Done · waiting for review' : `Your open studio · ${pct}%`}</h2><p>${line}</p></div></div>${stars}${st === 'pending' || st === 'changes' || pct === 100 ? `<p class="su-hint">${OPENING_HINT}</p>` : ''}<ol class="su-list">${rows}</ol><div class="su-foot"><button type="button" class="su-fold" data-sufold aria-expanded="${!folded}">${folded ? 'All 7 steps' : 'Hide the steps'}</button>${(st === 'draft' || st === 'changes') && !ob.coach ? '<button type="button" class="su-fold" data-suway>I’ll find my way</button>' : ''}</div>${tips}${pretend(ob) ? '<p class="su-tips">This is a pretend studio: nothing is sent.</p>' : ''}</section>`;
+    const tips = (st === 'draft' || st === 'changes') && ob.coach === 'later' ? `<p class="su-tips">${T('Tips are paused.')} <button type="button" data-sutips>${T('Resume')}</button><button type="button" data-suoff>${T('Don’t show again')}</button></p>` : (st === 'draft' || st === 'changes') && ob.coach === 'off' ? `<p class="su-tips">${T('Tips are off.')} <button type="button" data-sutips>${T('Turn on')}</button></p>` : '';
+    return `<section class="su ${st === 'approved' ? 'live' : ''}" aria-label="${T('Setting up your open studio')}"><div class="su-top">${ring}<div><h2${wait ? ' class="wait"' : ''}>${wait ? T('Done · waiting for review') : T('Your open studio · {n}%', { n: pct })}</h2><p>${line}</p></div></div>${stars}${st === 'pending' || st === 'changes' || pct === 100 ? `<p class="su-hint">${OPENING_HINT}</p>` : ''}<ol class="su-list">${rows}</ol><div class="su-foot"><button type="button" class="su-fold" data-sufold aria-expanded="${!folded}">${folded ? T('All 7 steps') : T('Hide the steps')}</button>${(st === 'draft' || st === 'changes') && !ob.coach ? `<button type="button" class="su-fold" data-suway>${T('I’ll find my way')}</button>` : ''}</div>${tips}${pretend(ob) ? `<p class="su-tips">${T('This is a pretend studio: nothing is sent.')}</p>` : ''}</section>`;
   };
 
   const roomsCard = () => {
     const v = (S.virtual || []).find(x => x.onview), n = (S.virtual || []).length;
-    return `<div class="ed-card"><a class="ed-room" href="#/studio/exhibitions"><b>Exhibitions and 3D tours</b><span>${S.exhibitions.length} ${S.exhibitions.length === 1 ? 'exhibition' : 'exhibitions'}${n ? ` · ${n} virtual` : ''}. Walkable tours, photos, rooms.</span></a></div>`;
+    return `<div class="ed-card"><a class="ed-room" href="#/studio/exhibitions"><b>${T('Exhibitions and 3D tours')}</b><span>${N(S.exhibitions.length, '1 exhibition', '{n} exhibitions')}${n ? T(' · {n} virtual', { n }) : ''}. ${T('Walkable tours, photos, rooms.')}</span></a></div>`;
   };
 
   // --- drawing -------------------------------------------------------------------------------------------------
-  const bar = () => `<div class="ed-bar"><a class="ed-back" href="#/" aria-label="Back to Open Studio">←</a>
-    <div class="ed-seg" role="group" aria-label="Mode"><button type="button" data-mode="edit" aria-pressed="${mode() === 'edit'}">Edit</button><button type="button" data-mode="view" aria-pressed="${mode() === 'view'}">View</button><a class="ed-ex" href="#/studio/exhibitions">Exhibitions</a></div>
+  const bar = () => `<div class="ed-bar"><a class="ed-back" href="#/" aria-label="${T('Back to Open Studio')}">${arrow.back}</a>
+    <div class="ed-seg" role="group" aria-label="${T('Mode')}"><button type="button" data-mode="edit" aria-pressed="${mode() === 'edit'}">${T('Edit', null, 'mode')}</button><button type="button" data-mode="view" aria-pressed="${mode() === 'view'}">${T('View', null, 'mode')}</button><a class="ed-ex" href="#/studio/exhibitions">${T('Exhibitions')}</a></div>
     <span class="ed-chip ${state()[1]}" id="edChip">${state()[0]}</span></div>`;
   const chip = (t, cls) => { const e = app.querySelector('#edChip'); if (e) { e.textContent = t || state()[0]; e.className = 'ed-chip ' + (t ? '' : state()[1]); } };
 
@@ -365,10 +365,10 @@ export function mount(c) {
     const steps = setupSteps(S), ob = obGet(S);
     if (setupPct(steps) < 100 || ob.cel || S.status === 'approved' || S.status === 'pending') return;
     obSet(S, { cel: 1 }, c.cloud);
-    const e = document.createElement('div'); e.className = 'ed-toast su-cel'; e.setAttribute('role', 'status'); e.innerHTML = '<span class="lh">Everything is in. Now send it for review.</span>';
+    const e = document.createElement('div'); e.className = 'ed-toast su-cel'; e.setAttribute('role', 'status'); e.innerHTML = `<span class="lh">${T('Everything is in. Now send it for review.')}</span>`;
     document.querySelectorAll('.ed-toast').forEach(x => x.remove()); document.body.append(e); setTimeout(() => e.remove(), 4800);
   };
-  const commit = () => { chip('Saving…'); Promise.resolve(save()).then(() => chip(), () => chip()); };
+  const commit = () => { chip(T('Saving…')); Promise.resolve(save()).then(() => chip(), () => chip()); };
   const coachNow = () => coach({ app, S: mode() === 'edit' ? S : null, screen: sub === 'about' ? 'about' : 'page', cloud: c.cloud, onPause: () => refreshCard(true) });
   const refreshCard = quiet => {
     const c0 = app.querySelector('#edCard'); if (c0) { c0.innerHTML = card(); wireCard(); }
@@ -384,19 +384,19 @@ export function mount(c) {
     const rows = (S.exhibitions || []).map(x => [x, rxKey(x)]).filter(([, k]) => k);
     if (!rows.length) { box.remove(); return; }
     const off = k => c.M.hidden && c.M.hidden.has(k);
-    box.innerHTML = `<p class="ed-order-h"><b>Real exhibitions in the app</b><span>Hide one from the app without deleting it; bring it back any time.</span></p>
-      ${rows.map(([x, k]) => `<div class="ed-vx-row"><span class="t"><b dir="auto">${esc(x.title || 'Untitled')}</b><small>${off(k) ? 'Hidden from the app' : 'In the app'}</small></span><button type="button" class="btn g" data-rxs="${esc(k)}">${off(k) ? 'Show in the app' : 'Hide from the app'}</button></div>`).join('')}`;
+    box.innerHTML = `<p class="ed-order-h"><b>${T('Real exhibitions in the app')}</b><span>${T('Hide one from the app without deleting it; bring it back any time.')}</span></p>
+      ${rows.map(([x, k]) => `<div class="ed-vx-row"><span class="t"><b dir="auto">${esc(x.title || T('Untitled'))}</b><small>${off(k) ? T('Hidden from the app') : T('In the app')}</small></span><button type="button" class="btn g" data-rxs="${esc(k)}">${off(k) ? T('Show in the app') : T('Hide from the app')}</button></div>`).join('')}`;
     box.querySelectorAll('[data-rxs]').forEach(b => b.onclick = async () => {
       const k = b.dataset.rxs, hide = !off(k);
       try {
         const m = await c.cloud(), s = await m.session();
         const { error } = hide ? await s.c.from('app_hidden').upsert({ key: k }) : await s.c.from('app_hidden').delete().eq('key', k);
         if (error) throw error;
-      } catch (e) { toast(`Not saved: ${e.message || e}`); return; }
+      } catch (e) { toast(T('Not saved: {why}', { why: e.message || e })); return; }
       const M = c.M; M.hidden = new Set(M.hidden || []); hide ? M.hidden.add(k) : M.hidden.delete(k);
       M.exhibitions = (M.allExhibitions || M.exhibitions).filter(e => !M.hidden.has('ex:' + e.slug));
       try { const cc = JSON.parse(localStorage.getItem('os-community') || 'null'); if (cc) { cc.hidden = [...M.hidden].map(key => ({ key })); localStorage.setItem('os-community', JSON.stringify(cc)); } } catch {}
-      toast(hide ? 'Hidden from the app' : 'Back in the app');
+      toast(hide ? T('Hidden from the app') : T('Back in the app'));
       draw();
     });
   }
@@ -404,18 +404,18 @@ export function mount(c) {
   // virtual exhibitions on the page: who may publish, and the list with its switch
   let admin = null;
   const isAdm = async () => { if (admin !== null) return admin; try { const m = await c.cloud(), s = await m.session(); admin = !!(s && (await s.c.rpc('is_admin')).data); } catch { admin = false; } return admin; };
-  const vxNote = v => v.status === 'published' ? 'On your page and in the app' : v.status === 'pending' ? 'Waiting for Open Studio to approve' : v.status === 'changes' ? `Open Studio asked for a change${v.note ? ': ' + esc(v.note) : ''}` : 'Not on your page';
+  const vxNote = v => v.status === 'published' ? T('On your page and in the app') : v.status === 'pending' ? T('Waiting for Open Studio to approve') : v.status === 'changes' ? (v.note ? T('Open Studio asked for a change: {note}', { note: esc(v.note) }) : T('Open Studio asked for a change')) : T('Not on your page');
   async function vxFill(box) {
     const adm = false;                         // (16.11, the owner's word: an exhibition always goes through review, his own too)
-    const label = v => v.status === 'published' ? 'Take off my page' : v.status === 'pending' ? 'Take it back' : adm ? 'Show on my page' : 'Send for review';
-    box.innerHTML = `<p class="ed-order-h"><b>Virtual exhibitions</b><span>${adm ? 'You decide: it goes on your page and into the app at once.' : 'On your page and in the app once Open Studio approves it.'}</span></p>
-      ${(S.virtual || []).map(v => `<div class="ed-vx-row" data-id="${esc(v.id)}"><a class="t" href="#/studio/virtual/${esc(v.id)}"><b dir="auto">${esc(v.title || 'Untitled')}</b><small>${vxNote(v)}</small></a><button type="button" class="btn g" data-vxs="${esc(v.id)}">${label(v)}</button></div>`).join('')}`;
+    const label = v => v.status === 'published' ? T('Take off my page') : v.status === 'pending' ? T('Take it back') : adm ? T('Show on my page') : T('Send for review');
+    box.innerHTML = `<p class="ed-order-h"><b>${T('Virtual exhibitions')}</b><span>${adm ? T('You decide: it goes on your page and into the app at once.') : T('On your page and in the app once Open Studio approves it.')}</span></p>
+      ${(S.virtual || []).map(v => `<div class="ed-vx-row" data-id="${esc(v.id)}"><a class="t" href="#/studio/virtual/${esc(v.id)}"><b dir="auto">${esc(v.title || T('Untitled'))}</b><small>${vxNote(v)}</small></a><button type="button" class="btn g" data-vxs="${esc(v.id)}">${label(v)}</button></div>`).join('')}`;
     box.querySelectorAll('[data-vxs]').forEach(b => b.onclick = () => {
       const v = (S.virtual || []).find(x => x.id === b.dataset.vxs); if (!v) return;
       const was = v.status, out = was === 'published' || was === 'pending';
       if (!out && !v.title) { go(`#/studio/virtual/${v.id}`); return; }
       v.status = out ? 'draft' : adm ? 'published' : 'pending'; commit(); vxFill(box);
-      toast(out ? `${v.title || 'The exhibition'} is off your page` : adm ? `${v.title || 'The exhibition'} is on your page` : 'Sent to Open Studio', () => { v.status = was; commit(); vxFill(box); });
+      toast(out ? T('{title} is off your page', { title: v.title || T('The exhibition') }) : adm ? T('{title} is on your page', { title: v.title || T('The exhibition') }) : T('Sent to Open Studio'), () => { v.status = was; commit(); vxFill(box); });
     });
   }
 
@@ -424,18 +424,18 @@ export function mount(c) {
     const hero = app.querySelector('.hero'), wrap = app.querySelector('.hero ~ .wrap');
     // the cover: the first image people see. Tap it (or the button) to replace it or move what shows
     const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'ed-cover'; cb.dataset.ed = 'cover';
-    cb.innerHTML = hero.querySelector('img') ? '✎ Change cover photo' : '+ Add a cover photo'; hero.append(cb);
+    cb.innerHTML = hero.querySelector('img') ? T('✎ Change cover photo') : T('+ Add a cover photo'); hero.append(cb);
     const hi = hero.querySelector('img'); if (hi) hi.dataset.ed = 'cover';
     const ov = hero.querySelector('.ov .wrap'); ov.setAttribute('role', 'button'); ov.tabIndex = 0; ov.dataset.ed = 'profile';
     ov.querySelector('h1').insertAdjacentHTML('beforeend', '<span class="ed-pen" aria-hidden="true">✎</span>');
     // the follow row isn't for your own page
-    const top = wrap.querySelector('.btns'); if (top) top.innerHTML = '<button type="button" class="btn g" data-ed="sub-about">✎ About &amp; CV</button>';
+    const top = wrap.querySelector('.btns'); if (top) top.innerHTML = `<button type="button" class="btn g" data-ed="sub-about">✎ ${T('About & CV').replace('&', '&amp;')}</button>`;
     // the statement, written in place
     const st = wrap.querySelector('.statement');
     st.contentEditable = 'plaintext-only'; if (st.contentEditable !== 'plaintext-only') st.contentEditable = 'true';
-    st.dataset.ph = 'Your statement, short: one paragraph, in your own voice, on what you make and why. The full statement goes in About.';
+    st.dataset.ph = T('Your statement, short: one paragraph, in your own voice, on what you make and why. The full statement goes in About.');
     st.textContent = S.artist.statement || '';
-    st.setAttribute('role', 'textbox'); st.setAttribute('aria-multiline', 'true'); st.setAttribute('aria-label', 'Your short statement: one paragraph for the top of your page');
+    st.setAttribute('role', 'textbox'); st.setAttribute('aria-multiline', 'true'); st.setAttribute('aria-label', T('Your short statement: one paragraph for the top of your page'));
     // live: the % and the step's tick follow the typing (the card is redrawn only when the step turns, so nothing jumps)
     let was = (S.artist.statement || '').trim().length >= STATEMENT_MIN, dirty = false;
     st.oninput = () => {
@@ -450,7 +450,7 @@ export function mount(c) {
     sec.innerHTML = worksInner(); wireGrips(sec);
     // the exhibitions
     let covers = wrap.querySelector('.covers') || wrap.querySelector('.walkbox');      // (the page shows its exhibitions as a row of arches: the same section, not a second one)
-    if (!covers) { (sec || wrap).insertAdjacentHTML(sec ? 'afterend' : 'beforeend', '<section class="sec"><div class="sec-h"><h2>Exhibitions</h2><span class="more">0</span></div><div class="covers"></div></section>'); covers = wrap.querySelector('.covers'); }
+    if (!covers) { (sec || wrap).insertAdjacentHTML(sec ? 'afterend' : 'beforeend', `<section class="sec"><div class="sec-h"><h2>${T('Exhibitions')}</h2><span class="more">0</span></div><div class="covers"></div></section>`); covers = wrap.querySelector('.covers'); }
     // the virtual exhibitions: each one is on the artist's page (and in the app) or not, and the artist decides here; an owner of
     // Open Studio publishes at once, everyone else sends it for review
     if (S.cloud && (S.virtual || []).length) {
@@ -464,15 +464,15 @@ export function mount(c) {
       covers.closest('.sec').insertAdjacentElement('beforeend', rx);
       rxFill(rx);
     }
-    covers.closest('.sec').insertAdjacentHTML('beforeend', '<button type="button" class="ed-sec-add" data-ed="ex-new" style="margin-top:14px">+ Add an exhibition</button>');
+    covers.closest('.sec').insertAdjacentHTML('beforeend', `<button type="button" class="ed-sec-add" data-ed="ex-new" style="margin-top:14px">${T('+ Add an exhibition')}</button>`);
     covers.querySelectorAll('a').forEach(x => { x.dataset.slug = x.getAttribute('href').slice(13); });
     // the order of the arches is the artist's: a list under the row, each exhibition moved up or down (first = the first arch)
     // the order of the arches: the real exhibitions and the virtual ones in one list (a virtual one stands after as many real ones as the artist chose)
     if (orderList().length > 1) {
       const L = orderList();
-      covers.closest('.sec').insertAdjacentHTML('beforeend', `<div class="ed-order" id="edOrder"><p class="ed-order-h"><b>Order of exhibitions</b><span>The first is the first arch on your page.</span></p><ol>${L.map(({ e, v }, i) => `<li data-id="${esc(e.id)}"><span class="n">${i + 1}</span><span class="t"><b dir="auto">${esc(e.title || 'Untitled')}</b><small>${v ? 'Virtual exhibition' : esc([e.venue, e.year].filter(Boolean).join(' · '))}</small></span><button type="button" data-mv="-1" aria-label="Move ${esc(e.title || 'this exhibition')} earlier"${i ? '' : ' disabled'}>↑</button><button type="button" data-mv="1" aria-label="Move ${esc(e.title || 'this exhibition')} later"${i < L.length - 1 ? '' : ' disabled'}>↓</button></li>`).join('')}</ol></div>`);
+      covers.closest('.sec').insertAdjacentHTML('beforeend', `<div class="ed-order" id="edOrder"><p class="ed-order-h"><b>${T('Order of exhibitions')}</b><span>${T('The first is the first arch on your page.')}</span></p><ol>${L.map(({ e, v }, i) => `<li data-id="${esc(e.id)}"><span class="n">${i + 1}</span><span class="t"><b dir="auto">${esc(e.title || T('Untitled'))}</b><small>${v ? T('Virtual exhibition') : esc([e.venue, e.year].filter(Boolean).join(' · '))}</small></span><button type="button" data-mv="-1" aria-label="${T('Move {title} earlier', { title: esc(e.title || T('this exhibition')) })}"${i ? '' : ' disabled'}>↑</button><button type="button" data-mv="1" aria-label="${T('Move {title} later', { title: esc(e.title || T('this exhibition')) })}"${i < L.length - 1 ? '' : ' disabled'}>↓</button></li>`).join('')}</ol></div>`);
     }
-    wrap.insertAdjacentHTML('beforeend', `${roomsCard()}<div class="ed-foot"><button type="button" class="more" id="edSo">Sign out</button></div>`);
+    wrap.insertAdjacentHTML('beforeend', `${roomsCard()}<div class="ed-foot"><button type="button" class="more" id="edSo">${T('Sign out')}</button></div>`);
     wrap.querySelector('#edSo').onclick = () => c.signOut();
     // taps
     app.onclick = onTap;
@@ -480,28 +480,28 @@ export function mount(c) {
   }
   const keys = e => { const r = e.target.classList && e.target.classList.contains('wk') ? e.target : null; if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); workSheet(r.dataset.id); } };
     // Add works: one place for every way work comes in (the phone's photos, or where the work already is)
-  const addSheet = () => sheet('Add works', `<p class="m small" style="margin:0 0 8px">Images at least 2000 px wide stay sharp up close. A work also needs its width and height (cm) to hang in a room.</p><div class="ed-src">
-        <button type="button" data-src="phone"><b>Photos from this phone</b><span>Take or choose photos, as many as you like.</span></button>
-        <a href="#/studio/import" data-src="site"><b>Your website</b><span>We find your images and their titles.</span></a>
-        <a href="#/studio/import" data-src="drive"><b>Google Drive</b><span>Choose images from your Drive, or paste a folder link.</span></a>
-        <a href="#/studio/import" data-src="ig"><b>Instagram</b><span>Choose from your posts.</span></a></div>`, (b, close) => {
+  const addSheet = () => sheet(T('Add works'), `<p class="m small" style="margin:0 0 8px">${T('Images at least 2000 px wide stay sharp up close. A work also needs its width and height (cm) to hang in a room.')}</p><div class="ed-src">
+        <button type="button" data-src="phone"><b>${T('Photos from this phone')}</b><span>${T('Take or choose photos, as many as you like.')}</span></button>
+        <a href="#/studio/import" data-src="site"><b>${T('Your website')}</b><span>${T('We find your images and their titles.')}</span></a>
+        <a href="#/studio/import" data-src="drive"><b>Google Drive</b><span>${T('Choose images from your Drive, or paste a folder link.')}</span></a>
+        <a href="#/studio/import" data-src="ig"><b>Instagram</b><span>${T('Choose from your posts.')}</span></a></div>`, (b, close) => {
       b.querySelector('[data-src=phone]').onclick = () => { close(); pickPhotos(); };
       b.querySelectorAll('a[data-src]').forEach(a => a.onclick = () => { try { sessionStorage.setItem('os-import-way', a.dataset.src); } catch {} close(); });
     });
   // a page of its own inside Edit: every work by year (edit, reorder), or the About page (the story and the CV)
   function drawSub() {
-    app.innerHTML = bar() + `<div class="wrap gut ed-subp"><button type="button" class="ed-subback" data-ed="sub-back">← Your page</button>
-      ${sub === 'works' ? '<section class="sec" id="works"></section>' : `<section class="sec"><div class="sec-h"><h2>About</h2><span class="more">your About page</span></div>
-      <p class="m">Your full artist statement, as long as you like. The short paragraph on your page stays as it is.</p>
-      <div class="prose"><p id="edBio" contenteditable="plaintext-only" data-ph="Tap here and write your full statement: what you make, why, how you work, where it comes from. Studies, shows and residencies can go here too."></p></div></section>
-      <section class="sec"><div class="sec-h"><h2>CV</h2><button type="button" class="more" data-ed="cv">${cvHas(S.artist.cv) ? 'Edit' : 'Add'}</button></div>
-      ${cvHas(S.artist.cv) ? `<div class="cv">${cvDoc(S.artist.cv)}</div>` : `<p class="m">Education, exhibitions, awards. Add the lines you would put on a CV.</p>`}</section>`}</div>`;
+    app.innerHTML = bar() + `<div class="wrap gut ed-subp"><button type="button" class="ed-subback" data-ed="sub-back">${arrow.back} ${T('Your page')}</button>
+      ${sub === 'works' ? '<section class="sec" id="works"></section>' : `<section class="sec"><div class="sec-h"><h2>${T('About')}</h2><span class="more">${T('your About page')}</span></div>
+      <p class="m">${T('Your full artist statement, as long as you like. The short paragraph on your page stays as it is.')}</p>
+      <div class="prose"><p id="edBio" contenteditable="plaintext-only" data-ph="${T('Tap here and write your full statement: what you make, why, how you work, where it comes from. Studies, shows and residencies can go here too.')}"></p></div></section>
+      <section class="sec"><div class="sec-h"><h2>${T('CV')}</h2><button type="button" class="more" data-ed="cv">${cvHas(S.artist.cv) ? T('Edit') : T('Add')}</button></div>
+      ${cvHas(S.artist.cv) ? `<div class="cv">${cvDoc(S.artist.cv)}</div>` : `<p class="m">${T('Education, exhibitions, awards. Add the lines you would put on a CV.')}</p>`}</section>`}</div>`;
     app.classList.add('ed');
     app.querySelector('.ed-bar').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { sub = ''; setMode(b.dataset.mode); draw(); scrollTo(0, 0); });
     if (sub === 'works') { drawWorks(); }
     else {
       const bio = app.querySelector('#edBio'); bio.textContent = S.artist.bio || '';
-      bio.setAttribute('role', 'textbox'); bio.setAttribute('aria-multiline', 'true'); bio.setAttribute('aria-label', 'Your full artist statement, for the About page');
+      bio.setAttribute('role', 'textbox'); bio.setAttribute('aria-multiline', 'true'); bio.setAttribute('aria-label', T('Your full artist statement, for the About page'));
       bio.onblur = () => { const v = bio.innerText.trim(); if (v !== (S.artist.bio || '')) { S.artist.bio = v; commit(); } };
     }
     app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0); coachNow();
@@ -531,14 +531,14 @@ export function mount(c) {
     app.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
       const slug = (a && a.slug) || S.slug || '';
       const url = slug && window.shareLink ? await window.shareLink('by', slug, `/artist/${slug}`) : `${location.origin}${location.pathname}#/artist/${slug}`;
-      try { if (navigator.share) { await navigator.share({ title: S.artist.name, text: `${S.artist.name} on Open Studio`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-      try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy your page’s link', url); }
+      try { if (navigator.share) { await navigator.share({ title: S.artist.name, text: T('{name} on Open Studio', { name: S.artist.name }), url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(url); toast(T('Link copied')); } catch { prompt(T('Copy your page’s link'), url); }
     });
     app.querySelectorAll('[data-st]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       try {
         if (S.cloud) { const d = await (await c.cloud()).setStatus(b.dataset.st); S.status = d.status; S.note = d.note || ''; } else S.status = b.dataset.st;
-        draw(); toast(b.dataset.st === 'pending' ? 'Sent. We’ll write here if anything should change.' : 'Back in your drafts.');
+        draw(); toast(b.dataset.st === 'pending' ? T('Sent. We’ll write here if anything should change.') : T('Back in your drafts.'));
       } catch (e) { b.disabled = false; toast(e.message); }
     });
   }
@@ -555,7 +555,7 @@ export function mount(c) {
       S.exhibitions = L.filter(x => !x.v).map(x => x.e); let nr = 0; for (const x of L) { if (x.v) x.e.ord = nr; else nr++; }
       const y = scrollY; commit(); draw(); scrollTo({ top: y, behavior: 'instant' });
       const li = [...app.querySelectorAll('#edOrder li')].find(x => x.dataset.id === id), again = li && (li.querySelector(`[data-mv="${mv.dataset.mv}"]:not(:disabled)`) || li.querySelector('[data-mv]:not(:disabled)')); if (again) again.focus({ preventScroll: true });
-      toast('Order changed', () => { S.exhibitions = was; wasOrd.forEach(([v, o]) => { v.ord = o; }); commit(); draw(); });
+      toast(T('Order changed'), () => { S.exhibitions = was; wasOrd.forEach(([v, o]) => { v.ord = o; }); commit(); draw(); });
       return;
     }
     const ed = t.closest('[data-ed]'), row = t.closest('a.row[data-slug]'), cv = t.closest('.covers a[data-slug], .walkbox .wc[data-slug]');
@@ -574,10 +574,10 @@ export function mount(c) {
   function coverSheet() {
     const hi = app.querySelector('.hero img');
     let cur = hi ? (hi.currentSrc || hi.src) : '', pos = S.artist.heroPos || '50% 50%', changed = false;
-    sheet('Cover photo', `<p class="m">This is the first picture people see on your page.${cur ? ' Drag it to choose what shows.' : ''}</p>
-      <div class="ed-crop" id="crop">${cur ? `<img src="${esc(cur)}" alt="Your cover photo" style="object-position:${esc(pos)}"><i>Drag to move</i>` : '<i>No cover photo yet</i>'}</div>
+    sheet(T('Cover photo'), `<p class="m">${cur ? T('This is the first picture people see on your page. Drag it to choose what shows.') : T('This is the first picture people see on your page.')}</p>
+      <div class="ed-crop" id="crop">${cur ? `<img src="${esc(cur)}" alt="${T('Your cover photo')}" style="object-position:${esc(pos)}"><i>${T('Drag to move')}</i>` : `<i>${T('No cover photo yet')}</i>`}</div>
       <input type="file" accept="image/*" hidden id="coverFile">
-      <div class="ed-two"><button type="button" class="btn f" data-pick>${cur ? 'Replace photo' : 'Choose a photo'}</button><button type="button" class="btn g" data-done>Done</button></div>`, (b, close) => {
+      <div class="ed-two"><button type="button" class="btn f" data-pick>${cur ? T('Replace photo') : T('Choose a photo')}</button><button type="button" class="btn g" data-done>${T('Done')}</button></div>`, (b, close) => {
       const box = b.querySelector('#crop'), f = b.querySelector('#coverFile');
       const xy = () => pos.split(' ').map(v => parseFloat(v));
       box.onpointerdown = ev => {
@@ -597,7 +597,7 @@ export function mount(c) {
         if (!f.files[0]) return;
         const [big, small] = await Promise.all([asDataURL(f.files[0], 1600), asDataURL(f.files[0], 400)]);
         S.artist.hero = big; S.artist.photo = small; S.artist.heroPos = ''; pos = '50% 50%'; cur = big; changed = false;
-        box.innerHTML = `<img src="${esc(big)}" alt="Your cover photo"><i>Drag to move</i>`; b.querySelector('[data-pick]').textContent = 'Replace photo';
+        box.innerHTML = `<img src="${esc(big)}" alt="${T('Your cover photo')}"><i>${T('Drag to move')}</i>`; b.querySelector('[data-pick]').textContent = T('Replace photo');
         commit(); refreshCard();
       };
       b.querySelector('[data-done]').onclick = () => { if (changed) { S.artist.heroPos = pos; commit(); } close(); draw(); };
@@ -606,27 +606,27 @@ export function mount(c) {
 
   // --- the works, as a list of their own: every work, by year, a tap to edit, a grip to reorder -------------------
   const pending = w => S.cloud && /^blob:/.test(w.image || '');
-  const yearKey = w => String(w.year || '').slice(0, 4) || 'Undated';
+  const yearKey = w => String(w.year || '').slice(0, 4) || T('Undated');
   const worksInner = () => {
     const n = S.works.length;
-    const head = `<div class="sec-h"><h2>Works</h2><span class="more">${n}</span></div>`;
-    if (!n) return `${head}<div class="wk-empty"><b>No works yet</b><p>Pick photos from your phone: one or many. Add titles after, or never.</p>
-      <button type="button" class="btn f" data-pick>Add photos</button><a class="btn g" href="#/studio/import">From a website, Instagram or Drive</a></div>`;
+    const head = `<div class="sec-h"><h2>${T('Works')}</h2><span class="more">${n}</span></div>`;
+    if (!n) return `${head}<div class="wk-empty"><b>${T('No works yet')}</b><p>${T('Pick photos from your phone: one or many. Add titles after, or never.')}</p>
+      <button type="button" class="btn f" data-pick>${T('Add photos')}</button><a class="btn g" href="#/studio/import">${T('From a website, Instagram or Drive')}</a></div>`;
     const wall = S.works.filter(w => w.kind !== 'object'), objs = S.works.filter(w => w.kind === 'object');
-    const years = [...new Set(wall.map(yearKey))].sort((a, b) => (a === 'Undated') - (b === 'Undated') || +b - +a);
-    const groups = [...years.map(y => [y, wall.filter(w => yearKey(w) === y)]), ...(objs.length ? [['Objects', objs]] : [])];
+    const years = [...new Set(wall.map(yearKey))].sort((a, b) => (a === T('Undated')) - (b === T('Undated')) || +b - +a);
+    const groups = [...years.map(y => [y, wall.filter(w => yearKey(w) === y)]), ...(objs.length ? [[T('Objects'), objs]] : [])];
     const row = w => {
-      const up = pending(w), size = w.width && w.height ? `${w.height} × ${w.width}${w.depth ? ` × ${w.depth}` : ''} cm` : '';
-      const meta = [w.medium, size].filter(Boolean).join(' · ');
-      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="Edit ${esc(w.title || 'Untitled')}"><span class="wk-im"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy" decoding="async">${up ? '<i class="wk-spin" title="Uploading"></i>' : ''}</span>
-        <span class="wk-t"><b>${esc(w.title || 'Untitled')}</b><span>${esc(meta || 'No details yet')}</span>${up ? '<em class="up">Uploading…</em>' : !size && w.kind !== 'object' ? '<em>Add its size</em>' : ''}</span>
-        <button type="button" class="wk-grip" aria-label="Move ${esc(w.title || 'Untitled')}: drag, or use the up and down arrow keys"></button></div>`;
+      const up = pending(w), size = w.width && w.height ? `${w.height} × ${w.width}${w.depth ? ` × ${w.depth}` : ''} ${T('cm')}` : '';
+      const meta = [MED(w.medium), size].filter(Boolean).join(' · ');
+      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy" decoding="async">${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
+        <span class="wk-t"><b>${esc(w.title || T('Untitled'))}</b><span>${esc(meta || T('No details yet'))}</span>${up ? `<em class="up">${T('Uploading…')}</em>` : !size && w.kind !== 'object' ? `<em>${T('Add its size')}</em>` : ''}</span>
+        <button type="button" class="wk-grip" aria-label="${T('Move {title}: drag, or use the up and down arrow keys', { title: esc(w.title || T('Untitled')) })}"></button></div>`;
     };
-    if (!sub) return `<div class="sec-h"><h2>Recent works</h2><span class="more">${n}</span></div><div class="wk-list wk-short">${S.works.slice(0, 5).map(row).join('')}</div>
-      <button type="button" class="ed-sec-add" data-ed="work-add" style="margin-top:12px">+ Add works</button>
-      <button type="button" class="ed-sec-add" data-ed="sub-works" style="margin-top:6px">${n > 5 ? `All ${n} works, by year` : 'Edit and reorder'}</button>`;
-    return `${head}<p class="wk-hint">Tap a work to edit. Drag the dots to reorder within a year. <a href="#/studio/import">Import from a website</a></p>
-      <button type="button" class="ed-sec-add" data-ed="work-add" style="margin:0 0 14px">+ Add works</button>
+    if (!sub) return `<div class="sec-h"><h2>${T('Recent works')}</h2><span class="more">${n}</span></div><div class="wk-list wk-short">${S.works.slice(0, 5).map(row).join('')}</div>
+      <button type="button" class="ed-sec-add" data-ed="work-add" style="margin-top:12px">${T('+ Add works')}</button>
+      <button type="button" class="ed-sec-add" data-ed="sub-works" style="margin-top:6px">${n > 5 ? T('All {n} works, by year', { n }) : T('Edit and reorder')}</button>`;
+    return `${head}<p class="wk-hint">${T('Tap a work to edit. Drag the dots to reorder within a year.')} <a href="#/studio/import">${T('Import from a website')}</a></p>
+      <button type="button" class="ed-sec-add" data-ed="work-add" style="margin:0 0 14px">${T('+ Add works')}</button>
       ${groups.map(([g, l]) => `<div class="wk-g"><h3>${esc(g)}</h3><div class="wk-list" data-g="${esc(g)}">${l.map(row).join('')}</div></div>`).join('')}`;
   };
   function drawWorks() {
@@ -670,8 +670,8 @@ export function mount(c) {
   const DEF = 'os-work-defaults';
   const defaults = () => { try { return JSON.parse(localStorage.getItem(DEF) || '{}') || {}; } catch { return {}; } };
   const remember = w => { try { localStorage.setItem(DEF, JSON.stringify({ kind: w.category || '', year: w.year || '', medium: w.medium || '', width: w.width || '', height: w.height || '' })); } catch {} };
-  const kindChips = cur => `<fieldset class="kd"><legend>Kind</legend><div class="kd-row">${KINDS.map(k => `<label class="kd-c"><input type="radio" name="kind" value="${k}" ${cur === k ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div></fieldset>`;
-  const mediumList = () => `<datalist id="mediums">${[...new Set(['Oil on canvas', 'Acrylic on canvas', 'Oil on paper', 'Watercolour on paper', 'Ink on paper', 'Charcoal on paper', 'Ceramic', 'Bronze', 'Mixed media', ...S.works.map(w => w.medium).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
+  const kindChips = cur => `<fieldset class="kd"><legend>${T('Kind')}</legend><div class="kd-row">${KINDS.map(k => `<label class="kd-c"><input type="radio" name="kind" value="${k}" ${cur === k ? 'checked' : ''}><span>${T(k, null, 'kind')}</span></label>`).join('')}</div></fieldset>`;
+  const mediumList = () => `<datalist id="mediums">${[...new Set([...['Oil on canvas', 'Acrylic on canvas', 'Oil on paper', 'Watercolour on paper', 'Ink on paper', 'Charcoal on paper', 'Ceramic', 'Bronze', 'Mixed media'].map(m => T(m, null, 'medium')), ...S.works.map(w => w.medium).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
 
   // a photo is decoded once and made twice (the page's size and a small one): in an account they wait as object URLs
   // until the upload, in the pretend studio they are small data URLs the browser keeps
@@ -696,7 +696,7 @@ export function mount(c) {
   function sheet(title, html, wireIt, foot) {
     document.querySelectorAll('.ed-toast').forEach(x => x.remove());   // (a note about the last thing never sits on the next one)
     const el = document.createElement('div'); el.className = 'sh-back';
-    el.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><b>${esc(title)}</b><button type="button" class="sh-x" aria-label="Close">×</button></div><div class="sh-b">${html}</div>${foot ? `<div class="sh-f">${foot}</div>` : ''}</div>`;
+    el.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><b>${esc(title)}</b><button type="button" class="sh-x" aria-label="${T('Close')}">×</button></div><div class="sh-b">${html}</div>${foot ? `<div class="sh-f">${foot}</div>` : ''}</div>`;
     document.body.append(el); document.body.classList.add('sh-open');
     const opener = document.activeElement;
     const close = () => { el.remove(); document.body.classList.remove('sh-open'); document.removeEventListener('keydown', key); if (opener && opener.focus && document.contains(opener)) try { opener.focus({ preventScroll: true }); } catch {} };
@@ -722,22 +722,22 @@ export function mount(c) {
 
   function addWorks(files) {
     files = files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|avif|gif)$/i.test(f.name || ''));
-    if (!files.length) return toast('Choose photos of your work (JPEG, PNG or HEIC).');
-    if (files.length > 40) { toast('Forty at a time: the rest after.'); files = files.slice(0, 40); }
+    if (!files.length) return toast(T('Choose photos of your work (JPEG, PNG or HEIC).'));
+    if (files.length > 40) { toast(T('Forty at a time: the rest after.')); files = files.slice(0, 40); }
     const d = defaults(), mode = S.cloud ? 'blob' : 'data', one = files.length === 1;
     const items = files.map(f => ({ id: uid(), file: f, title: nameOf(f.name), width: '', height: '', p: null, err: false, gone: false }));
     const last = d.width && d.height ? `${d.width} × ${d.height}` : '';
-    const card = (it, i) => `<div class="ad-card${one ? ' one' : ''}" data-i="${i}"><span class="ad-im"><img alt="" hidden><i class="ad-wait">Preparing…</i></span>
-      <div class="ad-f"><input name="t" aria-label="Title of photo ${i + 1}" placeholder="Title (optional)" value="${esc(it.title)}" autocomplete="off" enterkeyhint="done">
-        <div class="ad-sz"><input name="w" inputmode="decimal" aria-label="Width in centimetres" placeholder="W"><span aria-hidden="true">×</span><input name="h" inputmode="decimal" aria-label="Height in centimetres" placeholder="H"><span aria-hidden="true">cm</span></div>
-        ${last ? `<button type="button" class="ad-same" data-same>Same size as the last: ${esc(last)}</button>` : ''}<p class="ad-err small" role="alert" hidden></p></div>
-      ${one ? '' : '<button type="button" class="ad-rm" aria-label="Leave this photo out">×</button>'}</div>`;
+    const card = (it, i) => `<div class="ad-card${one ? ' one' : ''}" data-i="${i}"><span class="ad-im"><img alt="" hidden><i class="ad-wait">${T('Preparing…')}</i></span>
+      <div class="ad-f"><input name="t" aria-label="${T('Title of photo {n}', { n: i + 1 })}" placeholder="${T('Title (optional)')}" value="${esc(it.title)}" autocomplete="off" enterkeyhint="done">
+        <div class="ad-sz"><input name="w" inputmode="decimal" aria-label="${T('Width in centimetres')}" placeholder="${T('W', null, 'ph')}"><span aria-hidden="true">×</span><input name="h" inputmode="decimal" aria-label="${T('Height in centimetres')}" placeholder="${T('H', null, 'ph')}"><span aria-hidden="true">${T('cm')}</span></div>
+        ${last ? `<button type="button" class="ad-same" data-same>${T('Same size as the last: {size}', { size: esc(last) })}</button>` : ''}<p class="ad-err small" role="alert" hidden></p></div>
+      ${one ? '' : `<button type="button" class="ad-rm" aria-label="${T('Leave this photo out')}">×</button>`}</div>`;
     const word = n => n === 1 ? 'work' : 'works';
-    sheet(one ? 'Add a work' : `Add ${files.length} works`, `<form class="st-form" id="adForm" novalidate><div class="ad-list">${items.map(card).join('')}</div>
-      <div class="ad-all"><p class="ad-h">${one ? 'About the work' : 'The same for all of them'}</p>${kindChips(d.kind)}
-      <div class="st-row yr"><label>Year<input name="year" inputmode="numeric" maxlength="4" value="${esc(d.year || new Date().getFullYear())}" autocomplete="off"></label><label>Medium<input name="medium" list="mediums" placeholder="e.g. Oil on canvas" value="${esc(d.medium || '')}" autocomplete="off"></label></div>${mediumList()}</div></form>`, (b, close) => {
+    sheet(one ? T('Add a work') : T('Add {n} works', { n: files.length }), `<form class="st-form" id="adForm" novalidate><div class="ad-list">${items.map(card).join('')}</div>
+      <div class="ad-all"><p class="ad-h">${one ? T('About the work') : T('The same for all of them')}</p>${kindChips(d.kind)}
+      <div class="st-row yr"><label>${T('Year')}<input name="year" inputmode="numeric" maxlength="4" value="${esc(d.year || new Date().getFullYear())}" autocomplete="off"></label><label>${T('Medium')}<input name="medium" list="mediums" placeholder="${T('e.g. Oil on canvas')}" value="${esc(d.medium || '')}" autocomplete="off"></label></div>${mediumList()}</div></form>`, (b, close) => {
       const f = b.querySelector('#adForm'), cards = [...f.querySelectorAll('.ad-card')], go = b.closest('.sh').querySelector('#adGo');
-      const label = () => { const n = items.filter(x => !x.gone).length; go.textContent = n ? `Add ${n === 1 ? 'this' : n} ${word(n)} to my page` : 'Nothing to add'; go.disabled = !n; };
+      const label = () => { const n = items.filter(x => !x.gone).length; go.textContent = n ? N(n, 'Add this work to my page', 'Add {n} works to my page') : T('Nothing to add'); go.disabled = !n; };
       label();
       // each photo is brought to a size the page needs, one at a time, so the sheet stays quick under the thumb
       let chain = Promise.resolve();
@@ -745,7 +745,7 @@ export function mount(c) {
         it.ready = chain = chain.then(() => prepare(it.file, mode)).then(p => {
           it.p = p; const c = cards[i], im = c.querySelector('img'); im.src = p.thumb; im.hidden = false; c.querySelector('.ad-wait').hidden = true;
         }, () => {
-          it.err = true; const c = cards[i]; c.querySelector('.ad-wait').hidden = true; const e = c.querySelector('.ad-err'); e.hidden = false; e.textContent = 'This file couldn’t be read as a photo.';
+          it.err = true; const c = cards[i]; c.querySelector('.ad-wait').hidden = true; const e = c.querySelector('.ad-err'); e.hidden = false; e.textContent = T('This file couldn’t be read as a photo.');
         });
       });
       cards.forEach((c, i) => {
@@ -757,33 +757,33 @@ export function mount(c) {
         const rm = c.querySelector('.ad-rm'); if (rm) rm.onclick = () => { it.gone = true; c.remove(); label(); if (!items.some(x => !x.gone)) close(); };
       });
       f.onsubmit = async e => {
-        e.preventDefault(); go.disabled = true; go.textContent = 'Preparing…';
+        e.preventDefault(); go.disabled = true; go.textContent = T('Preparing…');
         await Promise.all(items.map(x => x.ready));
         const ok = items.filter(x => !x.gone && x.p && !x.err);
         if (!ok.length) { go.disabled = false; label(); return; }
         const dd = new FormData(f), shared = { year: String(dd.get('year') || '').trim(), medium: String(dd.get('medium') || '').trim(), category: dd.get('kind') || '' };
-        const made = ok.map(x => ({ id: uid(), title: x.title.trim() || 'Untitled', ...shared, width: +x.width || '', height: +x.height || '', depth: '', framed: 'no', image: x.p.image, thumb: x.p.thumb, check: null }));
+        const made = ok.map(x => ({ id: uid(), title: x.title.trim() || T('Untitled'), ...shared, width: +x.width || '', height: +x.height || '', depth: '', framed: 'no', image: x.p.image, thumb: x.p.thumb, check: null }));
         S.works.unshift(...made);
         const lastSized = made.slice().reverse().find(m => m.width && m.height);
         remember({ ...shared, width: lastSized ? lastSized.width : d.width, height: lastSized ? lastSized.height : d.height });
         commit(); close(); drawWorks(); refreshCard();
         const sec = app.querySelector('#works'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         const ids = made.map(m => m.id);
-        toast(`${made.length} ${word(made.length)} added`, () => { S.works = S.works.filter(x => !ids.includes(x.id)); commit(); drawWorks(); refreshCard(); });
+        toast(N(made.length, '1 work added', '{n} works added'), () => { S.works = S.works.filter(x => !ids.includes(x.id)); commit(); drawWorks(); refreshCard(); });
         // the checks of sharpness, light and proportions run after, when the thumb is free
         ok.forEach((x, i) => setTimeout(() => checkImage(x.file).then(m => { made[i].check = { W: m.W, H: m.H, long: m.long, mean: m.mean, clipped: m.clipped, sharp: m.sharp, backdrop: m.backdrop }; }, () => {}), 800 + i * 400));
       };
       go.onclick = () => f.requestSubmit();
       setTimeout(() => { const t = cards[0] && cards[0].querySelector('[name=t]'); if (t && !t.value) t.focus({ preventScroll: true }); }, 350);
-    }, `<button type="submit" class="btn f wide" id="adGo">Add to my page</button>`);
+    }, `<button type="submit" class="btn f wide" id="adGo">${T('Add to my page')}</button>`);
   }
 
   function profileSheet() {
     const p = S.artist;
-    sheet('About you', `<form class="st-form"><label>Name<input name="name" required value="${esc(p.name)}"></label>
-      <div class="st-row"><label>You make<input name="discipline" placeholder="Painter" value="${esc(p.discipline)}"></label><label>City<input name="city" value="${esc(p.city)}"></label></div>
-      <div class="st-row"><label>Instagram<input name="instagram" autocapitalize="off" placeholder="@yourname" value="${esc(p.instagram)}"></label><label>Website<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yoursite.com" value="${esc(p.link)}"></label></div>
-      <div class="btns"><button class="btn f" type="submit">Done</button></div></form>`, (b, close) => {
+    sheet(T('About you'), `<form class="st-form"><label>${T('Name')}<input name="name" required value="${esc(p.name)}"></label>
+      <div class="st-row"><label>${T('You make')}<input name="discipline" placeholder="${T('Painter')}" value="${esc(p.discipline)}"></label><label>${T('City')}<input name="city" value="${esc(p.city)}"></label></div>
+      <div class="st-row"><label>Instagram<input name="instagram" autocapitalize="off" placeholder="@yourname" value="${esc(p.instagram)}"></label><label>${T('Website')}<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yoursite.com" value="${esc(p.link)}"></label></div>
+      <div class="btns"><button class="btn f" type="submit">${T('Done')}</button></div></form>`, (b, close) => {
       const f = b.querySelector('form');
       f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); Object.assign(S.artist, { name: d.get('name').trim() || p.name, discipline: d.get('discipline').trim(), city: d.get('city').trim(), instagram: d.get('instagram').trim(), link: ((l) => l && !/^[a-z][a-z0-9+.-]*:\/\//i.test(l) ? 'https://' + l : l)(d.get('link').trim()) }); commit(); close(); draw(); };
     });
@@ -795,38 +795,38 @@ export function mount(c) {
     if (!old) return;
     const w = old;
     let pending = null;
-    sheet('Edit work', `<form class="st-form" id="wkForm" novalidate>
-      <div class="wk-prev"><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="Photo of ${esc(w.title)}"></span><button type="button" class="btn g" data-pick>Change photo</button></div>
+    sheet(T('Edit work'), `<form class="st-form" id="wkForm" novalidate>
+      <div class="wk-prev"><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="${T('Photo of {title}', { title: esc(w.title) })}"></span><button type="button" class="btn g" data-pick>${T('Change photo')}</button></div>
       <div class="chk" aria-live="polite"></div>
-      <label>Title<input name="title" value="${esc(w.title)}" autocomplete="off" enterkeyhint="next"></label>
+      <label>${T('Title')}<input name="title" value="${esc(w.title)}" autocomplete="off" enterkeyhint="next"></label>
       ${kindChips(w.category)}
-      <div class="st-row yr"><label>Year<input name="year" inputmode="numeric" maxlength="4" value="${esc(w.year)}" autocomplete="off"></label><label>Medium<input name="medium" list="mediums" placeholder="e.g. Oil on canvas" value="${esc(w.medium)}" autocomplete="off"></label></div>${mediumList()}
-      <fieldset><legend>Size, in centimetres</legend><div class="st-row three"><label>Width<input name="width" inputmode="decimal" value="${esc(w.width)}"></label><label>Height<input name="height" inputmode="decimal" value="${esc(w.height)}"></label><label>Depth<input name="depth" inputmode="decimal" placeholder="Optional" value="${esc(w.depth)}"></label></div></fieldset>
+      <div class="st-row yr"><label>${T('Year')}<input name="year" inputmode="numeric" maxlength="4" value="${esc(w.year)}" autocomplete="off"></label><label>${T('Medium')}<input name="medium" list="mediums" placeholder="${T('e.g. Oil on canvas')}" value="${esc(w.medium)}" autocomplete="off"></label></div>${mediumList()}
+      <fieldset><legend>${T('Size, in centimetres')}</legend><div class="st-row three"><label>${T('Width')}<input name="width" inputmode="decimal" value="${esc(w.width)}"></label><label>${T('Height')}<input name="height" inputmode="decimal" value="${esc(w.height)}"></label><label>${T('Depth')}<input name="depth" inputmode="decimal" placeholder="${T('Optional')}" value="${esc(w.depth)}"></label></div></fieldset>
       <p class="err m small" role="alert"></p></form>`, (b, close) => {
       const f = b.querySelector('#wkForm'), img = f.querySelector('.wk-pv img'), chk = f.querySelector('.chk');
       let meta = w.check;
-      const refresh = () => { const v = verdict(meta, { width: +f.width.value, height: +f.height.value }).filter(([l, t]) => l !== 'ok' && t !== 'No image yet.'); chk.innerHTML = v.length ? checks(v) : ''; };
+      const refresh = () => { const v = verdict(meta, { width: +f.width.value, height: +f.height.value }).filter(([l, t]) => l !== 'ok' && t !== T('No image yet.')); chk.innerHTML = v.length ? checks(v) : ''; };
       refresh(); f.width.oninput = f.height.oninput = refresh;
       const pick = pickerFor(false, async files => {
         const file = files[0]; if (!file) return;
-        chk.innerHTML = '<p class="m small">Preparing the photo…</p>';
+        chk.innerHTML = `<p class="m small">${T('Preparing the photo…')}</p>`;
         try {
           const p = await prepare(file, S.cloud ? 'blob' : 'data'); pending = p; img.src = p.thumb;
           const m = await checkImage(file); meta = { W: m.W, H: m.H, long: m.long, mean: m.mean, clipped: m.clipped, sharp: m.sharp, backdrop: m.backdrop }; pending.check = meta;
-        } catch { chk.innerHTML = checks([['no', 'This file couldn’t be read as an image.']]); return; }
+        } catch { chk.innerHTML = checks([['no', T('This file couldn’t be read as an image.')]]); return; }
         refresh();
       });
       f.querySelector('[data-pick]').onclick = pick;
       f.onsubmit = e => {
         e.preventDefault();
-        const dd = new FormData(f), n = { title: dd.get('title').trim() || 'Untitled', year: String(dd.get('year') || '').trim(), medium: dd.get('medium').trim(), category: dd.get('kind') || '',
+        const dd = new FormData(f), n = { title: dd.get('title').trim() || T('Untitled'), year: String(dd.get('year') || '').trim(), medium: dd.get('medium').trim(), category: dd.get('kind') || '',
           width: +dd.get('width') || '', height: +dd.get('height') || '', depth: +dd.get('depth') || '' };
         if (pending) Object.assign(n, { image: pending.image, thumb: pending.thumb, check: pending.check });
         Object.assign(old, n); remember(old); commit(); close(); drawWorks(); refreshCard();
       };
       b.closest('.sh').querySelector('[data-save]').onclick = () => f.requestSubmit();
       b.closest('.sh').querySelector('[data-del]').onclick = () => { close(); removeWork(old); };
-    }, `<button type="button" class="btn f" data-save>Save</button><button type="button" class="btn g danger" data-del>Delete</button>`);
+    }, `<button type="button" class="btn f" data-save>${T('Save')}</button><button type="button" class="btn g danger" data-del>${T('Delete')}</button>`);
   }
   // delete at once, with the way back: the photo stays where it is kept, so Undo is the work as it was
   function removeWork(wk) {
@@ -835,7 +835,7 @@ export function mount(c) {
     S.works.splice(at, 1);
     (S.exhibitions || []).forEach(x => { x.works = (x.works || []).filter(i => i !== wk.id); }); (S.virtual || []).forEach(v => { v.works = v.works.filter(i => i !== wk.id); });
     commit(); drawWorks(); refreshCard();
-    toast(`“${wk.title || 'Untitled'}” deleted`, () => {
+    toast(T('“{title}” deleted', { title: wk.title || T('Untitled') }), () => {
       S.works.splice(Math.min(at, S.works.length), 0, wk); ex.forEach(([x, l]) => { x.works = l; }); vs.forEach(([v, l]) => { v.works = l; });
       commit(); drawWorks(); refreshCard();
     });
@@ -845,21 +845,21 @@ export function mount(c) {
     let m = cvNorm(S.artist.cv);
     const save = () => { S.artist.cv = cvStore(m); commit(); };
     const field = (n, label, v, extra = '') => `<label>${label}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
-    sheet('Your CV', `<div id="cvBody"></div><div class="btns"><button class="btn f" type="button" data-done>Done</button></div>`, (b, close) => {
+    sheet(T('Your CV'), `<div id="cvBody"></div><div class="btns"><button class="btn f" type="button" data-done>${T('Done')}</button></div>`, (b, close) => {
       const body = b.querySelector('#cvBody');
       const list = () => {
         const d = m.details;
-        body.innerHTML = `<div class="cvd-det"><div class="two">${field('born', 'Born', d.born, 'inputmode="numeric" placeholder="1988" autocomplete="off"')}${field('birthplace', 'Place of birth', d.birthplace, 'placeholder="Haifa, Israel" autocomplete="off"')}</div>
-          ${field('lives', 'Lives and works in', d.lives, 'placeholder="Tel Aviv, Israel" autocomplete="off"')}${field('website', 'Website (shown only if you add it)', d.website, 'inputmode="url" autocapitalize="off" autocomplete="off"')}${field('email', 'Email (shown only if you add it)', d.email, 'inputmode="email" autocapitalize="off" autocomplete="off"')}</div>${cvDoc(cvStore(m), true)}`;
+        body.innerHTML = `<div class="cvd-det"><div class="two">${field('born', T('Born'), d.born, 'inputmode="numeric" placeholder="1988" autocomplete="off"')}${field('birthplace', T('Place of birth'), d.birthplace, `placeholder="${T('Haifa, Israel')}" autocomplete="off"`)}</div>
+          ${field('lives', T('Lives and works in'), d.lives, `placeholder="${T('Tel Aviv, Israel')}" autocomplete="off"`)}${field('website', T('Website (shown only if you add it)'), d.website, 'inputmode="url" autocapitalize="off" autocomplete="off"')}${field('email', T('Email (shown only if you add it)'), d.email, 'inputmode="email" autocapitalize="off" autocomplete="off"')}</div>${cvDoc(cvStore(m), true)}`;
         body.querySelectorAll('.cvd-det input').forEach(i => i.onchange = () => { m.details[i.name] = i.value.trim(); save(); });
         body.querySelectorAll('[data-add]').forEach(x => x.onclick = () => item(x.dataset.add, -1));
         body.querySelectorAll('.cvd-l').forEach(x => x.onclick = () => item(x.dataset.k, +x.dataset.i));
       };
       const item = (k, i) => {
         const def = CV_SECTIONS.find(s => s.k === k), sec = m.sections.find(s => s.k === k), it = i >= 0 ? sec.items[i] : { year: '', title: '', place: '', city: '' };
-        body.innerHTML = `<form class="cvf"><h3 style="margin:0">${esc(def.t)}</h3><div class="two">${field('year', 'Year', it.year, 'placeholder="2024" autocomplete="off"')}${field('title', 'Title', it.title, `placeholder="${esc(def.ph.title)}" autocomplete="off"`)}</div>
-          ${field('place', 'Place or institution', it.place, `placeholder="${esc(def.ph.place)}" autocomplete="off"`)}${field('city', 'City, country', it.city, 'placeholder="Berlin, Germany" autocomplete="off"')}
-          <div class="btns"><button class="btn f" type="submit">Save</button><button class="btn g" type="button" data-back>Cancel</button>${i >= 0 ? '<button type="button" class="cvf-rm" data-rm>Delete</button>' : ''}</div></form>`;
+        body.innerHTML = `<form class="cvf"><h3 style="margin:0">${esc(def.t)}</h3><div class="two">${field('year', T('Year'), it.year, 'placeholder="2024" autocomplete="off"')}${field('title', T('Title'), it.title, `placeholder="${esc(def.ph.title)}" autocomplete="off"`)}</div>
+          ${field('place', T('Place or institution'), it.place, `placeholder="${esc(def.ph.place)}" autocomplete="off"`)}${field('city', T('City, country'), it.city, `placeholder="${T('Berlin, Germany')}" autocomplete="off"`)}
+          <div class="btns"><button class="btn f" type="submit">${T('Save')}</button><button class="btn g" type="button" data-back>${T('Cancel')}</button>${i >= 0 ? `<button type="button" class="cvf-rm" data-rm>${T('Delete')}</button>` : ''}</div></form>`;
         const f = body.querySelector('form'); f.querySelector(i >= 0 ? '[name=title]' : '[name=year]').focus({ preventScroll: true });
         f.querySelector('[data-back]').onclick = list;
         if (i >= 0) f.querySelector('[data-rm]').onclick = () => { sec.items.splice(i, 1); save(); list(); };
