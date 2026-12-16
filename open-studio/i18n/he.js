@@ -185,10 +185,10 @@ export default {
   'New · for artists': 'חדש · לאמנים', 'Not now': 'לא עכשיו', 'Show me': 'לראות',   // new
   'OPEN': 'פתוח', 'Check the call for its date': 'המועד כתוב בקול הקורא', 'closes today': 'נסגר היום', 'closes tomorrow': 'נסגר מחר',   // new
   'Closes {d} · today': 'מועד הגשה: {d} · היום', 'Closes {d} · 1 day': 'מועד הגשה: {d} · מחר', 'Closes {d} · {n} days': 'מועד הגשה: {d} · בעוד {n} ימים',   // new
-  'no place named yet': 'עוד לא צוין מקום', '{n} intakes': '{n} מחזורי הגשה', 'read on Res Artis': 'מתוך Res Artis',   // new
+  'no place named yet': 'עוד לא צוין מקום', '{n} intakes': '{n} מחזורי הגשה', 'read on Res Artis': 'מתוך Res Artis', 'Open-call newsletters': 'ניוזלטרים של קולות קוראים',   // new
   'Free to apply': 'ההגשה חינם', 'Fee {fee}': 'דמי הגשה {fee}', 'Read the call': 'לקרוא את הקול הקורא', 'Saved: remove': 'נשמר · להסיר', // new
   '{n} open': 'פתוחים: {n}', 'Nothing open in Israel right now.': 'כרגע אין קולות קוראים פתוחים בארץ.', 'No residencies open right now.': 'כרגע אין רזידנסי פתוח.', 'We read them every morning.': 'אנחנו בודקים כל בוקר.',   // new
-  'Nearest deadline first.': 'לפי מועד ההגשה, הקרוב ראשון.', 'Open calls from Erev Rav, the Artists’ Association and Artport.': 'קולות קוראים של ערב רב, איגוד האמנים ו־<bdi>Artport</bdi>.',   // new
+  'Nearest deadline first.': 'לפי מועד ההגשה, הקרוב ראשון.', 'Open calls from Erev Rav, the Artists’ Association, Artport and the open-call newsletters.': 'קולות קוראים של ערב רב, איגוד האמנים, <bdi>Artport</bdi> ושל ניוזלטרים של קולות קוראים.',   // new
   'Residencies from Res Artis.': 'רזידנסי מ־<bdi>Res Artis</bdi>.', 'Only a link to each organiser’s page.': 'רק קישור לעמוד של המארגנים.',   // new
   'read today': 'נבדק היום', 'read {date}': 'נבדק ב־{date}', 'the organiser’s own page': 'העמוד של המארגנים', 'Opened {date}': 'נפתח ב־{date}',   // new
   'What': 'מה', 'Intakes': 'מחזורי הגשה', 'closes {date}': 'נסגר ב־{date}', 'closes see the call': 'המועד בקול הקורא', 'Fee': 'דמי הגשה', 'Free': 'חינם', 'Found on': 'מקור',   // new

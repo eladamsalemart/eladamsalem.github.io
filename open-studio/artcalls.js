@@ -14,7 +14,7 @@ const KIND = {   // (shown through tr())
 const WHAT = {
   solo: 'Open for proposals for solo exhibitions.', group: 'Open for proposals for a group show.', project: 'Open for project proposals.',
   curatorial: 'Open for curatorial proposals.', residency: 'A residency that is taking applications.', prize: 'A prize or grant that is taking applications.' };
-const SRC = { 'erev-rav': 'Erev Rav', igud: 'The Artists’ Association', artport: 'Artport', resartis: 'Res Artis' };
+const SRC = { 'erev-rav': 'Erev Rav', igud: 'The Artists’ Association', artport: 'Artport', resartis: 'Res Artis', mail: 'Open-call newsletters' };
 const TAG = '<svg class="oc-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h11.4c.5 0 1 .2 1.3.6L21.5 12l-4.3 6.4c-.3.4-.8.6-1.3.6H4.5A1.5 1.5 0 0 1 3 17.5z" fill="currentColor"/></svg>';
 const MARK = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V4.5a1 1 0 0 1 1-1z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
@@ -44,7 +44,8 @@ export async function init(ctx) {
   const left = c => c.deadline ? Math.round((at(c.deadline) - at(today())) / DAY) : null;
   const byDate = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || a.title.localeCompare(b.title);
   const calls = j.calls.filter(c => !c.deadline || c.deadline >= today()).map(c => ({ ...c, place: c.place_id ? byPlace.get(c.place_id) || null : null })).sort(byDate);
-  const isAbroad = c => c.source === 'resartis' || (c.country && c.country !== 'Israel');
+  // residencies outside Israel sit on the map by country; worldwide open calls from newsletters (no place on the map) are in the Open calls list
+  const isAbroad = c => c.source === 'resartis' || (c.kind === 'residency' && c.country && c.country !== 'Israel');
   const home = calls.filter(c => !isAbroad(c)), abroad = calls.filter(isAbroad);
   const readTxt = j.read === today() ? tr('read today') : j.read ? tr('read {date}', { date: dm(at(j.read)) }) : '';
   const saved = new Set(lsGet(SAVED_KEY, []));
@@ -65,7 +66,7 @@ export async function init(ctx) {
   const where = c => {
     if (c.place) return c.place.city || '';
     if (isAbroad(c)) return c.country === 'Online' ? tr('Online') : c.country || '';
-    return c.city || '';
+    return c.country && c.country !== 'Israel' ? [c.city, c.country].filter(Boolean).join(', ') : c.city || '';
   };
   const orgOf = c => c.organiser || (c.place && c.place.name) || '';
   const meta = c => {
@@ -100,7 +101,7 @@ export async function init(ctx) {
       return `<section class="am-sec oc-sec" style="--c:${CHIP[k].c}"><h2 class="oc-kh"><i></i>${tr(CHIP[k].label)}<span>${tr('{n} open', { n: rows.length })}${readTxt ? ' · ' + readTxt : ''}</span></h2>
         ${rows.length ? rows.slice(0, n).map(row).join('') + (rows.length > n ? `<button type="button" class="am-more" data-oc-more="${k}">${tr('Show more')}</button>` : '')
           : `<p class="am-empty">${k === 'call' ? tr('Nothing open in Israel right now.') : tr('No residencies open right now.')} ${tr('We read them every morning.')}</p>`}
-        <p class="am-credit">${tr('Nearest deadline first.')} ${k === 'call' ? tr('Open calls from Erev Rav, the Artists’ Association and Artport.') : tr('Residencies from Res Artis.')} ${tr('Only a link to each organiser’s page.')}</p></section>`;
+        <p class="am-credit">${tr('Nearest deadline first.')} ${k === 'call' ? tr('Open calls from Erev Rav, the Artists’ Association, Artport and the open-call newsletters.') : tr('Residencies from Res Artis.')} ${tr('Only a link to each organiser’s page.')}</p></section>`;
     }).join('');
   }
 
