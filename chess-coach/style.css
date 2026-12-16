@@ -353,3 +353,46 @@ p.hp{margin:4px 0 0;font-size:13px}
 .pzd{font-weight:800;margin-inline-start:6px}
 .pzd.up{color:var(--acc)}.pzd.down{color:var(--bad)}
 .drilling .phasenow{display:none}
+/* ---- coach bubble above the board (chess.com Coach style) ---- */
+.ctop{position:relative;background:var(--card);border:1px solid #3a5a46;border-radius:14px;padding:6px 10px 7px;margin:0 0 9px;font-size:13.5px;line-height:1.45;max-height:var(--tb,220px);overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.ctop::after{content:'';position:absolute;bottom:-7px;inset-inline-start:26px;width:12px;height:12px;background:var(--card);border-right:1px solid #3a5a46;border-bottom:1px solid #3a5a46;transform:rotate(45deg)}
+.ctop.hidden{display:none}
+.ctop .th{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ctop .th .av{font-size:20px}
+.ctop .tt{margin:4px 0}
+.ctop .tbody{margin-top:4px}
+.ctop .qs{margin-top:6px}
+.ctop .q.main{background:#3b2a1e;border-color:#f39a5a;color:#ffd2b0;font-weight:800}
+.ctop .pausebar{margin:6px 0 2px;padding:6px 9px}
+.s10{display:inline-flex;align-items:baseline;gap:1px;padding:1px 8px;border-radius:12px;background:var(--c,#555);color:#fff;font-size:12px;font-weight:600}
+.s10 b{font-size:15px;font-weight:900}
+.seg3{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.seg3 button{flex:1 1 auto;padding:5px 8px;border-radius:10px;border:1px solid var(--line);background:#1a2620;color:var(--text);font-size:12.5px;font-weight:700}
+.seg3 button.on{background:#2c4a5e;border-color:#5b8cb5}
+.lchips{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.lc{padding:3px 7px;border-radius:8px;border:1px solid var(--line);background:#16211b;color:var(--mute);font-size:13px;direction:ltr}
+.lc.me{color:var(--text)}
+.lc.on{outline:2px solid var(--blue,#5b8cb5);color:#fff;background:#24384a}
+.lnav{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 2px}
+.lnav .hb.big{min-width:46px;font-size:16px}
+.lnav .hb[disabled]{opacity:.35}
+.key{display:inline-block;background:#4a2a20;color:#ffb38a;border-radius:8px;padding:0 7px;font-weight:800;font-size:12.5px}
+.sumbox{background:#16211b;border:1px solid #35553f;border-radius:10px;padding:4px 9px;margin:6px 0}
+.sumbox p{margin:5px 0;font-size:13.5px}
+.up{color:var(--acc)}.down{color:var(--bad)}
+.fb p{margin:4px 0;padding:4px 7px;background:#16211b;border-radius:8px}
+.labbing .strip{opacity:.45}
+.labbing .phasenow{display:none}
+.ctop .hb.fix{background:#2b5a3a;border-color:#4caf6e}
+.ctop .lnav{margin:3px 0}
+.ctop .seg3{margin:4px 0}
+.ctop .seg3 button{padding:4px 6px;font-size:12px}
+.lc{font-size:12px;padding:2px 6px}
+.phasenow{display:none!important}
+.phtag{display:inline-block;margin-inline-end:6px;padding:0 7px;border-radius:8px;background:#2f5a3d;color:#fff;font-size:11.5px;font-weight:800;vertical-align:1px}
+.phtag.ph-mid{background:#5a4a2f}.phtag.ph-end{background:#5a2f3d}
+.ctop .pz{font-size:12px;font-weight:800;color:#ffb38a}
+.ctop .pausebar.qs{margin:5px 0 3px;padding:6px 7px}
+.ctop .q{font-size:12.5px;padding:4px 9px}
+.s10{direction:ltr;unicode-bidi:isolate}
+.ctop .th .hb{padding:3px 8px}
