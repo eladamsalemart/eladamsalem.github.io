@@ -126,6 +126,10 @@ jobs:
       - name: The floor of an exhibition's own room in the museum reflects (Ritual's mirror tinted red reaches the floor's pixels), from the copy going out
         run: |
           cd "$GITHUB_WORKSPACE" && BASE=http://localhost:8000/open-studio/ NODE_PATH=/tmp/pw/node_modules node /tmp/studio/studio/app/tests/pad_mirror.cjs
+      - name: With Hebrew chosen, no English UI text on any screen (names, works and places excepted), from the copy going out
+        continue-on-error: true
+        run: |
+          cd "$GITHUB_WORKSPACE" && OUT=/tmp/hebrew-coverage NODE_PATH=/tmp/pw/node_modules node /tmp/studio/studio/app/tests/hebrew_coverage.cjs http://localhost:8000/open-studio/
       - name: Commit and push to main
         run: |
           git config user.name "open-studio"
