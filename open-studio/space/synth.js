@@ -1440,6 +1440,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
 //   entrance: { at: [from, to] }  the way in: a gap in the south glass wall, metres along it
 //   start: { pos: [x, z], look: [x, z] }
 //   pool: [x0, z0, x1, z1] | null   the pool in the Square; piers: [[x, z], ...]; stands: [{ id, x, z, len, rot, h, show?, works?: { a: [work], b: [work] } }]  (freestanding walls); objects: [[x, z], ...] (plinths with an exhibition's object)
+//   public: [{ id, x?, z?, rot? }] | absent   the public works (scans of famous works at their real size, data/museum/public/works.json by id; absent: the default ones at their own place)
 //   spaces: [ { id, type: 'house', slot, door: [x, z], dir }                the room of Desk slot `slot` (8 x 6 m), its door at `door`, running `dir` degrees from it (0 east, 90 south, 270 north)
 //             { id, type: 'section', section, door: [x, z], dir: [ox, oz] } a history section (data/museum/sections.json, by id), attached at `door`, running `dir` (a unit vector)
 //             { id, type: ..., enabled: false }                            any space can be switched off (stage 2: add / remove a space on the Desk; the app already builds any valid plan) ]
@@ -1457,6 +1458,10 @@ export const SKY_PLAN = {
     { id: 'renaissance', type: 'section', section: 'renaissance', door: [14, 47], dir: [0, -1] },
   ],
 };
+// the public works standing in the hall: the plan's list (ids, a place of its own or the work's default place), or, with none in the plan, every default work at its place
+export const publicOf = (P, list) => { const L = (list || []).filter(w => w && w.id && w.model && Array.isArray(w.model.levels) && w.model.levels.length === 3), by = id => L.find(w => w.id === id);
+  const q = Array.isArray(P.public) ? P.public.map(x => ({ x, w: by(x.id) })).filter(o => o.w) : L.filter(w => w.default).map(w => ({ x: { id: w.id }, w }));
+  return q.map(({ x, w }) => ({ w, x: x.x ?? w.at.x, z: x.z ?? w.at.z, rot: x.rot ?? w.at.rot ?? 0 })); };
 // a description from the Desk (or anywhere) is trusted only as far as it is valid: whatever is wrong falls back to the base plan, so the museum always opens
 export function planOf(p) {
   const num = (v, a, b, d) => (typeof v === 'number' && isFinite(v) && v >= a && v <= b ? v : d), pt = (q, d) => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v)) ? q : d;
@@ -1468,7 +1473,8 @@ export function planOf(p) {
     start: { pos: pt(p.start && p.start.pos, [hall.w / 2, hall.d - 5.5]), look: pt(p.start && p.start.look, [hall.w / 2, hall.d / 2]) },
     pool: p.pool === null ? null : (Array.isArray(p.pool) && p.pool.length === 4 && p.pool.every(v => typeof v === 'number') ? p.pool : D.pool),
     piers: (Array.isArray(p.piers) ? p.piers : D.piers).filter(q => pt(q)), stands: (Array.isArray(p.stands) ? p.stands : D.stands).filter(q => q && [q.x, q.z, q.len, q.rot, q.h].every(v => typeof v === 'number' && isFinite(v)) && q.len >= 0.5 && q.len <= 14 && q.h >= 1 && q.h <= 8).slice(0, 24).map((q, i) => ({ ...q, id: typeof q.id === 'string' && q.id ? q.id : 'st-' + i })),
-    objects: (Array.isArray(p.objects) ? p.objects : D.objects).filter(q => Array.isArray(q) && q.length >= 2 && pt(q.slice(0, 2))).slice(0, 24), spaces };      // (a pedestal: [x, z, size 's'|'m'|'l', which exhibition's object it carries: its slug | 'none' | nothing = in turn])
+    objects: (Array.isArray(p.objects) ? p.objects : D.objects).filter(q => Array.isArray(q) && q.length >= 2 && pt(q.slice(0, 2))).slice(0, 24), spaces,
+    ...(Array.isArray(p.public) ? { public: p.public.filter(q => q && typeof q.id === 'string' && q.id).slice(0, 24).map(q => ({ id: q.id, ...(typeof q.x === 'number' && isFinite(q.x) && typeof q.z === 'number' && isFinite(q.z) ? { x: q.x, z: q.z } : {}), ...(typeof q.rot === 'number' && isFinite(q.rot) ? { rot: q.rot } : {}) })) } : {}) };      // (public: the scanned public works standing in the hall, by id; absent = every default one at its own place, data/museum/public/works.json)      // (a pedestal: [x, z, size 's'|'m'|'l', which exhibition's object it carries: its slug | 'none' | nothing = in turn])
 }
 // ONE rule for where a space may stand, shared by the Desk (it shows red and refuses) and tests. The app itself builds whatever planOf keeps, so the Desk is the gate.
 // a space's footprint on the floor: four corners (house: 8 x 6 m and its porch; history wing: a long chain of bays), `pad` metres larger than the walls
@@ -1989,7 +1995,21 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const [x, z, rot] of [[mx, bz1 + 2.2, 0], [mx, bz0 - 2.2, 0], [bx0 - 2.2, mz, Math.PI / 2], [bx1 + 2.2, mz, Math.PI / 2]]) {
       props.push({ kind: 'bench', x, z, rot, h: 0.45, plinth: { w: 0.001, d: 0.001, h: 0 } });
       const lx = rot ? 0.3 : 1.15, lz = rot ? 1.15 : 0.3; solids.push([x - lx, z - lz, x + lx, z - lz], [x + lx, z - lz, x + lx, z + lz], [x + lx, z + lz, x - lx, z + lz], [x - lx, z + lz, x - lx, z - lz]); } }
-  if (PLAN.pool) { const [bx0, bz0, bx1, bz1] = PLAN.pool; props.push({ kind: 'fountain', x: (bx0 + bx1) / 2, z: (bz0 + bz1) / 2, rot: 0, h: 3.6, pool: [bx0, bz0, bx1, bz1], plinth: { w: 0.001, d: 0.001, h: 0 } }); }      // the fountain in the middle of the basin (fountain.js; the basin's solids already keep the walk out)
+  // the public works (15.12, in the fountain's place: the owner found it 'an old computer game'): open scans of famous works from public places, at their real size, on their
+  // pedestal (public3d.js); a tap opens the card (a hotspot through the statue, two crossed planes so it answers from any side); the plan lists them under Places
+  for (const q of publicOf(PLAN, opts.publicWorks)) {
+    const w = q.w, M = w.model, f = M.foot || [-0.3, -0.3, 0.3, 0.3], ped = w.pedestal, ext = w.water && w.water.from === 'mouth' ? 0.42 : 0;
+    const pw = ped ? Math.max(0.6, f[2] - f[0] + 0.3) : f[2] - f[0], pd = ped ? Math.max(0.6, f[3] - f[1] + 0.3) : f[3] - f[1], T = (ped ? ped.h : 0) + M.dims_m[1], r = q.rot * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+    const W = (lx, lz) => [q.x + lx * cs + lz * sn, q.z - lx * sn + lz * cs];      // (the prop's frame: rotation.y = r)
+    props.push({ kind: 'work3d', x: q.x, z: q.z, rot: r, h: T, plinth: { w: 0.001, d: 0.001, h: 0 }, work: w });
+    const hx = pw / 2 + 0.25, z0 = -pd / 2 - 0.25, z1 = pd / 2 + ext + 0.25, C = [W(-hx, z0), W(hx, z0), W(hx, z1), W(-hx, z1)];
+    for (let i = 0; i < 4; i++) solids.push([...C[i], ...C[(i + 1) % 4]]);
+    const he = opts.lang === 'he' && w.he, L = he ? { ...w, ...w.he } : w, span = Math.max(pw, pd) + 0.3;
+    const card = { id: 'public-' + w.id, title: L.title, sub: [L.artist, L.year].filter(Boolean).join(', '), lang: he ? 'he' : 'en', kind: 'work',
+      text: [...L.text, [L.material, (w.height_m ? `${w.height_m} ${he ? 'מ׳' : 'm'}` : ''), L.place].filter(Boolean).join(' · '), w.credit], enter: null };
+    for (const [ux, uz] of [[cs, -sn], [sn, cs]]) { const c = W(0, ext / 2); hotspots.push({ ...card, origin: [c[0] - ux * span / 2, T, c[1] - uz * span / 2], u: [ux, 0, uz], v: [0, -1, 0], size: [span, T], normal: [-uz, 0, ux] }); }
+    const away = Math.max(3.2, T * 1.1); directory.push({ title: w.title, kind: 'place', note: w.artist, at: W(0, pd / 2 + ext + away), look: W(0, 0) });
+  }
   let endZ = 0;
   const placed = (opts.sections || []).map(sec => { const sp = PLAN.spaces.find(q => q.type === 'section' && q.section === sec.id); return sp ? { ...sec, door: { x: sp.door[0], z: sp.door[1], o: sp.dir } } : null; }).filter(Boolean);
   for (const sec of placed) {

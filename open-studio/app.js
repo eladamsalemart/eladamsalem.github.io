@@ -1550,7 +1550,8 @@ async function enterStreet() {
   // every request the museum needs before its first frame starts now, together (a cold 4G phone paid a round trip for each, one after another): the Desk's slots (asked for afresh: the database lets through only live ones inside their dates), colours, the plan (asked ONCE) and the history sections
   const pSlots = liveSlots(), pColours = get('museum_colours?select=slug,colour').catch(() => []),
     pPlan = get('museum_plan?select=plan&key=eq.main').then(r => (r[0] && r[0].plan) || null).catch(() => null),
-    pSections = qs.has('street') || qs.has('hall') ? Promise.resolve([]) : loadSections();
+    pSections = qs.has('street') || qs.has('hall') ? Promise.resolve([]) : loadSections(),
+    pPublic = fetch('data/museum/public/works.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { works: [] }).then(j => j.works || []).catch(() => []);      // (the public works standing in the hall: scans at real size, studio/tools/artwork3d)
   const synth = await import('./space/synth.js');
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
   const shows = synth.streetShows(M), thumb = w => w.thumb || M.thumbs[w.image] || w.image;
@@ -1580,7 +1581,7 @@ async function enterStreet() {
     rooms.push({ slug: e.slug, slot: sp.slot, title: e.title, works: e.works, text: e.text, artists: artistsOf(e), sub: [e.venue, e.dates || e.year].filter(Boolean).join(' · '), colour: await synth.suggestColour(e.works.map(thumb), src, synth.slugHue(e.slug)),
       original: originalOf(e) });
   }
-  const sections = await pSections, made = await (qs.has('street') ? synth.buildStreet : qs.has('hall') ? synth.buildHall : qs.has('cluster') ? synth.buildCluster : synth.buildSky)(rooms, src, thumb, { sections, plan });   // (the open museum of houses is the museum, 16.11; ?street and ?hall keep the older plans)
+  const sections = await pSections, made = await (qs.has('street') ? synth.buildStreet : qs.has('hall') ? synth.buildHall : qs.has('cluster') ? synth.buildCluster : synth.buildSky)(rooms, src, thumb, { sections, plan, publicWorks: await pPublic, lang: isHe ? 'he' : 'en' });   // (the open museum of houses is the museum, 16.11; ?street and ?hall keep the older plans)
   if (location.hash !== '#/museum') return;                       // (left while it was being built)
   openSpaceView = await openSpace({
     spec: made.spec, works: M.works, src,

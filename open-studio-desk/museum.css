@@ -138,6 +138,7 @@ body:has(.ws){overflow:hidden}
 .mx-wall .rt .rm-im{background-size:cover;background-position:center}.mx-wall .rt .rm-tx{padding:9px 12px 11px;display:grid;gap:1px}.mx-wall .rt .rm-tx span{font-size:.85rem}
 .mx-wall .rt .rm-n{position:absolute;top:8px;inset-inline-start:8px}.mx-wall .rt .rm-st{position:absolute;top:8px;inset-inline-end:8px}
 .wing-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.wc.pw .small{font-size:.8rem;line-height:1.35}.wc.pw.want{opacity:.55;border-style:dotted}
 .wc{border-radius:16px;border:1.5px dashed #3e4660;background:transparent;padding:16px 18px;display:grid;gap:4px}
 .wc.on{border-style:solid;border-color:#33405f;background:linear-gradient(135deg,#1b2233,#1f1e1b)}.wc.sel{box-shadow:0 0 0 3px #7aa2ff55}
 .wc-k{color:#8fb0ff;font-weight:600;font-size:.82rem}.wc b{font:500 1.4rem/1.2 var(--serif)}

@@ -87,12 +87,12 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   for (const p of list) {
     const pl = p.plinth || { w: 0.6, d: 0.6, h: 1.0 }, root = new THREE.Group(); root.position.set(p.x, p.y || 0, p.z); root.rotation.y = p.rot || 0; scene.add(root);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(pl.w, pl.h, pl.d), plinthMat); body.position.y = pl.h / 2; root.add(body);
+    if (p.kind !== 'work3d') { const body = new THREE.Mesh(new THREE.BoxGeometry(pl.w, pl.h, pl.d), plinthMat); body.position.y = pl.h / 2; root.add(body);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(pl.w + 0.07, 0.045, pl.d + 0.07), plinthMat); cap.position.y = pl.h - 0.0225; root.add(cap);      // (a slab on top and a skirt below: a plinth, not a box)
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(pl.w + 0.05, 0.07, pl.d + 0.05), plinthMat); skirt.position.y = 0.035; root.add(skirt);
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(pl.w + 0.05, 0.07, pl.d + 0.05), plinthMat); skirt.position.y = 0.035; root.add(skirt); }      // (a public work brings its own pedestal)
     if (p.label) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), new THREE.MeshBasicMaterial({ map: plateTex(p.label), toneMapped: false })); pt.position.set(pl.w / 2 - 0.2, pl.h * 0.78, pl.d / 2 + 0.004); root.add(pt); }
     const holder = new THREE.Group(); holder.position.y = pl.h; root.add(holder);
-    if (p.kind === 'fountain') { import('./fountain.js').then(m => { m.buildFountain({ THREE, root, grain, p, water }); mark(); }).catch(e => console.warn('fountain', e)); }
+    if (p.kind === 'work3d') { import('./public3d.js').then(m => m.addWork({ THREE, renderer, root, p, water, mark })).catch(e => console.warn('public work', e)); }      // (a scanned public work at its real size: public3d.js)
     else if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); holder.add(m); }
     else if (p.kind === 'glb' && p.url && loader) {
       // a sculpture in distance levels (12k, 40k, 100k faces: blender/sculpture_lod.py): the small one at once, the finer ones as they arrive;

@@ -102,6 +102,7 @@ export async function home(ctx) {
     dupOf: r => { if (!r.app_slug || r.content) return 0; const h = houseNos(), e = shownRows().filter(q => q.slot < r.slot && !q.content && q.app_slug === r.app_slug && (!h || h.has(q.slot))).sort((a, b) => a.slot - b.slot)[0]; return e ? e.slot : 0; },
   });
   const SECS = await getj(APP + 'data/museum/sections.json', {}).then(j => (j.sections || []).filter(x => !x.hidden)).catch(() => []);       // the museum's own themed sections (History: Renaissance, ...), built by the curator agent
+  const PUB = await getj(APP + 'data/museum/public/works.json', {}).catch(() => ({})), PW = PUB.works || [], PWANT = PUB.wanted || [];      // the public works (scans of famous works at real size: studio/tools/artwork3d), and the ones still waiting for a source
   const pHist = [], pFut = [];                                                    // the plan's own undo / redo (descriptions)
   const secOf = sp => sp && sp.type === 'section' ? SECS.find(x => x.id === sp.section) : null;
   const planNow = () => SYm && SYm.planOf ? SYm.planOf(PLAN) : null;
@@ -237,6 +238,14 @@ export async function home(ctx) {
       <div class="wc-bays" aria-hidden="true">${Array.from({ length: Math.max(1, bays) }, () => '<i></i>').join('')}</div>
       <div class="wc-row"><label class="wc-sw"><button type="button" class="sw" role="switch" aria-checked="${on}" data-wing="${esc(x.id)}" aria-label="${esc(x.title)} בבניין"><i></i></button><span>${on ? 'בבניין' : 'לא בבניין'}</span></label><span class="grow"></span>
         ${on ? `<button type="button" class="btn sm" data-sw="${esc(x.id)}">היכנס ↗</button><button type="button" class="btn sm" data-sp="${esc(x.id)}">בתוכנית</button>` : ''}</div></div>`; };
+  // ---- the public works standing in the hall (15.12): each in or out of the building with a switch; the plan keeps the list (plan.public), absent = the defaults
+  const pubNow = P => Array.isArray(P.public) ? P.public : PW.filter(w => w.default).map(w => ({ id: w.id }));
+  const pubOn = id => { const P = planNow(); return !!P && pubNow(P).some(q => q.id === id); };
+  const pubCard = w => { const on = pubOn(w.id);
+    return `<div class="wc pw${on ? ' on' : ''}"><div class="wc-k">${w.kind === 'fountain' ? 'מזרקה' : 'פסל'} · ${esc(w.year)} · ${esc(w.licence)}</div><b dir="ltr">${esc(w.title)}</b><span class="muted small" dir="ltr">${esc(w.artist)} · ${esc(w.height_m)} m · ${esc(w.place)}</span>
+      <div class="wc-row"><label class="wc-sw"><button type="button" class="sw" role="switch" aria-checked="${on}" data-pub="${esc(w.id)}" aria-label="${esc(w.title)} באולם"><i></i></button><span>${on ? 'באולם' : 'לא באולם'}</span></label></div></div>`; };
+  const wantCard = w => `<div class="wc pw want"><div class="wc-k">ממתין למקור</div><b dir="ltr">${esc(w.title)}</b><span class="muted small" dir="ltr">${esc(w.source)}</span><span class="muted small">${esc(w.blocked)}</span></div>`;
+  const pubSet = (id, on) => { const w = PW.find(x => x.id === id); savePlan(`${w ? w.title : id} ${on ? 'נכנס לאולם' : 'יצא מהאולם'}`, N => { const L = pubNow(N).filter(q => q.id !== id); N.public = on ? [...L, { id }] : L; }); };
   const tourCard = sp => { const a = appOf(sp.tour) || { title: sp.tour };
     return `<div class="rt${sp.id === selSp ? ' sel' : ''}" data-tour="${esc(sp.id)}" tabindex="0" role="button" aria-label="חלל מקורי: ${esc(a.title)}"><div class="rm-im" style="${a.cover ? `background-image:url('${esc(a.cover)}')` : ''}"><span class="rm-n">↗</span><span class="rm-st live">חלל מקורי</span></div><div class="rm-tx"><b dir="auto">${esc(a.title)}</b><span>ביתן ${sp.slot} · קשת אל החלל</span></div></div>`; };
   // ---- the tray: a catalogue of EVERY exhibition the app knows, to browse and to hang (kinds: artists' virtual, real, invented demo, themed wings, the owner's drafts) ----
@@ -332,6 +341,8 @@ export async function home(ctx) {
         <div class="wall-g">${slots.map(room).join('')}${tours.map(tourCard).join('')}</div></div>
       <div class="wall-s"><h3>אגפי נושא <small>אגפי המוזיאון עצמו (היסטוריה: רנסנס, בארוק…), נבנים על ידי סוכן האוצר · מתג מכניס או מוציא מהבניין</small></h3>
         <div class="wing-g">${SECS.map(wingCard).join('') || '<p class="muted">עוד אין אגפי נושא.</p>'}</div></div>
+      <div class="wall-s"><h3>יצירות במרחב הציבורי <small>סריקות פתוחות של יצירות מפורסמות ממרחבים ציבוריים, בגודלן האמיתי, באולם הגדול · מתג מכניס או מוציא · יצירה חדשה נבנית בצינור studio/tools/artwork3d</small></h3>
+        <div class="wing-g">${PW.map(pubCard).join('') || '<p class="muted">עוד אין יצירות.</p>'}${PWANT.map(wantCard).join('')}</div></div>
       <section class="tray"><div class="tray-h"><h3>מגש התערוכות <small>כל התערוכות של האפליקציה: עיין, ראה בתצוגה מקדימה, והחלט מה נכנס למוזיאון</small></h3><span class="grow"></span><input type="search" id="tray-q" class="tray-q" placeholder="חיפוש לפי שם או אמן" aria-label="חיפוש" value="${esc(trayQ)}"><a class="btn p" href="#/museum/ex/new">תערוכה חדשה <kbd>N</kbd></a></div>
         <div class="chips" role="tablist" aria-label="סינון לפי סוג">${TF.map(([k, t]) => `<button type="button" class="chip-f" role="tab" aria-selected="${trayF === k}" data-tf="${k}">${t} <i>${trayCount()(k)}</i></button>`).join('')}</div>
         <div class="tray-g" id="tray-g">${trayCards()}</div></section>
@@ -690,6 +701,7 @@ export async function home(ctx) {
     });
     $$('.rt').forEach(e => { e.onclick = () => pickSp(e.dataset.tour); e.onkeydown = ev => { if (ev.key === 'Enter') pickSp(e.dataset.tour); }; });
     const dragWire = e => { e.ondragstart = ev => { ev.dataTransfer.setData('text/plain', e.dataset.drag); ev.dataTransfer.effectAllowed = 'copy'; }; };
+    $$('[data-pub]').forEach(b => { b.onclick = () => pubSet(b.dataset.pub, b.getAttribute('aria-checked') !== 'true'); });
     $$('[data-wing]').forEach(b => { b.onclick = () => b.getAttribute('aria-checked') === 'true' ? wingOut(b.dataset.wing) : wingIn(b.dataset.wing); });
     $$('[data-sw]').forEach(b => { b.onclick = () => walkWing(planNow().spaces.find(s => s.type === 'section' && s.section === b.dataset.sw)); });
     $$('[data-sp]').forEach(b => { b.onclick = () => { const sp = planNow().spaces.find(s => s.type === 'section' && s.section === b.dataset.sp); if (!sp) return; selSp = sp.id; draw(true); $('#mx-canvas').scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });

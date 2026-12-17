@@ -1,0 +1,371 @@
+{
+ "_": "Made by studio/tools/artwork3d/build.py from catalogue.json: do not edit by hand.",
+ "works": [
+  {
+   "id": "porcellino",
+   "kind": "fountain",
+   "title": "Il Porcellino (Fountain of the Boar)",
+   "artist": "Pietro Tacca",
+   "year": "c. 1633",
+   "material": "Bronze",
+   "place": "Loggia del Mercato Nuovo, Florence",
+   "height_m": 0.95,
+   "height_note": "approx.: the Uffizi marble it was cast after is 95 cm high",
+   "text": [
+    "Tacca cast this boar in bronze for the Medici after an ancient marble in the Uffizi, and it became a public fountain in the loggia of the Mercato Nuovo: water runs from its mouth into a basin below.",
+    "Florentines and visitors rub its snout for luck and let a coin fall from its mouth through the grate, so the nose shines gold against the dark bronze. The boar in the loggia today is a 1998 copy; Tacca's own is in the Museo Stefano Bardini."
+   ],
+   "he": {
+    "title": "הפורצ׳לינו (מזרקת החזיר)",
+    "artist": "פייטרו טאקה",
+    "year": "בערך 1633",
+    "material": "ברונזה",
+    "place": "לוג׳ת השוק החדש, פירנצה",
+    "text": [
+     "טאקה יצק את החזיר בברונזה עבור בית מדיצ׳י, על פי פסל שיש עתיק באופיצי, והוא הפך למזרקה ציבורית בלוג׳ה של השוק החדש: המים זורמים מפיו אל אגן שמתחתיו.",
+     "תושבי פירנצה ומבקריה משפשפים את חוטמו למזל ומניחים מטבע בפיו כדי שייפול דרך הסורג, ולכן האף מבריק בזהב על רקע הברונזה הכהה. החזיר שבלוג׳ה היום הוא העתק משנת 1998; החזיר של טאקה עצמו נמצא במוזיאון סטפנו ברדיני."
+    ]
+   },
+   "credit": "3D model: 3D scan of a plaster cast (KAS2157) of the Uffizi marble boar, the model Tacca cast his bronze from, by Statens Museum for Kunst (SMK Open), CC0 1.0 (reduced and recoloured here). The work itself is in the public domain.",
+   "licence": "CC0 1.0",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Ubekendt,_Siddende_vildsvin,_Metalsvinet,_,_KAS2157,_Statens_Museum_for_Kunst,_3D_model.stl",
+   "wikidata": "Q1713758",
+   "model": {
+    "dir": "data/museum/public/porcellino/",
+    "levels": [
+     "porcellino-60k.glb",
+     "porcellino-20k.glb",
+     "porcellino-6k.glb"
+    ],
+    "faces": [
+     60000,
+     20000,
+     6000
+    ],
+    "dims_m": [
+     1.091,
+     0.95,
+     0.997
+    ],
+    "foot": [
+     -0.545,
+     -0.499,
+     0.545,
+     0.394
+    ],
+    "finish": "bronze",
+    "patina": null
+   },
+   "pedestal": {
+    "h": 0.65,
+    "stone": "pietra",
+    "shape": "octagon"
+   },
+   "water": {
+    "from": "mouth",
+    "basin": true
+   },
+   "at": {
+    "x": 55.2,
+    "z": 41.6,
+    "rot": -16
+   },
+   "default": true,
+   "checked": {
+    "wikidata": {
+     "artist": [
+      "Pietro Tacca"
+     ],
+     "year": "1633",
+     "material": [
+      "bronze"
+     ],
+     "place": [
+      "Loggia del Mercato Nuovo"
+     ],
+     "height_m": null
+    }
+   }
+  },
+  {
+   "id": "david",
+   "kind": "sculpture",
+   "title": "David",
+   "artist": "Michelangelo Buonarroti",
+   "year": "1501–1504",
+   "material": "Marble",
+   "place": "Piazza della Signoria, Florence (copy, 1910; the original is in the Galleria dell'Accademia)",
+   "height_m": 5.17,
+   "height_note": null,
+   "text": [
+    "Michelangelo carved David from a single block of Carrara marble that other sculptors had given up on. In 1504 it was set up in front of the Palazzo Vecchio, the seat of the Florentine Republic, as its sign: the small one who stands up to the giant.",
+    "To spare it the weather it was taken indoors in 1873; since 1910 a marble copy has stood in its place on the piazza, and this is that place's David, at its full size."
+   ],
+   "he": {
+    "title": "דוד",
+    "artist": "מיכלאנג׳לו בואונרוטי",
+    "year": "1504–1501",
+    "material": "שיש",
+    "place": "פיאצה דלה סיניוריה, פירנצה (העתק, 1910; המקור בגלריה דל׳אקדמיה)",
+    "text": [
+     "מיכלאנג׳לו גילף את דוד מגוש שיש קררה יחיד, שפסלים אחרים ויתרו עליו. ב־1504 הוצב הפסל מול הפאלאצו וקיו, מושב הרפובליקה הפלורנטינית, כסמל שלה: הקטן שעומד מול הענק.",
+     "כדי להגן עליו מפני מזג האוויר הוכנס פנימה ב־1873; מאז 1910 עומד במקומו בכיכר העתק בשיש, וזה הדוד של המקום הזה, בגודלו המלא."
+    ]
+   },
+   "credit": "3D model: 3D scan of the marble (photogrammetry and structured light, Florence 2014), by Scan the World @ MyMiniFactory.com, CC BY-SA 4.0 (reduced and recoloured here; ShareAlike: this reduced model stays CC BY-SA 4.0). The work itself is in the public domain.",
+   "licence": "CC BY-SA 4.0",
+   "source_page": "https://commons.wikimedia.org/wiki/File:David_(Michelangelo).stl",
+   "wikidata": "Q179900",
+   "model": {
+    "dir": "data/museum/public/david/",
+    "levels": [
+     "david-90k.glb",
+     "david-30k.glb",
+     "david-8k.glb"
+    ],
+    "faces": [
+     90000,
+     30000,
+     8000
+    ],
+    "dims_m": [
+     2.158,
+     5.17,
+     1.489
+    ],
+    "foot": [
+     -0.582,
+     -0.741,
+     1.079,
+     0.727
+    ],
+    "finish": "marble"
+   },
+   "pedestal": {
+    "h": 1.6,
+    "stone": "limestone"
+   },
+   "water": null,
+   "at": {
+    "x": 40.5,
+    "z": 58.5,
+    "rot": 43
+   },
+   "default": true,
+   "checked": {
+    "wikidata": {
+     "artist": [
+      "Michelangelo"
+     ],
+     "year": "1500",
+     "material": [
+      "Carrara marble"
+     ],
+     "place": [
+      "Galleria dell'Accademia",
+      "piazza della Signoria"
+     ],
+     "height_m": 5.17
+    }
+   }
+  },
+  {
+   "id": "thinker",
+   "kind": "sculpture",
+   "title": "The Thinker (Le Penseur)",
+   "artist": "Auguste Rodin",
+   "year": "1880, enlarged 1902",
+   "material": "Bronze",
+   "place": "Musée Rodin garden, Paris, and some twenty-five other casts in public places worldwide",
+   "height_m": 1.81,
+   "height_note": null,
+   "text": [
+    "Rodin first modelled the figure in 1880 for the top of The Gates of Hell, a man seated above the doors, thinking about the poem he is part of. Enlarged in 1902 to 1.81 m, it became a work of its own.",
+    "The first large cast was set up before the Panthéon in Paris in 1906, by public subscription; since 1922 it has sat in the garden of the Musée Rodin. Casts stand outdoors in many cities."
+   ],
+   "he": {
+    "title": "האיש החושב",
+    "artist": "אוגוסט רודן",
+    "year": "1880, הוגדל ב־1902",
+    "material": "ברונזה",
+    "place": "גן מוזיאון רודן, פריז, ועוד כעשרים וחמש יציקות במקומות ציבוריים בעולם",
+    "text": [
+     "רודן עיצב את הדמות לראשונה ב־1880 לראש 'שערי הגיהינום': אדם היושב מעל הדלתות והוגה בשיר שהוא חלק ממנו. ב־1902 הוגדל ל־1.81 מטר והפך ליצירה בפני עצמה.",
+     "היציקה הגדולה הראשונה הוצבה ב־1906 מול הפנתאון בפריז, בתרומת הציבור; מאז 1922 היא יושבת בגן מוזיאון רודן. יציקות נוספות עומדות בחוץ בערים רבות."
+    ]
+   },
+   "credit": "3D model: 3D scan of a cast of The Thinker, by Scan the World @ MyMiniFactory.com, CC BY-SA 4.0 (reduced and recoloured here; ShareAlike: this reduced model stays CC BY-SA 4.0). The work itself is in the public domain.",
+   "licence": "CC BY-SA 4.0",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Scan_the_World_-_The_Thinker_(Auguste_Rodin).stl",
+   "wikidata": "Q18003128",
+   "model": {
+    "dir": "data/museum/public/thinker/",
+    "levels": [
+     "thinker-70k.glb",
+     "thinker-24k.glb",
+     "thinker-6k.glb"
+    ],
+    "faces": [
+     70000,
+     24000,
+     6000
+    ],
+    "dims_m": [
+     1.076,
+     1.81,
+     1.433
+    ],
+    "foot": [
+     -0.538,
+     -0.716,
+     0.538,
+     0.36
+    ],
+    "finish": "bronze",
+    "patina": "verdigris"
+   },
+   "pedestal": {
+    "h": 1.7,
+    "stone": "limestone"
+   },
+   "water": null,
+   "at": {
+    "x": 56.5,
+    "z": 58.5,
+    "rot": -45
+   },
+   "default": true,
+   "checked": {
+    "wikidata": {
+     "artist": [
+      "Auguste Rodin",
+      "Fonderie Hébrard"
+     ],
+     "year": "1882",
+     "material": [
+      "bronze",
+      "gypsum"
+     ],
+     "place": [
+      "Musée Rodin",
+      "Strasbourg Museum of Modern and Contemporary Art",
+      "Buenos Aires"
+     ],
+     "height_m": 1.836
+    }
+   }
+  },
+  {
+   "id": "wallace",
+   "kind": "fountain",
+   "title": "Wallace Fountain",
+   "artist": "Charles-Auguste Lebourg, for Sir Richard Wallace",
+   "year": "1872",
+   "material": "Cast iron, painted",
+   "place": "The streets of Paris (more than a hundred); this one stands in the Parc des Bastions, Geneva",
+   "height_m": 2.71,
+   "height_note": null,
+   "text": [
+    "After the siege of Paris and the Commune had cut off the city's water, Sir Richard Wallace gave Paris free drinking fountains. Lebourg's large model, 2.71 m of cast iron, has four caryatids for Kindness, Simplicity, Charity and Sobriety holding up a dome; the water falls from its centre into the grate below.",
+    "Painted the dark green of the city's street furniture, they are still in use, and they became one of the signs of a Paris street."
+   ],
+   "he": {
+    "title": "מזרקת ואלאס",
+    "artist": "שארל־אוגוסט לבור, עבור סר ריצ׳רד ואלאס",
+    "year": "1872",
+    "material": "ברזל יצוק, צבוע",
+    "place": "רחובות פריז (יותר ממאה); זו עומדת בפארק דה בסטיון, ז׳נבה",
+    "text": [
+     "אחרי המצור על פריז והקומונה, שניתקו את העיר ממים, תרם סר ריצ׳רד ואלאס לפריז מזרקות שתייה חינם. הדגם הגדול של לבור, 2.71 מטר של ברזל יצוק, ובו ארבע קריאטידות, טוב לב, פשטות, צדקה ומתינות, הנושאות כיפה; המים נופלים ממרכזה אל הסורג שמתחת.",
+     "הן צבועות בירוק הכהה של ריהוט הרחוב העירוני, עדיין פועלות, והפכו לאחד מסימני הרחוב הפריזאי."
+    ]
+   },
+   "credit": "3D model: 3D scan of the Wallace fountain in the Parc des Bastions, Geneva, by Rama (Wikimedia Commons), CC BY-SA 3.0 FR (reduced and recoloured here; ShareAlike: this reduced model stays CC BY-SA 3.0 FR). The work itself is in the public domain.",
+   "licence": "CC BY-SA 3.0 FR",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Fontaine_Wallace_du_parc_des_Bastions-High_poly.stl",
+   "wikidata": "Q63233903",
+   "model": {
+    "dir": "data/museum/public/wallace/",
+    "levels": [
+     "wallace-50k.glb",
+     "wallace-16k.glb",
+     "wallace-5k.glb"
+    ],
+    "faces": [
+     50002,
+     16000,
+     5000
+    ],
+    "dims_m": [
+     1.101,
+     2.71,
+     1.102
+    ],
+    "foot": [
+     -0.548,
+     -0.55,
+     0.55,
+     0.551
+    ],
+    "finish": "painted",
+    "patina": null
+   },
+   "pedestal": null,
+   "dais": {
+    "r": 1.1,
+    "h": 0.13,
+    "sink": 0.17
+   },
+   "water": {
+    "from": "dome",
+    "basin": false
+   },
+   "at": {
+    "x": 63.2,
+    "z": 38.6,
+    "rot": 0
+   },
+   "default": true,
+   "checked": {
+    "wikidata": {
+     "artist": [],
+     "year": null,
+     "material": [
+      "cast iron"
+     ],
+     "place": [
+      "Geneva"
+     ],
+     "height_m": null
+    }
+   }
+  }
+ ],
+ "wanted": [
+  {
+   "id": "trevi",
+   "title": "Trevi Fountain (Nicola Salvi, 1732–62), Rome",
+   "why": "the second Italian fountain",
+   "source": "Sketchfab 'Fontana di Trevi photogrammetry scan', Miguel Bandera, CC BY 4.0, 1.33M faces (uid 60b0cdcb08e04d779dbe9c98da17185f)",
+   "blocked": "Sketchfab downloads need SKETCHFAB_TOKEN"
+  },
+  {
+   "id": "nettuno-navona",
+   "title": "Fontana del Nettuno, Piazza Navona, Rome",
+   "source": "Sketchfab, Virtual Past, CC BY 4.0, 93k faces (uid 28c39dc6a0a045c683a3cab8a8e8b44e)",
+   "blocked": "Sketchfab downloads need SKETCHFAB_TOKEN"
+  },
+  {
+   "id": "trevi-statues",
+   "title": "Trevi Fountain: Health, Abundance, the tritons (Scan the World)",
+   "source": "MyMiniFactory, CC0",
+   "blocked": "MyMiniFactory downloads need a login"
+  },
+  {
+   "id": "marcus-aurelius",
+   "title": "Equestrian statue of Marcus Aurelius, Rome",
+   "source": "SMK casts KAS1133-1/-2 on Commons are only the rider's head and the horse's head",
+   "blocked": "no open scan of the whole statue found"
+  }
+ ]
+}

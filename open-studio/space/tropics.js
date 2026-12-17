@@ -92,7 +92,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
   };
   const HG = new Float32Array((GN + 1) * (GN + 1));
   for (let j = 0; j <= GN; j++) for (let i = 0; i <= GN; i++) HG[j * (GN + 1) + i] = heightRaw(CX - SPAN / 2 + i * GS, CZ - SPAN / 2 + j * GS);
-  const Hs = (px, pz) => {
+  const HsRaw = (px, pz) => {
     const u = clamp((px - (CX - SPAN / 2)) / GS, 0, GN - 0.001), v = clamp((pz - (CZ - SPAN / 2)) / GS, 0, GN - 0.001), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, W = GN + 1;
     return HG[j * W + i] * (1 - fu) * (1 - fv) + HG[j * W + i + 1] * fu * (1 - fv) + HG[(j + 1) * W + i] * (1 - fu) * fv + HG[(j + 1) * W + i + 1] * fu * fv;
   };
@@ -113,7 +113,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
       const pv = (n3 - 0.5) * 46 + n2 * 20; r = r * (1 - pk) + (150 + pv) * pk; gg = gg * (1 - pk) + (146 + pv) * pk; b = b * (1 - pk) + (132 + pv) * pk;
       // wet mud round the pond, then the light of a low sun on the mounds (a slope facing it is lighter, the lee side darker)
       const mq = pondQ(wx, wz), mud = clamp((1.6 - mq) / 0.5, 0, 1) * (0.6 + n2 * 0.4); r = r * (1 - mud) + (62 + n2 * 22) * mud; gg = gg * (1 - mud) + (52 + n2 * 18) * mud; b = b * (1 - mud) + (36 + n2 * 10) * mud;
-      const sl = clamp((Hs(wx - 1.6, wz - 1.6) - Hs(wx + 1.6, wz + 1.6)) * 0.2, -0.4, 0.4) + 1; r *= sl; gg *= sl; b *= sl;
+      const sl = clamp((HsRaw(wx - 1.6, wz - 1.6) - HsRaw(wx + 1.6, wz + 1.6)) * 0.2, -0.4, 0.4) + 1; r *= sl; gg *= sl; b *= sl;
       const k = (j * MP + i) * 4; d[k] = r; d[k + 1] = gg; d[k + 2] = b; d[k + 3] = 255;
     }
     x.putImageData(id, 0, 0);
@@ -124,7 +124,17 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
   const gtex = (f, wrap = true) => new Promise(res => new THREE.TextureLoader().load(gdir + f, t => { if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
   const [detail, gravel, barkTex] = await Promise.all([gtex('grass.jpg'), gtex('gravel.jpg'), gtex('bark.jpg')]);
   const gg0 = new THREE.PlaneGeometry(SPAN, SPAN, phone ? 80 : 112, phone ? 80 : 112); gg0.rotateX(-Math.PI / 2);
-  { const pa = gg0.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, Hs(CX + pa.getX(i), CZ + pa.getZ(i))); pa.needsUpdate = true; }
+  { const pa = gg0.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, HsRaw(CX + pa.getX(i), CZ + pa.getZ(i))); pa.needsUpdate = true; }
+  // Hs: the height of the ground AS DRAWN. The ground mesh has far fewer vertices (80 x 80 on a phone: 3.75 m cells) than the height field (1.17 m), so on a slope or a
+  // swell the drawn surface runs above or below the field: plants placed at the field's height stood up to 1.2 m under it (or over it). Everything that stands on the
+  // ground is seated on the mesh's own triangles (PlaneGeometry's diagonal runs from (ix, iy+1) to (ix+1, iy)).
+  const MN = phone ? 80 : 112, MC = SPAN / MN, MW = MN + 1, MH = new Float32Array(MW * MW);
+  for (let j = 0; j <= MN; j++) for (let i = 0; i <= MN; i++) MH[j * MW + i] = HsRaw(CX - SPAN / 2 + i * MC, CZ - SPAN / 2 + j * MC);
+  const Hs = (px, pz) => {
+    const u = clamp((px - (CX - SPAN / 2)) / MC, 0, MN - 0.001), v = clamp((pz - (CZ - SPAN / 2)) / MC, 0, MN - 0.001), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const a = MH[j * MW + i], b = MH[(j + 1) * MW + i], c = MH[(j + 1) * MW + i + 1], d = MH[j * MW + i + 1];
+    return fu + fv <= 1 ? a + fu * (d - a) + fv * (b - a) : c + (1 - fu) * (b - c) + (1 - fv) * (d - c);
+  };
   const ground = new THREE.Mesh(gg0, hazy(new THREE.MeshBasicMaterial({ map: macro, color: tint, toneMapped: false }), detail && gravel ? { detail, gravel } : {}));
   ground.position.set(CX, -0.02, CZ); ground.renderOrder = -6; ground.userData.kind = 'outside'; scene.add(ground);
   let pondRef = null;
@@ -298,7 +308,7 @@ void main() {
       const sg = sight(px, pz); if (sg > 0.15 && hash(px * 1.7, pz * 0.9) < 0.8 * sg + 0.1) continue;
       const nz = fbm(px / 11 + opt.seed, pz / 11); if (nz < dens) continue;
       const k = kinds[Math.floor(r() * kinds.length)], sc = ((opt.s0 || 0.8) + r() * ((opt.s1 || 1.3) - (opt.s0 || 0.8))) * (1 - 0.5 * sight(px, pz));
-      if (lat && pp[2] < NEAR && LEAF_OF[k]) { clump(LEAF_OF[k], px, Hs(px, pz) - 0.05, pz, sc * (k === 'banana' || k === 'banana2' ? 0.8 : 0.9)); placed++; continue; }
+      if (lat && pp[2] < NEAR && LEAF_OF[k]) { clump(LEAF_OF[k], px, Hs(px, pz) - 0.15, pz, sc * (k === 'banana' || k === 'banana2' ? 0.8 : 0.9)); placed++; continue; }
       lists[k].push([px, Hs(px, pz) - 0.05, pz, sc, r() * Math.PI * 2, 0.85 + r() * 0.3, 0.9 + r() * 0.2, 0.8 + r() * 0.25]); placed++;
     }
   };
@@ -535,7 +545,7 @@ void main() {
     for (let n = 0, t = 0; n < 9 && t < 200; t++) { const pp = pick(8, 70); if (!pp || clearPath(pp[0], pp[1])) continue; const hh = Hs(pp[0], pp[1]); if (hh > 0.6) continue; rows.push([pp[0], hh + 0.4 + r() * 0.5, pp[1], 16 + r() * 16]); n++; }
     const mm = hazy(new THREE.MeshBasicMaterial({ map: mt, color: new THREE.Color(...hazeRGB.map(v => v / 255)), transparent: true, opacity: clamp(0.22 + env.warm * 0.25 + env.night * 0.15, 0, 0.55), depthWrite: false, toneMapped: false }), { wind: true, noAO: true });
     const im = new THREE.InstancedMesh(g, mm, rows.length); rows.forEach((rw, i) => { dummy.position.set(rw[0], rw[1], rw[2]); dummy.rotation.set(0, r() * 6.28, 0); dummy.scale.set(rw[3], 1, rw[3] * 0.7); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
-    im.frustumCulled = false; im.renderOrder = 3; im.userData.kind = 'outside'; scene.add(im);
+    im.frustumCulled = false; im.renderOrder = 3; im.userData.kind = 'outside'; im.userData.mist = true; scene.add(im);
   }
   { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const tick = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); tick.frustumCulled = false; tick.onBeforeRender = () => { uT.value = performance.now() / 1000; }; scene.add(tick); }   // the wind's clock
   // the pond's mirror: ONE cube map drawn from just above the water at load (the hour is fixed for a visit), the pond itself left out; the shader only samples it
