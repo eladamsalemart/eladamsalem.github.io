@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "sources": [
   {
    "source": "haifa-museum",
@@ -651,8 +651,8 @@
    "place": "rosenfeld-gallery",
    "url": "https://rg.co.il",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -768,24 +768,31 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 104,
-   "matched": 5,
-   "unmatched": 7,
+   "messages": 106,
+   "matched": 6,
+   "unmatched": 8,
    "open_call_mail": 8,
    "unmatched_senders": {
     "5675537.brevosend.com": 3,
     "prtfl.co.il": 2,
     "resartis.org": 1,
-    "return-email.com": 1
+    "return-email.com": 1,
+    "arsny.com": 1
    },
-   "shows": 0,
+   "shows": 2,
    "events": 0
+  },
+  {
+   "source": "mail:sommer-contemporary-art-2",
+   "place": "sommer-contemporary-art-2",
+   "status": "ok",
+   "mail": true
   },
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 75,
-   "seconds": 3998,
+   "calls": 47,
+   "seconds": 1954,
    "status": "ok"
   },
   {
@@ -793,7 +800,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 12
+   "events": 11
   }
  ]
 }
