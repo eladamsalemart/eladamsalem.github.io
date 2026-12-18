@@ -486,3 +486,36 @@ p.hp{margin:4px 0 0;font-size:13px}
 /* the question chips stay visible at the bottom of the bubble, the text scrolls above them */
 .ctop .qs.turnq{position:sticky;bottom:-7px;background:var(--card);padding:4px 0 6px;margin-bottom:-2px;z-index:2;box-shadow:0 -6px 8px -4px var(--card)}
 .ctop .pausebar.qs.turnq{position:static;box-shadow:none}
+
+/* ===== v17: game review ===== */
+.rvg{position:relative;direction:ltr;margin:5px 0 4px;border-radius:8px;overflow:visible;cursor:pointer}
+.rvg svg{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+.rvd{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;min-height:0;border-radius:50%;border:2px solid #fff;font-size:11px;font-weight:900;color:#fff;display:grid;place-items:center;padding:0;line-height:1;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.rvd.on{outline:3px solid #ffd35a;outline-offset:1px}
+.rvd.c-blunder{background:var(--bad)}.rvd.c-mistake{background:#f39a5a}.rvd.c-inaccuracy{background:var(--warn);color:#222}.rvd.c-best{background:var(--acc2)}
+.rvl{position:absolute;left:4px;font-size:10.5px;color:#9fb3a6;pointer-events:none;z-index:1}
+.rvl.up{top:1px;color:#33463b}.rvl.dn{bottom:1px}
+.mbig{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 3px;border-radius:11px;color:#fff;font-weight:900;font-size:12px;flex:none}
+.mbig.c-best,.mbig.c-excellent,.mbig.c-good{background:var(--acc2)}.mbig.c-book{background:var(--book)}.mbig.c-inaccuracy{background:var(--warn);color:#222}.mbig.c-mistake{background:#f39a5a}.mbig.c-blunder{background:var(--bad)}
+.pbars{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.pbar{display:flex;align-items:center;gap:8px;font-size:13px}
+.pbar .pl{width:78px;flex:none;color:var(--mute)}
+.pbar .pt{flex:1;height:10px;border-radius:5px;background:#16211b;overflow:hidden}
+.pbar .pf{display:block;height:100%;border-radius:5px}
+.pbar .pe{font-size:17px}
+.cnts{display:flex;flex-wrap:wrap;gap:6px 10px;margin:4px 0;font-size:13px}
+.cnt{display:inline-flex;align-items:center;gap:5px}
+.reviewing .strip{display:none}
+.rvbar{margin:2px 0 4px}
+.rvbar.hidden{display:none}
+.rvbar .rvg{margin:0}
+.reviewing .evalbar{display:none}
+.ctop .q.play.on{background:#5a3a1e;border-color:#c98a3a;color:#fff}
+
+/* v17: review header — keep the move words + quality label readable */
+.ctop .th.rvh b{white-space:nowrap;flex:none;font-size:15px}
+.ctop .th.rvh b{font-size:14px}
+.ctop .th.rvh .lbl{font-size:12.5px;flex:none;overflow:visible}
+.ctop .th.rvh .spacer{min-width:0}
+.ctop .th.rvh .av{display:none}
+.ctop .th.rvh{gap:5px}
