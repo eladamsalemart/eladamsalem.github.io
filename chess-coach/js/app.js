@@ -188,7 +188,7 @@
     if (color === 'r') color = Math.random() < 0.5 ? 'w' : 'b';
     G = S.game = { id: Date.now(), you: color === 'b' ? 1 : 0, start: E.START_FEN, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 20 };
     G.goals = pickGoals();
-    exitLab(); askLog = []; spokenKeys.clear(); if (window.speechSynthesis) speechSynthesis.cancel();
+    exitLab(); rvStop(); rv = null; if (document.body.classList.contains('reviewing')) { document.body.classList.remove('reviewing'); layout(); } askLog = []; spokenKeys.clear(); if (window.speechSynthesis) speechSynthesis.cancel();
     epoch++; resetWorker(); clearView(); turn = null; busy = false; botThinking = false; tab = 'exp';
     save(); closeSheet(); renderAll(); warmMaia(); next();
   }
@@ -747,7 +747,7 @@
   function labAction(a) {
     if (!lab && a !== 'labopen') return;
     const [k, v] = a.split(':');
-    if (k === 'labx') { exitLab(); renderAll(); return; }
+    if (k === 'labx') { exitLab(); if (rv && G.result) return rvGo(rv.i); renderAll(); return; }
     if (k === 'labmode') return labMode(v);
     if (k === 'labstep') return labStepTo(+v);
     if (k === 'labplay') return labPlay(!lab.play);
@@ -778,7 +778,7 @@
       return planHead() + planBody(planTabs(), nav);
     }
     if (plan) return labFree(planHead(), planTabs());
-    let h = `<div class="th nowrap"><b>${sanH(moveNo(lab.i) + lab.played.san)}</b> ${scorePill(n)}<span class="spacer"></span><button class="hb fix" data-act="labfix">🔁 תקן</button><button class="hb" data-act="labcont">▶ ${G.pause === lab.i ? 'המשך' : 'למשחק'}</button><button class="hb" data-act="labx" aria-label="סגירת המעבדה">✕</button></div>`;
+    let h = `<div class="th nowrap"><b>${sanH(moveNo(lab.i) + lab.played.san)}</b> ${scorePill(n)}<span class="spacer"></span>${G.result ? `<button class="hb" data-act="labx">↩ לסקירה</button>` : `<button class="hb fix" data-act="labfix">🔁 תקן</button><button class="hb" data-act="labcont">▶ ${G.pause === lab.i ? 'המשך' : 'למשחק'}</button><button class="hb" data-act="labx" aria-label="סגירת המעבדה">✕</button>`}</div>`;
     let tabs = `<div class="seg3"><button class="${lab.mode === 'bad' ? 'on' : ''}" data-act="labmode:bad">❌ אחרי ${sanH(lab.played.san)}</button>${lab.best ? `<button class="${lab.mode === 'good' ? 'on' : ''}" data-act="labmode:good">✅ אחרי ${sanH(lab.best.san)}</button>` : ''}<button class="${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free">🧪 נסה</button></div>`;
     if (lab.loading) return h + tabs + `<div class="thinking"><span class="spin"></span>המאמן מחשב כמה מהלכים קדימה…</div>`;
     if (lab.mode !== 'free') {
@@ -811,10 +811,154 @@
     return h;
   }
 
+
+  // ================= 🎬 game review (like chess.com): the whole game again — on the board, with arrows and words, no notation =================
+  let rv = null, rvTimer = 0;
+  const BADC = ['inaccuracy', 'mistake', 'blunder'];
+  const isBadAt = i => { const m = G.moves[i], n = m && m.note; return !!(m && m.by === 'you' && n && (BADC.includes(n.cls) || (n.flags && n.flags.tactic === 'missed'))); };
+  const isKeyAt = i => { const m = G.moves[i], n = m && m.note; return !!(m && m.by === 'you' && n && (isBadAt(i) || (n.flags && n.flags.tactic === 'found'))); };
+  // a move in words, no squares: "הפרש לוקח, עם שח"
+  function pieceWord(san) {
+    san = String(san).replace(/^\d+(\.|…)+/, '').trim();
+    if (/^O-O-O/.test(san)) return 'הצרחה ארוכה';
+    if (/^O-O/.test(san)) return 'הצרחה';
+    const p = /^[NBRQK]/.test(san) ? PNAME[san[0]] : 'רגלי';
+    return p + (san.includes('x') ? ' לוקח' : ' זז') + (/=/.test(san) ? ' והופך למלכה' : '') + (san.includes('#') ? ' — מט!' : san.includes('+') ? ', עם שח' : '');
+  }
+  // coach sentences without coordinates: the board shows where
+  function noCoords(h) {
+    return String(h || '')
+      .replace(/(ב|ל|מ)-<bdi[^>]*>([^<]+)<\/bdi>/g, (_, pre, x) => /^[a-h][1-8]$/.test(x.trim()) ? '' : ': ' + pieceWord(x))
+      .replace(/<bdi[^>]*>([^<]+)<\/bdi>/g, (_, x) => /^[a-h][1-8]$/.test(x.trim()) || /^[a-h](, ?[a-h])*$/.test(x.trim()) ? '' : pieceWord(x))
+      .replace(/ ?(ב|ל|מ)-[a-h][1-8]/g, '').replace(/\b[a-h][1-8]\b/g, '').replace(/\b[NBRQK]?[a-h]?x?[a-h][1-8][+#]?/g, '')
+      .replace(/\(\s*\d+\s*\)/g, '').replace(/\(\s*\)/g, '').replace(/\s+([,.):])/g, '$1').replace(/:\s*,/g, ':').replace(/\s{2,}/g, ' ').trim();
+  }
+  function rvEval(i) { const e = i < 0 ? 0 : findEvalAt(i); return e == null ? 0 : G.you === 0 ? e : -e; }
+  // the advantage graph: up = you are better. Dots = the moments that matter (tap to jump)
+  function rvGraph(h0) {
+    const n = G.moves.length, H = h0 || 46, y = cp => 50 - 46 * Math.tanh(cp / 500);
+    const pts = [[0, 50]]; for (let i = 0; i < n; i++) pts.push([(i + 1) / n * 100, y(rvEval(i))]);
+    const line = pts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+    const area = `M0,50 L${line.replace(/ /g, ' L')} L100,50 Z`;
+    const cur = rv && rv.i != null ? (rv.i + 1) / n * 100 : null;
+    const dots = []; for (let i = 0; i < n; i++) if (isKeyAt(i)) { const c = G.moves[i].note.cls, k = isBadAt(i) ? (BADC.includes(c) ? c : 'mistake') : 'best';
+      dots.push(`<button class="rvd c-${k} ${rv && rv.i === i ? 'on' : ''}" style="left:${((i + 1) / n * 100).toFixed(1)}%;top:${y(rvEval(i)).toFixed(1)}%" data-act="rvgo:${i}" aria-label="${isBadAt(i) ? 'טעות' : 'מהלך מצוין'} — לחץ כדי לראות">${C.CLS[k].sym}</button>`); }
+    return `<div class="rvg" style="height:${H}px" data-graph="1"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#22302a"/><rect width="100" height="50" fill="#2c3d33"/><path d="${area}" fill="rgba(232,239,233,.85)"/><line x1="0" y1="50" x2="100" y2="50" stroke="#5c7a68" stroke-width=".6" vector-effect="non-scaling-stroke"/>${cur != null ? `<line x1="${cur}" y1="0" x2="${cur}" y2="100" stroke="#ffd35a" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>${dots.join('')}<span class="rvl up">▲ אתה טוב</span><span class="rvl dn">▼ המחשב טוב</span></div>`;
+  }
+  function rvStart(play) {
+    rv = { i: -1, play: false }; topBig = false;
+    document.body.classList.add('reviewing');
+    rvGo(-1); layout(); renderTop(); // measure with the graph bar in place window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (play) rvPlay(true);
+  }
+  function rvExit() { rvStop(); rv = null; document.body.classList.remove('reviewing'); layout(); clearView(); renderAll(); }
+  function rvStop() { clearTimeout(rvTimer); if (rv) rv.play = false; }
+  function rvGo(i, auto) {
+    if (!rv || !G) return;
+    if (!auto) rvStop();
+    const n = G.moves.length; i = clamp(i, -1, n - 1);
+    clearView(); rv.i = i; rv.alt = false;
+    if (i < 0) viewPly = -1;
+    else {
+      const m = G.moves[i], nt = m.note; viewPly = i;
+      if (isBadAt(i)) {
+        const good = nt.flags && nt.flags.tactic === 'missed' && nt.flags.tacUci ? nt.flags.tacUci : nt.alts && nt.alts[0] && nt.alts[0].uci;
+        preView = i; // the moment before your move: what you played (red), his answer (blue), what was better (green)
+        arrows = [uciArrow(m.uci, 'red')].concat(nt.flags && nt.flags.reply ? [uciArrow(nt.flags.reply, 'blue')] : [], good ? [uciArrow(good, 'green')] : []);
+      } else arrows = [uciArrow(m.uci, m.by === 'you' ? 'green' : 'blue')];
+    }
+    renderAll(true);
+    if (auto && i >= 0) { const p = posAt(i); playSound(p, p.parseUci(G.moves[i].uci)); }
+  }
+  function rvPlay(on) {
+    clearTimeout(rvTimer); if (!rv) return;
+    rv.play = on; if (!on) { renderTop(); return; }
+    if (rv.i >= G.moves.length - 1) rvGo(-1, true);
+    renderTop(); rvTimer = setTimeout(rvTick, 900);
+  }
+  function rvTick() {
+    if (!rv || !rv.play) return;
+    if (rv.i >= G.moves.length - 1) { rv.play = false; renderTop(); return; }
+    rvGo(rv.i + 1, true);
+    if (isBadAt(rv.i)) { rv.play = false; renderTop(); speak(rvBadText(rv.i)); toast('⏸ עצרתי ברגע חשוב — כאן כדאי ללמוד'); return; }
+    rvTimer = setTimeout(rvTick, 1700);
+  }
+  function rvNextKey(d) {
+    const n = G.moves.length;
+    for (let j = (rv.i == null ? -1 : rv.i) + d; j >= 0 && j < n; j += d) if (isKeyAt(j)) return rvGo(j);
+    toast(d > 0 ? 'אין עוד רגעים חשובים — זה הסוף' : 'זה הרגע החשוב הראשון');
+  }
+  function rvBadText(i) {
+    const n = G.moves[i].note;
+    const bad = (n.aware || []).find(p => p.k === 'bad') || (n.why || [])[0] || (n.aware || []).find(p => p.k !== 'good') || {};
+    let t = noCoords(shortT(bad.t || 'המהלך הזה איבד יתרון.'));
+    if (/לענות/.test(t) && !/חץ/.test(t)) t = t.replace(/\.?\s*$/, '') + ' — <b>החץ הכחול</b> מראה איך.';
+    return t;
+  }
+  function rvAction(a) {
+    const [k, v] = a.split(':');
+    if (k === 'rvx') return rvExit();
+    if (k === 'rvgo') return rvGo(+v);
+    if (k === 'rvprev') return rvGo(rv.i - 1);
+    if (k === 'rvnext') return rvGo(rv.i + 1);
+    if (k === 'rvplay') return rvPlay(!rv.play);
+    if (k === 'rvkey') return rvNextKey(+v || 1);
+    if (k === 'rvalt') { // a good move that had something even better
+      const i = rv.i, m = G.moves[i], b = m.note.alts[0]; rv.alt = !rv.alt;
+      if (rv.alt) { preView = i; arrows = [uciArrow(m.uci, 'gold'), uciArrow(b.uci, 'green')]; } else { preView = null; arrows = [uciArrow(m.uci, 'green')]; }
+      renderAll(); return;
+    }
+  }
+  function rvSummary() {
+    const mine = G.moves.map((m, i) => ({ m, i })).filter(x => x.m.by === 'you' && x.m.note);
+    const acc = l => l.length ? Math.round(l.reduce((a, x) => a + x.m.note.acc, 0) / l.length) : null;
+    const face = a => a >= 90 ? '😃' : a >= 80 ? '🙂' : a >= 65 ? '😐' : '😕';
+    const r = G.result, title = r.result === 'win' ? '🏆 ניצחת' : r.result === 'draw' ? '½ תיקו' : '💪 הפסד — וזה בדיוק מה שמלמד';
+    let h = `<div class="th nowrap"><span class="av">🎬</span><b>סקירת המשחק</b> <span class="muted small">${title}</span><span class="spacer"></span><button class="hb" data-act="rvx" aria-label="סגירת הסקירה">✕</button></div>`;
+    const bars = ['open', 'mid', 'end'].map(ph => { const a = acc(mine.filter(x => x.m.note.phase === ph)); return a == null ? '' : `<div class="pbar"><span class="pl">${Profile.PHASE_NAME[ph]}</span><span class="pt"><span class="pf" style="width:${a}%;background:${a >= 85 ? 'var(--acc)' : a >= 70 ? 'var(--warn)' : 'var(--bad)'}"></span></span><span class="pe">${face(a)}</span></div>`; }).join('');
+    h += `<div class="pbars">${bars}</div>`;
+    const cnt = k => mine.filter(x => x.m.note.cls === k).length;
+    h += `<div class="cnts">${['best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'].filter(k => cnt(k)).map(k => `<span class="cnt"><span class="mbig c-${k}">${C.CLS[k].sym}</span>${cnt(k)} ${C.CLS[k].label}</span>`).join('')}</div>`;
+    const keys = mine.filter(x => isBadAt(x.i)).length;
+    h += `<p class="tt">${keys ? `🎯 היו <b>${keys === 1 ? 'רגע אחד' : keys + ' רגעים'}</b> שבהם פספסת משהו. נעבור על כל המשחק מההתחלה — <b>ונעצור בדיוק שם</b>.` : '🌟 לא היו טעויות של ממש! בוא נראה את המשחק ואת הרגעים הטובים.'}</p>`;
+    h += `<div class="qs turnq"><button class="q main" data-act="rvplay">▶ נגן מההתחלה</button>${keys ? `<button class="q" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}</div>`;
+    return h;
+  }
+  function reviewTop() {
+    if (rv.i < 0) {
+      if (!rv.play && G.moves.length) return rvSummary();
+      return `<div class="th nowrap"><span class="av">🎬</span><b>עמדת הפתיחה</b><span class="spacer"></span><button class="hb" data-act="rvx">✕</button></div><p class="tt">כאן הכל התחיל. ${rv.play ? 'מנגן…' : 'לחץ ▶ נגן — המשחק יתנגן ויעצור בכל רגע חשוב.'}</p>` + rvNav();
+    }
+    const i = rv.i, m = G.moves[i], n = m.note, mine = m.by === 'you';
+    let h = `<div class="th nowrap rvh"><span class="av">${mine ? '👤' : '🤖'}</span><b>${mine ? 'אתה' : 'המחשב'}: ${pieceWord(m.san)}</b>${mine && n ? ` <span class="mbig c-${n.cls}">${C.CLS[n.cls].sym}</span><span class="lbl c-${n.cls}">${C.CLS[n.cls].label}</span>` : ''}<span class="spacer"></span><button class="hb" data-act="rvx" aria-label="סגירת הסקירה">✕</button></div>`;
+    if (mine && n && isBadAt(i)) {
+      const best = n.flags && n.flags.tactic === 'missed' && n.flags.tacUci ? null : n.alts && n.alts[0];
+      h += `<div class="pausebar qs turnq"><button class="q main" data-act="lab:${i}">🔍 מה פספסתי?</button><button class="q" data-act="labtry:${i}">🎯 נסה בעצמך</button></div>`;
+      h += `<p class="tt">❌ ${rvBadText(i)}</p>`;
+      h += `<p class="tt small legend"><span class="lg red">➜</span> מה ששיחקת${n.flags && n.flags.reply ? ` · <span class="lg blue">➜</span> מה המחשב היה עונה` : ''} · <span class="lg green">➜</span> מה היה עדיף</p>`;
+      if (best) h += `<p class="tt">✅ <b>עדיף:</b> ${pieceWord(best.san)} — ${noCoords(best.t || '')}</p>`;
+      else h += `<p class="tt">✅ <b>החץ הירוק</b> — כאן הייתה לך הזדמנות לזכות במשהו. מצא בעצמך!</p>`;
+    } else if (mine && n) {
+      const mp = mainPoint(n);
+      h += `<p class="tt">${n.flags && n.flags.tactic === 'found' ? '🎯 <b>מצאת את זה!</b> ' : ''}${noCoords(mp && mp.t)}</p>`;
+      if (!['best', 'book'].includes(n.cls) && n.alts && n.alts[0]) h += `<div class="qs"><button class="q" data-act="rvalt">${rv.alt ? '↩ חזרה למהלך שלך' : '★ מה היה עוד יותר טוב?'}</button></div>${rv.alt ? `<p class="tt small"><span class="lg gold">➜</span> מה ששיחקת · <span class="lg green">➜</span> עוד יותר טוב: ${pieceWord(n.alts[0].san)} — ${noCoords(n.alts[0].t)}</p>` : ''}`;
+    } else {
+      const bn = m.note;
+      h += `<p class="tt">${noCoords(bn && bn.pts && bn.pts[0] ? bn.pts[0].t : 'תשובת המחשב.')}</p>`;
+    }
+    return h + rvNav();
+  }
+  function rvNav() {
+    const n = G.moves.length;
+    // ◀ ▶ are under the board; here: play, and jump to the next moment that matters
+    return `<div class="qs turnq rvnav"><button class="q play ${rv.play ? 'on' : ''}" data-act="rvplay">${rv.play ? '⏸ עצור' : rv.i >= n - 1 ? '↺ מההתחלה' : '▶ נגן'}</button><button class="q" data-act="rvkey:1">⏭ הרגע החשוב הבא</button></div>`;
+  }
+
   // ================= the coach bubble ABOVE the board (like chess.com's Coach): reacts to every move =================
   function topBubble() {
     if (!G || drill) return '';
     if (lab) return labTop();
+    if (rv && G.result) return reviewTop();
     const av = '<span class="av">👨‍🏫</span>';
     // an answer the board is showing right now
     if (lens && !(G.pause != null && lens === 'best:' + G.pause && viewPly == null)) {
@@ -829,20 +973,20 @@
     let h = '';
     if (yours >= 0) {
       const m = G.moves[yours], n = m.note;
-      if (!n) return `<div class="th">${av}<span class="thinking"><span class="spin"></span>בודק את ${sanH(m.san)}…</span></div>`;
+      if (!n) return `<div class="th">${av}<span class="thinking"><span class="spin"></span>בודק את המהלך שלך…</span></div>`;
       const bad = ['inaccuracy', 'mistake', 'blunder'].includes(n.cls), missed = n.flags && n.flags.tactic === 'missed';
       const c = C.CLS[n.cls], paused = G.pause === yours && at == null;
       const better = !bad && !['best', 'book'].includes(n.cls) && n.alts && n.alts.length;
       const hb = bad ? '' : `<button class="hb" data-lens="${better ? 'best' : 'good'}:${yours}">${better ? '★ מדויק יותר?' : '✅ למה?'}</button>`;
-      h += `<div class="th nowrap">${av}<b>${sanH(moveNo(yours) + m.san)}</b> ${scorePill(n)}<span class="lbl c-${n.cls}">${c.label}</span><span class="spacer"></span>${at != null ? `<span class="muted small">צפייה</span>${hb}` : paused ? '<span class="pz">⏸ עצרנו</span>' : hb}</div>`;
+      h += `<div class="th nowrap">${av}<b>${pieceWord(m.san)}</b> ${scorePill(n)}<span class="lbl c-${n.cls}">${c.label}</span><span class="spacer"></span>${at != null ? `<span class="muted small">צפייה</span>${hb}` : paused ? '<span class="pz">⏸ עצרנו</span>' : hb}</div>`;
       const ch = [];
       if (bad || missed) ch.push(`<button class="q main" data-act="lab:${yours}">🔍 מה פספסתי?</button>`, `<button class="q" data-act="labtry:${yours}">🧪 נסה</button>`);
       if (paused) ch.push(`<button class="q" data-act="retry">🔁 שוב</button>`, `<button class="q" data-act="cont">▶ המשך</button>`);
       const one = bad ? ((n.aware || []).find(p => p.k === 'bad') || (n.why || [])[0] || {}).t : (mainPoint(n) || {}).t;
       if (paused || bad) { if (paused) h += `<div class="pausebar qs turnq">${ch.join('')}</div>`; else h += `<div class="qs turnq">${ch.join('')}</div>`; ch.length = 0; }
       if (bad && at == null && lens === 'best:' + yours) h += `<p class="tt small legend"><span class="lg red">➜1</span> המהלך שלך${n.flags && n.flags.reply ? ` · <span class="lg blue">➜2</span> מה המחשב עונה` : ''} · <span class="lg green">➜</span> הכי טוב</p>`;
-      if (one) h += `<p class="tt clamp">${shortT(one)}</p>`;
-      if (bad && n.alts && n.alts[0]) h += `<p class="tt small clamp">✅ עדיף: <b>${sanH(n.alts[0].san)}</b> — ${n.alts[0].t || ''}</p>`;
+      if (one) h += `<p class="tt clamp">${noCoords(shortT(one))}</p>`;
+      if (bad && n.alts && n.alts[0]) h += `<p class="tt small clamp">✅ עדיף: <b>${pieceWord(n.alts[0].san)}</b> <span class="lg green">➜</span> — ${noCoords(n.alts[0].t || '')}</p>`;
       if (ch.length) h += `<div class="qs">${ch.join('')}</div>`;
     }
     // a new chapter of the game (opening → middlegame → endgame) — said once, in the bubble
@@ -867,7 +1011,7 @@
       } else if (turn) h += G.moves.length ? `<p class="tt">♟ <b>תורך.</b></p>` : `<div class="th">${av}<b>המאמן</b></div><p class="tt">♟ <b>תורך.</b> אני מגיב לכל מהלך שלך עם ציון מ-10, ועוצר כשיש טעות כדי שנבין אותה יחד.</p>`;
       if (turn && !botThinking) h += `<div class="qs turnq"><button class="q" data-lens="hint">💡 רמז</button><button class="q" data-lens="blind">👀 מה לא רואה?</button><button class="q" data-act="plan">🧭 אסטרטגיה</button><button class="q" data-lens="attack">🎯 לתקוף?</button></div>`;
       if (!h) h = `<div class="th">${av}<b>המאמן</b></div><p class="tt">שחק מהלך — אני מגיב לכל מהלך שלך, ועוצר כשיש טעות.</p>`;
-    } else if (G.result && at == null) h += `<p class="tt">🏁 המשחק נגמר. גלול למטה לסיכום, או לחץ ◀ כדי לעבור על המהלכים.</p>`;
+    } else if (G.result && at == null) h = `<div class="th">${av}<b>🏁 המשחק נגמר</b></div>${rvGraph(40)}<p class="tt">בוא נעבור על כל המשחק — על הלוח, עם חצים והסברים, ונעצור איפה שפספסת.</p><div class="qs"><button class="q main" data-act="review">🎬 סקירת המשחק</button></div>`;
     else if (at != null && yours < 0) h = `<div class="th">${av}<b>מהלך המחשב</b></div><p class="tt">לחץ ◀ ▶ כדי לעבור למהלכים שלך.</p>`;
     return h;
   }
@@ -1375,6 +1519,7 @@
   }
   boardEl.addEventListener('pointerdown', e => {
     ensureAudio();
+    if (rv && G && G.result && !lab) return;
     if (!drill && !lab && (viewPly != null || preView != null)) { clearView(); renderAll(); return; }
     if (!canMove()) { if (G && !G.result && busy) toast(botThinking ? 'המחשב חושב…' : 'המאמן בודק…'); return; }
     const sq = sqFromPoint(e.clientX, e.clientY); if (sq < 0) return;
@@ -1454,6 +1599,7 @@
   // Browse the game move by move (like chess.com): -1 = the starting position, null = now
   function navTo(v) {
     if (lab) return labStepTo(v == null ? labSeq().length : v < 0 ? 0 : v);
+    if (rv && G && G.result) return rvGo(v == null ? G.moves.length - 1 : v);
     if (!G || drill) return;
     const n = G.moves.length;
     if (v != null) v = clamp(v, -1, n - 1);
@@ -1462,13 +1608,21 @@
   }
   function navStep(d) {
     if (lab) return labStepTo(lab.step + d);
+    if (rv && G && G.result) return rvGo(rv.i + d);
     if (!G || drill) return;
     const n = G.moves.length, cur = viewPly == null ? n - 1 : viewPly;
     if (d > 0 && viewPly == null) { toast(G.redo && G.redo.length ? 'זו העמדה הנוכחית — "החזר" מחזיר מהלך שביטלת' : 'זו העמדה הנוכחית'); return; }
     if (d < 0 && cur < 0) return;
     navTo(cur + d);
   }
-  function renderAll(animate) { renderHeader(); renderOpening(); renderBoard(animate); renderEval(); renderStrip(); renderCoach(); }
+  function renderAll(animate) { renderHeader(); renderOpening(); renderBoard(animate); renderEval(); renderStrip(); renderRvBar(); renderCoach(); }
+  function renderRvBar() {
+    const el = $('rvBar'); if (!el) return;
+    const on = !!(rv && G && G.result && G.moves.length);
+    el.classList.toggle('hidden', !on);
+    el.innerHTML = on ? rvGraph(46) : '';
+    if (on) bindCoach(el);
+  }
   function renderHeader() {
     $('rYou').textContent = S.rating;
     $('rBot').textContent = 'מחשב ' + (G ? G.botRating : botRating());
@@ -1487,6 +1641,7 @@
   function renderOpening() {
     if (lab && lab.kind === 'plan') { $('openingName').innerHTML = `🧭 חדר אסטרטגיה — ${Profile.PHASE_NAME[lab.phase]}`; return; }
     if (lab) { $('openingName').innerHTML = `🔬 מעבדת טעויות — ${sanH(moveNo(lab.i) + lab.played.san)}`; return; }
+    if (rv && G && G.result) { $('openingName').innerHTML = '🎬 סקירת המשחק'; return; }
     if (drill) { $('openingName').innerHTML = drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
     const n = shownPly(), sans = sansTo(n);
     const leave = theoryLeave(sans);
@@ -2020,7 +2175,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 16</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 17</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2300,7 +2455,7 @@
     if (!G) { el.innerHTML = ''; return; }
     if (drill) { el.innerHTML = drillCard(); bindCoach(); renderCoachMarks(); return; }
     let h = '';
-    if (viewPly != null) {
+    if (viewPly != null && !(rv && G.result)) {
       h += `<div class="status view">👀 ${viewPly < 0 ? 'עמדת הפתיחה' : `מהלך ${viewPly + 1} מתוך ${G.moves.length}`} · ◀ ▶<button class="btn pri" data-act="live">${G.result ? 'לסיכום' : 'חזרה למשחק'}</button></div>`;
       if (viewPly < 0) h += `<div class="msg cm">עמדת הפתיחה. לחץ <b>קדימה ▶</b> כדי לעבור על המשחק מהלך אחר מהלך.</div>`;
       else {
@@ -2341,6 +2496,12 @@
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = wrap(() => setTab(b.dataset.tab)));
     el.querySelectorAll('[data-nav]').forEach(b => b.onclick = wrap(() => navTo(+b.dataset.nav)));
     el.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => openEcoFamily(+b.dataset.fi));
+    el.querySelectorAll('[data-graph]').forEach(g => g.onclick = e => {
+      if (e.target.closest('.rvd') || !G || !G.moves.length) return;
+      const r = g.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1);
+      if (!rv) rvStart(false);
+      rvGo(Math.round(f * G.moves.length) - 1);
+    });
     el.querySelectorAll('details[data-k]').forEach(d => d.ontoggle = () => { openDet[d.dataset.k] = d.open; });
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
       S.rating = +b.dataset.r; S.calibrated = true;
@@ -2353,6 +2514,7 @@
     if (/^lab(try)?:\d+$/.test(a)) { const [k, v] = a.split(':'); openLab(+v); if (k === 'labtry' && lab) { lab.mode = 'free'; lab.step = 0; labSync(); renderAll(); } return; }
     if (a.startsWith('lab')) return labAction(a);
     if (a === 'plan') return openPlan();
+    if (/^rv/.test(a)) return rv ? rvAction(a) : null;
     if (a === 'topbig') { topBig = !topBig; renderTop(); return; }
     if (a === 'lensx') { lens = null; arrows = []; marks = []; preView = null; renderAll(); return; }
     if (a[0] === 'd' && ['dexit', 'dhint', 'dshow', 'dnext'].includes(a)) return drillAction(a);
@@ -2376,7 +2538,7 @@
     else if (a === 'new') newGame(nextColor());
     else if (a === 'guide') openGuide();
     else if (a === 'resign') { if (G && !G.result && confirm('להיכנע במשחק הזה?')) finishGame('loss', 'כניעה'); }
-    else if (a === 'review') { const i = G.moves.findIndex(m => m.by === 'you'); clearView(); viewPly = i >= 0 ? i : 0; renderAll(); }
+    else if (a === 'review') { if (G.result) rvStart(false); else { const i = G.moves.findIndex(m => m.by === 'you'); clearView(); viewPly = i >= 0 ? i : 0; renderAll(); } }
   }
 
   // ================= sheets =================
@@ -2662,7 +2824,7 @@
     let h = `<div class="card end"><div class="ch"><span class="who">${title}</span><span class="san">${esc(r.reason)}</span><span class="spacer"></span><span class="badge" dir="ltr" style="color:${r.delta >= 0 ? 'var(--acc)' : 'var(--bad)'}">${r.delta >= 0 ? '+' : ''}${r.delta}</span></div>`;
     h += `<p style="margin:2px 0 4px">הדירוג שלך: <bdi dir="ltr">${r.old} → <b>${r.now}</b></bdi>. ${lvlUp ? `<b style="color:var(--acc)">⬆ עלית רמה!</b> ` : ''}במשחק הבא המחשב ישחק ב-${botRating()}.</p>`;
     if (G.takebacks) h += `<p class="muted small" style="margin:0">השתמשת ב-${plural(G.takebacks, 'ביטול מהלך אחד', 'ביטולי מהלך')}, ולכן שינוי הדירוג חולק בחצי.</p>`;
-    h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">▶ עבור על המהלכים</button></div>`;
+    h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">🎬 סקירת המשחק</button></div>`;
     const nd = gameDrills().length;
     if (nd) h += `<div class="alert teach" style="margin-top:8px">🎯 יש ${plural(nd, 'רגע אחד', 'רגעים')} שבהם היה מהלך טוב יותר. מצא אותם לבד — ככה משתפרים הכי מהר.<div class="btnrow"><button class="btn pri" data-act="drill-game">🎯 תרגל את הרגעים הקשים (${nd})</button></div></div>`;
     h += puzInvite();
@@ -2688,11 +2850,15 @@
     const ob = $('openingBar').getBoundingClientRect().bottom + window.scrollY;
     const avail = vh - padB - (ob > 40 ? ob : padT + 82); // below the header + opening bar
     // what sits under the board (eval bar, move strip, ◀ ▶ בטל) must stay on screen without scrolling
-    const b0 = $('board').getBoundingClientRect(), c0 = $('ctrl').getBoundingClientRect();
-    const below = b0.height > 0 && c0.bottom - b0.bottom > 40 ? c0.bottom - b0.bottom + 4 : 112;
+    let below = 4; // the visible things under the board, by their own size (the sticky controls can't be trusted by position)
+    for (let e = $('board').nextElementSibling; e; e = e.nextElementSibling) {
+      const cs2 = getComputedStyle(e); if (cs2.display === 'none') continue;
+      below += e.offsetHeight + (parseFloat(cs2.marginTop) || 0) + (parseFloat(cs2.marginBottom) || 0);
+    }
+    if (below < 40) below = 112;
     let bs;
     if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - below - 130, vw * 0.55); // room for the coach bubble too
-    else bs = Math.min(vw - 16, avail - below - 150 - 9); // keep at least ~150px for the coach bubble
+    else bs = Math.min(vw - 16, avail - below - (document.body.classList.contains('reviewing') ? 215 : 150) - 9); // keep room for the coach bubble (more in the review)
     bs = Math.max(240, Math.floor(bs / 8) * 8);
     document.documentElement.style.setProperty('--bs', bs + 'px');
     const tb = Math.max(110, avail - bs - below - 9);
