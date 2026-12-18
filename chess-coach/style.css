@@ -519,3 +519,18 @@ p.hp{margin:4px 0 0;font-size:13px}
 .ctop .th.rvh .spacer{min-width:0}
 .ctop .th.rvh .av{display:none}
 .ctop .th.rvh{gap:5px}
+
+/* v18: a line as a numbered map — one row per move, in words */
+.slist{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.srow{display:flex;align-items:flex-start;gap:8px;text-align:right;width:100%;min-height:40px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:#16211b;color:var(--ink);font:inherit}
+.srow.it{background:#141b22}
+.srow.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.srow .sn{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;background:#5cc77a}
+.sn.a-blue{background:#4688f0}.sn.a-red{background:#eb4637}.sn.a-gold{background:#d9a514;color:#1a1a1a}.sn.a-purple{background:#a06ef0}.sn.a-green{background:#3cb45f}
+.srow .sw{display:flex;flex-direction:column;gap:1px;font-size:14px;line-height:1.35}
+.srow .sw small{color:var(--mute);font-size:12.5px}
+.lc{direction:rtl}
+.lnav .hb.on{border-color:var(--acc);color:var(--acc)}
+.ctop .th .brt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14.5px}
+.lc .sn{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:11px;font-weight:900;color:#fff;margin-left:3px;vertical-align:middle}
+.lc{font-size:14px;min-height:34px}

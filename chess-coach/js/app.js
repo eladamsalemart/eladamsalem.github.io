@@ -459,7 +459,6 @@
     } catch (e) { if (!lab || lab.id !== id) return; }
     lab.loading = false; lab.sum = labSummary();
     labSync(); renderAll();
-    if (lab.mode === 'bad') labTimer = setTimeout(() => { if (lab && lab.id === id && lab.step === 0 && lab.mode === 'bad') labPlay(true); }, 1800);
   }
   // ▶ "show me": the line plays by itself, one move every ~2.4s (any tap on the controls stops it)
   let labTimer = 0;
@@ -505,9 +504,13 @@
       r.lines.slice(0, 3).forEach((l, j) => { const k = 'abc'[j]; lab.lines[k] = trimPv(lab.base, l.pv, 8); lab.cp[k] = C.cpFromScore(l.score); lab.mate[k] = C.mateIn(l.score); });
     } catch (e) { if (!lab || lab.id !== id) return; }
     for (const k of 'abc') if (lab.lines[k].length) lab.titles[k] = planTitle(k);
+    // same idea twice? tell them apart by the piece that starts it (in words, no squares)
+    const withPiece = k => { const p = new E.Pos(lab.base), w = [];
+      for (const u of lab.lines[k]) { const m = p.parseUci(u); if (!m) break; if (p.side === lab.you) { const t = p.b[E.mFrom(m)] & 7, fl = E.mFlag(m); w.push((fl & E.F_CASTLE) ? 'הצרחה' : PIECE_HE[t] + ((fl & E.F_CAP) ? ' לוקח' : '')); } p.make(m); if (w.length >= 2) break; }
+      return w.join(' ואז '); };
+    const cnt = {}; for (const k of 'abc') if (lab.titles[k]) cnt[lab.titles[k].t] = (cnt[lab.titles[k].t] || 0) + 1;
     const seen = {};
-    for (const k of 'abc') { const T = lab.titles[k]; if (!T) continue; if (seen[T.t]) { const p = new E.Pos(lab.base); T.t += ' · ' + sanSay(p.san(p.parseUci(lab.lines[k][0]))); } seen[T.t] = 1; }
-    { const T = lab.titles.a; if (T && Object.values(lab.titles).filter(x => x.t.startsWith(T.t + ' · ')).length) { const p = new E.Pos(lab.base); T.t += ' · ' + sanSay(p.san(p.parseUci(lab.lines.a[0]))); } }
+    for (const k of 'abc') { const T = lab.titles[k]; if (!T || cnt[T.t] < 2) continue; let x = T.t + ' · ' + withPiece(k); if (seen[x]) x += ' (דרך ' + (seen[x] + 1) + ')'; seen[T.t + ' · ' + withPiece(k)] = (seen[T.t + ' · ' + withPiece(k)] || 0) + 1; T.t = x; }
     if (lab.cp.a != null) lab.evalBase = (lab.you === 0 ? 1 : -1) * lab.cp.a;
     lab.loading = false; labSync(); renderAll();
   }
@@ -558,23 +561,30 @@
     if (f.rook >= 2) return { t: '🏰 צריח פעיל', idea: 'צריח בטור פתוח או בשורה השביעית תוקף רגלים ולוחץ על המלך. צריח פסיבי הוא כמו כלי שלא קיים.' };
     if (f.cap) return { t: '⚔️ חילופים', idea: ph === 'end' || mat > 0 ? 'כשאתה מוביל — מחליפים כלים ומפשטים את העמדה.' : 'חילוף שמשנה את מבנה העמדה. שאל: הכלי שנשאר לי טוב יותר מהכלי שנשאר לו?' };
     const s = labStepNote(seq, 1);
-    return { t: '♟ ' + sanSay(s.san), idea: s.pts[0] ? shortT(s.pts[0].t) : 'משפר את העמדה צעד אחר צעד — הכלי הכי פחות פעיל נכנס למשחק.' };
+    return { t: '♟ ' + pieceWord(s.san), idea: s.pts[0] ? shortT(s.pts[0].t) : 'משפר את העמדה צעד אחר צעד — הכלי הכי פחות פעיל נכנס למשחק.' };
   }
   function planHead() {
-    const PN = Profile.PHASE_NAME;
+    const PN = Profile.PHASE_NAME, br = lab && !lab.loading && lab.mode !== 'free' && (lab.step || lab.map) && lab.titles[lab.mode];
+    if (br) { const T = TREE[lab.mode]; return `<div class="th nowrap"><span class="tl t-${T[1]}">${T[0]}</span><b class="brt">${br.t.replace(/^\S+\s/, '')}</b><span class="spacer"></span><button class="hb" data-act="labx">✕ למשחק</button></div>`; }
     return `<div class="th nowrap"><span class="av">🧭</span><b>אסטרטגיה · ${PN[lab.phase]}</b><span class="spacer"></span><button class="hb" data-act="labx">✕ למשחק</button></div>`;
   }
   function planTabs() {
     const ks = ['a', 'b', 'c'].filter(k => lab.lines[k].length);
     return `<div class="tree row">${ks.map(k => { const p = new E.Pos(lab.base), m = p.parseUci(lab.lines[k][0]);
-      return `<button class="br ${lab.mode === k && lab.step ? 'on' : ''}" data-act="labgo:${k}" aria-label="תוכנית ${TREE[k][0]}: ${esc(lab.titles[k].t)}"><span class="tl t-${TREE[k][1]}">${TREE[k][0]}</span><small>${sanH(p.san(m))}</small></button>`; }).join('')}<button class="br ${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free"><span class="tl">🧪</span><small>נסה</small></button></div>`;
+      return `<button class="br ${lab.mode === k && (lab.step || lab.map) ? 'on' : ''}" data-act="labgo:${k}" aria-label="תוכנית ${TREE[k][0]}: ${esc(lab.titles[k].t)}"><span class="tl t-${TREE[k][1]}">${TREE[k][0]}</span><small>${esc(lab.titles[k].t.replace(/^\S+\s/, ''))}</small></button>`; }).join('')}<button class="br ${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free"><span class="tl">🧪</span><small>נסה</small></button></div>`;
   }
   function planBody(tabs, nav) {
     const seq = labSeq(), N = seq.length, R = lab.R, ks = ['a', 'b', 'c'].filter(k => lab.lines[k].length);
     let h = '';
+    if (lab.step === 0 && lab.map) {
+      const T = TREE[lab.mode], TT = lab.titles[lab.mode];
+      h += `<p class="tt small">🗺️ המספרים על הלוח: <span class="lg ${T[1]}">➜</span> אתה · <span class="lg blue">➜</span> המחשב</p>` + wordChips(seq, lineCol);
+      h += `<p class="tt small">💡 ${TT.idea}</p>` + lineList(seq) + tabs;
+      return h + nav;
+    }
     if (lab.step === 0) {
       h += tabs;
-      h += `<p class="tt small">🌳 <b>${ks.length} דרכים להמשיך</b> — החצים על הלוח. לחץ על ענף והוא יתנגן:</p>`;
+      h += `<p class="tt small">🌳 <b>${ks.length} דרכים להמשיך</b> — החצים על הלוח. לחץ על ענף ותראה את כל התוכנית בחצים ממוספרים:</p>`;
       const said = new Set();
       h += `<div class="branches">${ks.map(k => { const T = lab.titles[k], again = said.has(T.idea); said.add(T.idea);
         return `<p><span class="tl t-${TREE[k][1]}">${TREE[k][0]}</span> <b>${T.t}</b> <span class="muted small">${C.evalWords(lab.cp[k] || 0)}</span><br><span class="small">${again ? 'אותו רעיון — בדרך אחרת.' : T.idea}</span></p>`; }).join('')}</div>`;
@@ -590,15 +600,39 @@
     } else {
       const s = labStepNote(seq, lab.step), T = TREE[lab.mode];
       const mk = marks.some(x => x.color === 'red') ? `⭕ <b style="color:var(--bad)">אדום</b> = כלי שלך בסכנה. ` : '';
-      h += `<p class="tt step"><span class="tl t-${T[1]}">${T[0]}</span> <b>${lab.titles[lab.mode].t}</b><br><b class="say">${s.mine ? '👤 אתה' : '🤖 המחשב'}: ${sanSay(s.san)}</b> <span class="muted small">(${sanH(s.no + s.san)})</span><br>${s.pts[0] ? shortT(s.pts[0].t) : ''}</p><p class="tt small">${mk}⚖️ חומר: ${fmtMat(s.mat)}</p>`;
+      h += `<p class="tt step"><b class="say">${s.mine ? '👤 אתה' : '🤖 המחשב'}: ${pieceWord(s.san)}</b><br>${s.pts[0] ? noCoords(shortT(s.pts[0].t)) : ''}</p><p class="tt small">${mk}⚖️ חומר: ${fmtMat(s.mat)}${lab.step < N ? ` · <span class="lg ${lineCol(lab.step, !s.mine)}">➜${lab.step + 1}</span> המהלך הבא` : ''}</p>`;
       if (lab.step === N) h += `<div class="sumbox"><p>📍 <b>בסוף הענף:</b> ${C.evalWords(lab.cp[lab.mode] || 0)} · חומר ${fmtMat(s.mat)}</p><p>💡 <b>הרעיון:</b> ${lab.titles[lab.mode].idea}</p><p>🧪 רוצה לבדוק רעיון משלך? פשוט הזז כלי על הלוח.</p></div>`;
       h += tabs;
-      const chips = []; { const p = new E.Pos(lab.base); seq.forEach((u, k) => { const m = p.parseUci(u); chips.push(`<button class="lc ${k + 1 === lab.step ? 'on' : ''} ${p.side === lab.you ? 'me' : 'it'}" data-act="labstep:${k + 1}">${k === 0 || p.side === 0 ? mvNo(p) : ''}${esc(p.san(m))}</button>`); p.make(m); }); }
-      h += `<div class="lchips">${chips.join('')}</div>`;
+      h += wordChips(seq);
     }
     return h + nav;
   }
   function treeArrows() { return ['a', 'b', 'c'].filter(k => lab.lines[k].length).map(k => Object.assign(uciArrow(lab.lines[k][0], TREE[k][1]), { label: TREE[k][0] })); }
+  // the line as numbered arrows on the board — no animation, you read it like a map
+  function lineCol(j, mine) { return lab.kind === 'plan' ? (mine ? TREE[lab.mode][1] : 'blue') : lab.mode === 'bad' && j === 0 ? 'red' : mine ? (lab.mode === 'good' ? 'green' : 'gold') : 'blue'; }
+  function lineArrows(seq, from, n) {
+    const p = labPosAt(seq, from), out = [];
+    for (let j = from; j < Math.min(seq.length, from + n); j++) {
+      const m = p.parseUci(seq[j]); if (!m) break;
+      out.push(Object.assign(uciArrow(seq[j], lineCol(j, p.side === lab.you)), { label: String(j + 1), op: j === from || from === 0 ? 1 : 0.45 }));
+      p.make(m);
+    }
+    return out;
+  }
+  // the same line in words: one tappable row per move
+  function lineList(seq) {
+    return `<div class="slist">${seq.map((u, j) => { const s = labStepNote(seq, j + 1), t = s.pts[0] ? noCoords(shortT(s.pts[0].t)) : '';
+      return `<button class="srow ${s.mine ? 'me' : 'it'} ${lab.step === j + 1 ? 'on' : ''}" data-act="labstep:${j + 1}"><span class="sn a-${lineCol(j, s.mine)}">${j + 1}</span><span class="sw"><b>${s.mine ? '👤 אתה' : '🤖 המחשב'}: ${pieceWord(s.san)}</b>${t ? `<small>${t}</small>` : ''}</span></button>`; }).join('')}</div>`;
+  }
+  // compact move chips without notation: number + piece
+  const PIECE_HE = { 1: 'רגלי', 2: 'פרש', 3: 'רץ', 4: 'צריח', 5: 'מלכה', 6: 'מלך' };
+  const GLY = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
+  function wordChips(seq, colOf) {
+    const p = new E.Pos(lab.base), out = [];
+    seq.forEach((u, k) => { const m = p.parseUci(u), t = p.b[E.mFrom(m)] & 7, cap = E.mFlag(m) & E.F_CAP, mine = p.side === lab.you;
+      out.push(`<button class="lc ${k + 1 === lab.step ? 'on' : ''} ${mine ? 'me' : 'it'}" data-act="labstep:${k + 1}" aria-label="מהלך ${k + 1}: ${mine ? 'אתה' : 'המחשב'} — ${pieceWord(p.san(m))}">${colOf ? `<span class="sn a-${colOf(k, mine)}">${k + 1}</span>` : k + 1 + ' '}${GLY[t]}${cap ? '×' : ''}</button>`); p.make(m); });
+    return `<div class="lchips">${out.join('')}</div>`;
+  }
   function labSeq() { return lab.mode === 'free' ? lab.free : lab.lines[lab.mode]; }
   function labPosAt(seq, k) { const p = new E.Pos(lab.base); for (let j = 0; j < k; j++) p.make(p.parseUci(seq[j])); return p; }
   function labSync() {
@@ -608,11 +642,7 @@
     lab.last = lab.step ? seq[lab.step - 1] : (lab.i ? G.moves[lab.i - 1].uci : null);
     arrows = []; marks = [];
     if (lab.mode !== 'free' && lab.step < seq.length && !lab.loading) {
-      const u = seq[lab.step], mine = lab.pos.side === lab.you;
-      const col = lab.kind === 'plan' ? (mine ? 'green' : 'blue') : mine ? (lab.mode === 'good' ? 'green' : lab.step === 0 ? 'red' : 'gold') : 'blue';
-      arrows = lab.kind === 'plan' && lab.step === 0 ? treeArrows() : [Object.assign(uciArrow(u, col), { label: String(lab.step + 1) })];
-      // at the start: your move AND the answer you didn't see, together
-      if (lab.step === 0 && lab.mode === 'bad' && seq[1]) arrows.push(Object.assign(uciArrow(seq[1], 'blue'), { label: '2' }));
+      arrows = lab.kind === 'plan' && lab.step === 0 && !lab.map ? treeArrows() : lineArrows(seq, lab.step, lab.step === 0 ? 6 : 2);
     }
     if (lab.mode !== 'free' && !lab.loading && lab.step > 0) marks = labMarks(lab.pos);
     if (lab.mode !== 'free') lab.evalW = lab.step === 0 ? lab.evalBase : lab.cp && lab.step === seq.length && lab.cp[lab.mode] != null ? (lab.you === 0 ? 1 : -1) * lab.cp[lab.mode] : lab.evalW;
@@ -706,7 +736,7 @@
   function labMode(md) {
     if (!lab) return;
     if (lab.play) { lab.play = false; clearTimeout(labTimer); }
-    lab.mode = md; lab.step = md === 'free' ? lab.free.length : 0;
+    lab.mode = md; lab.map = false; lab.step = md === 'free' ? lab.free.length : 0;
     if (md === 'free' && !lab.free.length) lab.fb = [];
     labSync(); renderAll();
   }
@@ -751,7 +781,8 @@
     if (k === 'labmode') return labMode(v);
     if (k === 'labstep') return labStepTo(+v);
     if (k === 'labplay') return labPlay(!lab.play);
-    if (k === 'labgo') { labMode(v); return labPlay(true); }
+    if (k === 'labgo') { labMode(v); lab.map = true; labSync(); renderAll(); return; }
+    if (k === 'labtree') { lab.map = false; lab.step = 0; labSync(); renderAll(); return; }
     if (k === 'labprev') return labStepTo(lab.step - 1);
     if (k === 'labnext') return labStepTo(lab.step + 1);
     if (k === 'labreset') { lab.free = []; lab.fb = []; lab.mode = 'free'; lab.step = 0; labSync(); renderAll(); return; }
@@ -774,29 +805,28 @@
     const n = plan ? null : G.moves[lab.i].note, c = plan ? null : C.CLS[n.cls] || { label: '' };
     if (plan && lab.mode !== 'free') {
       const N = labSeq().length;
-      const nav = lab.step === 0 ? '' : `<div class="lnav"><button class="hb play ${lab.play ? 'on' : ''}" data-act="labplay">${lab.play ? '⏸ עצור' : lab.step >= N ? '↺ שוב' : '▶ הצג לי'}</button><button class="hb big" data-act="labprev" aria-label="מהלך אחורה">◀</button><span class="muted small">${lab.step}/${N}</span><button class="hb big" data-act="labnext" ${lab.step < N ? '' : 'disabled'} aria-label="מהלך קדימה">▶</button><button class="hb" data-act="labstep:0">🌳 לעץ</button></div>`;
+      const nav = lab.step === 0 && !lab.map ? '' : `<div class="lnav"><button class="hb" data-act="labtree">🌳 עץ</button><button class="hb ${lab.step ? '' : 'on'}" data-act="labstep:0">🗺️ הכל</button><button class="hb big" data-act="labprev" ${lab.step ? '' : 'disabled'} aria-label="מהלך אחורה">◀</button><span class="muted small">${lab.step}/${N}</span><button class="hb big" data-act="labnext" ${lab.step < N ? '' : 'disabled'} aria-label="מהלך קדימה">▶</button></div>`;
       return planHead() + planBody(planTabs(), nav);
     }
     if (plan) return labFree(planHead(), planTabs());
-    let h = `<div class="th nowrap"><b>${sanH(moveNo(lab.i) + lab.played.san)}</b> ${scorePill(n)}<span class="spacer"></span>${G.result ? `<button class="hb" data-act="labx">↩ לסקירה</button>` : `<button class="hb fix" data-act="labfix">🔁 תקן</button><button class="hb" data-act="labcont">▶ ${G.pause === lab.i ? 'המשך' : 'למשחק'}</button><button class="hb" data-act="labx" aria-label="סגירת המעבדה">✕</button>`}</div>`;
-    let tabs = `<div class="seg3"><button class="${lab.mode === 'bad' ? 'on' : ''}" data-act="labmode:bad">❌ אחרי ${sanH(lab.played.san)}</button>${lab.best ? `<button class="${lab.mode === 'good' ? 'on' : ''}" data-act="labmode:good">✅ אחרי ${sanH(lab.best.san)}</button>` : ''}<button class="${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free">🧪 נסה</button></div>`;
+    let h = `<div class="th nowrap"><b>${pieceWord(lab.played.san)}</b> ${scorePill(n)}<span class="spacer"></span>${G.result ? `<button class="hb" data-act="labx">↩ לסקירה</button>` : `<button class="hb fix" data-act="labfix">🔁 תקן</button><button class="hb" data-act="labcont">▶ ${G.pause === lab.i ? 'המשך' : 'למשחק'}</button><button class="hb" data-act="labx" aria-label="סגירת המעבדה">✕</button>`}</div>`;
+    let tabs = `<div class="seg3"><button class="${lab.mode === 'bad' ? 'on' : ''}" data-act="labmode:bad">❌ מה ששיחקת</button>${lab.best ? `<button class="${lab.mode === 'good' ? 'on' : ''}" data-act="labmode:good">✅ מה היה עדיף</button>` : ''}<button class="${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free">🧪 נסה</button></div>`;
     if (lab.loading) return h + tabs + `<div class="thinking"><span class="spin"></span>המאמן מחשב כמה מהלכים קדימה…</div>`;
     if (lab.mode !== 'free') {
       const seq = labSeq(), N = seq.length;
-      const nav = `<div class="lnav"><button class="hb play ${lab.play ? 'on' : ''}" data-act="labplay">${lab.play ? '⏸ עצור' : lab.step >= N ? '↺ שוב' : '▶ הצג לי'}</button><button class="hb big" data-act="labprev" ${lab.step ? '' : 'disabled'} aria-label="מהלך אחורה">◀</button><span class="muted small">${lab.step}/${N}</span><button class="hb big" data-act="labnext" ${lab.step < N ? '' : 'disabled'} aria-label="מהלך קדימה">▶</button><button class="hb" data-act="labstep:${N}">⏭ סיכום</button></div>`;
-      if (lab.step === 0) h += lab.mode === 'bad'
-        ? `<p class="tt">על הלוח: <span class="lg red">➜1</span> המהלך שלך <b>${sanH(lab.played.san)}</b>${seq[1] ? ` · <span class="lg blue">➜2</span> <b>מה המחשב עונה</b> — את זה לא ראית.` : ''} ${lab.play ? '' : `לחץ <b>▶ הצג לי</b> ונראה איך זה נגמר.`}</p>`
-        : `<p class="tt">ככה זה היה נראה עם <b>${sanH(lab.best.san)}</b> <span class="lg green">➜</span>. לחץ <b>▶ הצג לי</b>.</p>`;
+      const nav = `<div class="lnav"><button class="hb ${lab.step ? '' : 'on'}" data-act="labstep:0">🗺️ הכל</button><button class="hb big" data-act="labprev" ${lab.step ? '' : 'disabled'} aria-label="מהלך אחורה">◀</button><span class="muted small">${lab.step}/${N}</span><button class="hb big" data-act="labnext" ${lab.step < N ? '' : 'disabled'} aria-label="מהלך קדימה">▶</button><button class="hb" data-act="labstep:${N}">⏭ סיכום</button></div>`;
+      if (lab.step === 0) h += (lab.mode === 'bad'
+        ? `<p class="tt small">🗺️ <b>כל ההמשך על הלוח</b> — עקוב אחרי המספרים: <span class="lg red">➜1</span> המהלך שלך${seq[1] ? ` · <span class="lg blue">➜2</span> התשובה שלא ראית` : ''}. לחץ על מהלך כדי לעצור עליו:</p>`
+        : `<p class="tt small">🗺️ <b>ככה זה היה נראה</b> עם <span class="lg green">➜1</span> המהלך העדיף. לחץ על מהלך כדי לעצור עליו:</p>`) + wordChips(seq, lineCol) + lineList(seq);
       else {
         const s = labStepNote(seq, lab.step);
         const key = lab.mode === 'bad' && lab.step === 2 ? '<span class="key">🎯 זה המהלך שלא ראית</span><br>' : '';
         const mk = marks.some(x => x.color === 'red') ? `<span class="small">⭕ <b style="color:var(--bad)">עיגול אדום</b> = כלי שלך שאפשר לקחת בחינם.</span> ` : '';
-        h += `<p class="tt step">${key}<b class="say">${s.mine ? '👤 אתה' : '🤖 המחשב'}: ${sanSay(s.san)}</b> <span class="muted small">(${sanH(s.no + s.san)})</span><br>${s.pts[0] ? shortT(s.pts[0].t) : (s.mine ? 'מהלך שלך.' : 'תשובת המחשב.')}</p><p class="tt small">${mk}⚖️ חומר: ${fmtMat(s.mat)}</p>`;
-        if (lab.step === N && lab.mode === 'bad' && !lab.guess) h += whyQuiz();
-        else if (lab.step === N) h += (lab.guess && lab.mode === 'bad' ? whyVerdict() : '') + `<div class="sumbox">${lab.sum.map(t => `<p>${t}</p>`).join('')}</div>`;
+        h += `<p class="tt step">${key}<b class="say">${s.mine ? '👤 אתה' : '🤖 המחשב'}: ${pieceWord(s.san)}</b><br>${s.pts[0] ? noCoords(shortT(s.pts[0].t)) : (s.mine ? 'מהלך שלך.' : 'תשובת המחשב.')}</p><p class="tt small">${mk}⚖️ חומר: ${fmtMat(s.mat)}${lab.step < N ? ` · <span class="lg ${lineCol(lab.step, !s.mine)}">➜${lab.step + 1}</span> המהלך הבא` : ''}</p>`;
+        if (lab.step === N && lab.mode === 'bad' && !lab.guess) h += noCoords(whyQuiz());
+        else if (lab.step === N) h += (lab.guess && lab.mode === 'bad' ? whyVerdict() : '') + `<div class="sumbox">${lab.sum.map(t => `<p>${noCoords(t)}</p>`).join('')}</div>`;
       }
-      const chips = []; { const p = new E.Pos(lab.base); seq.forEach((u, k) => { const m = p.parseUci(u); chips.push(`<button class="lc ${k + 1 === lab.step ? 'on' : ''} ${p.side === lab.you ? 'me' : 'it'}" data-act="labstep:${k + 1}">${k === 0 || p.side === 0 ? mvNo(p) : ''}${esc(p.san(m))}</button>`); p.make(m); }); }
-      h += tabs + `<div class="lchips">${chips.join('')}</div>` + nav;
+      h += tabs + (lab.step ? wordChips(seq) : '') + nav;
     } else return labFree(h, tabs);
     return h;
   }
@@ -892,7 +922,7 @@
     const n = G.moves[i].note;
     const bad = (n.aware || []).find(p => p.k === 'bad') || (n.why || [])[0] || (n.aware || []).find(p => p.k !== 'good') || {};
     let t = noCoords(shortT(bad.t || 'המהלך הזה איבד יתרון.'));
-    if (/לענות/.test(t) && !/חץ/.test(t)) t = t.replace(/\.?\s*$/, '') + ' — <b>החץ הכחול</b> מראה איך.';
+    if (/לענות/.test(t) && !/חץ|—/.test(t)) t = t.replace(/\.?\s*$/, '') + ' — <b>החץ הכחול</b> מראה איך.';
     return t;
   }
   function rvAction(a) {
@@ -921,7 +951,7 @@
     h += `<div class="cnts">${['best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'].filter(k => cnt(k)).map(k => `<span class="cnt"><span class="mbig c-${k}">${C.CLS[k].sym}</span>${cnt(k)} ${C.CLS[k].label}</span>`).join('')}</div>`;
     const keys = mine.filter(x => isBadAt(x.i)).length;
     h += `<p class="tt">${keys ? `🎯 היו <b>${keys === 1 ? 'רגע אחד' : keys + ' רגעים'}</b> שבהם פספסת משהו. נעבור על כל המשחק מההתחלה — <b>ונעצור בדיוק שם</b>.` : '🌟 לא היו טעויות של ממש! בוא נראה את המשחק ואת הרגעים הטובים.'}</p>`;
-    h += `<div class="qs turnq"><button class="q main" data-act="rvplay">▶ נגן מההתחלה</button>${keys ? `<button class="q" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}</div>`;
+    h += `<div class="qs turnq">${keys ? `<button class="q main" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}<button class="q ${keys ? '' : 'main'}" data-act="rvgo:0">👣 מהלך-מהלך מההתחלה</button></div>`;
     return h;
   }
   function reviewTop() {
@@ -951,7 +981,7 @@
   function rvNav() {
     const n = G.moves.length;
     // ◀ ▶ are under the board; here: play, and jump to the next moment that matters
-    return `<div class="qs turnq rvnav"><button class="q play ${rv.play ? 'on' : ''}" data-act="rvplay">${rv.play ? '⏸ עצור' : rv.i >= n - 1 ? '↺ מההתחלה' : '▶ נגן'}</button><button class="q" data-act="rvkey:1">⏭ הרגע החשוב הבא</button></div>`;
+    return `<div class="qs turnq rvnav"><button class="q" data-act="rvkey:-1">⏮ הרגע הקודם</button><button class="q" data-act="rvkey:1">⏭ הרגע החשוב הבא</button></div>`;
   }
 
   // ================= the coach bubble ABOVE the board (like chess.com's Coach): reacts to every move =================
@@ -1494,7 +1524,7 @@
       const f = E.nameSq(a.from), t = E.nameSq(a.to);
       const pos = s => { const fl = s & 7, r = s >> 4; return flipped ? [7 - fl + 0.5, r + 0.5] : [fl + 0.5, 7 - r + 0.5]; };
       const [x1, y1] = pos(f), [x2, y2] = pos(t);
-      return `<polygon points="${arrowPath(x1, y1, x2, y2)}" fill="${ARROW_COL[a.color] || ARROW_COL.green}"/>`;
+      return `<polygon points="${arrowPath(x1, y1, x2, y2)}" fill="${ARROW_COL[a.color] || ARROW_COL.green}"${a.op != null && a.op < 1 ? ` fill-opacity="${a.op}"` : ''}/>`;
     }).join('');
   }
   const MARK_COL = { red: 'rgba(235,70,55,.95)', gold: 'rgba(240,190,40,.98)', green: 'rgba(60,180,95,.95)', blue: 'rgba(70,140,240,.95)', purple: 'rgba(160,110,240,.95)' };
@@ -1504,7 +1534,8 @@
   }
   function labelsSvg(list, flipped) {
     const xy = s => { const fl = s & 7, r = s >> 4; return flipped ? [7 - fl + 0.5, r + 0.5] : [fl + 0.5, 7 - r + 0.5]; };
-    return list.filter(a => a.label).map(a => { const [x, y] = xy(E.nameSq(a.to)); return `<g><circle cx="${x + 0.3}" cy="${y - 0.3}" r="0.2" fill="${ARROW_COL[a.color] || ARROW_COL.green}" stroke="#fff" stroke-width="0.03"/><text x="${x + 0.3}" y="${y - 0.3}" font-size="0.26" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${a.label}</text></g>`; }).join('');
+    const used = {};
+    return list.filter(a => a.label).map(a => { let [x, y] = xy(E.nameSq(a.to)); const k = a.to, c = used[k] = (used[k] || 0) + 1; if (c > 1) x -= 0.42 * (c - 1); return `<g><circle cx="${x + 0.3}" cy="${y - 0.3}" r="0.2" fill="${ARROW_COL[a.color] || ARROW_COL.green}" stroke="#fff" stroke-width="0.03"/><text x="${x + 0.3}" y="${y - 0.3}" font-size="0.26" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${a.label}</text></g>`; }).join('');
   }
   function drawArrows() { if (svgLayer) { const f = isFlipped(); svgLayer.innerHTML = marksSvg(marks, f) + arrowsSvg(arrows, f) + labelsSvg(arrows, f); } }
   const uciArrow = (u, color) => ({ from: u.slice(0, 2), to: u.slice(2, 4), color });
@@ -1640,7 +1671,7 @@
   }
   function renderOpening() {
     if (lab && lab.kind === 'plan') { $('openingName').innerHTML = `🧭 חדר אסטרטגיה — ${Profile.PHASE_NAME[lab.phase]}`; return; }
-    if (lab) { $('openingName').innerHTML = `🔬 מעבדת טעויות — ${sanH(moveNo(lab.i) + lab.played.san)}`; return; }
+    if (lab) { $('openingName').innerHTML = `🔬 מעבדת טעויות — ${pieceWord(lab.played.san)}`; return; }
     if (rv && G && G.result) { $('openingName').innerHTML = '🎬 סקירת המשחק'; return; }
     if (drill) { $('openingName').innerHTML = drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
     const n = shownPly(), sans = sansTo(n);
@@ -2175,7 +2206,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 17</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 18</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
