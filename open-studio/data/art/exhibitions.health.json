@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "sources": [
   {
    "source": "haifa-museum",
@@ -7,7 +7,7 @@
    "url": "https://www.hma.org.il/",
    "status": "ok",
    "shows": 5,
-   "events": 1
+   "events": 0
   },
   {
    "source": "tikotin",
@@ -31,9 +31,9 @@
    "place": "petach-tikva-museum-of-art",
    "url": "https://www.petachtikvamuseum.com/he/",
    "read": "browser",
-   "status": "nothing found",
+   "status": "ok",
    "shows": 0,
-   "events": 0
+   "events": 1
   },
   {
    "source": "artists-house-tlv",
@@ -381,8 +381,8 @@
    "place": "hansen-house",
    "url": "https://hansen.co.il/",
    "auto": true,
-   "status": "ok",
-   "shows": 2,
+   "status": "unreachable: TimeoutError",
+   "shows": 0,
    "events": 0
   },
   {
@@ -500,7 +500,7 @@
    "auto": true,
    "status": "ok",
    "shows": 7,
-   "events": 1
+   "events": 0
   },
   {
    "source": "site:maya-gallery",
@@ -768,13 +768,13 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 106,
+   "messages": 108,
    "matched": 6,
-   "unmatched": 8,
-   "open_call_mail": 8,
+   "unmatched": 9,
+   "open_call_mail": 9,
    "unmatched_senders": {
     "5675537.brevosend.com": 3,
-    "prtfl.co.il": 2,
+    "prtfl.co.il": 3,
     "resartis.org": 1,
     "return-email.com": 1,
     "arsny.com": 1
@@ -791,8 +791,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 47,
-   "seconds": 1954,
+   "calls": 19,
+   "seconds": 883,
    "status": "ok"
   },
   {
@@ -800,7 +800,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 11
+   "events": 10
   }
  ]
 }

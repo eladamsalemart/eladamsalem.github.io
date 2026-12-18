@@ -1,100 +1,7 @@
 {
- "updated": "2026-12-17T09:53:01+00:00",
- "read": "2026-12-17",
+ "updated": "2026-12-18T09:29:44+00:00",
+ "read": "2026-12-18",
  "calls": [
-  {
-   "kind": "residency",
-   "title": "Belgrade PETIT Studio Residency WRITERS, CURATORS, THINKER, PHOTOGRAPHERS, ARTISTS DESIGNERS",
-   "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-34/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-17",
-   "country": "Serbia",
-   "lat": 44.8,
-   "lng": 20.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "4a50efb7d3",
-   "intakes": [
-    {
-     "label": "2026-12-17",
-     "deadline": "2026-12-17",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-34/"
-    },
-    {
-     "label": "2026-12-26",
-     "deadline": "2026-12-26",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-35/"
-    },
-    {
-     "label": "2026-12-29",
-     "deadline": "2026-12-29",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-36/"
-    },
-    {
-     "label": "2027-01-19",
-     "deadline": "2027-01-19",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-37/"
-    },
-    {
-     "label": "2027-03-01",
-     "deadline": "2027-03-01",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-4/"
-    }
-   ],
-   "seen": "2026-12-10"
-  },
-  {
-   "kind": "residency",
-   "title": "Christmastime printing in Milan? Last minute residency opportunity -December 2026",
-   "link": "https://resartis.org/open-call/printmaking-in-milan-last-minute-residency-opportunity-in-july-2026/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-17",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "6aa6cb3156",
-   "seen": "2026-12-16"
-  },
-  {
-   "kind": "residency",
-   "title": "Respite Time at Dorland Mountain Arts",
-   "link": "https://resartis.org/open-call/your-time-at-dorland-mountain-arts/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-17",
-   "country": "United States",
-   "lat": 40.7,
-   "lng": -74.0,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "bb760b42b3",
-   "seen": "2026-12-10"
-  },
   {
    "kind": "project",
    "title": "Artist Voices International Open Call",
@@ -835,6 +742,28 @@
   },
   {
    "kind": "residency",
+   "title": "PigPrints: Assisted and Intensive printmaking residencies in Milan",
+   "link": "https://resartis.org/open-call/pigprints-assisted-and-intensive-printmaking-residencies-in-milan/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-20",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "d9aa3b8ad8",
+   "seen": "2026-12-18"
+  },
+  {
+   "kind": "residency",
    "title": "R.A.R.O. BARCELONA | SPRING 2027 OPEN CALL 🐝🌱",
    "link": "https://resartis.org/open-call/r-a-r-o-barcelona-fall-2026-open-call-%f0%9f%8d%81/",
    "source": "resartis",
@@ -1135,6 +1064,28 @@
   },
   {
    "kind": "residency",
+   "title": "Christmastime printing in Milan? Last minute residency opportunity -December 2026",
+   "link": "https://resartis.org/open-call/printmaking-in-milan-last-minute-residency-opportunity-in-july-2026/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-21",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "6aa6cb3156",
+   "seen": "2026-12-16"
+  },
+  {
+   "kind": "residency",
    "title": "ILHABELA ISLAND BRAZIL",
    "link": "https://resartis.org/open-call/ilhabela-island-brazil-multidisciplinary-residence-2026-2027/",
    "source": "resartis",
@@ -1193,6 +1144,28 @@
    "relay": null,
    "id": "45cc4d626c",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "residency",
+   "title": "International Retreats for Artists and Writers, from December 29th 2026 to January 12th 2027",
+   "link": "https://resartis.org/open-call/international-retreats-for-artists-and-writers-from-december-29th-2026-to-january-12th-2027-2/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-21",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "bcc10b50aa",
+   "seen": "2026-12-18"
   },
   {
    "kind": "residency",
@@ -1635,6 +1608,50 @@
    "relay": null,
    "id": "4b86542fd5",
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "residency",
+   "title": "Belgrade PETIT Studio Residency WRITERS, CURATORS, THINKER, PHOTOGRAPHERS, ARTISTS DESIGNERS",
+   "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-35/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-26",
+   "country": "Serbia",
+   "lat": 44.8,
+   "lng": 20.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "104ff0a7db",
+   "intakes": [
+    {
+     "label": "2026-12-26",
+     "deadline": "2026-12-26",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-35/"
+    },
+    {
+     "label": "2026-12-29",
+     "deadline": "2026-12-29",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-36/"
+    },
+    {
+     "label": "2027-01-19",
+     "deadline": "2027-01-19",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-37/"
+    },
+    {
+     "label": "2027-03-01",
+     "deadline": "2027-03-01",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-4/"
+    }
+   ],
+   "seen": "2026-12-18"
   },
   {
    "kind": "residency",
@@ -2452,6 +2469,28 @@
   },
   {
    "kind": "residency",
+   "title": "Nature Morte: The Natural History of Death",
+   "link": "https://resartis.org/open-call/nature-morte/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Online",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "b5f0773b10",
+   "seen": "2026-12-18"
+  },
+  {
+   "kind": "residency",
    "title": "ONGOING OPEN CALL – ATLANTIC FOREST _ BRAZIL",
    "link": "https://resartis.org/open-call/ongoing-open-call-atlantic-forest-_-brazil/",
    "source": "resartis",
@@ -2725,6 +2764,28 @@
     }
    ],
    "seen": "2026-12-10"
+  },
+  {
+   "kind": "residency",
+   "title": "Sheni Studio and Residency — Open Call for International Artists",
+   "link": "https://resartis.org/open-call/sheni-studio-and-residency-open-call-for-international-artists/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Georgia",
+   "lat": 41.7,
+   "lng": 44.8,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "0debec5176",
+   "seen": "2026-12-18"
   },
   {
    "kind": "residency",
@@ -4043,6 +4104,28 @@
    "relay": null,
    "id": "9e950c3ae6",
    "seen": "2026-12-11"
+  },
+  {
+   "kind": "residency",
+   "title": "Mortology: The Anthropology of death",
+   "link": "https://resartis.org/open-call/memento-moris/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-17",
+   "country": "Online",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "ae96d99be6",
+   "seen": "2026-12-18"
   },
   {
    "kind": "residency",
@@ -6442,72 +6525,6 @@
     "resartis"
    ],
    "deadline": "2027-09-30",
-   "country": "Japan",
-   "lat": 35.7,
-   "lng": 139.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "a74a618923",
-   "seen": "2026-12-12"
-  },
-  {
-   "kind": "residency",
-   "title": "FIRE: Renewal, Rituals, Power – Italy summer – NAHR",
-   "link": "https://resartis.org/open-call/fire-renewal-rituals-power-italy-summer-nahr/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2027-10-01",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "f42f883684",
-   "seen": "2026-12-12"
-  },
-  {
-   "kind": "residency",
-   "title": "RePAIR Program – [2] Flexible Residency",
-   "link": "https://resartis.org/open-call/repair-program-2-flexible-residency-self-guided-stay/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2027-10-12",
-   "country": "Japan",
-   "lat": 35.7,
-   "lng": 139.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "b8032f04a9",
-   "seen": "2026-12-12"
-  },
-  {
-   "kind": "residency",
-   "title": "A Fjord Of Your Own: Artists’ and Writers’ Residency in Iceland’s Extraordinary Westfjords",
-   "link": "https://resartis.org/open-call/a-fjord-of-your-own-artists-and-writers-residency-in-icelands-extraordinary-westfjords/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2027-10-15",
    "country": null,
    "lat": null,
    "lng": null,
@@ -6518,7 +6535,7 @@
    "opens": null,
    "fee": null,
    "relay": null,
-   "id": "ea1ec0c7e1",
+   "id": "a74a618923",
    "seen": "2026-12-12"
   },
   {
