@@ -453,8 +453,8 @@
       const rg = best ? await askFen(before.fen(), { onlyUci: [best.uci], maxDepth: 12, timeMs: 1600 }) : null;
       if (!lab || lab.id !== id) return;
       const lb = rb && rb.lines[0], lg = rg && rg.lines[0];
-      lab.lines.bad = [m.uci].concat(lb ? lb.pv.slice(0, 7) : []);
-      if (lg) lab.lines.good = lg.pv.slice(0, 8);
+      lab.lines.bad = [m.uci].concat(lb ? trimPv(afterBad.fen(), lb.pv, 7) : []);
+      if (lg) lab.lines.good = trimPv(before.fen(), lg.pv, 8);
       lab.cp = { bad: lb ? -C.cpFromScore(lb.score) : afterBad.status() === 'checkmate' ? 10000 : 0, good: lg ? C.cpFromScore(lg.score) : null };
     } catch (e) { if (!lab || lab.id !== id) return; }
     lab.loading = false; lab.sum = labSummary();
@@ -483,6 +483,122 @@
     hisHang.slice(0, 1).forEach(t => out.push({ sq: E.sqName(t.s), color: 'green' }));
     return out;
   }
+  // ================= 🧭 the strategy room: stop on your turn, see 3 plans as a tree on the board, play each one =================
+  const TREE = { a: ['א', 'green'], b: ['ב', 'gold'], c: ['ג', 'purple'] };
+  const PLAN_LS = { open: ['development', 'center', 'castling'], mid: ['plans-which-side', 'attack-the-king', 'piece-activity', 'open-files'], end: ['king-activity', 'passed-pawn', 'opposition', 'rook-behind-passer'] };
+  async function openPlan() {
+    if (!G || drill || lab || G.result) return;
+    if (busy) { toast(botThinking ? 'רגע — המחשב חושב' : 'רגע — המאמן בודק'); return; }
+    const n = G.moves.length, base = posAt(n);
+    if (base.side !== G.you) { toast('חדר האסטרטגיה נפתח בתור שלך'); return; }
+    clearView();
+    const ph = phaseOf(base, n), R = C.strategy(base, { you: G.you, phase: ph, castled: c => castledAt(c, n) });
+    lab = { kind: 'plan', i: n, base: base.fen(), you: G.you, played: null, best: null, lines: { a: [], b: [], c: [] }, titles: {}, mode: 'a', step: 0, free: [], auto: true,
+      loading: true, id: ++reqId, fb: [], evalBase: n ? findEvalAt(n - 1) : 0, cp: {}, mate: {}, phase: ph, R };
+    lens = null; preView = null; sel = -1;
+    document.body.classList.add('labbing');
+    labSync(); renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    const id = lab.id;
+    try {
+      const r = await askFen(base.fen(), { multiPV: 3, maxDepth: 12, timeMs: 2600 });
+      if (!lab || lab.id !== id) return;
+      r.lines.slice(0, 3).forEach((l, j) => { const k = 'abc'[j]; lab.lines[k] = trimPv(lab.base, l.pv, 8); lab.cp[k] = C.cpFromScore(l.score); lab.mate[k] = C.mateIn(l.score); });
+    } catch (e) { if (!lab || lab.id !== id) return; }
+    for (const k of 'abc') if (lab.lines[k].length) lab.titles[k] = planTitle(k);
+    const seen = {};
+    for (const k of 'abc') { const T = lab.titles[k]; if (!T) continue; if (seen[T.t]) { const p = new E.Pos(lab.base); T.t += ' · ' + sanSay(p.san(p.parseUci(lab.lines[k][0]))); } seen[T.t] = 1; }
+    { const T = lab.titles.a; if (T && Object.values(lab.titles).filter(x => x.t.startsWith(T.t + ' · ')).length) { const p = new E.Pos(lab.base); T.t += ' · ' + sanSay(p.san(p.parseUci(lab.lines.a[0]))); } }
+    if (lab.cp.a != null) lab.evalBase = (lab.you === 0 ? 1 : -1) * lab.cp.a;
+    lab.loading = false; labSync(); renderAll();
+  }
+  // about n moves of a line — but never stop in the middle of an exchange or a check
+  function trimPv(fen, pv, n) {
+    const p = new E.Pos(fen), out = [];
+    for (const u of pv) {
+      const m = p.parseUci(u); if (!m) break;
+      const cap = E.mFlag(m) & E.F_CAP; out.push(u); p.make(m);
+      if ((out.length >= n && !cap && !p.inCheck()) || out.length >= n + 3) break;
+    }
+    return out;
+  }
+  // what a line is "about", from your moves in it
+  function planTitle(k) {
+    const seq = lab.lines[k], ph = lab.phase;
+    if (lab.mate[k] > 0) return { t: `♚ מט בעוד ${lab.mate[k]}`, idea: 'רצף כפוי שנגמר במט. כל מהלך מכריח — שח, הכאה או איום שאין לו תשובה.' };
+    const p = new E.Pos(lab.base), f = { cap: 0, chk: 0, king: 0, pawn: 0, castle: 0, dev: 0, rook: 0, mine: 0 };
+    for (const u of seq) {
+      const m = p.parseUci(u); if (!m) break;
+      const mine = p.side === lab.you, t = p.b[E.mFrom(m)] & 7, fl = E.mFlag(m);
+      if (mine) {
+        if (fl & E.F_CAP) f.cap++;
+        if (fl & E.F_CASTLE) { if (f.mine < 2) f.castle++; } else if (t === 6) f.king++;
+        f.mine++;
+        if (t === 1) f.pawn++; if (t === 4) f.rook++;
+        if ((t === 2 || t === 3) && (E.mFrom(m) >> 4) === (lab.you ? 7 : 0)) f.dev++;
+      }
+      p.make(m); if (mine && p.inCheck()) f.chk++;
+    }
+    const mat = labStepNote(seq, seq.length).mat;
+    // a bare king: the mating technique
+    const b0 = new E.Pos(lab.base), m0 = b0.parseUci(seq[0]), t0 = b0.b[E.mFrom(m0)] & 7;
+    if (b0.pieces(lab.you ^ 1).length === 1) {
+      const heavy = b0.pieces(lab.you).some(q => [4, 5].includes(b0.b[q] & 7));
+      if (heavy) return t0 === 6 ? { t: '👑 המלך בא לעזור', idea: 'לבד המלכה (או הצריח) לא יכולים לתת מט — המלך שלך חייב להתקרב ולשמור על המשבצות ליד מלך היריב.' }
+        : { t: '📦 להקטין את הקופסה', idea: 'המלכה/הצריח סוגרים את מלך היריב בתוך "קופסה" שהולכת וקטנה, עד שהוא נדחק לשוליים. בלי שחים מיותרים — ותמיד לבדוק שיש לו מהלך (פט!).' };
+    }
+    // in the endgame the first move tells the story
+    if (lab.phase === 'end' && t0 === 1) return { t: '🏃 רגלי להכתרה', idea: 'רגלי חופשי שמתקדם מכריח את היריב להקדיש כלי לעצור אותו. "רגלי חופשי צריך לדחוף" — עם המלך או הצריח מאחוריו.' };
+    if (lab.phase === 'end' && t0 === 6) return { t: '👑 המלך נכנס למשחק', idea: 'בסיום המלך הוא כלי תוקף: הוא מתקרב לרגלים, אוכל רגלים חלשים ומלווה את הרגלי שלך להכתרה.' };
+    if (mat >= 2 && f.cap) return { t: '⚔️ לזכות בחומר', idea: 'יש כאן טקטיקה שזוכה בחומר. לפני שלוקחים — סופרים: מה אני לוקח, מה הוא לוקח בחזרה.' };
+    if (f.chk >= 2) return { t: '⚡ מתקפה על המלך', idea: 'שחים שמכריחים את המלך לזוז, ובסוף זכייה בחומר או מט. שחים הם המהלכים הכי כופים — בודקים אותם ראשונים.' };
+    if (f.castle) return { t: '🏰 להצריח', idea: 'המלך עובר למקום בטוח והצריח נכנס למשחק. אחרי ההצרחה אפשר להתחיל תוכנית.' };
+    if (f.dev >= 2 || (f.dev && ph === 'open')) return { t: '🐎 לפתח כלים', idea: 'כל כלי שיוצא מהשורה האחורית מוסיף כוח למרכז ומקרב את ההצרחה. מי שמפתח מהר — תוקף ראשון.' };
+    if (ph === 'end' && f.king >= 2) return { t: '👑 המלך נכנס למשחק', idea: 'בסיום המלך הוא כלי תוקף: הוא מתקרב לרגלים, אוכל רגלים חלשים ומלווה את הרגלי שלך להכתרה.' };
+    if (f.pawn >= 2) return ph === 'end' ? { t: '🏃 רגלי להכתרה', idea: 'רגלי חופשי שמתקדם מכריח את היריב להקדיש כלי לעצור אותו. "רגלי חופשי צריך לדחוף" — עם המלך או הצריח מאחוריו.' } : { t: '♟ פריצת רגלים', idea: 'דחיפת רגלים פותחת טורים ואלכסונים לכלים שלך ותופסת שטח בצד שבו אתה חזק.' };
+    if (f.rook >= 2) return { t: '🏰 צריח פעיל', idea: 'צריח בטור פתוח או בשורה השביעית תוקף רגלים ולוחץ על המלך. צריח פסיבי הוא כמו כלי שלא קיים.' };
+    if (f.cap) return { t: '⚔️ חילופים', idea: ph === 'end' || mat > 0 ? 'כשאתה מוביל — מחליפים כלים ומפשטים את העמדה.' : 'חילוף שמשנה את מבנה העמדה. שאל: הכלי שנשאר לי טוב יותר מהכלי שנשאר לו?' };
+    const s = labStepNote(seq, 1);
+    return { t: '♟ ' + sanSay(s.san), idea: s.pts[0] ? shortT(s.pts[0].t) : 'משפר את העמדה צעד אחר צעד — הכלי הכי פחות פעיל נכנס למשחק.' };
+  }
+  function planHead() {
+    const PN = Profile.PHASE_NAME;
+    return `<div class="th nowrap"><span class="av">🧭</span><b>אסטרטגיה · ${PN[lab.phase]}</b><span class="spacer"></span><button class="hb" data-act="labx">✕ למשחק</button></div>`;
+  }
+  function planTabs() {
+    const ks = ['a', 'b', 'c'].filter(k => lab.lines[k].length);
+    return `<div class="tree row">${ks.map(k => { const p = new E.Pos(lab.base), m = p.parseUci(lab.lines[k][0]);
+      return `<button class="br ${lab.mode === k && lab.step ? 'on' : ''}" data-act="labgo:${k}" aria-label="תוכנית ${TREE[k][0]}: ${esc(lab.titles[k].t)}"><span class="tl t-${TREE[k][1]}">${TREE[k][0]}</span><small>${sanH(p.san(m))}</small></button>`; }).join('')}<button class="br ${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free"><span class="tl">🧪</span><small>נסה</small></button></div>`;
+  }
+  function planBody(tabs, nav) {
+    const seq = labSeq(), N = seq.length, R = lab.R, ks = ['a', 'b', 'c'].filter(k => lab.lines[k].length);
+    let h = '';
+    if (lab.step === 0) {
+      h += tabs;
+      h += `<p class="tt small">🌳 <b>${ks.length} דרכים להמשיך</b> — החצים על הלוח. לחץ על ענף והוא יתנגן:</p>`;
+      const said = new Set();
+      h += `<div class="branches">${ks.map(k => { const T = lab.titles[k], again = said.has(T.idea); said.add(T.idea);
+        return `<p><span class="tl t-${TREE[k][1]}">${TREE[k][0]}</span> <b>${T.t}</b> <span class="muted small">${C.evalWords(lab.cp[k] || 0)}</span><br><span class="small">${again ? 'אותו רעיון — בדרך אחרת.' : T.idea}</span></p>`; }).join('')}</div>`;
+      const bare = new E.Pos(lab.base).pieces(lab.you ^ 1).length === 1;
+      h += `<p class="tt">🎯 <b>${bare ? 'למלך שלו לא נשארו כלים — יש לך מט! דוחקים אותו לשוליים ומביאים את המלך שלך.' : bt(R.line)}</b></p>`;
+      const pr = (R.plan || []).slice(0, 3);
+      if (pr.length) h += `<div class="sumbox"><p><b>📋 העקרונות בעמדה הזאת:</b></p>${pr.map(x => `<p>• ${x.t}${LS[x.c] ? ` <button class="lk" data-l="${x.c}">📚 דוגמה</button>` : ''}</p>`).join('')}</div>`;
+      let ids = PLAN_LS[lab.phase].slice();
+      const base = new E.Pos(lab.base), them = base.pieces(lab.you ^ 1);
+      if (lab.phase === 'end' && them.length === 1) ids = base.pieces(lab.you).some(q => (base.b[q] & 7) === 5) ? ['kq-vs-k', 'stalemate'] : ['kr-vs-k', 'opposition'];
+      ids = ids.filter(id => LS[id] && !pr.some(x => x.c === id)).slice(0, 3);
+      h += `<div class="qs">${lab.phase === 'open' ? `<button class="q" data-sheet="open">📖 התוכנית של הפתיחה</button>` : ''}${ids.map(id => `<button class="q" data-l="${id}">📚 ${esc(LS[id].t)}</button>`).join('')}</div>`;
+    } else {
+      const s = labStepNote(seq, lab.step), T = TREE[lab.mode];
+      const mk = marks.some(x => x.color === 'red') ? `⭕ <b style="color:var(--bad)">אדום</b> = כלי שלך בסכנה. ` : '';
+      h += `<p class="tt step"><span class="tl t-${T[1]}">${T[0]}</span> <b>${lab.titles[lab.mode].t}</b><br><b class="say">${s.mine ? '👤 אתה' : '🤖 המחשב'}: ${sanSay(s.san)}</b> <span class="muted small">(${sanH(s.no + s.san)})</span><br>${s.pts[0] ? shortT(s.pts[0].t) : ''}</p><p class="tt small">${mk}⚖️ חומר: ${fmtMat(s.mat)}</p>`;
+      if (lab.step === N) h += `<div class="sumbox"><p>📍 <b>בסוף הענף:</b> ${C.evalWords(lab.cp[lab.mode] || 0)} · חומר ${fmtMat(s.mat)}</p><p>💡 <b>הרעיון:</b> ${lab.titles[lab.mode].idea}</p><p>🧪 רוצה לבדוק רעיון משלך? פשוט הזז כלי על הלוח.</p></div>`;
+      h += tabs;
+      const chips = []; { const p = new E.Pos(lab.base); seq.forEach((u, k) => { const m = p.parseUci(u); chips.push(`<button class="lc ${k + 1 === lab.step ? 'on' : ''} ${p.side === lab.you ? 'me' : 'it'}" data-act="labstep:${k + 1}">${k === 0 || p.side === 0 ? mvNo(p) : ''}${esc(p.san(m))}</button>`); p.make(m); }); }
+      h += `<div class="lchips">${chips.join('')}</div>`;
+    }
+    return h + nav;
+  }
+  function treeArrows() { return ['a', 'b', 'c'].filter(k => lab.lines[k].length).map(k => Object.assign(uciArrow(lab.lines[k][0], TREE[k][1]), { label: TREE[k][0] })); }
   function labSeq() { return lab.mode === 'free' ? lab.free : lab.lines[lab.mode]; }
   function labPosAt(seq, k) { const p = new E.Pos(lab.base); for (let j = 0; j < k; j++) p.make(p.parseUci(seq[j])); return p; }
   function labSync() {
@@ -493,14 +609,15 @@
     arrows = []; marks = [];
     if (lab.mode !== 'free' && lab.step < seq.length && !lab.loading) {
       const u = seq[lab.step], mine = lab.pos.side === lab.you;
-      const col = mine ? (lab.mode === 'good' ? 'green' : lab.step === 0 ? 'red' : 'gold') : 'blue';
-      arrows = [Object.assign(uciArrow(u, col), { label: String(lab.step + 1) })];
+      const col = lab.kind === 'plan' ? (mine ? 'green' : 'blue') : mine ? (lab.mode === 'good' ? 'green' : lab.step === 0 ? 'red' : 'gold') : 'blue';
+      arrows = lab.kind === 'plan' && lab.step === 0 ? treeArrows() : [Object.assign(uciArrow(u, col), { label: String(lab.step + 1) })];
       // at the start: your move AND the answer you didn't see, together
       if (lab.step === 0 && lab.mode === 'bad' && seq[1]) arrows.push(Object.assign(uciArrow(seq[1], 'blue'), { label: '2' }));
     }
     if (lab.mode !== 'free' && !lab.loading && lab.step > 0) marks = labMarks(lab.pos);
     if (lab.mode !== 'free') lab.evalW = lab.step === 0 ? lab.evalBase : lab.cp && lab.step === seq.length && lab.cp[lab.mode] != null ? (lab.you === 0 ? 1 : -1) * lab.cp[lab.mode] : lab.evalW;
-    if (lab.mode === 'free' && lab.step === 0) arrows = [uciArrow(lab.played.uci, 'red')].concat(lab.best ? [uciArrow(lab.best.uci, 'green')] : []);
+    if (lab.mode === 'free' && lab.step === 0 && lab.kind === 'plan') arrows = lab.loading ? [] : treeArrows();
+    else if (lab.mode === 'free' && lab.step === 0) arrows = [uciArrow(lab.played.uci, 'red')].concat(lab.best ? [uciArrow(lab.best.uci, 'green')] : []);
   }
   // what one move of a line did, in words
   function labStepNote(seq, k) {
@@ -634,6 +751,7 @@
     if (k === 'labmode') return labMode(v);
     if (k === 'labstep') return labStepTo(+v);
     if (k === 'labplay') return labPlay(!lab.play);
+    if (k === 'labgo') { labMode(v); return labPlay(true); }
     if (k === 'labprev') return labStepTo(lab.step - 1);
     if (k === 'labnext') return labStepTo(lab.step + 1);
     if (k === 'labreset') { lab.free = []; lab.fb = []; lab.mode = 'free'; lab.step = 0; labSync(); renderAll(); return; }
@@ -651,7 +769,15 @@
     if (k === 'labcont') { const wasPause = G.pause === lab.i; exitLab(); if (wasPause) { G.pause = null; clearView(); save(); renderAll(); botTurn(); } else { clearView(); renderAll(); } return; }
   }
   function labTop() {
-    const n = G.moves[lab.i].note, c = C.CLS[n.cls] || { label: '' };
+    const plan = lab.kind === 'plan';
+    if (plan && lab.loading) return planHead() + `<div class="thinking"><span class="spin"></span>המאמן בונה 3 תוכניות אפשריות…</div>`;
+    const n = plan ? null : G.moves[lab.i].note, c = plan ? null : C.CLS[n.cls] || { label: '' };
+    if (plan && lab.mode !== 'free') {
+      const N = labSeq().length;
+      const nav = lab.step === 0 ? '' : `<div class="lnav"><button class="hb play ${lab.play ? 'on' : ''}" data-act="labplay">${lab.play ? '⏸ עצור' : lab.step >= N ? '↺ שוב' : '▶ הצג לי'}</button><button class="hb big" data-act="labprev" aria-label="מהלך אחורה">◀</button><span class="muted small">${lab.step}/${N}</span><button class="hb big" data-act="labnext" ${lab.step < N ? '' : 'disabled'} aria-label="מהלך קדימה">▶</button><button class="hb" data-act="labstep:0">🌳 לעץ</button></div>`;
+      return planHead() + planBody(planTabs(), nav);
+    }
+    if (plan) return labFree(planHead(), planTabs());
     let h = `<div class="th nowrap"><b>${sanH(moveNo(lab.i) + lab.played.san)}</b> ${scorePill(n)}<span class="spacer"></span><button class="hb fix" data-act="labfix">🔁 תקן</button><button class="hb" data-act="labcont">▶ ${G.pause === lab.i ? 'המשך' : 'למשחק'}</button><button class="hb" data-act="labx" aria-label="סגירת המעבדה">✕</button></div>`;
     let tabs = `<div class="seg3"><button class="${lab.mode === 'bad' ? 'on' : ''}" data-act="labmode:bad">❌ אחרי ${sanH(lab.played.san)}</button>${lab.best ? `<button class="${lab.mode === 'good' ? 'on' : ''}" data-act="labmode:good">✅ אחרי ${sanH(lab.best.san)}</button>` : ''}<button class="${lab.mode === 'free' ? 'on' : ''}" data-act="labmode:free">🧪 נסה</button></div>`;
     if (lab.loading) return h + tabs + `<div class="thinking"><span class="spin"></span>המאמן מחשב כמה מהלכים קדימה…</div>`;
@@ -671,9 +797,14 @@
       }
       const chips = []; { const p = new E.Pos(lab.base); seq.forEach((u, k) => { const m = p.parseUci(u); chips.push(`<button class="lc ${k + 1 === lab.step ? 'on' : ''} ${p.side === lab.you ? 'me' : 'it'}" data-act="labstep:${k + 1}">${k === 0 || p.side === 0 ? mvNo(p) : ''}${esc(p.san(m))}</button>`); p.make(m); }); }
       h += tabs + `<div class="lchips">${chips.join('')}</div>` + nav;
-    } else {
-      h += tabs + `<div class="lnav"><button class="hb" data-act="labreset">↩ לנקודת הטעות</button><button class="hb" data-act="labprev" ${lab.step ? '' : 'disabled'}>◀</button><button class="hb" data-act="labauto">${lab.auto ? '🤖 המחשב עונה ✓' : '🤖 לא עונה'}</button></div>`;
-      if (lab.step === 0 && !lab.fb.length) h += `<p class="tt">🧪 <b>שחק כאן חופשי</b> — זה לא נכנס למשחק. אדום = מה ששיחקת, ירוק = הכי טוב. נסה מהלך ותראה מה קורה (וכמה הוא שווה מתוך 10).</p>`;
+    } else return labFree(h, tabs);
+    return h;
+  }
+  function labFree(h, tabs) {
+    {
+      h += tabs + `<div class="lnav"><button class="hb" data-act="labreset">↩ ${lab.kind === 'plan' ? 'להתחלה' : 'לנקודת הטעות'}</button><button class="hb" data-act="labprev" ${lab.step ? '' : 'disabled'}>◀</button><button class="hb" data-act="labauto">${lab.auto ? '🤖 המחשב עונה ✓' : '🤖 לא עונה'}</button></div>`;
+      if (lab.step === 0 && !lab.fb.length && lab.kind === 'plan') h += `<p class="tt">🧪 <b>שחק כאן חופשי</b> מהעמדה של עכשיו — זה לא נכנס למשחק. המחשב עונה, ואני נותן ציון מ-10 לכל מהלך שלך. החצים: התוכניות א׳ ב׳ ג׳.</p>`;
+      else if (lab.step === 0 && !lab.fb.length) h += `<p class="tt">🧪 <b>שחק כאן חופשי</b> — זה לא נכנס למשחק. אדום = מה ששיחקת, ירוק = הכי טוב. נסה מהלך ותראה מה קורה (וכמה הוא שווה מתוך 10).</p>`;
       const fb = lab.fb.slice(-4).reverse();
       if (fb.length) h += `<div class="fb">${fb.map(f => f.wait ? `<p>${sanH(f.san)} <span class="spin"></span></p>` : f.bot ? `<p>🤖 ${sanH(f.san)} — ${f.t || 'המחשב עונה.'}</p>` : `<p>${f.cls ? `<span class="s10 c-${f.cls}"><b>${score10({ cls: f.cls, acc: f.acc })}</b>/10</span> ` : ''}${sanH(f.san)} ${f.cls ? `<span class="lbl c-${f.cls}">${C.CLS[f.cls].label}</span>` : ''}${f.best ? ` · עדיף ${sanH(f.best)}` : ''} <span class="small muted">${f.words || ''}</span></p>`).join('')}</div>`;
     }
@@ -701,17 +832,17 @@
       if (!n) return `<div class="th">${av}<span class="thinking"><span class="spin"></span>בודק את ${sanH(m.san)}…</span></div>`;
       const bad = ['inaccuracy', 'mistake', 'blunder'].includes(n.cls), missed = n.flags && n.flags.tactic === 'missed';
       const c = C.CLS[n.cls], paused = G.pause === yours && at == null;
-      h += `<div class="th">${av}<b>${sanH(moveNo(yours) + m.san)}</b> ${scorePill(n)}<span class="lbl c-${n.cls}">${c.label}</span><span class="spacer"></span>${at != null ? `<span class="muted small">צפייה</span>` : paused ? '<span class="pz">⏸ עצרנו</span>' : ''}</div>`;
+      const better = !bad && !['best', 'book'].includes(n.cls) && n.alts && n.alts.length;
+      const hb = bad ? '' : `<button class="hb" data-lens="${better ? 'best' : 'good'}:${yours}">${better ? '★ מדויק יותר?' : '✅ למה?'}</button>`;
+      h += `<div class="th nowrap">${av}<b>${sanH(moveNo(yours) + m.san)}</b> ${scorePill(n)}<span class="lbl c-${n.cls}">${c.label}</span><span class="spacer"></span>${at != null ? `<span class="muted small">צפייה</span>${hb}` : paused ? '<span class="pz">⏸ עצרנו</span>' : hb}</div>`;
       const ch = [];
       if (bad || missed) ch.push(`<button class="q main" data-act="lab:${yours}">🔍 מה פספסתי?</button>`, `<button class="q" data-act="labtry:${yours}">🧪 נסה</button>`);
       if (paused) ch.push(`<button class="q" data-act="retry">🔁 שוב</button>`, `<button class="q" data-act="cont">▶ המשך</button>`);
-      if (!bad) ch.push(`<button class="q" data-lens="good:${yours}">✅ למה טוב?</button>`);
-      if (!bad && !['best', 'book'].includes(n.cls) && n.alts && n.alts.length) ch.push(`<button class="q" data-lens="best:${yours}">★ מה מדויק יותר?</button>`);
       const one = bad ? ((n.aware || []).find(p => p.k === 'bad') || (n.why || [])[0] || {}).t : (mainPoint(n) || {}).t;
       if (paused || bad) { if (paused) h += `<div class="pausebar qs turnq">${ch.join('')}</div>`; else h += `<div class="qs turnq">${ch.join('')}</div>`; ch.length = 0; }
       if (bad && at == null && lens === 'best:' + yours) h += `<p class="tt small legend"><span class="lg red">➜1</span> המהלך שלך${n.flags && n.flags.reply ? ` · <span class="lg blue">➜2</span> מה המחשב עונה` : ''} · <span class="lg green">➜</span> הכי טוב</p>`;
-      if (one) h += `<p class="tt">${shortT(one)}</p>`;
-      if (bad && n.alts && n.alts[0]) h += `<p class="tt small">✅ עדיף: <b>${sanH(n.alts[0].san)}</b> — ${n.alts[0].t || ''}</p>`;
+      if (one) h += `<p class="tt clamp">${shortT(one)}</p>`;
+      if (bad && n.alts && n.alts[0]) h += `<p class="tt small clamp">✅ עדיף: <b>${sanH(n.alts[0].san)}</b> — ${n.alts[0].t || ''}</p>`;
       if (ch.length) h += `<div class="qs">${ch.join('')}</div>`;
     }
     // a new chapter of the game (opening → middlegame → endgame) — said once, in the bubble
@@ -722,7 +853,7 @@
         if (p0 === p1 || p1 === 'open') continue;
         const t = p1 === 'mid' ? '📍 <b>עברנו לאמצע המשחק.</b> עכשיו צריך תוכנית: מה לתקוף ואיזה כלי לשפר.' : '🏁 <b>הגענו לסיום.</b> המלך יוצא להילחם, ורגלי חופשי שווה זהב.';
         speakOnce('ph' + j, t);
-        h += `<p class="tt chap">${t} <button class="q" data-lens="phase">מה חשוב עכשיו?</button></p>`;
+        h += `<p class="tt chap">${t} <button class="q" data-act="plan">🧭 איזו תוכנית?</button></p>`;
       }
     }
     // the computer's reply + your turn
@@ -732,9 +863,9 @@
       else if (last && last.by === 'it') {
         const bn = last.note, p = posAt();
         const warn = p.inCheck() ? ' <b style="color:var(--bad)">· אתה בשח!</b>' : turn && turn.ready && (turn.threat || (turn.ideas.danger || []).length) ? ' <b style="color:var(--bad)">· ⚠️ יש סכנה — תמצא?</b>' : '';
-        h += `<p class="tt">🤖 <b>${sanH(moveNo(G.moves.length - 1) + last.san)}</b>${bn && bn.pts[0] ? ' — ' + bn.pts[0].t : ''}${turn ? ` · ♟ <b>תורך</b>${warn}` : ''}</p>`;
+        h += `<p class="tt clamp">🤖 <b>${sanH(moveNo(G.moves.length - 1) + last.san)}</b>${bn && bn.pts[0] ? ' — ' + bn.pts[0].t : ''}${turn ? ` · ♟ <b>תורך</b>${warn}` : ''}</p>`;
       } else if (turn) h += G.moves.length ? `<p class="tt">♟ <b>תורך.</b></p>` : `<div class="th">${av}<b>המאמן</b></div><p class="tt">♟ <b>תורך.</b> אני מגיב לכל מהלך שלך עם ציון מ-10, ועוצר כשיש טעות כדי שנבין אותה יחד.</p>`;
-      if (turn && !botThinking) h += `<div class="qs turnq"><button class="q" data-lens="hint">💡 רמז</button><button class="q" data-lens="blind">👀 מה לא רואה?</button><button class="q" data-lens="plan">🧭 תוכנית</button><button class="q" data-lens="attack">🎯 לתקוף?</button></div>`;
+      if (turn && !botThinking) h += `<div class="qs turnq"><button class="q" data-lens="hint">💡 רמז</button><button class="q" data-lens="blind">👀 מה לא רואה?</button><button class="q" data-act="plan">🧭 אסטרטגיה</button><button class="q" data-lens="attack">🎯 לתקוף?</button></div>`;
       if (!h) h = `<div class="th">${av}<b>המאמן</b></div><p class="tt">שחק מהלך — אני מגיב לכל מהלך שלך, ועוצר כשיש טעות.</p>`;
     } else if (G.result && at == null) h += `<p class="tt">🏁 המשחק נגמר. גלול למטה לסיכום, או לחץ ◀ כדי לעבור על המהלכים.</p>`;
     else if (at != null && yours < 0) h = `<div class="th">${av}<b>מהלך המחשב</b></div><p class="tt">לחץ ◀ ▶ כדי לעבור למהלכים שלך.</p>`;
@@ -746,11 +877,21 @@
     for (let k = 0; k < 3; k++) t = t.replace(/ ?\([^()]*\)/g, '');
     return t.replace(/\s+,/g, ',');
   }
+  // The bubble lives in a fixed slot above the board (so the board never moves). It shrinks to its text,
+  // sitting right above the board; "⌄ עוד" opens it over the board, "⌃ פחות" closes it (and every new move closes it).
+  let topBig = false, topN = -1;
   function renderTop() {
     const el = $('coachTop'); if (!el) return;
-    const h = topBubble();
-    el.innerHTML = h; el.classList.toggle('hidden', !h); el.scrollTop = 0;
-    if (h) bindCoach(el);
+    const h = topBubble(), n = G ? G.moves.length : 0;
+    if (n !== topN) { topN = n; topBig = false; }
+    el.classList.toggle('hidden', !h); el.classList.toggle('big', topBig);
+    if (!h) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="cin">${h}</div><button class="cexp" data-act="topbig" aria-expanded="${topBig}">${topBig ? '⌃ פחות' : '⌄ עוד'}</button>`;
+    const cin = el.firstChild, b = el.lastChild; cin.scrollTop = 0; bindCoach(el);
+    const over = cin.scrollHeight > cin.clientHeight + 4;
+    b.hidden = !(over || topBig);
+    cin.classList.toggle('over', !b.hidden); // room at the top for the ⌄ button
+    b.style.top = (cin.offsetTop - 11) + 'px'; // on the bubble's top edge, in the middle
   }
 
   function startDrill(items, label) {
@@ -1344,6 +1485,7 @@
     $('redoBtn').style.display = G && G.redo && G.redo.length ? '' : 'none';
   }
   function renderOpening() {
+    if (lab && lab.kind === 'plan') { $('openingName').innerHTML = `🧭 חדר אסטרטגיה — ${Profile.PHASE_NAME[lab.phase]}`; return; }
     if (lab) { $('openingName').innerHTML = `🔬 מעבדת טעויות — ${sanH(moveNo(lab.i) + lab.played.san)}`; return; }
     if (drill) { $('openingName').innerHTML = drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
     const n = shownPly(), sans = sansTo(n);
@@ -1878,7 +2020,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 15</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 16</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2210,6 +2352,8 @@
   function coachAction(a) {
     if (/^lab(try)?:\d+$/.test(a)) { const [k, v] = a.split(':'); openLab(+v); if (k === 'labtry' && lab) { lab.mode = 'free'; lab.step = 0; labSync(); renderAll(); } return; }
     if (a.startsWith('lab')) return labAction(a);
+    if (a === 'plan') return openPlan();
+    if (a === 'topbig') { topBig = !topBig; renderTop(); return; }
     if (a === 'lensx') { lens = null; arrows = []; marks = []; preView = null; renderAll(); return; }
     if (a[0] === 'd' && ['dexit', 'dhint', 'dshow', 'dnext'].includes(a)) return drillAction(a);
     if (a === 'voice') { S.settings.voice = S.settings.voice === false; if (!S.settings.voice && window.speechSynthesis) speechSynthesis.cancel(); else { unlockVoice(); speak('הקול פועל'); } save(); renderCoach(); return; }
@@ -2541,13 +2685,17 @@
     const vw = window.innerWidth, vh = window.innerHeight;
     const app = $('app'), cs = getComputedStyle(app);
     const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
-    const avail = vh - padT - padB - 46 - 36; // header + opening bar
+    const ob = $('openingBar').getBoundingClientRect().bottom + window.scrollY;
+    const avail = vh - padB - (ob > 40 ? ob : padT + 82); // below the header + opening bar
+    // what sits under the board (eval bar, move strip, ◀ ▶ בטל) must stay on screen without scrolling
+    const b0 = $('board').getBoundingClientRect(), c0 = $('ctrl').getBoundingClientRect();
+    const below = b0.height > 0 && c0.bottom - b0.bottom > 40 ? c0.bottom - b0.bottom + 4 : 112;
     let bs;
-    if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - 110 - 130, vw * 0.55); // room for the coach bubble too
-    else bs = Math.min(vw - 16, avail - 200 - 26); // keep ~200px for the coach bubble above the board
+    if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - below - 130, vw * 0.55); // room for the coach bubble too
+    else bs = Math.min(vw - 16, avail - below - 150 - 9); // keep at least ~150px for the coach bubble
     bs = Math.max(240, Math.floor(bs / 8) * 8);
     document.documentElement.style.setProperty('--bs', bs + 'px');
-    const tb = vw >= 820 && vw / vh >= 1.25 ? Math.max(120, avail - bs - 110 - 10) : Math.max(150, avail - bs - 26);
+    const tb = Math.max(110, avail - bs - below - 9);
     document.documentElement.style.setProperty('--tb', tb + 'px');
   }
   window.addEventListener('resize', layout);
@@ -2587,7 +2735,7 @@
   };
 
   // ================= start =================
-  buildBoard(); layout(); resetWorker();
+  buildBoard(); layout(); resetWorker(); requestAnimationFrame(layout);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
   if (G && !G.goals && !G.moves.some(m => m.by === 'you')) G.goals = pickGoals();
   if (!G || !G.moves) newGame('w');
