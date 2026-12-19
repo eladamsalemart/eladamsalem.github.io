@@ -237,7 +237,7 @@
     const acc = accs.length ? Math.round(accs.reduce((a, x) => a + x, 0) / accs.length) : null;
     G.result = { result: ok ? 'win' : 'loss', reason: why, eg: true, ok, acc, delta: 0, old: S.rating, now: S.rating, hints: 0, n: mine };
     const R = (S.egs || (S.egs = {}))[D.id] || (S.egs[D.id] = { tries: 0, ok: 0, best: null });
-    R.tries++; if (ok) { R.ok++; if (D.goal !== 'hold' && (R.best == null || mine < R.best)) R.best = mine; }
+    R.tries++; if (ok) { R.ok++; R.last = Date.now(); if (D.goal !== 'hold' && (R.best == null || mine < R.best)) R.best = mine; }
     epoch++; busy = false; botThinking = false; turn = null; topBig = true;
     save(); clearView(); renderAll();
     speakOnce('eg' + G.id, ok ? 'כל הכבוד! ' + why : why);
@@ -443,7 +443,7 @@
     it.box = clean ? Math.min(5, it.box + 1) : Math.max(1, it.box);
     it.at = Date.now() + SRS_DAYS[it.box] * DAY - 36e5; // an hour early, so "tomorrow" is tomorrow morning too
     const L = S.srs || (S.srs = { n: 0, ok: 0, learned: 0 });
-    if (drill && drill.review) { L.n++; if (clean) L.ok++; }
+    if (drill && drill.review) { L.n++; if (clean) L.ok++; S.revDay = dayStr(0); }
     if (it.box === 5 && was < 5) L.learned++;
   }
   function srsMiss(it) { srsFix(it); it.box = 0; it.at = Date.now() + DAY - 36e5; const L = S.srs || (S.srs = { n: 0, ok: 0, learned: 0 }); if (drill && drill.review) L.n++; }
@@ -551,7 +551,7 @@
   }
   function repDone() {
     const it = drillItem(), st = repSt(it.key), clean = !drill.failed && !drill.hint;
-    st.n++; if (clean) st.ok++;
+    st.n++; if (clean) st.ok++; S.repDay = dayStr(0);
     st.box = clean ? Math.min(5, st.box + 1) : Math.max(0, st.box - 1);
     st.at = Date.now() + SRS_DAYS[Math.max(1, st.box)] * DAY - 36e5;
     drill.state = clean ? 'right' : 'shown'; if (clean) drill.solved++;
@@ -1428,6 +1428,9 @@
       h += `<div class="sub">🔧 מה חוזר בדוחות המורה <span class="muted small">(${plural(L10.length, 'משחק אחרון', 'משחקים אחרונים')})</span></div>`;
       h += rows.map(([a, n]) => { const A = AREAS[a]; if (!A) return ''; const was = P10.length ? (cp[a] || 0) / P10.length : null, now = n / L10.length; const tr = was == null ? '' : now < was - 0.1 ? '<span class="tdl up">▼ פחות מבעבר</span>' : now > was + 0.1 ? '<span class="tdl dn">▲ יותר מבעבר</span>' : ''; return `<div class="phrow"><span>${A.i} ${esc(A.t)}</span>${bar(100 * now)}<span class="small">${n} מתוך ${L10.length} ${tr}</span></div>`; }).join('');
     }
+    // everything you train, in one place
+    { const P = S.puz || {}, eg = Object.values(S.egs || {}).filter(r => r.ok).length, rl = repLines(), rk = rl.filter(l => repSt(l.key).box >= 5).length, st = planStreak();
+      h += `<div class="sub">📚 התרגולים שלך</div><div class="tiles">${[['🗓 ימי אימון מלאים', (S.planDays || []).length + (st ? ` · 🔥${st}` : '')], ['🧩 פאזלים שפתרת', P.ok || 0], ['🏁 סיומים שהצלחת', `${eg}/${EG.length}`], ['📖 פתיחות שנלמדו', `${rk}/${rl.length}`], ['🪶 סטים של נקר', P.wpDone || 0], ['🎓 טעויות שנלמדו', (S.srs || {}).learned || 0]].map(([l, v]) => `<div class="tile"><div class="stl">${l}</div><div class="stn">${v}</div></div>`).join('')}</div>`; }
     // the "stop and check" habit
     const K = S.chk || { n: 0, re: 0 };
     h += `<div class="sub">🛑 "רגע — בדקת?"</div><p class="small" style="margin:0 0 4px">${K.n ? `המאמן עצר אותך ${plural(K.n, 'פעם אחת', 'פעמים')} לפני מהלך מסוכן, ו-${K.re} מהן חשבת שוב. המטרה: שהבדיקה תהיה הרגל שלך — ואז המאמן כמעט לא יצטרך לעצור.` : 'לפני מהלך שמשאיר כלי תלוי, המאמן עוצר ושואל: בדקת שחים, הכאות ואיומים? (עד 3 פעמים במשחק)'}</p><button class="linkb" data-act="chktoggle">${S.settings.blunderCheck === false ? '▶ הפעל את הבדיקה' : '⏸ כבה את הבדיקה'}</button>`;
@@ -1449,7 +1452,7 @@
   // ================= "something broke" — the error log, shown and copied (nothing leaves the phone) =================
   function openBugs() {
     const L = window.__errLog ? window.__errLog.get() : [];
-    const ver = 'גרסה 25', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
+    const ver = 'גרסה 26', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
     const txt = [`המורה לשחמט — ${ver}`, dev, `משחקים: ${S.games.length} · דירוג ${S.rating}`, G ? `עמדה: ${posAt().fen()}${G.eg ? ' · סיום ' + G.eg : ''}` : '', ...L.slice(-10).map(e => `${new Date(e.t).toLocaleString('he-IL')} · ${e.m} @ ${e.w}`)].filter(Boolean).join('\n');
     openSheet({ title: '🛠 דווח על בעיה', render: body => {
       body.innerHTML = `<p class="small" style="margin:0 0 8px">משהו לא עבד? כאן רשומות התקלות האחרונות שהאפליקציה זיהתה. הכל נשמר רק בטלפון שלך. לחץ "העתק", והדבק את זה בשיחה עם מי שמתחזק את האפליקציה — יחד עם משפט על מה ניסית לעשות.</p>
@@ -1599,7 +1602,7 @@
         const warn = p.inCheck() ? ' <b style="color:var(--bad)">· אתה בשח!</b>' : turn && turn.ready && (turn.threat || (turn.ideas.danger || []).length) ? ' <b style="color:var(--bad)">· ⚠️ יש סכנה — תמצא?</b>' : '';
         h += `<p class="tt clamp">🤖 <b>${sanH(moveNo(G.moves.length - 1) + last.san)}</b>${bn && bn.pts[0] ? ' — ' + bn.pts[0].t : ''}${turn ? ` · ♟ <b>תורך</b>${warn}` : ''}</p>`;
       } else if (turn) h += G.moves.length ? `<p class="tt">♟ <b>תורך.</b></p>` : `<div class="th">${av}<b>המאמן</b></div><p class="tt">♟ <b>תורך.</b> אני מגיב לכל מהלך שלך עם ציון מ-10, ועוצר כשיש טעות כדי שנבין אותה יחד.</p>`;
-      if (turn && !botThinking) h += `<div class="qs turnq"><button class="q" data-lens="hint">💡 רמז</button><button class="q" data-lens="blind">👀 מה לא רואה?</button><button class="q" data-act="plan">🧭 אסטרטגיה</button><button class="q" data-lens="attack">🎯 לתקוף?</button></div>`;
+      if (turn && !botThinking) h += `<div class="qs turnq"><button class="q" data-lens="hint">💡 רמז</button><button class="q" data-lens="blind">👀 מה לא רואה?</button><button class="q" data-act="plan">🧭 אסטרטגיה</button><button class="q" data-lens="attack">🎯 לתקוף?</button>${!G.moves.length && S.games.length && !G.eg ? (() => { const it = planItems().filter(x => !x.opt), d = it.filter(x => x.done).length; return d < it.length ? `<button class="q go" data-act="plansheet">🗓 האימון של היום ${d}/${it.length}</button>` : ''; })() : ''}</div>`;
       if (!h) h = `<div class="th">${av}<b>המאמן</b></div><p class="tt">שחק מהלך — אני מגיב לכל מהלך שלך, ועוצר כשיש טעות.</p>`;
     } else if (G.result && at == null) h = `<div class="th">${av}<b>🏁 המשחק נגמר</b></div>${rvGraph(40)}${reportTeaser()}<div class="qs"><button class="q go" data-act="report">👨‍🏫 דוח המורה: מה לשפר</button><button class="q" data-act="review">🎬 סקירת המשחק</button></div>`;
     else if (at != null && yours < 0) h = `<div class="th">${av}<b>מהלך המחשב</b></div><p class="tt">לחץ ◀ ▶ כדי לעבור למהלכים שלך.</p>`;
@@ -2487,6 +2490,34 @@
     return h + `</div>`;
   }
 
+  // ================= today's training: one short checklist that ties the parts together =================
+  // Research says: steady serious practice beats everything else (Charness et al. 2005). So: a little of each, every day.
+  const dayOf = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  function planItems() {
+    const P = puzState(), today = dayStr(0), wd = dueDrills(9).length, rd = repDue().length, pt = P.dayCount === today ? (P.today || 0) : 0;
+    const played = S.games.some(g => g.d && dayOf(g.d) === today);
+    const egOk = Object.values(S.egs || {}).some(r => r.last && Date.now() - r.last < 7 * DAY);
+    const it = [
+      { k: 'rev', i: '🔁', t: wd ? `חזרה על ${plural(wd, 'טעות אחת', 'טעויות')} ממשחקים קודמים` : S.revDay === today ? 'חזרת על הטעויות של היום' : 'אין טעויות לחזרה היום', done: !wd, act: 'drill-warm' },
+      { k: 'puz', i: '🧩', t: `5 פאזלים${pt && pt < 5 ? ` (${pt}/5)` : ''}`, done: pt >= 5, act: 'puz' },
+      { k: 'rep', i: '📖', t: rd ? `${plural(rd, 'פתיחה אחת', 'פתיחות')} שלך לחזרה` : S.repDay === today ? 'חזרת על הפתיחות של היום' : 'אין פתיחות לחזרה היום', done: !rd, act: 'rep' },
+      { k: 'game', i: '♟', t: 'משחק אחד, ואחריו דוח המורה', done: played, act: null }
+    ];
+    if (!egOk) it.push({ k: 'eg', i: '🏁', t: 'סיום אחד השבוע', done: false, act: 'egmenu', opt: true });
+    return it;
+  }
+  function planStreak() {
+    const D = S.planDays || [];
+    let n = 0; for (let k = D.includes(dayStr(0)) ? 0 : 1; D.includes(dayStr(-k)); k++) n++;
+    return n;
+  }
+  function planHtml() {
+    const it = planItems(), core = it.filter(x => !x.opt), done = core.filter(x => x.done).length;
+    if (done === core.length) { const D = S.planDays || (S.planDays = []); if (!D.includes(dayStr(0))) { D.push(dayStr(0)); if (D.length > 120) D.shift(); save(); } }
+    const st = planStreak();
+    return `<div class="plan"><div class="plh"><b>🗓 האימון של היום</b><span class="pln">${done}/${core.length}</span>${st ? `<span class="small">🔥 ${plural(st, 'יום', 'ימים')} ברצף</span>` : ''}</div>${it.map(x => `<div class="pli ${x.done ? 'done' : ''}"><span class="plc">${x.done ? '✓' : ''}</span><span class="plt">${x.i} ${x.t}</span>${!x.done && x.act ? `<button class="q" data-act="${x.act}">התחל</button>` : ''}</div>`).join('')}</div>`;
+  }
+
   // The teacher opens every game: which game this is, what it already knows about you, and today's focus.
   function introHtml() {
     const P = profile(), you = G.you, num = S.games.length + 1;
@@ -2509,10 +2540,8 @@
     if (P.weaknesses[0]) pts.push(`🔧 ${P.weaknesses[0].t}`);
     if (pts.length) h += `<div class="sub">מה אני כבר יודע עליך</div><ul class="pts">${pts.map(t => `<li>${t}</li>`).join('')}</ul>`;
     h += `<div class="alert teach">${goalsHtml(false)}<span class="small muted">בסוף המשחק אגיד לך איך עמדת בהם.</span></div>`;
-    const wd = warmDrills().length;
-    if (wd) h += `<div class="alert hintbox">🔁 <b>חזרה של היום:</b> ${plural(wd, 'עמדה אחת', 'עמדות')} ממשחקים קודמים שבהן טעית — הגיע הזמן לראות אותן שוב. מצא את המהלך הנכון — ככה הטעות לא חוזרת.<div class="btnrow"><button class="btn" data-act="drill-warm">🔁 לחזרה (${wd})</button></div></div>`;
+    h = h.replace('</p>', '</p>' + planHtml());
     h += puzInvite();
-    if (repDue().length) h += repHtml();
     if (P.n < 3) h += `<p class="small muted">עוד ${plural(3 - P.n, 'משחק אחד', 'משחקים')} ואכיר אותך טוב יותר.</p>`;
     h += profileDetails('pi');
     return h + `</div>`;
@@ -2780,7 +2809,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 25</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 26</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -3138,6 +3167,7 @@
     if (a === 'puz') return startPuzzles();
     if (a === 'wp') return startWoodpecker();
     if (a === 'rep') return startRep(false);
+    if (a === 'plansheet') return openCoachSheet('🗓 האימון של היום', () => planHtml() + '<p class="small muted" style="margin:6px 0 0">קצת מכל דבר, כל יום: המחקר מראה שתרגול קבוע ורציני מקדם יותר מכל דבר אחר.</p>');
     if (a === 'repall') return startRep(true);
     if (a === 'drill-warm') { startDrill(warmDrills(), '🔁 חזרה על טעויות'); if (drill) drill.review = true; return; }
     if (a === 'stats') return openStats();
