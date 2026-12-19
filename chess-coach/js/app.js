@@ -501,6 +501,82 @@
     const th = p[4].split(' ');
     return { kind: 'puz', pid: p[0], fen: pos.fen(), you: pos.side, last: mv[0], line: mv.slice(1), rating: p[3], th, main: pzMain(th) };
   }
+  // ---- your opening repertoire: the book lines you actually play, move by move, with spaced repetition ----
+  const REP_PLY = 10; // 5 moves each side — enough to reach a healthy middlegame, few enough to remember
+  function repExtend(sans) { const out = sans.slice(); while (out.length < REP_PLY) { const c = Book.continuations(out)[0]; if (!c) break; out.push(c.san); } return out; }
+  function repLines() {
+    const cnt = {};
+    for (const g of S.games.slice(-40)) { if (!g.op) continue; const o = Book.list.find(x => x.n === g.op); if (!o || o.m.split(' ').length < 2) continue; const k = g.you + '|' + o.m; cnt[k] = (cnt[k] || 0) + 1; }
+    const mine = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ you: +k[0], base: k.slice(2), n }));
+    const out = [];
+    for (const you of [0, 1]) {
+      const my = mine.filter(x => x.you === you).slice(0, 3);
+      const def = you === 0 ? ['e4 e5 Nf3 Nc6 Bc4'] : ['e4 e5', 'd4 d5'];
+      const src = my.length ? my : def.map(b => ({ you, base: b, n: 0 }));
+      for (const x of src) {
+        const seq = repExtend(x.base.split(' ')), o = Book.identify(seq) || Book.identify(x.base.split(' '));
+        const key = you + ':' + seq.join(' ');
+        if (!out.some(l => l.key === key)) out.push({ key, you, seq, o, played: x.n });
+      }
+    }
+    return out;
+  }
+  const repSt = key => { const R = S.rep || (S.rep = {}); return R[key] || (R[key] = { box: 0, at: 0, n: 0, ok: 0 }); };
+  const repDue = () => repLines().filter(l => repSt(l.key).box < 5 && repSt(l.key).at <= Date.now());
+  function startRep(all) {
+    const ls = all ? repLines() : repDue();
+    if (!ls.length) return toast('אין פתיחות לחזרה היום ✅');
+    startDrill(ls.map(l => ({ kind: 'rep', key: l.key, you: l.you, seq: l.seq, o: l.o, played: l.played, fen: E.START_FEN, last: null })), '📖 הפתיחות שלך');
+  }
+  function repAuto() { // the computer's moves of the line, until it's your turn (or the line ends)
+    const it = drillItem(), p = drill.pos;
+    while (drill.step < it.seq.length && p.side !== it.you) { const m = p.parseSan(it.seq[drill.step]); if (!m) break; drill.last = p.uci(m); p.make(m); drill.step++; }
+    if (drill.step >= it.seq.length) repDone();
+  }
+  function repMove(m) {
+    const it = drillItem(), p = drill.pos, san = p.san(m), want = it.seq[drill.step];
+    sel = -1;
+    if (san === want) {
+      playSound(p, m); drill.last = p.uci(m); p.make(m); drill.step++; arrows = []; drill.msg = '';
+      if (drill.step >= it.seq.length) return repDone();
+      busy = true; renderAll();
+      const ep = epoch; setTimeout(() => { if (ep !== epoch || !drill || drillItem() !== it) return; busy = false; const before = drill.pos.clone(); repAuto(); const mm = drill.last && before.parseUci(drill.last); if (mm) playSound(before, mm); renderAll(); }, 450);
+      return;
+    }
+    drill.tries++; drill.failed = true;
+    const wm = p.parseSan(want);
+    drill.msg = `${pieceWord(san)} — לא המהלך של הפתיחה הזאת. ${drill.tries >= 2 ? 'החץ הירוק מראה את המהלך.' : 'נסה שוב — מה המהלך שמפתח ותופס מרכז?'}`;
+    arrows = [uciArrow(p.uci(m), 'red')].concat(drill.tries >= 2 && wm ? [uciArrow(p.uci(wm), 'green')] : []);
+    renderAll();
+  }
+  function repDone() {
+    const it = drillItem(), st = repSt(it.key), clean = !drill.failed && !drill.hint;
+    st.n++; if (clean) st.ok++;
+    st.box = clean ? Math.min(5, st.box + 1) : Math.max(0, st.box - 1);
+    st.at = Date.now() + SRS_DAYS[Math.max(1, st.box)] * DAY - 36e5;
+    drill.state = clean ? 'right' : 'shown'; if (clean) drill.solved++;
+    busy = false; arrows = []; save(); renderAll();
+  }
+  function repCard() {
+    const it = drillItem(), N = drill.items.length, st = repSt(it.key), o = it.o;
+    let h = `<div class="card drill"><div class="ch"><span class="who">📖 פתיחה ${drill.k + 1}/${N}</span><span class="san">${o ? bt(o.n) : ''}</span><span class="spacer"></span><button class="btn ghost" data-act="dexit">✕ סיום</button></div>`;
+    h += `<p style="margin:4px 0">${it.you === 0 ? '⚪ אתה לבן' : '⚫ אתה שחור'}${it.played ? ` · שיחקת את זה ${plural(it.played, 'פעם אחת', 'פעמים')}` : ' · פתיחה מומלצת להתחלה'}. שחק את המהלכים של הפתיחה — המחשב עונה לפי הספר.</p>`;
+    h += `<div class="repdots">${it.seq.map((x, k) => `<span class="${k < drill.step ? 'on' : ''} ${k % 2 === it.you ? 'me' : ''}"></span>`).join('')}</div>`;
+    if (drill.state === 'ask') {
+      if (drill.msg) h += `<div class="alert dang">${drill.msg}</div>`;
+      h += `<div class="btnrow"><button class="btn hint" data-act="dhint">💡 רמז</button></div>`;
+    } else {
+      h += drill.state === 'right' ? `<div class="alert book">✅ <b>כל הפתיחה בלי טעות!</b><br><span class="muted small">${st.box >= 5 ? '🎓 את הפתיחה הזאת אתה כבר יודע.' : `🔁 תחזור אליך ${whenHe(st.at)} (${srsDots(st.box)}).`}</span></div>` : `<div class="alert hintbox">👍 סיימת — עם עזרה. <span class="muted small">היא תחזור אליך מחר.</span></div>`;
+      if (o) h += `<p class="small" style="margin:6px 0">💡 <b>הרעיון:</b> ${esc(o.i || '')}</p><p class="small" style="margin:0 0 6px">🧭 <b>התוכנית שלך מכאן:</b> ${esc((it.you === 0 ? o.w : o.b) || '')}</p>`;
+      h += `<div class="btnrow"><button class="btn pri" data-act="dnext">${drill.k + 1 < N ? 'לפתיחה הבאה ›' : 'סיום'}</button></div>`;
+    }
+    return h + '</div>';
+  }
+  function repHtml() {
+    const due = repDue().length, ls = repLines();
+    return `<div class="alert teach">📖 <b>הפתיחות שלך</b> — ${due ? `${plural(due, 'פתיחה אחת', 'פתיחות')} לחזרה היום.` : 'אין חזרה היום ✅'} <span class="small muted">${ls.length} פתיחות במאגר, לפי מה שאתה משחק.</span><div class="btnrow">${due ? `<button class="btn" data-act="rep">📖 לחזרה (${due})</button>` : ''}<button class="btn ghost" data-act="repall">כל הפתיחות</button></div></div>`;
+  }
+
   // ---- the Woodpecker, made personal (Smith & Tikkanen): the puzzles you missed, again and again, faster each cycle ----
   // A set of up to 20 missed puzzles is frozen; each cycle plays all of them in order, timed. No rating change (you've seen them).
   function wpState() { const P = puzState(); P.miss = P.miss || []; P.wp = P.wp || null; return P; }
@@ -1373,7 +1449,7 @@
   // ================= "something broke" — the error log, shown and copied (nothing leaves the phone) =================
   function openBugs() {
     const L = window.__errLog ? window.__errLog.get() : [];
-    const ver = 'גרסה 24', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
+    const ver = 'גרסה 25', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
     const txt = [`המורה לשחמט — ${ver}`, dev, `משחקים: ${S.games.length} · דירוג ${S.rating}`, G ? `עמדה: ${posAt().fen()}${G.eg ? ' · סיום ' + G.eg : ''}` : '', ...L.slice(-10).map(e => `${new Date(e.t).toLocaleString('he-IL')} · ${e.m} @ ${e.w}`)].filter(Boolean).join('\n');
     openSheet({ title: '🛠 דווח על בעיה', render: body => {
       body.innerHTML = `<p class="small" style="margin:0 0 8px">משהו לא עבד? כאן רשומות התקלות האחרונות שהאפליקציה זיהתה. הכל נשמר רק בטלפון שלך. לחץ "העתק", והדבק את זה בשיחה עם מי שמתחזק את האפליקציה — יחד עם משפט על מה ניסית לעשות.</p>
@@ -1564,6 +1640,7 @@
     const it = drillItem();
     Object.assign(drill, { pos: new E.Pos(it.fen), last: it.last, state: 'ask', tries: 0, hint: 0, msg: '', step: 0, failed: false, delta: 0 });
     arrows = []; arrowKey = null; sel = -1;
+    if (it.kind === 'rep') repAuto();
   }
   function endDrill() {
     drill = null; arrows = []; sel = -1; busy = false;
@@ -1572,6 +1649,7 @@
   }
   async function drillMove(m) {
     if (drillItem().kind === 'puz') return puzMove(m);
+    if (drillItem().kind === 'rep') return repMove(m);
     const it = drillItem(), p = drill.pos, uci = p.uci(m), san = p.san(m);
     sel = -1; playSound(p, m);
     const okm = it.ok.find(o => o.uci === uci);
@@ -1601,6 +1679,7 @@
   }
   function drillCard() {
     if (drillItem().kind === 'puz') return puzCard();
+    if (drillItem().kind === 'rep') return repCard();
     const it = drillItem(), N = drill.items.length;
     let h = `<div class="card drill"><div class="ch"><span class="who">🎯 תרגול ${drill.k + 1}/${N}</span><span class="san">${esc(drill.label)}</span><span class="spacer"></span><button class="btn ghost" data-act="dexit">✕ סיום</button></div>`;
     const cl = C.CLS[it.cls];
@@ -1621,6 +1700,14 @@
   function drillAction(a) {
     if (!drill) return;
     if (a === 'dexit') return endDrill();
+    if (drillItem().kind === 'rep') {
+      if (a === 'dhint') { const it = drillItem(), m = drill.pos.parseSan(it.seq[drill.step]); drill.hint = 1; if (m) arrows = [uciArrow(drill.pos.uci(m), 'green')]; }
+      if (a === 'dnext') {
+        if (drill.k + 1 >= drill.items.length) { const n = drill.items.length, ok = drill.solved; endDrill(); toast(`📖 ${ok} מתוך ${n} פתיחות בלי טעות`); return; }
+        drill.k++; loadDrill();
+      }
+      return renderAll();
+    }
     if (drillItem().kind === 'puz') {
       if (a === 'dhint') { drill.hint = Math.min(2, drill.hint + 1); arrows = []; }
       if (a === 'dshow') return puzShow();
@@ -2159,7 +2246,7 @@
     if (lab) { $('openingName').innerHTML = `🔬 מעבדת טעויות — ${pieceWord(lab.played.san)}`; return; }
     if (rv && G && G.result) { $('openingName').innerHTML = '🎬 סקירת המשחק'; return; }
     if (G && G.eg && EG_BY[G.eg] && !drill && !lab) { $('openingName').innerHTML = `🏁 מאמן סיומים — ${esc(EG_BY[G.eg].t)}`; return; }
-    if (drill) { $('openingName').innerHTML = drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
+    if (drill) { $('openingName').innerHTML = drillItem().kind === 'rep' ? '📖 הפתיחות שלך — ' + (drillItem().o ? bt(drillItem().o.n) : '') : drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
     const n = shownPly(), sans = sansTo(n);
     const leave = theoryLeave(sans);
     const at = openingAt(leave ? sans.slice(0, leave - 1) : sans);
@@ -2425,6 +2512,7 @@
     const wd = warmDrills().length;
     if (wd) h += `<div class="alert hintbox">🔁 <b>חזרה של היום:</b> ${plural(wd, 'עמדה אחת', 'עמדות')} ממשחקים קודמים שבהן טעית — הגיע הזמן לראות אותן שוב. מצא את המהלך הנכון — ככה הטעות לא חוזרת.<div class="btnrow"><button class="btn" data-act="drill-warm">🔁 לחזרה (${wd})</button></div></div>`;
     h += puzInvite();
+    if (repDue().length) h += repHtml();
     if (P.n < 3) h += `<p class="small muted">עוד ${plural(3 - P.n, 'משחק אחד', 'משחקים')} ואכיר אותך טוב יותר.</p>`;
     h += profileDetails('pi');
     return h + `</div>`;
@@ -2692,7 +2780,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 24</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 25</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -3049,6 +3137,8 @@
     if (a === 'drill-game') return startDrill(gameDrills(), 'הטעויות מהמשחק הזה');
     if (a === 'puz') return startPuzzles();
     if (a === 'wp') return startWoodpecker();
+    if (a === 'rep') return startRep(false);
+    if (a === 'repall') return startRep(true);
     if (a === 'drill-warm') { startDrill(warmDrills(), '🔁 חזרה על טעויות'); if (drill) drill.review = true; return; }
     if (a === 'stats') return openStats();
     if (a === 'egmenu') return openEgMenu();
@@ -3191,7 +3281,8 @@
       h += `<p class="muted small">פתיחה = מה שהלבן בוחר. הגנה = איך השחור עונה. בכל אחת: הרעיון, התוכנית של כל צד, מלכודות, וכל הווריאנטים עם לוח. יש כאן ${ECO.L.length.toLocaleString('he-IL')} שמות רשמיים של קווים.</p>`;
       h += `<div class="sec">` + grp('♔ פתיחות של הלבן · <bdi dir="ltr">1.e4</bdi>', W.filter(k => first(k) === 'e4')) + grp('♔ פתיחות של הלבן · <bdi dir="ltr">1.d4</bdi>', W.filter(k => first(k) === 'd4')) + grp('♔ פתיחות אגף (<bdi dir="ltr">1.c4, 1.Nf3…</bdi>)', W.filter(k => !['e4', 'd4'].includes(first(k)))) +
         grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.e4</bdi>', D.filter(k => first(k) === 'e4')) + grp('♚ הגנות של השחור · מול <bdi dir="ltr">1.d4</bdi>', D.filter(k => first(k) !== 'e4')) + rareHtml() + `</div><p class="muted small none hidden">לא נמצאה פתיחה בשם הזה.</p>`;
-      body.innerHTML = h;
+      body.innerHTML = repHtml() + h;
+      body.querySelectorAll('[data-act="rep"],[data-act="repall"]').forEach(b => b.onclick = () => { closeSheet(); startRep(b.dataset.act === 'repall'); });
       body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
       body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => openEcoFamily(+b.dataset.fi));
       const inp = body.querySelector('.search');
