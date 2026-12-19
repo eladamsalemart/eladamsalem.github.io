@@ -690,3 +690,14 @@ body.reviewing #undoBtn,body.reviewing #redoBtn,body.reviewing .ctrl .sep{displa
 .repdots span{flex:1;height:8px;border-radius:4px;background:#4a4743}
 .repdots span.me{background:#5d5a55}
 .repdots span.on{background:var(--acc)}
+
+/* ===== v26: today's training ===== */
+.plan{background:var(--card);border-radius:10px;padding:8px 10px;margin:6px 0 8px}
+.plh{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.pln{background:var(--acc);color:#fff;font-weight:800;font-size:12px;border-radius:10px;padding:1px 8px}
+.pli{display:flex;align-items:center;gap:8px;min-height:40px;border-top:1px solid rgba(255,255,255,.07)}
+.pli .plt{flex:1;font-size:14px}
+.pli.done .plt{color:#9c9a97;text-decoration:line-through}
+.plc{width:22px;height:22px;border-radius:50%;border:2px solid #6b6965;display:inline-grid;place-items:center;font-size:13px;font-weight:900;flex:none}
+.pli.done .plc{background:var(--acc);border-color:var(--acc);color:#fff}
+.pli .q{min-height:34px;padding:4px 12px}
