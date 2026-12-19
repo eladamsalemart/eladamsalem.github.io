@@ -6,6 +6,7 @@
 
 export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
   const list = spec.props || []; if (!list.length) return;
+  const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');      // (a bench or a plinth is one draw per material, not one per part: perf 19.12)
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a8478, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(6, 12, 5); scene.add(sun);
   // a fine grain for the plaster and stone of plinths and maquettes (one small picture, shared)
@@ -61,11 +62,13 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
   const MODELS = {
     // a museum bench (2.2 m long, 0.45 m high): a dark leather cushion with rounded, bevelled edges on an oiled-oak frame, slim steel legs,
     // and a soft baked contact shadow under each leg and the seat. One geometry set, three materials and one 64 px shadow, shared by every bench.
-    bench(g) { const k = benchKit(); const L = (geo, mat, x, y, z) => add(g, new THREE.Mesh(geo, mat), x, y, z);
+    bench(g) { const k = benchKit(), by = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
+      const L = (geo, mat, x, y, z, flat) => { const c = geo.clone(); c.applyMatrix4(M.compose(new THREE.Vector3(x, y, z), flat ? Q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) : Q.identity(), new THREE.Vector3(1, 1, 1))); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(c); };
       L(k.cushion, k.leather, 0, 0.375, 0); L(k.frame, k.oak, 0, 0.35, 0);
-      for (const sx of [-0.9, 0.9]) for (const sz of [-0.15, 0.15]) { L(k.leg, k.steel, sx, 0.17, sz); const sh = L(k.dot, k.shade, sx, 0.004, sz); sh.rotation.x = -Math.PI / 2; sh.userData.kind = 'benchshade'; }
+      for (const sx of [-0.9, 0.9]) for (const sz of [-0.15, 0.15]) { L(k.leg, k.steel, sx, 0.17, sz); L(k.dot, k.shade, sx, 0.004, sz, true); }
       for (const sx of [-0.9, 0.9]) L(k.rail, k.steel, sx, 0.31, 0);
-      const long = L(k.pool, k.shade, 0, 0.003, 0); long.rotation.x = -Math.PI / 2; long.userData.kind = 'benchshade'; },
+      L(k.pool, k.shade, 0, 0.003, 0, true);
+      for (const [mat, geos] of by) { const m = new THREE.Mesh(mergeGeometries(geos, false), mat); if (mat === k.shade) m.userData.kind = 'benchshade'; g.add(m); geos.forEach(c => c.dispose()); } },
     // Bramante's Tempietto (Rome, 1502): a drum ringed by 16 columns on three steps, a dome and a lantern
     tempietto(g) { for (let i = 0; i < 3; i++) add(g, cyl(0.62 - i * 0.07, 0.66 - i * 0.07, 0.035, 36, stone), 0, 0.0175 + i * 0.035);
       add(g, cyl(0.36, 0.36, 0.34, 32), 0, 0.105 + 0.17); ring(g, 16, 0.5, 0.34, 0.022, 0.105); add(g, cyl(0.54, 0.54, 0.03, 36), 0, 0.46); add(g, cyl(0.38, 0.38, 0.12, 32), 0, 0.535);
@@ -87,9 +90,9 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   for (const p of list) {
     const pl = p.plinth || { w: 0.6, d: 0.6, h: 1.0 }, root = new THREE.Group(); root.position.set(p.x, p.y || 0, p.z); root.rotation.y = p.rot || 0; scene.add(root);
-    if (p.kind !== 'work3d') { const body = new THREE.Mesh(new THREE.BoxGeometry(pl.w, pl.h, pl.d), plinthMat); body.position.y = pl.h / 2; root.add(body);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(pl.w + 0.07, 0.045, pl.d + 0.07), plinthMat); cap.position.y = pl.h - 0.0225; root.add(cap);      // (a slab on top and a skirt below: a plinth, not a box)
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(pl.w + 0.05, 0.07, pl.d + 0.05), plinthMat); skirt.position.y = 0.035; root.add(skirt); }      // (a public work brings its own pedestal)
+    if (p.kind !== 'work3d') {      // (a slab on top and a skirt below: a plinth, not a box; the three are ONE mesh; a public work brings its own pedestal)
+      const bx = (w, h, d, y) => new THREE.BoxGeometry(w, h, d).translate(0, y, 0);
+      root.add(new THREE.Mesh(mergeGeometries([bx(pl.w, pl.h, pl.d, pl.h / 2), bx(pl.w + 0.07, 0.045, pl.d + 0.07, pl.h - 0.0225), bx(pl.w + 0.05, 0.07, pl.d + 0.05, 0.035)], false), plinthMat)); }
     if (p.label) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), new THREE.MeshBasicMaterial({ map: plateTex(p.label), toneMapped: false })); pt.position.set(pl.w / 2 - 0.2, pl.h * 0.78, pl.d / 2 + 0.004); root.add(pt); }
     const holder = new THREE.Group(); holder.position.y = pl.h; root.add(holder);
     if (p.kind === 'work3d') { import('./public3d.js').then(m => m.addWork({ THREE, renderer, root, p, water, mark })).catch(e => console.warn('public work', e)); }      // (a scanned public work at its real size: public3d.js)

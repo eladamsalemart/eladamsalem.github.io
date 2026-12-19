@@ -100,7 +100,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const LAZY_ON = !!spec.lazyWalls && !/[?&]nolazy/.test(location.search), LAZY_LOAD = 13, LAZY_FREE = 22, LAZY_HOLD = 4000;
   const lazyList = [], lazyBy = new Map();
   const lazyMax = s => s.maxPx || (s.kind === 'wall' ? 2048 : 1536);
-  const isLazy = s => LAZY_ON && (s.kind === 'wall' || s.kind === 'ceiling') && !s.glass && !s.repeat && /-(text|intro|next|floor|ceil|title)$/.test(s.name || '') && !/^hall/.test(s.name || '') && !/^data:image\/png/.test(s.texture || '');
+  const isLazy = s => LAZY_ON && (s.kind === 'wall' || s.kind === 'ceiling') && !s.glass && !s.repeat && (/-(text|intro|next|floor|ceil|title)$/.test(s.name || '') || /^o\d+-(wall-[xz]\d|ceiling(-\d+)?)$/.test(s.name || "")) && !/^hall/.test(s.name || '') && !/^data:image\/png/.test(s.texture || '');
   const lazyHolder = async s => {
     const im = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = s.texture; });
     if (!im) return null;
@@ -707,43 +707,46 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       fabric = new THREE.Color(0, 0, 0);
       for (const [k, c] of seen) fabric.add(col(c).multiplyScalar(1 / EDGE_LIGHT[k] / seen.length));
     }
-    return [['right', 1, 0], ['left', -1, 0], ['top', 0, 1], ['bottom', 0, -1]].map(([k, nx, ny]) => {
-      const across = ny !== 0, len = across ? w : h, pos = [], eu = [], dt = [], al = [];
+    // the four sides are ONE mesh (one draw, not four; perf 19.12): each side's colour and light travel as vertex attributes
+    const pos = [], eu = [], dt = [], al = [], eb = [], el = [], idx = [];
+    [['right', 1, 0], ['left', -1, 0], ['top', 0, 1], ['bottom', 0, -1]].forEach(([k, nx, ny]) => {
+      const across = ny !== 0, len = across ? w : h, v0 = pos.length / 3, bc = sides && sides[k] ? col(sides[k]) : fabric.clone().multiplyScalar(EDGE_LIGHT[k]);
       for (const [a, t] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {       // a: along the side, t: front (0) to back (1)
         const along = (a - 0.5) * len;
         pos.push(across ? along : nx * w / 2, across ? ny * h / 2 : along, d / 2 - t * d);
-        eu.push(across ? a : (nx > 0 ? 0.999 : 0.001), across ? (ny > 0 ? 0.999 : 0.001) : a); dt.push(t); al.push(a * len);
+        eu.push(across ? a : (nx > 0 ? 0.999 : 0.001), across ? (ny > 0 ? 0.999 : 0.001) : a); dt.push(t); al.push(a * len); eb.push(bc.r, bc.g, bc.b); el.push(EDGE_LIGHT[k]);
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('eu', new THREE.Float32BufferAttribute(eu, 2));
-      g.setAttribute('dt', new THREE.Float32BufferAttribute(dt, 1)); g.setAttribute('al', new THREE.Float32BufferAttribute(al, 1));
-      g.setIndex([0, 1, 2, 0, 2, 3]);
-      const m = new THREE.ShaderMaterial({
-        side: THREE.DoubleSide,
-        uniforms: { img: { value: img }, base: { value: sides && sides[k] ? col(sides[k]) : fabric.clone().multiplyScalar(EDGE_LIGHT[k]) },
-          lit: { value: EDGE_LIGHT[k] }, hasImg: { value: img ? 1 : 0 }, depth: { value: d } },
-        vertexShader: `attribute vec2 eu; attribute float dt, al; varying vec2 vEu; varying float vDt, vAl;
-          void main() { vEu = eu; vDt = dt; vAl = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform sampler2D img; uniform vec3 base; uniform float lit, hasImg, depth; varying vec2 vEu; varying float vDt, vAl;
-          void main() {
-            float mm = vDt * depth * 1000.0;                                  // millimetres back from the front edge
-            vec3 c = base;
-            vec2 p = vec2(vAl * 1000.0, mm) / 0.62;                           // threads, about 16 to the centimetre
-            float fw = max(fwidth(p.x), fwidth(p.y));
-            float thr = (0.5 + 0.5 * sin(p.x * 6.2832)) * (0.5 + 0.5 * sin(p.y * 6.2832));
-            c *= 1.0 + (thr - 0.25) * 0.14 * (1.0 - smoothstep(0.25, 0.7, fw)); // (only where they'd show, not shimmer)
-            if (hasImg > 0.5) {
-              float reach = 1.5 + 3.0 * fract(sin(floor(vAl * 150.0) * 12.9898) * 43758.5453);
-              float k = 1.0 - smoothstep(reach * 0.5, reach, mm);
-              c = mix(c, texture2D(img, vEu).rgb * lit * 0.92, k * 0.9);
-            }
-            c *= 1.0 - 0.4 * smoothstep(0.7, 1.0, vDt);                      // against the wall, in shadow
-            gl_FragColor = vec4(c, 1.0);
-            #include <colorspace_fragment>
-          }`,
-      });
-      const e = new THREE.Mesh(g, m); e.userData.kind = 'workbody'; return e;
+      idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
     });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('eu', new THREE.Float32BufferAttribute(eu, 2));
+    g.setAttribute('dt', new THREE.Float32BufferAttribute(dt, 1)); g.setAttribute('al', new THREE.Float32BufferAttribute(al, 1));
+    g.setAttribute('eb', new THREE.Float32BufferAttribute(eb, 3)); g.setAttribute('el', new THREE.Float32BufferAttribute(el, 1));
+    g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { img: { value: img }, hasImg: { value: img ? 1 : 0 }, depth: { value: d } },
+      vertexShader: `attribute vec2 eu; attribute float dt, al, el; attribute vec3 eb; varying vec2 vEu; varying float vDt, vAl, vLit; varying vec3 vBase;
+        void main() { vEu = eu; vDt = dt; vAl = al; vLit = el; vBase = eb; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform sampler2D img; uniform float hasImg, depth; varying vec2 vEu; varying vec3 vBase; varying float vDt, vAl, vLit;
+        void main() {
+          float mm = vDt * depth * 1000.0;                                  // millimetres back from the front edge
+          vec3 c = vBase;
+          vec2 p = vec2(vAl * 1000.0, mm) / 0.62;                           // threads, about 16 to the centimetre
+          float fw = max(fwidth(p.x), fwidth(p.y));
+          float thr = (0.5 + 0.5 * sin(p.x * 6.2832)) * (0.5 + 0.5 * sin(p.y * 6.2832));
+          c *= 1.0 + (thr - 0.25) * 0.14 * (1.0 - smoothstep(0.25, 0.7, fw)); // (only where they'd show, not shimmer)
+          if (hasImg > 0.5) {
+            float reach = 1.5 + 3.0 * fract(sin(floor(vAl * 150.0) * 12.9898) * 43758.5453);
+            float k = 1.0 - smoothstep(reach * 0.5, reach, mm);
+            c = mix(c, texture2D(img, vEu).rgb * vLit * 0.92, k * 0.9);
+          }
+          c *= 1.0 - 0.4 * smoothstep(0.7, 1.0, vDt);                      // against the wall, in shadow
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const e = new THREE.Mesh(g, m); e.userData.kind = 'workbody'; return [e];
   }
 
   // (the inspection's phone pass, ?phone=1: opened as a visitor's phone opens it, light images first)
@@ -799,6 +802,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     // a little, as the eye sees paint up close: a gentle sharpening of what is there, nothing added. And the
     // measured light, when there is one.
     const k = light ? (h.lightScale || 1).toFixed(3) : '1.0';
+    front.customProgramCacheKey = () => 'work' + (light ? 'L' + k : '');      // (the shader text differs by whether the work has a measured light and by its scale: one cache key for all of them shared the first compiled program, and a work built without a light sampled a texture it did not have: black)
     front.onBeforeCompile = sh => {
       sh.uniforms.lightTex = { value: light };
       sh.fragmentShader = (light ? 'uniform sampler2D lightTex;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>',
