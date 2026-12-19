@@ -873,21 +873,22 @@
     const cur = rv && rv.i != null ? (rv.i + 1) / n * 100 : null;
     const dots = []; for (let i = 0; i < n; i++) if (isKeyAt(i)) { const c = G.moves[i].note.cls, k = isBadAt(i) ? (BADC.includes(c) ? c : 'mistake') : 'best';
       dots.push(`<button class="rvd c-${k} ${rv && rv.i === i ? 'on' : ''}" style="left:${((i + 1) / n * 100).toFixed(1)}%;top:${y(rvEval(i)).toFixed(1)}%" data-act="rvgo:${i}" aria-label="${isBadAt(i) ? 'טעות' : 'מהלך מצוין'} — לחץ כדי לראות">${C.CLS[k].sym}</button>`); }
-    return `<div class="rvg" style="height:${H}px" data-graph="1"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#22302a"/><rect width="100" height="50" fill="#2c3d33"/><path d="${area}" fill="rgba(232,239,233,.85)"/><line x1="0" y1="50" x2="100" y2="50" stroke="#5c7a68" stroke-width=".6" vector-effect="non-scaling-stroke"/>${cur != null ? `<line x1="${cur}" y1="0" x2="${cur}" y2="100" stroke="#ffd35a" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>${dots.join('')}<span class="rvl up">▲ אתה טוב</span><span class="rvl dn">▼ המחשב טוב</span></div>`;
+    return `<div class="rvg" style="height:${H}px" data-graph="1"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#403d39"/><rect width="100" height="50" fill="#4a4743"/><path d="${area}" fill="rgba(232,239,233,.85)"/><line x1="0" y1="50" x2="100" y2="50" stroke="#5c7a68" stroke-width=".6" vector-effect="non-scaling-stroke"/>${cur != null ? `<line x1="${cur}" y1="0" x2="${cur}" y2="100" stroke="#ffd35a" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>${dots.join('')}<span class="rvl up">▲ אתה טוב</span><span class="rvl dn">▼ המחשב טוב</span></div>`;
   }
   function rvStart(play) {
-    rv = { i: -1, play: false }; topBig = false;
-    document.body.classList.add('reviewing');
+    rv = { i: -1, play: false }; topBig = true;
+    document.body.classList.add('reviewing'); navLabel(true);
     rvGo(-1); layout(); renderTop(); // measure with the graph bar in place window.scrollTo({ top: 0, behavior: 'smooth' });
     if (play) rvPlay(true);
   }
-  function rvExit() { rvStop(); rv = null; document.body.classList.remove('reviewing'); layout(); clearView(); renderAll(); }
+  function rvExit() { rvStop(); rv = null; topBig = false; document.body.classList.remove('reviewing'); navLabel(false); layout(); clearView(); renderAll(); }
+  function navLabel(on) { const s = document.querySelector('#navNext small'), l = document.querySelector('#navLast small'); if (s) s.textContent = on ? 'הבא' : 'קדימה'; if (l) l.textContent = on ? 'רגע חשוב' : 'עכשיו'; }
   function rvStop() { clearTimeout(rvTimer); if (rv) rv.play = false; }
   function rvGo(i, auto) {
     if (!rv || !G) return;
     if (!auto) rvStop();
     const n = G.moves.length; i = clamp(i, -1, n - 1);
-    clearView(); rv.i = i; rv.alt = false;
+    clearView(); rv.i = i; rv.alt = false; topBig = i < 0;
     if (i < 0) viewPly = -1;
     else {
       const m = G.moves[i], nt = m.note; viewPly = i;
@@ -939,19 +940,38 @@
       renderAll(); return;
     }
   }
+  function botCls(j) {
+    const a = G.moves[j - 1], b = G.moves[j + 1];
+    if (!a || !b || a.by !== 'you' || b.by !== 'you' || !a.note || !b.note || a.note.evalYou == null || b.note.bestYou == null) return null;
+    return C.classify(-a.note.evalYou, -b.note.bestYou, b.note.bestYou <= a.note.evalYou + 15);
+  }
   function rvSummary() {
     const mine = G.moves.map((m, i) => ({ m, i })).filter(x => x.m.by === 'you' && x.m.note);
-    const acc = l => l.length ? Math.round(l.reduce((a, x) => a + x.m.note.acc, 0) / l.length) : null;
+    const bots = G.moves.map((m, i) => m.by !== 'you' ? botCls(i) : null).filter(Boolean);
+    const avg = l => l.length ? (l.reduce((a, x) => a + x, 0) / l.length) : null;
+    const accY = avg(mine.map(x => x.m.note.acc)), accB = bots.length >= 3 ? avg(bots.map(x => x.acc)) : null;
     const face = a => a >= 90 ? '😃' : a >= 80 ? '🙂' : a >= 65 ? '😐' : '😕';
-    const r = G.result, title = r.result === 'win' ? '🏆 ניצחת' : r.result === 'draw' ? '½ תיקו' : '💪 הפסד — וזה בדיוק מה שמלמד';
-    let h = `<div class="th nowrap"><span class="av">🎬</span><b>סקירת המשחק</b> <span class="muted small">${title}</span><span class="spacer"></span><button class="hb" data-act="rvx" aria-label="סגירת הסקירה">✕</button></div>`;
-    const bars = ['open', 'mid', 'end'].map(ph => { const a = acc(mine.filter(x => x.m.note.phase === ph)); return a == null ? '' : `<div class="pbar"><span class="pl">${Profile.PHASE_NAME[ph]}</span><span class="pt"><span class="pf" style="width:${a}%;background:${a >= 85 ? 'var(--acc)' : a >= 70 ? 'var(--warn)' : 'var(--bad)'}"></span></span><span class="pe">${face(a)}</span></div>`; }).join('');
-    h += `<div class="pbars">${bars}</div>`;
-    const cnt = k => mine.filter(x => x.m.note.cls === k).length;
-    h += `<div class="cnts">${['best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'].filter(k => cnt(k)).map(k => `<span class="cnt"><span class="mbig c-${k}">${C.CLS[k].sym}</span>${cnt(k)} ${C.CLS[k].label}</span>`).join('')}</div>`;
+    const r = G.result, title = r.result === 'win' ? '🏆 ניצחת' : r.result === 'draw' ? '½ תיקו' : '💪 הפסד — לומדים ממנו';
+    let h = `<div class="th nowrap"><b style="white-space:nowrap">סקירת המשחק</b> <span class="muted small" style="white-space:nowrap">${title}</span><span class="spacer"></span><button class="hb" data-act="rvx" aria-label="סגירת הסקירה">✕</button></div>`;
+    const fmt = a => a == null ? '—' : a.toFixed(1);
+    h += `<div class="rvtab">`;
+    h += `<div class="rvr who"><span></span><span>👤 אתה</span><span></span><span>🤖 המחשב</span></div>`;
+    h += `<div class="rvr acc"><span>דיוק</span><span class="accbox me">${fmt(accY)}</span><span></span><span class="accbox">${fmt(accB)}</span></div>`;
+    const cntY = k => mine.filter(x => x.m.note.cls === k).length, cntB = k => bots.filter(x => x.k === k).length;
+    const miss = mine.filter(x => x.m.note.flags && x.m.note.flags.tactic === 'missed' && !BADC.includes(x.m.note.cls)).length;
+    const rows = ['book', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
+    for (const k of rows) {
+      const y = cntY(k), b = cntB(k);
+      if (!y && !b && !['best', 'mistake', 'blunder'].includes(k)) continue;
+      h += `<div class="rvr c-${k}"><span>${C.CLS[k].label}</span><b class="n">${y}</b><span class="mbig c-${k}">${C.CLS[k].sym}</span><b class="n">${accB == null ? '' : b}</b></div>`;
+      if (k === 'mistake') h += `<div class="rvr c-miss"><span>פספוס</span><b class="n">${miss}</b><span class="mbig c-blunder">✕</span><b class="n"></b></div>`;
+    }
+    h += `</div>`;
+    const ph = ['open', 'mid', 'end'].map(p => { const a = avg(mine.filter(x => x.m.note.phase === p).map(x => x.m.note.acc)); return a == null ? '' : `<span class="phs">${Profile.PHASE_NAME[p]} <span class="pe">${face(a)}</span></span>`; }).join('');
+    if (ph) h += `<div class="phrow">${ph}</div>`;
     const keys = mine.filter(x => isBadAt(x.i)).length;
-    h += `<p class="tt">${keys ? `🎯 היו <b>${keys === 1 ? 'רגע אחד' : keys + ' רגעים'}</b> שבהם פספסת משהו. נעבור על כל המשחק מההתחלה — <b>ונעצור בדיוק שם</b>.` : '🌟 לא היו טעויות של ממש! בוא נראה את המשחק ואת הרגעים הטובים.'}</p>`;
-    h += `<div class="qs turnq">${keys ? `<button class="q main" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}<button class="q ${keys ? '' : 'main'}" data-act="rvgo:0">👣 מהלך-מהלך מההתחלה</button></div>`;
+    h += `<p class="tt">${keys ? `🎯 ${keys === 1 ? 'היה <b>רגע אחד</b> שבו' : `היו <b>${keys} רגעים</b> שבהם`} פספסת משהו. נעבור על המשחק מההתחלה, מהלך אחרי מהלך — <b>ונעצור בדיוק שם</b>.` : '🌟 לא היו טעויות של ממש! בוא נראה את המשחק ואת הרגעים הטובים.'}</p>`;
+    h += `<div class="qs turnq"><button class="q go" data-act="rvgo:0">התחל סקירה</button>${keys ? `<button class="q" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}</div>`;
     return h;
   }
   function reviewTop() {
@@ -978,11 +998,8 @@
     }
     return h + rvNav();
   }
-  function rvNav() {
-    const n = G.moves.length;
-    // ◀ ▶ are under the board; here: play, and jump to the next moment that matters
-    return `<div class="qs turnq rvnav"><button class="q" data-act="rvkey:-1">⏮ הרגע הקודם</button><button class="q" data-act="rvkey:1">⏭ הרגע החשוב הבא</button></div>`;
-  }
+  function rvNav() { return ''; } // ⏮ ▶ ⏭ live in the bottom bar (like chess.com)
+
 
   // ================= the coach bubble ABOVE the board (like chess.com's Coach): reacts to every move =================
   function topBubble() {
@@ -1371,7 +1388,7 @@
     return {
       cls: cls.k, acc: Math.round(cls.acc), pts, why, aware, alts, plan, hints, flags, repeat, phase: phaseOf(pos, ply),
       refute: !good && line.pv && line.pv[1] ? line.pv[1] : null,
-      evalW: scoreWhite(mvCp, us), evalYou: mvCp,
+      evalW: scoreWhite(mvCp, us), evalYou: mvCp, bestYou: bestCp,
       opening: ex ? ex.n : null, book: inBook
     };
   }
@@ -1630,7 +1647,7 @@
   // Browse the game move by move (like chess.com): -1 = the starting position, null = now
   function navTo(v) {
     if (lab) return labStepTo(v == null ? labSeq().length : v < 0 ? 0 : v);
-    if (rv && G && G.result) return rvGo(v == null ? G.moves.length - 1 : v);
+    if (rv && G && G.result) return v == null ? rvNextKey(1) : rvGo(v); // in the review: ⏭ = the next moment that matters
     if (!G || drill) return;
     const n = G.moves.length;
     if (v != null) v = clamp(v, -1, n - 1);
@@ -1664,7 +1681,7 @@
     $('navFirst').classList.toggle('off', cur < 0);
     $('navPrev').classList.toggle('off', cur < 0);
     $('navNext').classList.toggle('off', viewPly == null);
-    $('navLast').classList.toggle('off', viewPly == null);
+    $('navLast').classList.toggle('off', viewPly == null && !(rv && G && G.result));
     $('undoBtn').classList.toggle('off', !(G && G.moves.some(m => m.by === 'you')));
     $('redoBtn').classList.toggle('off', !(G && G.redo && G.redo.length));
     $('redoBtn').style.display = G && G.redo && G.redo.length ? '' : 'none';
@@ -2206,7 +2223,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 18</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 19</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2889,8 +2906,8 @@
     if (below < 40) below = 112;
     let bs;
     if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - below - 130, vw * 0.55); // room for the coach bubble too
-    else bs = Math.min(vw - 16, avail - below - (document.body.classList.contains('reviewing') ? 215 : 150) - 9); // keep room for the coach bubble (more in the review)
-    bs = Math.max(240, Math.floor(bs / 8) * 8);
+    else bs = Math.min(vw, avail - below - 150 - 9); // the board goes edge to edge; keep room for the coach bubble above it
+    bs = bs >= vw ? vw : Math.max(240, Math.floor(bs / 8) * 8);
     document.documentElement.style.setProperty('--bs', bs + 'px');
     const tb = Math.max(110, avail - bs - below - 9);
     document.documentElement.style.setProperty('--tb', tb + 'px');
