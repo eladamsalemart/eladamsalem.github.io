@@ -295,7 +295,23 @@
     return out.slice(0, 6);
   }
   const gameDrills = () => (S.drills || []).filter(d => d.gid === G.id);
-  const warmDrills = () => (S.drills || []).filter(d => d.solved < 2 && d.gid !== G.id && d.due <= S.games.length).slice(0, 3);
+  // Spaced repetition (Cepeda et al. 2006): a position you got wrong comes back after 1, 3, 7, 21 and 60 days.
+  // Right on the first try moves it up a box; "show answer" sends it back to the start. Box 5 = learned.
+  const SRS_DAYS = [1, 1, 3, 7, 21, 60], DAY = 864e5;
+  function srsFix(d) { if (d.box == null) { d.box = Math.min(d.solved || 0, 4); d.at = (d.due == null || d.due <= S.games.length) ? Date.now() : Date.now() + DAY; } return d; }
+  function srsAll() { return (S.drills || []).map(srsFix); }
+  const dueDrills = (n) => srsAll().filter(d => d.box < 5 && d.at <= Date.now() && (!G || d.gid !== G.id)).sort((a, b) => a.at - b.at).slice(0, n || 5);
+  const warmDrills = () => dueDrills(5);
+  function srsGrade(it, clean) {
+    srsFix(it); const was = it.box;
+    it.box = clean ? Math.min(5, it.box + 1) : Math.max(1, it.box);
+    it.at = Date.now() + SRS_DAYS[it.box] * DAY - 36e5; // an hour early, so "tomorrow" is tomorrow morning too
+    const L = S.srs || (S.srs = { n: 0, ok: 0, learned: 0 });
+    if (drill && drill.review) { L.n++; if (clean) L.ok++; }
+    if (it.box === 5 && was < 5) L.learned++;
+  }
+  function srsMiss(it) { srsFix(it); it.box = 0; it.at = Date.now() + DAY - 36e5; const L = S.srs || (S.srs = { n: 0, ok: 0, learned: 0 }); if (drill && drill.review) L.n++; }
+  function whenHe(t) { const d = Math.round((t - Date.now()) / DAY); return d <= 0 ? 'היום' : d === 1 ? 'מחר' : d === 2 ? 'מחרתיים' : `בעוד ${d} ימים`; }
 
   // ================= puzzles: daily tactics (what every guide says lifts a 1000 player fastest) =================
   // 1,312 Lichess puzzles (public domain, CC0) rated 500–1700, each one played 2,000+ times, with themes.
@@ -390,7 +406,8 @@
     const score = clean ? (drill.hint ? 0.5 : 1) : 0;
     const exp = 1 / (1 + Math.pow(10, (it.rating - P.r) / 400)), K = P.n < 20 ? 32 : 16;
     const delta = Math.round(K * (score - exp));
-    P.r = clamp(P.r + delta, 400, 2400); P.n++; if (clean) { P.ok++; drill.solved++; }
+    P.r = clamp(P.r + delta, 400, 2400); P.n++;
+    { const h = P.hist || (P.hist = []), d0 = dayStr(0); if (h.length && h[h.length - 1][0] === d0) h[h.length - 1][1] = P.r; else h.push([d0, P.r]); if (h.length > 120) h.shift(); } if (clean) { P.ok++; drill.solved++; }
     const x = P.th[it.main] || (P.th[it.main] = [0, 0]); x[1]++; if (clean) x[0]++;
     P.done[it.pid] = 1;
     const d = dayStr(0);
@@ -1087,6 +1104,104 @@
     if (top) { const D = AREAS[top.k]; h += `<div class="alert teach"><b>🎯 המשימה שלך למשחק הבא: ${D.t}</b><br><span class="small">${D.how}</span><div class="btnrow"><button class="btn pri" data-rp="goal:${top.k}">🎯 זו המטרה שלי למשחק הבא</button></div></div>`; }
     return h;
   }
+  // ================= progress: are you actually getting better? =================
+  // Trends, not single games: rating, accuracy, mistakes per game, puzzle rating; recurring weak areas; the review deck.
+  const srsDots = b => '●'.repeat(Math.min(b, 5)) + '○'.repeat(Math.max(0, 5 - b));
+  const mistakesOf = g => g.x && g.x.ph ? g.x.ph.open[2] + g.x.ph.mid[2] + g.x.ph.end[2] : null;
+  const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  function trendChart(key, pts, o) {
+    // pts: [{v, l}] oldest → newest; one series, so no legend; the last value is labelled directly
+    if (pts.length < 2) return `<p class="small muted">${o.empty || 'עוד משחק או שניים ויהיה כאן גרף.'}</p>`;
+    const W = 320, H = 96, L = 30, R = 10, T = 10, B = 14;
+    const vs = pts.map(p => p.v);
+    let lo = Math.min(...vs), hi = Math.max(...vs);
+    if (o.lo != null) lo = Math.min(lo, o.lo); if (o.hi != null) hi = Math.max(hi, o.hi);
+    if (hi - lo < (o.span || 10)) { const m = (hi + lo) / 2, sp = o.span || 10; lo = m - sp / 2; hi = m + sp / 2; }
+    const n = pts.length, X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    const f = o.fmt || (v => Math.round(v));
+    const line = pts.map((p, i) => `${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+    const dots = n <= 30 ? pts.map((p, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${i === n - 1 ? 4.5 : 2.6}" fill="#81b64c" stroke="#262421" stroke-width="${i === n - 1 ? 2 : 1}"/>`).join('') : `<circle cx="${X(n - 1)}" cy="${Y(vs[n - 1])}" r="4.5" fill="#81b64c" stroke="#262421" stroke-width="2"/>`;
+    const hits = pts.map((p, i) => { const x0 = i ? (X(i - 1) + X(i)) / 2 : L, x1 = i < n - 1 ? (X(i) + X(i + 1)) / 2 : W; return `<rect class="th" x="${x0.toFixed(1)}" y="0" width="${(x1 - x0).toFixed(1)}" height="${H}" data-i="${i}" fill="transparent"/>`; }).join('');
+    const lastX = X(n - 1), lastY = Y(vs[n - 1]);
+    return `<div class="trend" data-trend="${key}" dir="ltr"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || '')}">
+      <line x1="${L}" x2="${W - R}" y1="${Y(hi).toFixed(1)}" y2="${Y(hi).toFixed(1)}" stroke="#4a4743" stroke-width="1"/>
+      <line x1="${L}" x2="${W - R}" y1="${Y(lo).toFixed(1)}" y2="${Y(lo).toFixed(1)}" stroke="#4a4743" stroke-width="1"/>
+      <text x="${L - 4}" y="${(Y(hi) + 3.5).toFixed(1)}" text-anchor="end" class="tax">${f(hi)}</text>
+      <text x="${L - 4}" y="${(Y(lo) + 3.5).toFixed(1)}" text-anchor="end" class="tax">${f(lo)}</text>
+      <text x="${L}" y="${H - 2}" class="tax">${esc(pts[0].l0 || 'ראשון')}</text><text x="${W - R}" y="${H - 2}" text-anchor="end" class="tax">${esc(pts[n - 1].l0 || 'אחרון')}</text>
+      <line class="tx" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#bab9b8" stroke-width="1" stroke-dasharray="2 2" visibility="hidden"/>
+      <polyline points="${line}" fill="none" stroke="#81b64c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}
+      <text x="${Math.min(lastX, W - R)}" y="${(lastY < T + 14 ? lastY + 16 : lastY - 8).toFixed(1)}" text-anchor="end" class="tlv">${f(vs[n - 1])}</text>${hits}</svg>
+      <div class="trd" dir="rtl">${pts[n - 1].l}</div></div>`;
+  }
+  function bindTrends(root, data) {
+    root.querySelectorAll('[data-trend]').forEach(el => {
+      const pts = data[el.dataset.trend], svg = el.querySelector('svg'), cross = el.querySelector('.tx'), rd = el.querySelector('.trd');
+      if (!pts) return;
+      const show = r => { const i = +r.dataset.i, x = +r.getAttribute('x') + +r.getAttribute('width') / 2; rd.innerHTML = pts[i].l; cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); };
+      svg.querySelectorAll('.th').forEach(r => { r.addEventListener('pointerenter', () => show(r)); r.addEventListener('pointerdown', () => show(r)); });
+      svg.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); rd.innerHTML = pts[pts.length - 1].l; });
+    });
+  }
+  function cmpTile(label, now, before, fmt, goodUp, unit) {
+    let d = '';
+    if (now != null && before != null) {
+      const diff = now - before, good = goodUp ? diff > 0 : diff < 0, small = Math.abs(diff) < (unit || 1);
+      d = small ? `<span class="tdl">כמו קודם</span>` : `<span class="tdl ${good ? 'up' : 'dn'}">${good ? '▲ השתפרת' : '▼ ירידה'} (${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))})</span>`;
+    }
+    return `<div class="tile"><div class="stl">${label}</div><div class="stn">${now == null ? '—' : fmt(now)}</div>${d}</div>`;
+  }
+  function statsData() {
+    const gs = S.games, D = {};
+    D.rating = gs.filter(g => g.rating != null).map((g, k) => ({ v: g.rating, l: `משחק ${k + 1}: דירוג <b>${g.rating}</b> (${g.delta >= 0 ? '+' : ''}${g.delta || 0})` })).slice(-40);
+    const ag = gs.filter(g => g.acc != null);
+    D.acc = ag.map((g, k) => ({ v: g.acc, l: `משחק ${gs.indexOf(g) + 1}: דיוק <b>${g.acc}%</b> · ${g.r === 'win' ? 'ניצחון' : g.r === 'draw' ? 'תיקו' : 'הפסד'}` })).slice(-30);
+    const mg = gs.filter(g => mistakesOf(g) != null);
+    D.err = mg.map(g => ({ v: mistakesOf(g), l: `משחק ${gs.indexOf(g) + 1}: <b>${plural(mistakesOf(g), 'טעות אחת', 'טעויות')}</b>` })).slice(-30);
+    const ph = (S.puz && S.puz.hist) || [];
+    D.puz = ph.map(([d, r]) => ({ v: r, l: `${d.split('-').reverse().slice(0, 2).join('/')}: דירוג פאזלים <b>${r}</b>`, l0: d.split('-').reverse().slice(0, 2).join('/') })).slice(-60);
+    return D;
+  }
+  function statsHtml(D) {
+    const gs = S.games, ag = gs.filter(g => g.acc != null), mg = gs.filter(g => mistakesOf(g) != null);
+    const last = (a, f, k) => a.slice(-k).map(f), prev = (a, f, k) => a.slice(-2 * k, -k).map(f);
+    const k = 5;
+    const accNow = avgOf(last(ag, g => g.acc, k)), accBefore = ag.length >= 2 * k ? avgOf(prev(ag, g => g.acc, k)) : null;
+    const errNow = avgOf(last(mg, mistakesOf, k)), errBefore = mg.length >= 2 * k ? avgOf(prev(mg, mistakesOf, k)) : null;
+    const r10 = gs.length > 1 ? gs[Math.max(0, gs.length - 11)].rating : null;
+    let h = `<p class="small muted" style="margin:0 0 8px">${gs.length ? `${plural(gs.length, 'משחק אחד', 'משחקים')} עד עכשיו. משווים את 5 המשחקים האחרונים ל-5 שלפניהם — מגמה, לא משחק בודד.` : 'עוד לא שיחקת משחק. אחרי כמה משחקים תראה כאן איך אתה משתפר.'}</p>`;
+    h += `<div class="tiles">${cmpTile('דירוג', S.rating, r10, v => Math.round(v), true)}${cmpTile('דיוק ממוצע', accNow, accBefore, v => Math.round(v) + '%', true, 1)}${cmpTile('טעויות למשחק', errNow, errBefore, v => (Math.round(v * 10) / 10).toString(), false, 0.3)}${cmpTile('פאזלים', S.puz ? S.puz.r : null, D.puz.length > 7 ? D.puz[D.puz.length - 8].v : null, v => Math.round(v), true)}</div>`;
+    h += `<div class="sub">📈 הדירוג שלך</div>` + trendChart('rating', D.rating, { aria: 'דירוג לאורך המשחקים', span: 40 });
+    h += `<div class="sub">🎯 דיוק בכל משחק</div>` + trendChart('acc', D.acc, { aria: 'דיוק באחוזים בכל משחק', fmt: v => Math.round(v) + '%', span: 10 });
+    h += `<div class="sub">❌ טעויות בכל משחק <span class="muted small">(פחות = טוב)</span></div>` + trendChart('err', D.err, { aria: 'מספר טעויות בכל משחק', lo: 0, span: 3 });
+    h += `<div class="sub">🧩 דירוג פאזלים לפי ימים</div>` + trendChart('puz', D.puz, { aria: 'דירוג פאזלים לפי ימים', span: 40, empty: 'פתור פאזלים יומיים כמה ימים — ויהיה כאן גרף.' });
+    // recurring weak areas: last 10 games with a teacher's report, vs the 10 before
+    const rg = gs.filter(g => g.areas && g.areas.length), cnt = a => a.reduce((m, g) => (g.areas.forEach(x => m[x] = (m[x] || 0) + 1), m), {});
+    if (rg.length) {
+      const L10 = rg.slice(-10), P10 = rg.slice(-20, -10), c = cnt(L10), cp = cnt(P10);
+      const rows = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      h += `<div class="sub">🔧 מה חוזר בדוחות המורה <span class="muted small">(${plural(L10.length, 'משחק אחרון', 'משחקים אחרונים')})</span></div>`;
+      h += rows.map(([a, n]) => { const A = AREAS[a]; if (!A) return ''; const was = P10.length ? (cp[a] || 0) / P10.length : null, now = n / L10.length; const tr = was == null ? '' : now < was - 0.1 ? '<span class="tdl up">▼ פחות מבעבר</span>' : now > was + 0.1 ? '<span class="tdl dn">▲ יותר מבעבר</span>' : ''; return `<div class="phrow"><span>${A.i} ${esc(A.t)}</span>${bar(100 * now)}<span class="small">${n} מתוך ${L10.length} ${tr}</span></div>`; }).join('');
+    }
+    // the review deck
+    const all = srsAll(), act = all.filter(d => d.box < 5), due = dueDrills(99), L = S.srs || { n: 0, ok: 0, learned: 0 };
+    h += `<div class="sub">🔁 חפיסת הטעויות שלך (חזרה מרווחת)</div>`;
+    if (!act.length && !L.learned) h += `<p class="small muted">כשתטעה במשחק, העמדה תיכנס לכאן ותחזור אליך אחרי יום, 3 ימים, שבוע, 3 שבועות וחודשיים — עד שהיא נלמדת.</p>`;
+    else {
+      const nb = b => act.filter(d => d.box === b).length;
+      h += `<div class="srsrow"><div><b>${due.length}</b><span>לחזרה היום</span></div><div><b>${nb(0) + nb(1)}</b><span>חדשות</span></div><div><b>${nb(2) + nb(3) + nb(4)}</b><span>בלמידה</span></div><div><b>${L.learned}</b><span>🎓 נלמדו</span></div></div>`;
+      if (L.n) h += `<p class="small muted" style="margin:4px 0">בחזרות פתרת נכון ${Math.round(100 * L.ok / L.n)}% (${L.ok} מתוך ${L.n}). יעד: 70% ומעלה.</p>`;
+      if (due.length) h += `<div class="btnrow"><button class="btn pri" data-act="drill-warm">🔁 חזור עכשיו על ${plural(Math.min(5, due.length), 'עמדה אחת', 'עמדות')}</button></div>`;
+      else { const nx = act.slice().sort((a, b) => a.at - b.at)[0]; if (nx) h += `<p class="small">✅ אין חזרות להיום. החזרה הבאה: <b>${whenHe(nx.at)}</b>.</p>`; }
+    }
+    // the same numbers as a table (for anyone who'd rather read than look at lines)
+    if (gs.length) h += `<details class="more"><summary>📋 המספרים בטבלה (10 משחקים אחרונים)</summary><table class="sttab"><tr><th>#</th><th>תוצאה</th><th>דיוק</th><th>טעויות</th><th>דירוג</th></tr>${gs.slice(-10).map((g, i, a) => `<tr><td>${gs.length - a.length + i + 1}</td><td>${g.r === 'win' ? 'ניצחון' : g.r === 'draw' ? 'תיקו' : 'הפסד'}</td><td>${g.acc != null ? g.acc + '%' : '—'}</td><td>${mistakesOf(g) ?? '—'}</td><td>${g.rating ?? '—'}</td></tr>`).reverse().join('')}</table></details>`;
+    return h;
+  }
+  function openStats() {
+    openSheet({ title: '📈 ההתקדמות שלך', render: body => { const D = statsData(); body.innerHTML = statsHtml(D); bindCoach(body, true); bindTrends(body, D); } });
+  }
+
   function openReport() {
     if (!G || !G.result) return;
     const R = buildReport(); if (!R) { toast('אין מספיק מהלכים לדוח'); return; }
@@ -1288,7 +1403,7 @@
     const it = drillItem();
     drill.last = drill.pos.uci(m); drill.pos.make(m);
     drill.state = 'right'; drill.solved++;
-    it.solved++; it.due = S.games.length + (it.solved >= 2 ? 99 : 3);
+    it.solved++; srsGrade(it, !drill.tries && !drill.hint);
     drill.msg = `✅ <b>נכון! ${sanH(san)}</b>${t ? ' — ' + t : ''}`;
     arrows = []; save(); renderAll();
   }
@@ -1304,8 +1419,8 @@
       if (drill.hint >= 1) { const fr = it.ok[0].uci.slice(0, 2), pc = new E.Pos(it.fen).b[E.nameSq(fr)] & 7; h += `<div class="alert hintbox">💡 רמז: שחק עם ${C.DEF[pc]} שב-<bdi>${fr}</bdi>.${it.c ? ' הנושא: ' + learnChip(it.c) : ''}</div>`; }
       h += `<div class="btnrow">${drill.hint < 1 ? `<button class="btn hint" data-act="dhint">💡 רמז</button>` : ''}<button class="btn" data-act="dshow">👀 הראה תשובה</button><button class="btn" data-act="dnext">דלג ›</button></div>`;
     } else {
-      if (drill.state === 'right') h += `<div class="alert book">${drill.msg}</div>`;
-      else h += `<div class="alert hintbox">👀 <b>התשובה:</b> ${it.ok.map(o => `${sanH(o.san)}${o.t ? ' — ' + o.t : ''}`).join('<br>')}<br><span class="muted small">העמדה הזאת תחזור אליך בחימום לפני אחד המשחקים הבאים.</span></div>`;
+      if (drill.state === 'right') h += `<div class="alert book">${drill.msg}<br><span class="muted small">${it.box >= 5 ? '🎓 העמדה הזאת נלמדה — היא לא תחזור יותר.' : `🔁 תחזור אליך ${whenHe(it.at)} (${srsDots(it.box)}).`}</span></div>`;
+      else h += `<div class="alert hintbox">👀 <b>התשובה:</b> ${it.ok.map(o => `${sanH(o.san)}${o.t ? ' — ' + o.t : ''}`).join('<br>')}<br><span class="muted small">העמדה הזאת תחזור אליך ${whenHe(it.at)} — ככה זוכרים (חזרה מרווחת).</span></div>`;
       if (it.why) h += `<div class="sub">ולמה ${sanH(it.played)} היה טעות</div>${ptsHtml([{ t: it.why, c: it.c, k: 'bad' }])}`;
       h += `<div class="btnrow"><button class="btn pri" data-act="dnext">${drill.k + 1 < N ? 'לעמדה הבאה ›' : 'סיום התרגול'}</button></div>`;
     }
@@ -1324,7 +1439,7 @@
       return renderAll();
     }
     if (a === 'dhint') { drill.hint = 1; arrows = []; }
-    if (a === 'dshow') { const it = drillItem(); drill.state = 'shown'; it.due = S.games.length; arrows = it.ok.map((o, k) => uciArrow(o.uci, k ? 'blue' : 'green')); save(); }
+    if (a === 'dshow') { const it = drillItem(); drill.state = 'shown'; srsMiss(it); arrows = it.ok.map((o, k) => uciArrow(o.uci, k ? 'blue' : 'green')); save(); }
     if (a === 'dnext') {
       if (drill.k + 1 >= drill.items.length) { const n = drill.items.length, ok = drill.solved; endDrill(); toast(`סיימת: פתרת ${ok} מתוך ${n}`); return; }
       drill.k++; loadDrill();
@@ -1435,7 +1550,7 @@
     const op = Book.identify(sansTo(G.moves.length));
     G.result = { result, reason, delta, acc, old, now: S.rating, hints };
     const x = Profile.record(G, Book, result);
-    S.drills = (S.drills || []).filter(d => d.solved < 2 && d.gid !== G.id).concat(drillItemsFromGame()).slice(-30);
+    S.drills = srsAll().filter(d => d.box < 5 && d.gid !== G.id).concat(drillItemsFromGame().map(d => Object.assign(d, { box: 0, at: Date.now() + DAY - 36e5 }))).slice(-60);
     S.games.push({ id: G.id, d: Date.now(), r: result, reason, you: G.you, bot: Rb, delta, rating: S.rating, acc, n: G.moves.length, op: op ? op.n : null, tb: G.takebacks, hints, x });
     PROF = null;
     epoch++; busy = false; botThinking = false; turn = null;
@@ -2114,7 +2229,7 @@
     if (pts.length) h += `<div class="sub">מה אני כבר יודע עליך</div><ul class="pts">${pts.map(t => `<li>${t}</li>`).join('')}</ul>`;
     h += `<div class="alert teach">${goalsHtml(false)}<span class="small muted">בסוף המשחק אגיד לך איך עמדת בהם.</span></div>`;
     const wd = warmDrills().length;
-    if (wd) h += `<div class="alert hintbox">🔥 <b>חימום לפני המשחק:</b> ${plural(wd, 'עמדה אחת', 'עמדות')} מהמשחקים הקודמים שבהן טעית. מצא את המהלך הנכון — ככה הטעות לא חוזרת.<div class="btnrow"><button class="btn" data-act="drill-warm">🔥 לחימום (${wd})</button></div></div>`;
+    if (wd) h += `<div class="alert hintbox">🔁 <b>חזרה של היום:</b> ${plural(wd, 'עמדה אחת', 'עמדות')} ממשחקים קודמים שבהן טעית — הגיע הזמן לראות אותן שוב. מצא את המהלך הנכון — ככה הטעות לא חוזרת.<div class="btnrow"><button class="btn" data-act="drill-warm">🔁 לחזרה (${wd})</button></div></div>`;
     h += puzInvite();
     if (P.n < 3) h += `<p class="small muted">עוד ${plural(3 - P.n, 'משחק אחד', 'משחקים')} ואכיר אותך טוב יותר.</p>`;
     h += profileDetails('pi');
@@ -2383,7 +2498,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 20</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 21</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2739,7 +2854,8 @@
     if (a === 'cont') { G.pause = null; clearView(); save(); renderAll(); botTurn(); return; }
     if (a === 'drill-game') return startDrill(gameDrills(), 'הטעויות מהמשחק הזה');
     if (a === 'puz') return startPuzzles();
-    if (a === 'drill-warm') return startDrill(warmDrills(), 'חימום ממשחקים קודמים');
+    if (a === 'drill-warm') { startDrill(warmDrills(), '🔁 חזרה על טעויות'); if (drill) drill.review = true; return; }
+    if (a === 'stats') return openStats();
     if (a === 'hint') { if (turn) { turn.hint = Math.min(3, turn.hint + 1); renderCoach(); } }
     else if (a === 'peek') { if (turn) { turn.botPeek = true; tab = 'exp'; renderCoach(); } }
     else if (a === 'live') { clearView(); renderAll(); }
@@ -3087,6 +3203,7 @@
     } });
   }
   $('newBtn').onclick = openNewGame;
+  $('ratingBtn').onclick = openStats; $('ratingBtn').setAttribute('role', 'button'); $('ratingBtn').setAttribute('tabindex', '0'); $('ratingBtn').setAttribute('aria-label', 'ההתקדמות שלך'); $('ratingBtn').onkeydown = e => { if (e.key === 'Enter') openStats(); };
   $('openingBar').onclick = () => { if (G && G.moves.length) openSheetKey('open'); else openGuide(); };
   const toB = $('toBoard');
   toB.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
