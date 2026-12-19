@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "sources": [
   {
    "source": "haifa-museum",
@@ -381,8 +381,8 @@
    "place": "hansen-house",
    "url": "https://hansen.co.il/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
-   "shows": 0,
+   "status": "ok",
+   "shows": 2,
    "events": 0
   },
   {
@@ -791,8 +791,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 19,
-   "seconds": 883,
+   "calls": 13,
+   "seconds": 905,
    "status": "ok"
   },
   {

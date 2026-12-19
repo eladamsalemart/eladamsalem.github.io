@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "sources": {
   "erev-rav": {
-   "read": "2026-12-18",
+   "read": "2026-12-19",
    "found": 10,
    "kept": 7,
    "with_deadline": 6,
@@ -10,7 +10,7 @@
    "error": null
   },
   "igud": {
-   "read": "2026-12-18",
+   "read": "2026-12-19",
    "found": 20,
    "kept": 0,
    "with_deadline": 0,
@@ -18,7 +18,7 @@
    "error": null
   },
   "artport": {
-   "read": "2026-12-18",
+   "read": "2026-12-19",
    "found": 1,
    "kept": 0,
    "with_deadline": 0,
@@ -26,7 +26,7 @@
    "error": null
   },
   "resartis": {
-   "read": "2026-12-18",
+   "read": "2026-12-19",
    "found": 300,
    "kept": 300,
    "with_deadline": 300,
@@ -34,10 +34,10 @@
    "error": null
   },
   "mail": {
-   "read": "2026-12-18",
+   "read": "2026-12-19",
    "found": 108,
-   "kept": 12,
-   "with_deadline": 12,
+   "kept": 10,
+   "with_deadline": 10,
    "residencies": 1,
    "error": null
   }
