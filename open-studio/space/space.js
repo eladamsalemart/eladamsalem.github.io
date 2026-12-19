@@ -70,6 +70,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // the pictures' phone-friendly copies (GPU-compressed KTX2 with mipmaps, 768 px from afar and full near; texopt.js), the original when there are none
   const opt = await (await import('./texopt.js')).texOpt({ THREE, renderer, src });
   const loadTex = (url, color = true, edge = 0) => opt.load(url, color, edge);
+  const shellLm = await (await import('./shell.js')).shellLightmap({ THREE, renderer, hour: spec.outdoors && spec.outdoors.hour });      // (the shell's baked light, day only; null when there is none)
   const V = a => new THREE.Vector3(...a);
   // soft light for the few modelled surfaces (inside openings); everything else carries the photos' light
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8aa9a, 1.7));
@@ -366,6 +367,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
       const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
+      if (shellLm) shellLm.apply(m, s.name);
       m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m); if (lazyBy.has(i)) lazyBy.get(i).mesh = m;
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }
@@ -1687,6 +1689,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     setVisible: (kind, v) => { scene.traverse(m => { if (m.userData && m.userData.kind === kind) m.visible = !!v; }); dirty = true; },
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, programs: (renderer.info.programs || []).length }),
     heavy: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; if (n > 2000) o.push([m.userData.kind || m.name || m.type, Math.round(n), m.visible]); } }); return o.sort((a, b) => b[1] - a[1]).slice(0, 12); },
+    lightmap: on => shellLm ? (on === undefined ? shellLm.info() : (shellLm.set(!!on), dirty = true, shellLm.info())) : null,      // (no argument: what the shell's baked light holds; true/false: put it on or off, for comparing in one session)
     pads: () => padList, hallMirror: () => hallMirrorCtl,
     lazy: (force) => { if (force !== undefined) { lazyForce = !!force; lazyTick(); } return lazyList.map(L => ({ name: L.s.name, held: !!L.real, loading: L.busy, mb: L.real ? +(opt.bytes(L.real) / 1048576).toFixed(2) : 0 })); },      // (the interiors built on demand: which are held; lazy(true) loads every one, for a shot of the whole building)
     zones: () => ({ on: ZONE_ON, list: zones || [], visitor: curZone, of: pendingFull.map(f => f.zone) }),
