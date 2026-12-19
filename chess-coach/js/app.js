@@ -183,6 +183,99 @@
     return cand[0].uci;
   }
 
+  // ================= endgame trainer =================
+  // Silman's idea: learn the endings of your level, one tier at a time — and play them out, not just read them.
+  // You play the position against the full-strength engine; the goal is checked for you (mate / promote / hold).
+  const EG = [
+    { id: 'kq', tier: 1, i: '♕', t: 'מט עם מלכה', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', you: 0, goal: 'mate', lim: 30, ls: 'kq-vs-k',
+      plan: ['המלכה סוגרת את המלך השחור ב"קופסה": עומדת במרחק קפיצת פרש ממנו, והקופסה קטנה בכל מהלך.', 'כשהמלך השחור תקוע בשורה האחרונה — מביאים את המלך שלך קרוב.', 'מט: המלכה בשורה האחרונה, והמלך שלך שומר עליה.', '⚠️ זהירות מפט — תמיד תשאיר למלך השחור משבצת אחת לזוז אליה, עד המט.'] },
+    { id: 'rr', tier: 1, i: '♜', t: 'מט "סולם" עם שני צריחים', fen: '8/8/8/3k4/8/8/8/R3K2R w - - 0 1', you: 0, goal: 'mate', lim: 15, ls: 'mate-patterns',
+      plan: ['צריח אחד חוסם שורה, השני נותן שח בשורה שמעליה — והמלך נדחף אחורה.', 'מחליפים תפקידים, כמו לטפס בסולם, עד השורה האחרונה.', 'אם המלך מתקרב לצריח — מרחיקים את הצריח לצד השני של הלוח.'] },
+    { id: 'sq', tier: 1, i: '♙', t: 'מירוץ רגלי — כלל הריבוע', fen: '8/8/1k6/8/7P/8/8/K7 w - - 0 1', you: 0, goal: 'promote', lim: 8, ls: 'rule-of-square',
+      plan: ['צייר בראש ריבוע מהרגלי עד שורת ההכתרה.', 'המלך השחור מחוץ לריבוע? הוא לא יספיק לתפוס — פשוט רצים קדימה.', 'כל מהלך של המלך שלך מבזבז זמן.'] },
+    { id: 'kr', tier: 2, i: '♖', t: 'מט עם צריח', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', you: 0, goal: 'mate', lim: 40, ls: 'kr-vs-k',
+      plan: ['הצריח חותך את המלך השחור לחלק קטן של הלוח.', 'המלך שלך מתקרב. כשהמלכים עומדים מול מול — שח מהצריח דוחף את המלך אחורה.', 'כשאין שח טוב — מהלך המתנה עם הצריח, רחוק מהמלך השחור.', 'הקופסה מתכווצת עד המט בשורה האחרונה.'] },
+    { id: 'opp', tier: 2, i: '♔', t: 'אופוזיציה — מלך ורגלי', fen: '8/8/4k3/8/4K3/8/4P3/8 w - - 0 1', you: 0, goal: 'promote', lim: 20, ls: 'opposition',
+      plan: ['המלכים עומדים מול מול — מי שצריך לזוז, נאלץ לפנות את הדרך.', 'יש לך מהלך רגלי "חינם" של צעד אחד: השתמש בו כדי שהתור יעבור לשחור.', 'המלך שלך הולך לפני הרגלי; הרגלי מתקדם רק כשהדרך בטוחה.'] },
+    { id: 'hold', tier: 2, i: '🛡', t: 'הגנה: עצור את הרגלי', fen: '8/8/8/8/4k3/4p3/8/4K3 w - - 0 1', you: 0, goal: 'hold', lim: 12, ls: 'opposition',
+      plan: ['המשבצת שמול הרגלי היא הבית של המלך שלך — לא בורחים הצידה.', 'כשהמלך השחור עוקף — תפוס אופוזיציה: מלך מול מלך, עם משבצת אחת ביניהם.', 'כשהרגלי מגיע לשורה השנייה — המלך שלך עומד מולו: זה פט, או שהרגלי נופל.'] },
+    { id: 'luc', tier: 3, i: '🌉', t: 'לוסנה — בונים גשר', fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1', you: 0, goal: 'promote', lim: 25, ls: 'lucena',
+      plan: ['קודם שח מהצריח, כדי להרחיק את המלך השחור עוד טור.', 'הצריח שלך עולה לשורה הרביעית — זה ה"גשר".', 'המלך יוצא מהפינה; כשהצריח השחור נותן שחים מהצד, הצריח שלך חוסם אותם.'] },
+    { id: 'phi', tier: 3, i: '🧱', t: 'פילידור — הגנה עם צריח', fen: '4k3/7R/1r6/3KP3/8/8/8/8 b - - 0 1', you: 1, goal: 'hold', lim: 12, ls: 'philidor',
+      plan: ['הצריח שלך שומר על השורה השלישית מבחינתך — המלך הלבן לא יכול להתקדם.', 'כשהרגלי הלבן מתקדם — הצריח שלך יורד לסוף הלוח ונותן שחים מאחור.', 'המלך שלך נשאר מול הרגלי.'] }
+  ];
+  let egShowPlan = false;
+  const EG_BY = Object.fromEntries(EG.map(d => [d.id, d]));
+  const EG_TIER = { 1: 'שלב 1 · מתחילים', 2: 'שלב 2 · בערך 1000–1300', 3: 'שלב 3 · 1300 ומעלה' };
+  const egGoalT = D => D.goal === 'mate' ? `מט תוך ${D.lim} מהלכים` : D.goal === 'promote' ? 'להכתיר את הרגלי (והמלכה שורדת)' : `להחזיק ${D.lim} מהלכים בלי להפסיד`;
+  const egTierFor = () => S.rating < 1000 ? 1 : S.rating < 1300 ? 2 : 3;
+  function qCount(p, side) { let n = 0; for (let q = 0; q < 128; q++) { if (q & 0x88) continue; const v = p.b[q]; if (v && (v & 7) === 5 && (v & 8 ? 1 : 0) === side) n++; } return n; }
+  function startEg(id) {
+    const D = EG_BY[id]; if (!D) return;
+    if (drill) { drill = null; document.body.classList.remove('drilling'); }
+    exitLab(); rvStop(); rv = null; if (document.body.classList.contains('reviewing')) { document.body.classList.remove('reviewing'); layout(); } askLog = []; spokenKeys.clear(); if (window.speechSynthesis) speechSynthesis.cancel();
+    const p0 = new E.Pos(D.fen);
+    G = S.game = { id: Date.now(), you: D.you, start: D.fen, moves: [], result: null, takebacks: 0, botRating: 2400, flipped: false, evalW: 0, goals: [], eg: id, egQ: [qCount(p0, 0), qCount(p0, 1)] };
+    epoch++; resetWorker(); clearView(); turn = null; busy = false; botThinking = false; tab = 'exp'; topBig = true; egShowPlan = false;
+    save(); closeSheet(); renderAll(); next(); window.scrollTo(0, 0);
+  }
+  // At your turn (after the engine replied): has the goal been reached — or missed?
+  function egCheck() {
+    const D = EG_BY[G.eg], p = posAt(), mine = G.moves.filter(m => m.by === 'you').length, me = G.you, them = me ^ 1;
+    if (D.goal === 'promote' && qCount(p, me) > G.egQ[me]) return egEnd(true, 'הכתרת — והמלכה שלך שורדת!'), true;
+    if (qCount(p, them) > G.egQ[them]) return egEnd(false, 'היריב הכתיר רגלי.'), true;
+    const last = [...G.moves].reverse().find(m => m.by === 'you');
+    if (D.goal === 'hold' && last && last.note && last.note.evalYou != null && last.note.evalYou < -650) return egEnd(false, 'העמדה נהייתה אבודה — המחשב ינצח מכאן.'), true;
+    if (D.goal === 'promote' && last && last.note && last.note.evalYou != null && last.note.evalYou < 50 && mine >= 2) return egEnd(false, 'הניצחון ברח — מכאן זה כבר תיקו.'), true;
+    if (mine >= D.lim) return egEnd(D.goal === 'hold', D.goal === 'hold' ? `החזקת ${D.lim} מהלכים — ההגנה עבדה!` : `עברו ${D.lim} מהלכים ועדיין אין ${D.goal === 'mate' ? 'מט' : 'הכתרה'}.`), true;
+    return false;
+  }
+  function egEnd(ok, why) {
+    if (G.result) return;
+    const D = EG_BY[G.eg], mine = G.moves.filter(m => m.by === 'you').length;
+    const yours = G.moves.filter(m => m.by === 'you' && m.note), accs = yours.filter(m => m.note.acc != null).map(m => m.note.acc);
+    const acc = accs.length ? Math.round(accs.reduce((a, x) => a + x, 0) / accs.length) : null;
+    G.result = { result: ok ? 'win' : 'loss', reason: why, eg: true, ok, acc, delta: 0, old: S.rating, now: S.rating, hints: 0, n: mine };
+    const R = (S.egs || (S.egs = {}))[D.id] || (S.egs[D.id] = { tries: 0, ok: 0, best: null });
+    R.tries++; if (ok) { R.ok++; if (D.goal !== 'hold' && (R.best == null || mine < R.best)) R.best = mine; }
+    epoch++; busy = false; botThinking = false; turn = null; topBig = true;
+    save(); clearView(); renderAll();
+    speakOnce('eg' + G.id, ok ? 'כל הכבוד! ' + why : why);
+  }
+  function egIntro(D) {
+    return `<div class="th"><span class="av">👨‍🏫</span><b>${D.i} ${esc(D.t)}</b></div><p class="tt">🎯 <b>המטרה:</b> ${egGoalT(D)}. המחשב מגן הכי טוב שהוא יכול.</p><ol class="egplan">${D.plan.map(t => `<li>${t}</li>`).join('')}</ol>`;
+  }
+  function egStatus() {
+    const D = EG_BY[G.eg], mine = G.moves.filter(m => m.by === 'you').length;
+    return `<p class="tt small egst">🏁 <b>${esc(D.t)}</b> · ${D.goal === 'hold' ? 'החזקת' : 'מהלך'} <b>${mine}/${D.lim}</b> · <button class="linkb" data-act="egplan">📋 התוכנית</button></p>`;
+  }
+  function egResultHtml(card) {
+    const D = EG_BY[G.eg], R = G.result, st = (S.egs || {})[D.id] || {};
+    const nx = EG.find(d => d.tier >= D.tier && d !== D && !((S.egs || {})[d.id] || {}).ok) || null;
+    let h = card ? `<div class="card end"><div class="ch"><span class="who">${R.ok ? '🏆 הצלחת!' : '🔁 עוד לא'}</span><span class="san">${D.i} ${esc(D.t)}</span></div>` : `<div class="th"><span class="av">👨‍🏫</span><b>${R.ok ? '🏆 הצלחת!' : '🔁 עוד לא — נסה שוב'}</b></div>`;
+    h += `<p class="tt">${esc(R.reason)}${R.ok && D.goal !== 'hold' ? ` (${plural(R.n, 'מהלך אחד', 'מהלכים')}${st.best != null && st.best < R.n ? `, השיא שלך: ${st.best}` : ''})` : ''}</p>`;
+    if (!R.ok) {
+      const bi = G.moves.map((m, k) => k).filter(k => G.moves[k].by === 'you' && G.moves[k].note && ['mistake', 'blunder'].includes(G.moves[k].note.cls)).shift();
+      const n = bi != null ? G.moves[bi].note : null;
+      if (n && n.alts && n.alts[0]) h += `<p class="tt small">📍 זה נשבר במהלך <b>${pieceWord(G.moves[bi].san)}</b>. עדיף היה: <b>${pieceWord(n.alts[0].san)}</b>${n.alts[0].t ? ' — ' + noCoords(n.alts[0].t) : ''} <button class="linkb" data-show="best:${bi}">👁 הראה על הלוח</button></p>`;
+      h += `<p class="tt small">💡 ${D.plan[0]}</p>`;
+    }
+    h += `<div class="qs"><button class="q go" data-act="eg:${D.id}">🔁 שוב</button>${nx ? `<button class="q" data-act="eg:${nx.id}">הבא: ${nx.i} ${esc(nx.t)}</button>` : ''}<button class="q" data-act="egmenu">🏁 כל הסיומים</button><button class="q" data-l="${D.ls}">📚 השיעור</button></div>`;
+    return h + (card ? `<div class="btnrow" style="margin-top:8px"><button class="btn" data-act="new">♟ חזרה למשחק רגיל</button></div></div>` : '');
+  }
+  function openEgMenu() {
+    const rec = egTierFor(), R = S.egs || {};
+    openSheet({ title: '🏁 מאמן סיומים', render: body => {
+      let h = `<p class="small muted" style="margin:0 0 6px">הסיומים שכל שחקן צריך לדעת — לפי שלבים, כמו בספר של סילמן. משחקים אותם עד הסוף מול המחשב, והמאמן בודק אם הגעת למטרה.</p>`;
+      for (const t of [1, 2, 3]) {
+        h += `<div class="sub">${EG_TIER[t]}${t === rec ? ' <span class="egrec">מומלץ לרמה שלך</span>' : ''}</div>`;
+        h += EG.filter(d => d.tier === t).map(d => { const r = R[d.id]; return `<button class="egrow" data-eg="${d.id}"><span class="egi">${d.i}</span><span class="egt"><b>${esc(d.t)}</b><small>${egGoalT(d)}</small></span><span class="egs">${r && r.ok ? `✅${r.best != null ? `<small>${r.best} מהלכים</small>` : ''}` : r && r.tries ? `<small>${plural(r.tries, 'ניסיון', 'ניסיונות')}</small>` : ''}</span></button>`; }).join('');
+      }
+      body.innerHTML = h;
+      body.querySelectorAll('[data-eg]').forEach(b => b.onclick = () => startEg(b.dataset.eg));
+    } });
+  }
+
   // ================= game flow =================
   function newGame(color) {
     if (color === 'r') color = Math.random() < 0.5 ? 'w' : 'b';
@@ -1198,6 +1291,20 @@
     if (gs.length) h += `<details class="more"><summary>📋 המספרים בטבלה (10 משחקים אחרונים)</summary><table class="sttab"><tr><th>#</th><th>תוצאה</th><th>דיוק</th><th>טעויות</th><th>דירוג</th></tr>${gs.slice(-10).map((g, i, a) => `<tr><td>${gs.length - a.length + i + 1}</td><td>${g.r === 'win' ? 'ניצחון' : g.r === 'draw' ? 'תיקו' : 'הפסד'}</td><td>${g.acc != null ? g.acc + '%' : '—'}</td><td>${mistakesOf(g) ?? '—'}</td><td>${g.rating ?? '—'}</td></tr>`).reverse().join('')}</table></details>`;
     return h;
   }
+  // ================= "something broke" — the error log, shown and copied (nothing leaves the phone) =================
+  function openBugs() {
+    const L = window.__errLog ? window.__errLog.get() : [];
+    const ver = 'גרסה 22', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
+    const txt = [`המורה לשחמט — ${ver}`, dev, `משחקים: ${S.games.length} · דירוג ${S.rating}`, G ? `עמדה: ${posAt().fen()}${G.eg ? ' · סיום ' + G.eg : ''}` : '', ...L.slice(-10).map(e => `${new Date(e.t).toLocaleString('he-IL')} · ${e.m} @ ${e.w}`)].filter(Boolean).join('\n');
+    openSheet({ title: '🛠 דווח על בעיה', render: body => {
+      body.innerHTML = `<p class="small" style="margin:0 0 8px">משהו לא עבד? כאן רשומות התקלות האחרונות שהאפליקציה זיהתה. הכל נשמר רק בטלפון שלך. לחץ "העתק", והדבק את זה בשיחה עם מי שמתחזק את האפליקציה — יחד עם משפט על מה ניסית לעשות.</p>
+        <div class="sub">${L.length ? `${plural(L.length, 'תקלה אחת', 'תקלות')} נרשמו` : '✅ לא נרשמו תקלות'}</div>
+        <pre class="buglog" dir="ltr">${esc(txt)}</pre>
+        <div class="btnrow"><button class="btn pri" id="bugCopy">📋 העתק</button>${L.length ? '<button class="btn" id="bugClear">🗑 נקה</button>' : ''}</div>`;
+      $('bugCopy').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('הועתק ✓'), () => { const r = document.createRange(); r.selectNodeContents(body.querySelector('.buglog')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); toast('סמן והעתק'); }); };
+      const c = $('bugClear'); if (c) c.onclick = () => { window.__errLog.clear(); closeSheet(); toast('נוקה'); };
+    } });
+  }
   function openStats() {
     openSheet({ title: '📈 ההתקדמות שלך', render: body => { const D = statsData(); body.innerHTML = statsHtml(D); bindCoach(body, true); bindTrends(body, D); } });
   }
@@ -1288,6 +1395,10 @@
       if (L) return `<div class="th">${av}<b>${esc(Q_LABEL[lens.split(':')[0]] || (L.cap || '').replace(/<[^>]+>/g, '') || 'על הלוח')}</b><span class="spacer"></span><button class="hb" data-act="lensx">‹ חזרה</button></div><div class="tbody">${L.html}</div>`;
     }
     const at = viewPly != null ? viewPly : null;
+    if (G.eg && EG_BY[G.eg] && at == null) {
+      if (G.result) return egResultHtml(false);
+      if (!G.moves.length || egShowPlan) return egIntro(EG_BY[G.eg]) + (turn && !botThinking ? `<div class="qs turnq">${egShowPlan ? '<button class="q go" data-act="egplan">✓ הבנתי</button>' : ''}<button class="q" data-lens="hint">💡 רמז</button><button class="q" data-l="${EG_BY[G.eg].ls}">📚 השיעור</button></div>` : '');
+    }
     // the move being looked at (review) or your last move (live)
     let i = at != null ? at : G.moves.length - 1;
     if (i >= 0 && G.moves[i].by !== 'you') i = at != null ? i : i - 1;
@@ -1335,7 +1446,7 @@
       if (!h) h = `<div class="th">${av}<b>המאמן</b></div><p class="tt">שחק מהלך — אני מגיב לכל מהלך שלך, ועוצר כשיש טעות.</p>`;
     } else if (G.result && at == null) h = `<div class="th">${av}<b>🏁 המשחק נגמר</b></div>${rvGraph(40)}${reportTeaser()}<div class="qs"><button class="q go" data-act="report">👨‍🏫 דוח המורה: מה לשפר</button><button class="q" data-act="review">🎬 סקירת המשחק</button></div>`;
     else if (at != null && yours < 0) h = `<div class="th">${av}<b>מהלך המחשב</b></div><p class="tt">לחץ ◀ ▶ כדי לעבור למהלכים שלך.</p>`;
-    return h;
+    return (G.eg && EG_BY[G.eg] && at == null && !G.result ? egStatus() : '') + h;
   }
   // one sentence for the bubble: drop the trailing advice and the (nested) explanations in parentheses
   function shortT(t) {
@@ -1518,7 +1629,7 @@
       clearView();
       playSound(pos, m);
       save();
-      if (posAt().status() === 'playing') { startUserTurn(); renderAll(true); } // turn first, so the bot card opens hidden
+      if (posAt().status() === 'playing') { if (G.eg && egCheck()) return; startUserTurn(); renderAll(true); } // turn first, so the bot card opens hidden
       else { renderAll(true); checkEnd(); }
     } catch (e) { if (e !== 'reset') { console.warn(e); botThinking = false; busy = false; renderCoach(); } }
   }
@@ -1535,6 +1646,7 @@
 
   function finishGame(result, reason) {
     if (G.result) return;
+    if (G.eg) { const D = EG_BY[G.eg]; const ok = D.goal === 'hold' ? result === 'draw' : result === 'win'; return egEnd(ok, ok ? (D.goal === 'hold' ? `תיקו (${reason}) — הגנת!` : reason === 'מט' ? 'מט!' : reason) : reason === 'פט' ? 'פט! למלך השחור לא נשארה אף משבצת — וזה תיקו. השאר לו משבצת עד המט.' : reason === 'כניעה' ? 'ויתרת — אפשר לנסות שוב.' : `${reason}.`); }
     const score = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0;
     const Rb = G.botRating, Ru = S.rating;
     const exp = 1 / (1 + Math.pow(10, (Rb - Ru) / 400));
@@ -1563,7 +1675,7 @@
     epoch++; resetWorker(); G.pause = null;
     const popped = [];
     while (G.moves.length) { const m = G.moves.pop(); popped.unshift(m); if (m.by === 'you') break; }
-    if (G.result) { G.result = null; S.games.pop(); PROF = null; S.drills = (S.drills || []).filter(d => d.gid !== G.id); }
+    if (G.result) { const wasEg = G.result.eg; G.result = null; if (!wasEg) { S.games.pop(); PROF = null; S.drills = (S.drills || []).filter(d => d.gid !== G.id); } }
     G.takebacks++;
     if (popped.every(m => m.note)) (G.redo || (G.redo = [])).push(popped); else G.redo = [];
     afterJump(); toast('המהלך בוטל');
@@ -1948,7 +2060,7 @@
   }
   function renderHeader() {
     $('rYou').textContent = S.rating;
-    $('rBot').textContent = 'מחשב ' + (G ? G.botRating : botRating());
+    $('rBot').textContent = G && G.eg ? 'תרגול סיום' : 'מחשב ' + (G ? G.botRating : botRating());
     renderCtrl();
   }
   function renderCtrl() {
@@ -1965,6 +2077,7 @@
     if (lab && lab.kind === 'plan') { $('openingName').innerHTML = `🧭 חדר אסטרטגיה — ${Profile.PHASE_NAME[lab.phase]}`; return; }
     if (lab) { $('openingName').innerHTML = `🔬 מעבדת טעויות — ${pieceWord(lab.played.san)}`; return; }
     if (rv && G && G.result) { $('openingName').innerHTML = '🎬 סקירת המשחק'; return; }
+    if (G && G.eg && EG_BY[G.eg] && !drill && !lab) { $('openingName').innerHTML = `🏁 מאמן סיומים — ${esc(EG_BY[G.eg].t)}`; return; }
     if (drill) { $('openingName').innerHTML = drillItem().kind === 'puz' ? '🧩 פאזלים — טקטיקה יומית' : '🎯 תרגול — מצא את המהלך הטוב יותר'; return; }
     const n = shownPly(), sans = sansTo(n);
     const leave = theoryLeave(sans);
@@ -2498,7 +2611,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 21</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 22</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2787,7 +2900,7 @@
       }
       el.innerHTML = h + moreRow(); bindCoach(); return;
     }
-    if (G.result) { el.innerHTML = endCard(); bindCoach(); return; }
+    if (G.result) { el.innerHTML = G.result.eg ? egResultHtml(true) : endCard(); bindCoach(); return; }
     h += `<div class="chat">${chatHtml()}</div>`;
     el.innerHTML = h + moreRow(); bindCoach();
     renderCoachMarks();
@@ -2856,6 +2969,10 @@
     if (a === 'puz') return startPuzzles();
     if (a === 'drill-warm') { startDrill(warmDrills(), '🔁 חזרה על טעויות'); if (drill) drill.review = true; return; }
     if (a === 'stats') return openStats();
+    if (a === 'egmenu') return openEgMenu();
+    if (a === 'bugs') return openBugs();
+    if (a.startsWith('eg:')) return startEg(a.slice(3));
+    if (a === 'egplan') { egShowPlan = !egShowPlan; return renderAll(); }
     if (a === 'hint') { if (turn) { turn.hint = Math.min(3, turn.hint + 1); renderCoach(); } }
     else if (a === 'peek') { if (turn) { turn.botPeek = true; tab = 'exp'; renderCoach(); } }
     else if (a === 'live') { clearView(); renderAll(); }
@@ -3199,12 +3316,14 @@
     openSheet({ title: 'משחק חדש', render: body => {
       body.innerHTML = `<p style="margin:4px 0 12px">באיזה צבע אתה רוצה לשחק?</p><div class="newpick"><button data-c="w"><span>♔</span>לבן<small>אתה מתחיל</small></button><button data-c="b"><span>♚</span>שחור<small>המחשב מתחיל</small></button><button data-c="r"><span>🎲</span>אקראי</button></div>` +
         `<p class="muted small" style="margin-top:12px">המחשב ישחק ברמה ${botRating()}.${live ? ' המשחק הנוכחי לא נגמר — הוא פשוט יינטש, בלי שינוי בדירוג.' : ''}</p>`;
+      body.insertAdjacentHTML('beforeend', `<button class="egrow" data-act="egmenu" style="margin-top:10px"><span class="egi">🏁</span><span class="egt"><b>או: תרגול סיומים</b><small>מט עם מלכה, עם צריח, אופוזיציה, לוסנה ופילידור — לפי הרמה שלך</small></span></button>`);
+      body.querySelector('[data-act="egmenu"]').onclick = () => openEgMenu();
       body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { closeSheet(); if (drill) { drill = null; document.body.classList.remove('drilling'); } newGame(b.dataset.c); window.scrollTo(0, 0); });
     } });
   }
   $('newBtn').onclick = openNewGame;
   $('ratingBtn').onclick = openStats; $('ratingBtn').setAttribute('role', 'button'); $('ratingBtn').setAttribute('tabindex', '0'); $('ratingBtn').setAttribute('aria-label', 'ההתקדמות שלך'); $('ratingBtn').onkeydown = e => { if (e.key === 'Enter') openStats(); };
-  $('openingBar').onclick = () => { if (G && G.moves.length) openSheetKey('open'); else openGuide(); };
+  $('openingBar').onclick = () => { if (G && G.eg) openEgMenu(); else if (G && G.moves.length) openSheetKey('open'); else openGuide(); };
   const toB = $('toBoard');
   toB.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   window.addEventListener('scroll', () => { toB.classList.toggle('hidden', $('board').getBoundingClientRect().bottom > 60); }, { passive: true });
@@ -3241,5 +3360,5 @@
   if (!S.calibrated && S.games.length) { S.calibrated = true; save(); }
   // expose for debugging/tests
   window.__coach = { get S() { return S; }, profile: () => profile(), get G() { return G; }, get turn() { return turn; }, get viewPly() { return viewPly; }, get drill() { return drill; }, newGame, undo, redo, openGuide, openLesson, posAt,
-    loadFen(fen, you) { G = S.game = { id: Date.now(), you, start: fen, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 0 }; epoch++; resetWorker(); turn = null; clearView(); renderAll(); next(); } };
+    startEg, askFen, EG, loadFen(fen, you) { G = S.game = { id: Date.now(), you, start: fen, moves: [], result: null, takebacks: 0, botRating: botRating(), flipped: false, evalW: 0 }; epoch++; resetWorker(); turn = null; clearView(); renderAll(); next(); } };
 })();
