@@ -604,7 +604,7 @@ header.top{background:var(--panel)}
 .accbox{justify-self:stretch;text-align:center;font-size:20px;font-weight:900;border-radius:8px;padding:6px 0;background:#3c3a37;color:#fff}
 .accbox.me{background:#fff;color:var(--ink);border:2px solid var(--soft2)}
 .rvr.acc span:nth-child(4){grid-column:4}
-.phrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--ink2);margin:4px 0}
+.ctop .phrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--ink2);margin:4px 0}
 .ctop .cin .q.go{flex:2 1 auto;font-size:16px;min-height:44px}
 
 /* the bottom bar: flat icons with a grey label; in the review the ▶ becomes a big green "הבא" */
@@ -625,3 +625,17 @@ body.reviewing #undoBtn,body.reviewing #redoBtn,body.reviewing .ctrl .sep{displa
 .ctop .cin .qs.turnq .q{flex:1 1 auto;font-size:12.5px;padding:4px 7px;min-height:34px}
 .ctop:not(.big)::after{display:block}
 .ctop .cin .qs.turnq{box-shadow:0 -6px 8px -4px #fff}
+
+/* v20: the teacher's report */
+.rep-lvl{display:flex;gap:8px;margin:4px 0 8px}
+.rl-box{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:10px;background:#fff;color:var(--ink)}
+.rl-box.dark{background:#3c3a37;color:#fff;border:1px solid var(--line)}
+.rl-n{font-size:24px;font-weight:900;line-height:1.1;direction:ltr}
+.rl-l{font-size:12px;opacity:.75;text-align:center}
+.repw{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin:10px 0}
+.rw-h{display:flex;align-items:center;gap:8px;font-size:15.5px;flex-wrap:wrap}
+.rw-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fa412d;color:#fff;font-weight:900;font-size:13px;flex:none}
+.repw .mini.rep{max-width:250px}
+.repw .how{background:#2f3a2a;border-radius:8px;padding:6px 9px;font-size:13.5px;margin:6px 0}
+.repw .chips{margin-top:6px}
+.warn-t{color:#ffb38a}

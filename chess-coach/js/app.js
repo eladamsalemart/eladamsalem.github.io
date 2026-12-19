@@ -201,7 +201,8 @@
   ];
   function pickGoals() {
     const P = profile();
-    const ws = P.work.slice(0, 2).map(w => ({ k: w.k, phase: w.phase, title: w.title, todo: w.k === 'tag' && LS[w.ls[0]] ? LS[w.ls[0]].s.replace(/\*\*/g, '') : w.todo, ls: w.ls, base: goalBase(w.k, P, w) }));
+    const fx = S.nextFocus; S.nextFocus = null;
+    const ws = (fx ? [Object.assign({}, fx, { base: goalBase(fx.k, P, fx) })] : []).concat(P.work.filter(w => !fx || w.k !== fx.k).slice(0, fx ? 1 : 2).map(w => ({ k: w.k, phase: w.phase, title: w.title, todo: w.k === 'tag' && LS[w.ls[0]] ? LS[w.ls[0]].s.replace(/\*\*/g, '') : w.todo, ls: w.ls, base: goalBase(w.k, P, w) })));
     for (const d of DEFAULT_GOALS) if (ws.length < 2 && !ws.some(w => w.k === d.k)) ws.push(Object.assign({ base: goalBase(d.k, P, d) }, d));
     return ws;
   }
@@ -327,8 +328,9 @@
   }
   function dayStr(off) { const t = new Date(Date.now() + off * 864e5); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); }
   function pzWeight(t) { const x = S.puz.th[t]; return !x || x[1] < 2 ? 1.5 : 0.6 + 2 * (1 - x[0] / x[1]); }
-  function pickPuzzles(all, n) {
+  function pickPuzzles(all, n, theme) {
     const P = puzState(), out = [];
+    if (theme) { const th = all.filter(p => p[4].split(' ').includes(theme)); if (th.length >= 10) all = th; }
     const fresh = all.filter(p => !P.done[p[0]]), pool0 = fresh.length >= 20 ? fresh : all;
     for (let k = 0; k < n; k++) {
       let w = 100, pool = [];
@@ -346,8 +348,8 @@
       return { kind: 'puz', pid: p[0], fen: pos.fen(), you: pos.side, last: mv[0], line: mv.slice(1), rating: p[3], th, main: pzMain(th) };
     });
   }
-  async function startPuzzles() {
-    try { const all = await loadPuzzles(); startDrill(pickPuzzles(all, 5), 'הפאזלים של היום'); }
+  async function startPuzzles(theme, label) {
+    try { const all = await loadPuzzles(); startDrill(pickPuzzles(all, 5, theme), label || 'הפאזלים של היום'); }
     catch (e) { toast('הפאזלים לא נטענו — צריך חיבור לרשת פעם אחת'); }
   }
   function puzMove(m) {
@@ -945,6 +947,164 @@
     if (!a || !b || a.by !== 'you' || b.by !== 'you' || !a.note || !b.note || a.note.evalYou == null || b.note.bestYou == null) return null;
     return C.classify(-a.note.evalYou, -b.note.bestYou, b.note.bestYou <= a.note.evalYou + 15);
   }
+
+  // ================= 👨‍🏫 the teacher's report: after a game — your level, where you lose points, and how to get better =================
+  const AREAS = {
+    safety: { i: '🛡', t: 'שמירה על הכלים', what: 'השארת כלי בלי הגנה, והמחשב לקח אותו.', how: 'לפני שאתה משחק — שאל: "אחרי המהלך שלי, איזה כלי שלי נשאר בלי שומר? מה המחשב יכול לקחת בחינם?"', ls: ['hanging-pieces', 'blunder-check'], pz: 'hangingPiece', pzt: 'כלים תלויים', goal: { k: 'tag', ls: ['hanging-pieces'] } },
+    threats: { i: '👁', t: 'לראות מה המחשב מאיים', what: 'המחשב איים על משהו — והמהלך שלך לא טיפל בזה.', how: 'אחרי כל מהלך של המחשב, לפני שאתה חושב על התוכנית שלך: "למה הוא שיחק את זה? על מה הוא תוקף עכשיו?"', ls: ['blunder-check', 'checks-captures-threats'], pz: 'hangingPiece', pzt: 'לראות סכנות', goal: { k: 'threats' } },
+    tactics: { i: '⚔️', t: 'לראות הזדמנויות', what: 'היה לך מהלך שזוכה בחומר או נותן מט — ולא ראית אותו.', how: 'בכל מהלך עבור לפי הסדר: שחים → לקיחות → איומים. סימנים להזדמנות: כלי של היריב בלי הגנה, מלך חשוף, שני כלים שלו על אותו קו.', ls: ['checks-captures-threats', 'candidate-moves'], pz: 'fork', pzt: 'טקטיקה', goal: { k: 'tactics' } },
+    greedy: { i: '🍬', t: 'לקחת בלי לבדוק', what: 'לקחת כלי — ולא בדקת מה המחשב לוקח בחזרה.', how: 'לפני כל לקיחה: "מה הוא לוקח בחזרה?" ספור כמה כלים תוקפים את המשבצת וכמה מגינים עליה.', ls: ['piece-values', 'trades'], pz: 'hangingPiece', pzt: 'חישוב לקיחות', goal: { k: 'tag', ls: ['piece-values'] } },
+    checks: { i: '⚡', t: 'שחים שלא משיגים כלום', what: 'נתת שח, המחשב פשוט הגן — והכלי שלך נשאר במקום גרוע.', how: 'שח טוב רק אם הוא משיג משהו: זוכה בחומר, מוביל למט או משפר את הכלי. שאל: "מה יקרה אחרי שהוא יגן?"', ls: ['check', 'candidate-moves'], pz: 'mateIn2', pzt: 'שחים שעובדים', goal: { k: 'tag', ls: ['check'] } },
+    opening: { i: '🏗', t: 'הפתיחה', what: 'בפתיחה הכלים יצאו לאט מדי או לא למקומות הנכונים.', how: 'ב-10 המהלכים הראשונים: רגלי למרכז, פרשים ורצים החוצה, הצרחה. לא להזיז את אותו כלי פעמיים ולא להוציא את המלכה מוקדם.', ls: ['development', 'center', 'castling'], pz: 'opening', pzt: 'פתיחה', goal: { k: 'phase-open', phase: 'open' } },
+    king: { i: '🏰', t: 'בטיחות המלך', what: 'המלך שלך נשאר חשוף.', how: 'להצריח עד מהלך 10, ואחרי ההצרחה לא לדחוף את הרגלים שלפני המלך.', ls: ['castling', 'king-safety'], pz: 'kingsideAttack', pzt: 'התקפה על המלך', goal: { k: 'tag', ls: ['castling'] } },
+    plan: { i: '🧭', t: 'תוכנית באמצע המשחק', what: 'באמצע המשחק המהלכים לא עבדו יחד לפי תוכנית.', how: 'כשאין טקטיקה: מצא את הכלי הכי פחות פעיל ושפר אותו, שים צריח בטור פתוח, ותקוף בצד שבו יש לך יותר כלים.', ls: ['piece-activity', 'plans-which-side', 'open-files'], pz: 'middlegame', pzt: 'אמצע המשחק', goal: { k: 'phase-mid', phase: 'mid' } },
+    endgame: { i: '👑', t: 'משחק הסיום', what: 'בסיום הכלים — ובמיוחד המלך — לא עבדו מספיק.', how: 'בסיום המלך הוא כלי תוקף: הבא אותו למרכז. רגלי חופשי — לדחוף. כשאתה מוביל — מחליפים כלים.', ls: ['king-activity', 'passed-pawn', 'rook-behind-passer'], pz: 'endgame', pzt: 'סיומים', goal: { k: 'phase-end', phase: 'end' } },
+    convert: { i: '🏁', t: 'לסגור משחק מנצח', what: 'היית ביתרון גדול — והוא הלך לאיבוד.', how: 'כשאתה מוביל: לא ממהרים. מחליפים כלים, שומרים על כל כלי, ובכל מהלך בודקים קודם מה המחשב מאיים.', ls: ['when-ahead', 'converting'], pz: 'crushing', pzt: 'לממש יתרון', goal: { k: 'threats' } }
+  };
+  const W_CLS = { inaccuracy: 1, mistake: 2, blunder: 3 };
+  // which area a weak move belongs to
+  function moveArea(i) {
+    const m = G.moves[i], n = m.note, f = n.flags || {};
+    const tags = new Set((n.why || []).concat((n.pts || []).filter(p => p.k === 'bad'), (n.aware || []).filter(p => p.k !== 'good')).map(p => p.c).filter(Boolean));
+    const has = (...a) => a.some(t => tags.has(t));
+    if (f.threat === 'missed') return 'threats';
+    if (f.tactic === 'missed') return 'tactics';
+    if (f.reply) { const q = posAt(i); q.make(q.parseUci(m.uci)); const r = q.parseUci(f.reply); if (r && (E.mFlag(r) & E.F_CAP)) return /x/.test(m.san) ? 'greedy' : 'safety'; }
+    if (has('hanging-pieces', 'piece-values', 'trapped-piece')) return /x/.test(m.san) ? 'greedy' : 'safety';
+    if (has('check') || (/\+/.test(m.san) && !/#/.test(m.san))) return 'checks';
+    if (has('castling', 'king-safety')) return 'king';
+    if (n.phase === 'open' || has('development', 'center', 'early-queen', 'same-piece-twice', 'knight-rim', 'flank-pawns')) return 'opening';
+    return n.phase === 'end' ? 'endgame' : 'plan';
+  }
+  // the shape of the game: castling, development, the queen, the king in the endgame, a won game let go
+  function structure() {
+    const out = [], ys = [];
+    const p = new E.Pos(G.start);
+    G.moves.forEach((m, i) => { const mv = p.parseUci(m.uci); if (m.by === 'you') ys.push({ i, fen: p.fen(), t: p.b[E.mFrom(mv)] & 7, from: E.mFrom(mv), fl: E.mFlag(mv), ph: m.note && m.note.phase }); p.make(mv); });
+    const c = ys.findIndex(y => y.fl & E.F_CASTLE);
+    if (c < 0 && ys.length >= 12 && ys.slice(0, 12).some(y => y.ph !== 'end')) {
+      const y = ys[9], q = new E.Pos(y.fen), cm = q.legalMoves().find(mv => E.mFlag(mv) & E.F_CASTLE);
+      out.push({ a: 'king', w: 2, i: y.i, fen: y.fen, arrows: cm ? [[q.uci(cm), 'green']] : [], t: `לא הצרחת בכלל — המלך נשאר במרכז.${cm ? ' כאן, במהלך ה-10 שלך, כבר אפשר היה להצריח (החץ הירוק).' : ''}` });
+    } else if (c >= 12) out.push({ a: 'king', w: 1, i: ys[c].i, fen: ys[c].fen, arrows: [], t: `הצרחת רק במהלך ה-${c + 1} שלך — מאוחר. עד אז המלך היה חשוף.` });
+    if (ys.length >= 11) {
+      const y = ys[10], q = new E.Pos(y.fen), home = G.you === 0 ? ['b1', 'g1', 'c1', 'f1'] : ['b8', 'g8', 'c8', 'f8'];
+      const left = home.filter((sq, k) => { const x = q.b[E.nameSq(sq)]; return x && (x >> 3) === G.you && (x & 7) === (k < 2 ? 2 : 3); });
+      if (left.length >= 2) out.push({ a: 'opening', w: 2, i: y.i, fen: y.fen, marks: left, arrows: [], t: `אחרי 10 מהלכים עוד ${left.length} ${left.length === 2 ? 'כלים קלים' : 'כלים קלים'} שלך עמדו בבית (מסומנים בעיגול). כלי שלא יצא — לא משחק.` });
+    }
+    const qm = ys.slice(0, 7).filter(y => y.t === 5);
+    if (qm.length >= 2) { const y = qm[0], q = new E.Pos(y.fen); out.push({ a: 'opening', w: 1.5, i: y.i, fen: y.fen, arrows: [[G.moves[y.i].uci, 'red']], t: `המלכה יצאה מוקדם (${qm.length} מהלכי מלכה ב-7 המהלכים הראשונים). המחשב מפתח כלים תוך כדי שהוא רודף אחריה.` }); }
+    { const moved = {}; let hit = null; const q = new E.Pos(G.start); const sqOf = {};
+      G.moves.forEach((m, i) => { const mv = q.parseUci(m.uci); const fr = E.mFrom(mv), to = E.mTo(mv);
+        if (m.by === 'you' && ys.findIndex(y => y.i === i) < 10 && !(E.mFlag(mv) & E.F_CAP) && [2, 3].includes(q.b[fr] & 7)) { const id = sqOf[fr] || fr; moved[id] = (moved[id] || 0) + 1; sqOf[to] = id; if (moved[id] === 3 && !hit) hit = i; }
+        q.make(mv); });
+      if (hit != null) out.push({ a: 'opening', w: 1, i: hit, fen: posAt(hit).fen(), arrows: [[G.moves[hit].uci, 'red']], t: 'הזזת את אותו כלי שלוש פעמים בפתיחה — במקום להוציא כלים חדשים.' }); }
+    const ends = ys.filter(y => y.ph === 'end');
+    if (ends.length >= 6 && !ends.some(y => y.t === 6)) out.push({ a: 'endgame', w: 1.5, i: ends[0].i, fen: ends[0].fen, arrows: [], t: `בסיום שיחקת ${ends.length} מהלכים — והמלך לא זז אפילו פעם אחת. בסיום המלך צריך לצאת למרכז.` });
+    // a big lead that was let go
+    const ev = ys.map(y => ({ i: y.i, e: rvEval(y.i) })), top = ev.reduce((a, x) => (x.e > a.e ? x : a), { e: -1e9 });
+    if (top.e >= 300 && G.result && G.result.result !== 'win') {
+      const after = ys.filter(y => y.i > top.i && G.moves[y.i].note).sort((a, b) => G.moves[a.i].note.acc - G.moves[b.i].note.acc)[0];
+      if (after) { const m = G.moves[after.i]; out.push({ a: 'convert', w: 3, i: after.i, fen: after.fen, arrows: [[m.uci, 'red']].concat(m.note.alts && m.note.alts[0] ? [[m.note.alts[0].uci, 'green']] : []), t: `היית ביתרון גדול (${C.evalWords(top.e)}) — ובסוף ${G.result.result === 'draw' ? 'יצא תיקו' : 'הפסדת'}. הנה המהלך שבו זה התחיל להתפרק.` }); }
+    }
+    return out;
+  }
+  function estLevel(acc) {
+    const T = [[45, 400], [55, 600], [65, 800], [72, 1000], [78, 1200], [84, 1450], [89, 1700], [93, 2000], [97, 2400]];
+    if (acc <= T[0][0]) return T[0][1]; if (acc >= T[T.length - 1][0]) return T[T.length - 1][1];
+    for (let k = 1; k < T.length; k++) if (acc <= T[k][0]) { const [a0, r0] = T[k - 1], [a1, r1] = T[k]; return Math.round((r0 + (r1 - r0) * (acc - a0) / (a1 - a0)) / 50) * 50; }
+  }
+  function buildReport() {
+    const mine = G.moves.map((m, i) => ({ m, i })).filter(x => x.m.by === 'you' && x.m.note);
+    if (!mine.length) return null;
+    const acc = mine.reduce((a, x) => a + x.m.note.acc, 0) / mine.length;
+    const bots = G.moves.map((m, i) => m.by !== 'you' ? botCls(i) : null).filter(Boolean);
+    const botAcc = bots.length >= 3 ? bots.reduce((a, x) => a + x.acc, 0) / bots.length : null;
+    const prev = S.games.filter(g => g.id !== G.id && g.acc != null).slice(-10), avg = prev.length ? prev.reduce((a, g) => a + g.acc, 0) / prev.length : null;
+    const ph = {}; for (const k of ['open', 'mid', 'end']) { const l = mine.filter(x => x.m.note.phase === k); ph[k] = l.length ? { n: l.length, acc: l.reduce((a, x) => a + x.m.note.acc, 0) / l.length, bad: l.filter(x => BADC.includes(x.m.note.cls)).length } : null; }
+    // where the points went
+    const A = {};
+    const add = (k, w, ex) => { const a = A[k] || (A[k] = { k, w: 0, n: 0, ex: [] }); a.w += w; a.n++; if (ex) a.ex.push(Object.assign({ w }, ex)); };
+    for (const x of mine) {
+      if (!isBadAt(x.i)) continue;
+      const n = x.m.note, w = W_CLS[n.cls] || 1.5, k = moveArea(x.i), good = n.flags && n.flags.tactic === 'missed' && n.flags.tacUci ? n.flags.tacUci : n.alts && n.alts[0] && n.alts[0].uci;
+      add(k, w, { i: x.i, fen: posAt(x.i).fen(), arrows: [[x.m.uci, 'red']].concat(n.flags && n.flags.reply ? [[n.flags.reply, 'blue']] : [], good ? [[good, 'green']] : []), t: rvBadText(x.i), cls: n.cls });
+    }
+    for (const s of structure()) add(s.a, s.w, s);
+    // the middlegame/endgame with no single big mistake but a low accuracy
+    for (const k of ['mid', 'end']) if (ph[k] && ph[k].n >= 5 && ph[k].acc < 70 && !A[k === 'mid' ? 'plan' : 'endgame']) add(k === 'mid' ? 'plan' : 'endgame', 1, null);
+    const areas = Object.values(A).sort((a, b) => b.w - a.w);
+    areas.forEach(a => a.ex.sort((x, y) => y.w - x.w));
+    // what went well
+    const good = [];
+    const tf = mine.filter(x => x.m.note.flags && x.m.note.flags.tactic === 'found').length, ts = mine.filter(x => x.m.note.flags && x.m.note.flags.threat === 'seen').length;
+    if (tf) good.push(`⚔️ מצאת ${tf === 1 ? 'הזדמנות טקטית אחת' : tf + ' הזדמנויות טקטיות'} לבד.`);
+    if (ts) good.push(`👁 זיהית ${ts === 1 ? 'איום אחד' : ts + ' איומים'} של המחשב וטיפלת בהם.`);
+    for (const k of ['open', 'mid', 'end']) if (ph[k] && ph[k].n >= 4 && ph[k].acc >= 85 && !ph[k].bad) good.push(`✅ ${Profile.PHASE_NAME[k]} נקי — בלי טעויות.`);
+    const ci = mine.find(x => /^O-O/.test(x.m.san)); if (ci && mine.indexOf(ci) < 10) good.push('🏰 הצרחת בזמן — המלך היה מוגן.');
+    if (!mine.some(x => x.m.note.cls === 'blunder')) good.push('🛡 בלי אף טעות חמורה.');
+    // across games
+    const g = S.games.find(x => x.id === G.id); if (g) { g.areas = areas.slice(0, 3).map(a => a.k); save(); }
+    const past = S.games.filter(x => x.id !== G.id && x.areas).slice(-6);
+    const again = areas[0] ? past.filter(x => x.areas.includes(areas[0].k)).length : 0;
+    // level: measured against the computer you played (its strength is known), else against your own average
+    const BR = G.botRating || botRating(), r50 = x => Math.round(x / 50) * 50;
+    const est = botAcc != null ? r50(BR + clamp((acc - botAcc) * 20, -400, 400)) : avg != null && prev.length >= 3 ? r50(S.rating + clamp((acc - avg) * 20, -300, 300)) : estLevel(acc);
+    return { acc, botAcc, avg, nPrev: prev.length, est, ph, areas, good, again, nPast: past.length };
+  }
+  // a small board with coloured arrows and circled squares (from your side)
+  function repBoard(fen, arr, mk) {
+    const p = new E.Pos(fen), f = G.you === 1;
+    let h = '<div class="mini rep" dir="ltr">';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const sq = f ? r * 16 + (7 - c) : (7 - r) * 16 + c;
+      h += `<div class="sq ${(r + c) % 2 ? 'd' : 'l'}" style="left:${c * 12.5}%;top:${r * 12.5}%"></div>`;
+      if (p.b[sq]) h += `<div class="pc" style="left:${c * 12.5}%;top:${r * 12.5}%;background-image:url('${PIECE_IMG[pieceKey(p.b[sq])]}')"></div>`;
+    }
+    h += `<svg class="arrows" viewBox="0 0 8 8">${marksSvg((mk || []).map(s => ({ sq: s, color: 'gold' })), f)}${arrowsSvg((arr || []).map(a => ({ from: a[0].slice(0, 2), to: a[0].slice(2, 4), color: a[1] })), f)}</svg></div>`;
+    return h;
+  }
+  function reportHtml(R) {
+    const pc = a => a == null ? '—' : Math.round(a) + '%';
+    let h = `<div class="rep-lvl"><div class="rl-box"><span class="rl-n">${pc(R.acc)}</span><span class="rl-l">הדיוק שלך</span></div><div class="rl-box"><span class="rl-n">~${R.est}</span><span class="rl-l">רמת המשחק הזה</span></div>${R.botAcc != null ? `<div class="rl-box dark"><span class="rl-n">${pc(R.botAcc)}</span><span class="rl-l">המחשב (${G.botRating || botRating()})</span></div>` : ''}</div>`;
+    h += `<p class="small">${R.avg != null ? `${R.acc >= R.avg + 3 ? '📈 <b>מעל</b> הממוצע שלך' : R.acc <= R.avg - 3 ? '📉 <b>מתחת</b> לממוצע שלך' : '➖ בערך כמו הממוצע שלך'} (${pc(R.avg)} ב-${plural(R.nPrev, 'משחק קודם', 'משחקים קודמים')}). ` : ''}הדירוג שלך ${S.rating}. <span class="muted">"רמת המשחק" היא הערכה: ${R.botAcc != null ? `השוואה בין הדיוק שלך לדיוק של המחשב, שהרמה שלו ידועה (${G.botRating || botRating()})` : 'לפי הדיוק'} — לא דירוג רשמי.</span></p>`;
+    h += `<div class="sub">⏱ איך שיחקת בכל שלב</div>` + ['open', 'mid', 'end'].map(k => { const x = R.ph[k]; return `<div class="phrow"><span>${Profile.PHASE_NAME[k]}</span>${x ? `${bar(x.acc)}<span class="small">${pc(x.acc)}${x.bad ? ` · <b style="color:var(--bad)">${x.bad === 1 ? 'טעות אחת' : x.bad + ' טעויות'}</b>` : ' · נקי ✓'}</span>` : '<span class="small muted">לא הגענו</span>'}</div>`; }).join('');
+    if (R.areas.length) {
+      h += `<div class="sub">🔧 איפה הלכו הנקודות — ${R.areas.length > 1 ? `${Math.min(3, R.areas.length)} הדברים` : 'הדבר'} הכי חשובים לשפר</div>`;
+      R.areas.slice(0, 3).forEach((a, k) => {
+        const D = AREAS[a.k], ex = a.ex[0];
+        h += `<div class="repw"><div class="rw-h"><span class="rw-n">${k + 1}</span><b>${D.i} ${D.t}</b>${a.n > 1 ? `<span class="small muted">· ${a.n} פעמים</span>` : ''}</div>`;
+        h += `<p class="small">${ex ? ex.t : D.what}</p>`;
+        if (ex && ex.fen) h += repBoard(ex.fen, ex.arrows, ex.marks) + (ex.arrows && ex.arrows.length > 1 ? `<p class="cap small"><span class="lg red">➜</span> מה ששיחקת${ex.arrows.some(x => x[1] === 'blue') ? ' · <span class="lg blue">➜</span> התשובה של המחשב' : ''}${ex.arrows.some(x => x[1] === 'green') ? ' · <span class="lg green">➜</span> מה היה עדיף' : ''}</p>` : '');
+        h += `<p class="how">💡 <b>איך משתפרים:</b> ${D.how}</p>`;
+        if (k === 0 && R.again) h += `<p class="small warn-t">🔁 זה חזר גם ב-${R.again} מתוך ${R.nPast} המשחקים הקודמים — זה הדבר שהכי כדאי לתקן עכשיו.</p>`;
+        h += `<div class="chips">${ex && ex.i != null ? `<button class="chip" data-rp="show:${ex.i}">👁 הראה לי במשחק</button>` : ''}<button class="chip" data-rp="pz:${a.k}">🧩 5 פאזלים: ${D.pzt}</button>${D.ls.filter(id => LS[id]).slice(0, 2).map(id => `<button class="chip" data-l="${id}">📚 ${esc(LS[id].t)}</button>`).join('')}</div></div>`;
+      });
+    } else h += `<div class="sub">🌟 לא מצאתי חולשה של ממש במשחק הזה</div><p class="small">שיחקת נקי. הצעד הבא: לעלות רמה מול המחשב.</p>`;
+    if (R.good.length) h += `<div class="sub">💪 מה עשית טוב</div><ul class="pts">${R.good.slice(0, 4).map(t => `<li class="good">${t}</li>`).join('')}</ul>`;
+    const P = profile(), w = P.work && P.work[0];
+    if (P.n >= 3 && w) h += `<div class="sub">📈 לאורך ${P.n} המשחקים שלך</div><p class="small">הנושא שהכי חוזר: <b>${esc(w.title)}</b> — ${esc(w.why)}</p>`;
+    const top = R.areas[0];
+    if (top) { const D = AREAS[top.k]; h += `<div class="alert teach"><b>🎯 המשימה שלך למשחק הבא: ${D.t}</b><br><span class="small">${D.how}</span><div class="btnrow"><button class="btn pri" data-rp="goal:${top.k}">🎯 זו המטרה שלי למשחק הבא</button></div></div>`; }
+    return h;
+  }
+  function openReport() {
+    if (!G || !G.result) return;
+    const R = buildReport(); if (!R) { toast('אין מספיק מהלכים לדוח'); return; }
+    openSheet({ title: '👨‍🏫 דוח המורה — מה לשפר', render: body => {
+      body.innerHTML = reportHtml(R);
+      body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+      body.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
+        const [k, v] = b.dataset.rp.split(':');
+        if (k === 'show') { closeSheet(); if (!rv) rvStart(); rvGo(+v); return; }
+        if (k === 'pz') { closeSheet(); if (rv) rvExit(); const D = AREAS[v]; startPuzzles(D.pz, '🧩 ' + D.pzt); return; }
+        if (k === 'goal') { const D = AREAS[v]; S.nextFocus = Object.assign({ title: D.t, todo: D.how, ls: D.ls }, D.goal); save(); b.textContent = '✅ נקבע — אזכיר לך בתחילת המשחק הבא'; b.disabled = true; return; }
+      });
+    } });
+  }
+  // one line for the end bubble: the biggest thing to fix
+  function reportTeaser() {
+    try { const R = buildReport(); if (!R || !R.areas.length) return ''; const D = AREAS[R.areas[0].k]; return `<p class="tt small">🔧 הדבר הכי חשוב לשפר מהמשחק הזה: <b>${D.i} ${D.t}</b></p>`; } catch (e) { return ''; }
+  }
   function rvSummary() {
     const mine = G.moves.map((m, i) => ({ m, i })).filter(x => x.m.by === 'you' && x.m.note);
     const bots = G.moves.map((m, i) => m.by !== 'you' ? botCls(i) : null).filter(Boolean);
@@ -971,7 +1131,7 @@
     if (ph) h += `<div class="phrow">${ph}</div>`;
     const keys = mine.filter(x => isBadAt(x.i)).length;
     h += `<p class="tt">${keys ? `🎯 ${keys === 1 ? 'היה <b>רגע אחד</b> שבו' : `היו <b>${keys} רגעים</b> שבהם`} פספסת משהו. נעבור על המשחק מההתחלה, מהלך אחרי מהלך — <b>ונעצור בדיוק שם</b>.` : '🌟 לא היו טעויות של ממש! בוא נראה את המשחק ואת הרגעים הטובים.'}</p>`;
-    h += `<div class="qs turnq"><button class="q go" data-act="rvgo:0">התחל סקירה</button>${keys ? `<button class="q" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}</div>`;
+    h += `<div class="qs turnq"><button class="q go" data-act="rvgo:0">התחל סקירה</button>${keys ? `<button class="q" data-act="rvkey:1">⏭ לטעות הראשונה</button>` : ''}<button class="q" data-act="report">👨‍🏫 דוח המורה</button></div>`;
     return h;
   }
   function reviewTop() {
@@ -1058,7 +1218,7 @@
       } else if (turn) h += G.moves.length ? `<p class="tt">♟ <b>תורך.</b></p>` : `<div class="th">${av}<b>המאמן</b></div><p class="tt">♟ <b>תורך.</b> אני מגיב לכל מהלך שלך עם ציון מ-10, ועוצר כשיש טעות כדי שנבין אותה יחד.</p>`;
       if (turn && !botThinking) h += `<div class="qs turnq"><button class="q" data-lens="hint">💡 רמז</button><button class="q" data-lens="blind">👀 מה לא רואה?</button><button class="q" data-act="plan">🧭 אסטרטגיה</button><button class="q" data-lens="attack">🎯 לתקוף?</button></div>`;
       if (!h) h = `<div class="th">${av}<b>המאמן</b></div><p class="tt">שחק מהלך — אני מגיב לכל מהלך שלך, ועוצר כשיש טעות.</p>`;
-    } else if (G.result && at == null) h = `<div class="th">${av}<b>🏁 המשחק נגמר</b></div>${rvGraph(40)}<p class="tt">בוא נעבור על כל המשחק — על הלוח, עם חצים והסברים, ונעצור איפה שפספסת.</p><div class="qs"><button class="q main" data-act="review">🎬 סקירת המשחק</button></div>`;
+    } else if (G.result && at == null) h = `<div class="th">${av}<b>🏁 המשחק נגמר</b></div>${rvGraph(40)}${reportTeaser()}<div class="qs"><button class="q go" data-act="report">👨‍🏫 דוח המורה: מה לשפר</button><button class="q" data-act="review">🎬 סקירת המשחק</button></div>`;
     else if (at != null && yours < 0) h = `<div class="th">${av}<b>מהלך המחשב</b></div><p class="tt">לחץ ◀ ▶ כדי לעבור למהלכים שלך.</p>`;
     return h;
   }
@@ -2223,7 +2383,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 19</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button><span class="spacer"></span><span class="muted small" style="opacity:.6">גרסה 20</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2586,6 +2746,7 @@
     else if (a === 'new') newGame(nextColor());
     else if (a === 'guide') openGuide();
     else if (a === 'resign') { if (G && !G.result && confirm('להיכנע במשחק הזה?')) finishGame('loss', 'כניעה'); }
+    else if (a === 'report') openReport();
     else if (a === 'review') { if (G.result) rvStart(false); else { const i = G.moves.findIndex(m => m.by === 'you'); clearView(); viewPly = i >= 0 ? i : 0; renderAll(); } }
   }
 
@@ -2872,7 +3033,7 @@
     let h = `<div class="card end"><div class="ch"><span class="who">${title}</span><span class="san">${esc(r.reason)}</span><span class="spacer"></span><span class="badge" dir="ltr" style="color:${r.delta >= 0 ? 'var(--acc)' : 'var(--bad)'}">${r.delta >= 0 ? '+' : ''}${r.delta}</span></div>`;
     h += `<p style="margin:2px 0 4px">הדירוג שלך: <bdi dir="ltr">${r.old} → <b>${r.now}</b></bdi>. ${lvlUp ? `<b style="color:var(--acc)">⬆ עלית רמה!</b> ` : ''}במשחק הבא המחשב ישחק ב-${botRating()}.</p>`;
     if (G.takebacks) h += `<p class="muted small" style="margin:0">השתמשת ב-${plural(G.takebacks, 'ביטול מהלך אחד', 'ביטולי מהלך')}, ולכן שינוי הדירוג חולק בחצי.</p>`;
-    h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">🎬 סקירת המשחק</button></div>`;
+    h += `<div class="btnrow" style="margin:8px 0 2px"><button class="btn pri" data-act="new">משחק חדש — הפעם ב${colorName(G.you ^ 1)}</button><button class="btn" data-act="review">🎬 סקירת המשחק</button><button class="btn" data-act="report">👨‍🏫 דוח המורה</button></div>`;
     const nd = gameDrills().length;
     if (nd) h += `<div class="alert teach" style="margin-top:8px">🎯 יש ${plural(nd, 'רגע אחד', 'רגעים')} שבהם היה מהלך טוב יותר. מצא אותם לבד — ככה משתפרים הכי מהר.<div class="btnrow"><button class="btn pri" data-act="drill-game">🎯 תרגל את הרגעים הקשים (${nd})</button></div></div>`;
     h += puzInvite();
