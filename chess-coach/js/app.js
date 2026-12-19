@@ -1452,7 +1452,7 @@
   // ================= "something broke" — the error log, shown and copied (nothing leaves the phone) =================
   function openBugs() {
     const L = window.__errLog ? window.__errLog.get() : [];
-    const ver = 'גרסה 26', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
+    const ver = 'גרסה 27', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
     const txt = [`המורה לשחמט — ${ver}`, dev, `משחקים: ${S.games.length} · דירוג ${S.rating}`, G ? `עמדה: ${posAt().fen()}${G.eg ? ' · סיום ' + G.eg : ''}` : '', ...L.slice(-10).map(e => `${new Date(e.t).toLocaleString('he-IL')} · ${e.m} @ ${e.w}`)].filter(Boolean).join('\n');
     openSheet({ title: '🛠 דווח על בעיה', render: body => {
       body.innerHTML = `<p class="small" style="margin:0 0 8px">משהו לא עבד? כאן רשומות התקלות האחרונות שהאפליקציה זיהתה. הכל נשמר רק בטלפון שלך. לחץ "העתק", והדבק את זה בשיחה עם מי שמתחזק את האפליקציה — יחד עם משפט על מה ניסית לעשות.</p>
@@ -2268,7 +2268,8 @@
     if (lab && lab.evalW != null) ew = lab.evalW;
     const youW = G.you === 0;
     const pctW = C.winPct(clamp(ew, -2000, 2000));
-    $('evalFill').style.width = (youW ? pctW : 100 - pctW) + '%';
+    const fw = youW ? pctW : 100 - pctW;
+    $('evalFill').style.width = fw + '%'; $('evalbar').classList.toggle('lo', fw < 16);
     $('evalTxt').textContent = C.fmtEval(youW ? ew : -ew);
   }
   function findEvalAt(i) { for (let j = i; j >= 0; j--) { const n = G.moves[j].note; if (n && n.evalW != null) return n.evalW; } return null; }
@@ -2809,7 +2810,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 26</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 27</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -3494,8 +3495,9 @@
     const vw = window.innerWidth, vh = window.innerHeight;
     const app = $('app'), cs = getComputedStyle(app);
     const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
-    const ob = $('openingBar').getBoundingClientRect().bottom + window.scrollY;
-    const avail = vh - padB - (ob > 40 ? ob : padT + 82); // below the header + opening bar
+    const ev = $('evalbar'), evOn = ev && getComputedStyle(ev).display !== 'none';
+    const ob = Math.max($('openingBar').getBoundingClientRect().bottom, document.querySelector('header.top').getBoundingClientRect().bottom, evOn ? ev.getBoundingClientRect().bottom : 0) + window.scrollY;
+    const avail = vh - padB - (ob > 40 ? ob : padT + 82); // below the header + eval bar
     // what sits under the board (eval bar, move strip, ◀ ▶ בטל) must stay on screen without scrolling
     let below = 4; // the visible things under the board, by their own size (the sticky controls can't be trusted by position)
     for (let e = $('board').nextElementSibling; e; e = e.nextElementSibling) {
@@ -3505,10 +3507,10 @@
     if (below < 40) below = 112;
     let bs;
     if (vw >= 820 && vw / vh >= 1.25) bs = Math.min(avail - below - 130, vw * 0.55); // room for the coach bubble too
-    else bs = Math.min(vw, avail - below - 150 - 9); // the board goes edge to edge; keep room for the coach bubble above it
+    else bs = Math.min(vw, avail - below - 112); // like chess.com: the board goes edge to edge; the coach bubble gets what is left
     bs = bs >= vw ? vw : Math.max(240, Math.floor(bs / 8) * 8);
     document.documentElement.style.setProperty('--bs', bs + 'px');
-    const tb = Math.max(110, avail - bs - below - 9);
+    const tb = Math.max(108, avail - bs - below - 6);
     document.documentElement.style.setProperty('--tb', tb + 'px');
   }
   window.addEventListener('resize', layout);
@@ -3537,6 +3539,30 @@
     undo();
   };
   $('navFirst').onclick = () => navTo(-1);
+  $('optBtn').onclick = openOptions;
+  // the ☰ options sheet, like chess.com: one list of everything that is not on the board
+  function openOptions() {
+    openSheet({ title: 'אפשרויות', render: body => {
+      const n = dueDrills(9).length, live = G && !G.result && !G.eg && G.moves.some(m => m.by === 'you');
+      const row = (attr, ic, t, sub, cls) => `<button class="optrow${cls ? ' ' + cls : ''}" ${attr}><span class="oi">${ic}</span><span class="ot"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="oc">‹</span></button>`;
+      body.innerHTML = `<div class="optlist">` +
+        row('data-opt="new"', '＋', 'משחק חדש', 'בחר צבע — או תרגול סיומים', 'pri') +
+        (n ? row('data-act="drill-warm"', '🔁', `חזרה על טעויות <span class="pln">${n}</span>`, 'הטעויות שלך ממשחקים קודמים') : '') +
+        row('data-act="plansheet"', '🗓', 'האימון של היום', 'קצת מכל דבר, כל יום') +
+        row('data-act="puz"', '🧩', 'פאזלים', 'טקטיקה יומית לפי הרמה שלך') +
+        row('data-act="egmenu"', '🏁', 'סיומים', 'מט עם מלכה, צריח, אופוזיציה ועוד') +
+        row('data-sheet="open"', '📖', 'הפתיחה במשחק', 'מה המטרה של הפתיחה הזאת') +
+        row('data-act="guide"', '🗂', 'כל הפתיחות', 'הפתיחות שלך ומדריך הפתיחות') +
+        row('data-sheet="strat"', '🧭', 'אסטרטגיה', 'מה קורה עכשיו על הלוח') +
+        row('data-act="stats"', '📈', 'ההתקדמות שלך', 'דירוג, דיוק ומגמות') +
+        row('data-opt="first"', '⏮', 'לתחילת המשחק', '') +
+        (live ? row('data-act="resign"', '🏳', 'להיכנע', 'המשחק ייגמר בהפסד') : '') +
+        row('data-act="bugs"', '🛠', 'דווח על בעיה', '') +
+        `</div><p class="muted small" style="text-align:center;opacity:.6;margin:10px 0 0">גרסה 27</p>`;
+      bindCoach(body, true);
+      body.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { if (b.dataset.opt === 'new') return openNewGame(); closeSheet(); navTo(-1); });
+    } });
+  }
   $('navPrev').onclick = () => navStep(-1);
   $('navNext').onclick = () => navStep(1);
   $('navLast').onclick = () => navTo(null);
