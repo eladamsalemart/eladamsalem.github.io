@@ -12,7 +12,7 @@ const { chromium, devices } = require('playwright');
   await pg.locator('[data-r="1200"]').click(); await pg.waitForTimeout(300);
   console.log('after calib rating', await pg.locator('#rYou').innerText(), await pg.locator('#rBot').innerText(), 'calib buttons left', await pg.locator('[data-r]').count());
   async function tap(sq){ await pg.evaluate(()=>window.scrollTo(0,0)); const box=await pg.locator('#board').boundingBox(); const f='abcdefgh'.indexOf(sq[0]), r=+sq[1]-1; const flip=await pg.evaluate(()=>window.__coach.G.you===1 !== !!window.__coach.G.flipped); const c=flip?7-f:f, row=flip?r:7-r; await pg.mouse.click(box.x+(c+.5)*box.width/8, box.y+(row+.5)*box.height/8); }
-  async function waitTurn(){ for(let i=0;i<150;i++){ const st=await pg.evaluate(()=>{const C=window.__coach,G=C.G; if(G.result) return 'end'; const p=C.posAt(); return (p.side===G.you && C.turn && C.turn.ready && document.querySelector('#coachTop .q[data-lens="hint"]'))?'ok':'';}); if(st) return st; await pg.waitForTimeout(200);} return 'timeout'; }
+  async function waitTurn(){ for(let i=0;i<150;i++){ if (await pg.locator('#coachTop [data-act="chkgo"]:visible').count()) await pg.locator('#coachTop [data-act="chkgo"]').click(); const st=await pg.evaluate(()=>{const C=window.__coach,G=C.G; if(G.result) return 'end'; const p=C.posAt(); return (p.side===G.you && C.turn && C.turn.ready && document.querySelector('#coachTop .q[data-lens="hint"]'))?'ok':'';}); if(st) return st; await pg.waitForTimeout(200);} return 'timeout'; }
   for (let g=0; g<4; g++) {
     let st=await waitTurn(), n=0;
     if (g>0) console.log(`INTRO game ${g+1}:\n`+await pg.locator('.card.intro').innerText());

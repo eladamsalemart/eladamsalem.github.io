@@ -5,7 +5,7 @@ const { chromium, devices } = require('playwright');
   await pg.goto('' + (process.env.APP_URL || 'http://localhost:8765/chess-coach/') + ''); await pg.evaluate(()=>localStorage.clear()); await pg.reload(); await pg.waitForTimeout(1000);
   await pg.evaluate(()=>{ window.__coach.newGame('w'); });
   async function tap(sq){ await pg.evaluate(()=>window.scrollTo(0,0)); const box=await pg.locator('#board').boundingBox(); const f='abcdefgh'.indexOf(sq[0]), r=+sq[1]-1; const c=f, row=7-r; await pg.mouse.click(box.x+(c+.5)*box.width/8, box.y+(row+.5)*box.height/8); }
-  async function st(){ for(let i=0;i<200;i++){ const s=await pg.evaluate(()=>{const C=window.__coach,G=C.G; if(G.result) return 'end'; if (G.pause!=null && document.querySelector('#coachTop .pausebar')) return 'pause'; const p=C.posAt(); return (p.side===G.you && C.turn && C.turn.ready && !document.querySelector('.thinking'))?'ok':'';}); if(s) return s; await pg.waitForTimeout(150);} return 'timeout'; }
+  async function st(){ for(let i=0;i<200;i++){ if (await pg.locator('#coachTop [data-act="chkgo"]:visible').count()) await pg.locator('#coachTop [data-act="chkgo"]').click(); const s=await pg.evaluate(()=>{const C=window.__coach,G=C.G; if(G.result) return 'end'; if (G.pause!=null && document.querySelector('#coachTop .pausebar')) return 'pause'; const p=C.posAt(); return (p.side===G.you && C.turn && C.turn.ready && !document.querySelector('.thinking'))?'ok':'';}); if(s) return s; await pg.waitForTimeout(150);} return 'timeout'; }
   let s = await st();
   console.log('TOP start:', (await pg.locator('#coachTop').innerText()).replace(/\n/g,' / '));
   // play the worst-looking move: pick the legal move the turn analysis ranks lowest among captures/queen moves -> just random until pause

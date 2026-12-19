@@ -370,7 +370,50 @@
     }).catch(e => { if (e !== 'reset') console.warn(e); });
   }
 
-  function submitMove(m) { if (drill) drillMove(m); else if (lab) labMove(m); else userMove(m); }
+  function submitMove(m) { if (drill) drillMove(m); else if (lab) labMove(m); else { if (pend) { pend = null; arrows = []; marks = []; } const r = riskOf(m); if (r) askCheck(m, r); else userMove(m); } }
+
+  // ================= "stop — did you check?" (Heisman: real chess vs hope chess) =================
+  // Before a move that leaves one of your pieces to be taken (and the engine doesn't approve it), the coach asks you
+  // to run the check yourself: checks, captures, threats. It asks — it doesn't tell — unless you ask to see. 3 per game.
+  const PV = [0, 100, 300, 300, 500, 900, 0];
+  function riskOf(m) {
+    if (S.settings.blunderCheck === false || !G || G.eg || G.result || !turn || !turn.ready || !turn.res) return null;
+    if ((G.checksUsed || 0) >= 3) return null;
+    const pos = posAt(), uci = pos.uci(m);
+    if ((turn.res.lines || []).some(l => l.exact && l.uci === uci && C.cpFromScore(l.score) >= turn.bestCp - 120)) return null;
+    const after = pos.clone(); after.make(m);
+    if (after.status() !== 'playing') return null;
+    const fr = C.freeTargets(after).filter(h => h.g >= 200).sort((a, b) => b.g - a.g);
+    if (!fr.length) return null;
+    const capV = (E.mFlag(m) & E.F_CAP) ? PV[pos.b[E.mTo(m)] & 7] : 0;
+    if (capV >= fr[0].g) return null; // a fair trade, not a blunder
+    return Object.assign({ t: after.b[fr[0].s] & 7 }, fr[0]);
+  }
+  let pend = null; // a move waiting for "did you check?" — { m, r, shown }
+  function askCheck(m, r) {
+    G.checksUsed = (G.checksUsed || 0) + 1;
+    const K = S.chk || (S.chk = { n: 0, re: 0 }); K.n++; save();
+    pend = { m, r, shown: false, uci: posAt().uci(m), ply: G.moves.length };
+    sel = -1; marks = []; arrows = [uciArrow(pend.uci, 'blue')]; arrowKey = null; topBig = false;
+    renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function checkHtml() {
+    const p = posAt(), t = p.b[E.mFrom(pend.m)] & 7, left = 3 - (G.checksUsed || 0);
+    let h = `<div class="th"><span class="av">👨‍🏫</span><b>🛑 רגע — בדקת?</b></div>`;
+    if (pend.shown) h += `<p class="tt" style="color:var(--bad)">⭕ אחרי המהלך, <b>${C.DEF[pend.r.t]} שלך</b> (בעיגול) יכול להילקח — הפסד של בערך ${plural(Math.round(pend.r.g / 100), 'רגלי אחד', 'רגלים')}.</p>`;
+    else h += `<p class="tt">לפני שאתה מזיז את <b>${C.DEF[t]}</b> <span class="lg blue">➜</span>: מה המחשב יכול לעשות <b>אחרי</b>? <b>♚ שחים · ⚔️ הכאות · 🎯 איומים</b>${left ? '' : ' <span class="muted small">(הבדיקה האחרונה במשחק)</span>'}</p>`;
+    h += `<div class="qs turnq"><button class="q go" data-act="chkre">🤔 אחשוב שוב</button>${pend.shown ? '' : '<button class="q" data-act="chkshow">👁 מה בסכנה?</button>'}<button class="q" data-act="chkgo">▶ שחק בכל זאת</button></div>`;
+    return h;
+  }
+  function checkAction(a) {
+    if (!pend) return;
+    if (a === 'chkshow') { pend.shown = true; marks = [{ sq: E.sqName(pend.r.s), color: 'red' }]; return renderAll(); }
+    const m = pend.m; pend = null; arrows = []; arrowKey = null;
+    if (a === 'chkre') { S.chk.re++; save(); marks = []; renderAll(); toast('🤔 חפש מהלך שלא משאיר כלום תלוי'); return; }
+    if (a === 'chkoff') { S.settings.blunderCheck = false; save(); toast('הבדיקה כבויה — אפשר להחזיר במסך 📈 התקדמות'); }
+    marks = []; userMove(m);
+  }
+
 
   // ================= practice: find the better move yourself =================
   let drill = null; // { items, k, label, pos, last, state: ask|right|shown|done, tries, hint, msg, solved }
@@ -1276,6 +1319,9 @@
       h += `<div class="sub">🔧 מה חוזר בדוחות המורה <span class="muted small">(${plural(L10.length, 'משחק אחרון', 'משחקים אחרונים')})</span></div>`;
       h += rows.map(([a, n]) => { const A = AREAS[a]; if (!A) return ''; const was = P10.length ? (cp[a] || 0) / P10.length : null, now = n / L10.length; const tr = was == null ? '' : now < was - 0.1 ? '<span class="tdl up">▼ פחות מבעבר</span>' : now > was + 0.1 ? '<span class="tdl dn">▲ יותר מבעבר</span>' : ''; return `<div class="phrow"><span>${A.i} ${esc(A.t)}</span>${bar(100 * now)}<span class="small">${n} מתוך ${L10.length} ${tr}</span></div>`; }).join('');
     }
+    // the "stop and check" habit
+    const K = S.chk || { n: 0, re: 0 };
+    h += `<div class="sub">🛑 "רגע — בדקת?"</div><p class="small" style="margin:0 0 4px">${K.n ? `המאמן עצר אותך ${plural(K.n, 'פעם אחת', 'פעמים')} לפני מהלך מסוכן, ו-${K.re} מהן חשבת שוב. המטרה: שהבדיקה תהיה הרגל שלך — ואז המאמן כמעט לא יצטרך לעצור.` : 'לפני מהלך שמשאיר כלי תלוי, המאמן עוצר ושואל: בדקת שחים, הכאות ואיומים? (עד 3 פעמים במשחק)'}</p><button class="linkb" data-act="chktoggle">${S.settings.blunderCheck === false ? '▶ הפעל את הבדיקה' : '⏸ כבה את הבדיקה'}</button>`;
     // the review deck
     const all = srsAll(), act = all.filter(d => d.box < 5), due = dueDrills(99), L = S.srs || { n: 0, ok: 0, learned: 0 };
     h += `<div class="sub">🔁 חפיסת הטעויות שלך (חזרה מרווחת)</div>`;
@@ -1294,7 +1340,7 @@
   // ================= "something broke" — the error log, shown and copied (nothing leaves the phone) =================
   function openBugs() {
     const L = window.__errLog ? window.__errLog.get() : [];
-    const ver = 'גרסה 22', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
+    const ver = 'גרסה 23', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
     const txt = [`המורה לשחמט — ${ver}`, dev, `משחקים: ${S.games.length} · דירוג ${S.rating}`, G ? `עמדה: ${posAt().fen()}${G.eg ? ' · סיום ' + G.eg : ''}` : '', ...L.slice(-10).map(e => `${new Date(e.t).toLocaleString('he-IL')} · ${e.m} @ ${e.w}`)].filter(Boolean).join('\n');
     openSheet({ title: '🛠 דווח על בעיה', render: body => {
       body.innerHTML = `<p class="small" style="margin:0 0 8px">משהו לא עבד? כאן רשומות התקלות האחרונות שהאפליקציה זיהתה. הכל נשמר רק בטלפון שלך. לחץ "העתק", והדבק את זה בשיחה עם מי שמתחזק את האפליקציה — יחד עם משפט על מה ניסית לעשות.</p>
@@ -1388,6 +1434,8 @@
     if (!G || drill) return '';
     if (lab) return labTop();
     if (rv && G.result) return reviewTop();
+    if (pend && (pend.ply !== G.moves.length || G.result)) pend = null;
+    if (pend) return checkHtml();
     const av = '<span class="av">👨‍🏫</span>';
     // an answer the board is showing right now
     if (lens && !(G.pause != null && lens === 'best:' + G.pause && viewPly == null)) {
@@ -2611,7 +2659,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 22</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 23</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -2971,6 +3019,8 @@
     if (a === 'stats') return openStats();
     if (a === 'egmenu') return openEgMenu();
     if (a === 'bugs') return openBugs();
+    if (a.startsWith('chk') && a !== 'chktoggle') return checkAction(a);
+    if (a === 'chktoggle') { S.settings.blunderCheck = S.settings.blunderCheck === false; save(); toast(S.settings.blunderCheck ? '🛑 הבדיקה פעילה' : 'הבדיקה כבויה'); return; }
     if (a.startsWith('eg:')) return startEg(a.slice(3));
     if (a === 'egplan') { egShowPlan = !egShowPlan; return renderAll(); }
     if (a === 'hint') { if (turn) { turn.hint = Math.min(3, turn.hint + 1); renderCoach(); } }

@@ -18,5 +18,6 @@ APP_URL=https://eladamsalem.com/chess-coach/ chess-coach/tests/run.sh review   #
 | teacher-report | דוח המורה: לוחות, משימה למשחק הבא |
 | progress-srs | מסך התקדמות, גרפים, חזרה מרווחת |
 | endgames | מאמן סיומים: הצלחה, כישלון, דירוג לא משתנה |
+| stop-check | "רגע — בדקת?": עוצר מהלך שמשאיר כלי תלוי, ולא עוצר מהלך טוב |
 
 הבדיקות שומרות צילומי מסך ולוגים ב-`tests/out/` (לא נכנס ל-git). אסור להריץ יותר משתיים במקביל, כי זה גורם ל-timeouts מזויפים.
