@@ -681,3 +681,6 @@ body.reviewing #undoBtn,body.reviewing #redoBtn,body.reviewing .ctrl .sep{displa
 /* ===== v23: stop and check ===== */
 .chk3{display:flex;gap:6px;justify-content:space-between}
 .chk3 span{flex:1;text-align:center;background:var(--card);border-radius:8px;padding:8px 2px;font-weight:700;font-size:14px}
+
+/* ===== v24: woodpecker ===== */
+.wp{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.14)}

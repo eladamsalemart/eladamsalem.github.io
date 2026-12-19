@@ -493,12 +493,44 @@
       for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { pick = pool[i]; break; } }
       out.push(pick);
     }
-    return out.map(p => {
-      const pos = new E.Pos(p[1]), mv = p[2].split(' ');
-      pos.make(pos.parseUci(mv[0]));
-      const th = p[4].split(' ');
-      return { kind: 'puz', pid: p[0], fen: pos.fen(), you: pos.side, last: mv[0], line: mv.slice(1), rating: p[3], th, main: pzMain(th) };
-    });
+    return out.map(pzItem);
+  }
+  function pzItem(p) {
+    const pos = new E.Pos(p[1]), mv = p[2].split(' ');
+    pos.make(pos.parseUci(mv[0]));
+    const th = p[4].split(' ');
+    return { kind: 'puz', pid: p[0], fen: pos.fen(), you: pos.side, last: mv[0], line: mv.slice(1), rating: p[3], th, main: pzMain(th) };
+  }
+  // ---- the Woodpecker, made personal (Smith & Tikkanen): the puzzles you missed, again and again, faster each cycle ----
+  // A set of up to 20 missed puzzles is frozen; each cycle plays all of them in order, timed. No rating change (you've seen them).
+  function wpState() { const P = puzState(); P.miss = P.miss || []; P.wp = P.wp || null; return P; }
+  function wpReady() { const P = wpState(); return P.wp ? P.wp.set.length : P.miss.length >= 5 ? Math.min(20, P.miss.length) : 0; }
+  async function startWoodpecker() {
+    const P = wpState();
+    if (!P.wp) { if (P.miss.length < 5) return toast('צריך לפחות 5 פאזלים שנכשלת בהם'); P.wp = { set: P.miss.slice(-20), cycles: [] }; P.miss = P.miss.filter(id => !P.wp.set.includes(id)); save(); }
+    try {
+      const all = await loadPuzzles(), by = new Map(all.map(p => [p[0], p]));
+      const items = P.wp.set.map(id => by.get(id)).filter(Boolean).map(pzItem);
+      if (!items.length) { P.wp = null; save(); return toast('הסט ריק'); }
+      startDrill(items, `🪶 נקר · מחזור ${P.wp.cycles.length + 1}`);
+      if (drill) drill.wp = { t0: Date.now() };
+    } catch (e) { toast('הפאזלים לא נטענו — צריך חיבור לרשת פעם אחת'); }
+  }
+  const mmss = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  function wpFinish() {
+    const P = wpState(), n = drill.items.length, ok = drill.solved, sec = Math.round((Date.now() - drill.wp.t0) / 1000);
+    const cs = P.wp.cycles; cs.push({ d: Date.now(), n, ok, sec });
+    const prev = cs.length > 1 ? cs[cs.length - 2] : null;
+    let msg = `🪶 מחזור ${cs.length}: ${ok}/${n} ב-${mmss(sec)}`;
+    if (prev && sec < prev.sec) msg += ` · מהר פי ${(prev.sec / Math.max(1, sec)).toFixed(1)}`;
+    if (ok === n && (cs.length >= 3 || (prev && prev.ok === n))) { msg += ' · 🎓 הסט נלמד!'; P.wpDone = (P.wpDone || 0) + 1; P.wp = null; }
+    save(); return msg;
+  }
+  function wpHtml() {
+    const P = wpState(), n = wpReady();
+    if (!n) return P.miss.length ? `<p class="small muted" style="margin:4px 0 0">🪶 נקר: ${P.miss.length}/5 פאזלים שנכשלת בהם — ב-5 נפתח לך סט אישי לחזרה.</p>` : '';
+    const cs = P.wp ? P.wp.cycles : [];
+    return `<div class="wp"><b>🪶 הנקר שלך</b> — ${plural(n, 'פאזל אחד', 'פאזלים')} שנכשלת בהם, שוב ושוב, עד שהם אוטומטיים.${cs.length ? `<br><span class="small">${cs.slice(-3).map((c, k) => `מחזור ${cs.length - Math.min(3, cs.length) + k + 1}: ${c.ok}/${c.n} ב-${mmss(c.sec)}`).join(' · ')}</span>` : ''}<div class="btnrow"><button class="btn" data-act="wp">🪶 ${cs.length ? `מחזור ${cs.length + 1}` : 'התחל מחזור ראשון'}</button></div></div>`;
   }
   async function startPuzzles(theme, label) {
     try { const all = await loadPuzzles(); startDrill(pickPuzzles(all, 5, theme), label || 'הפאזלים של היום'); }
@@ -541,14 +573,15 @@
     const it = drillItem(), P = puzState(), clean = solved && !drill.failed;
     const score = clean ? (drill.hint ? 0.5 : 1) : 0;
     const exp = 1 / (1 + Math.pow(10, (it.rating - P.r) / 400)), K = P.n < 20 ? 32 : 16;
-    const delta = Math.round(K * (score - exp));
-    P.r = clamp(P.r + delta, 400, 2400); P.n++;
-    { const h = P.hist || (P.hist = []), d0 = dayStr(0); if (h.length && h[h.length - 1][0] === d0) h[h.length - 1][1] = P.r; else h.push([d0, P.r]); if (h.length > 120) h.shift(); } if (clean) { P.ok++; drill.solved++; }
-    const x = P.th[it.main] || (P.th[it.main] = [0, 0]); x[1]++; if (clean) x[0]++;
+    const delta = drill.wp ? 0 : Math.round(K * (score - exp));
+    if (!drill.wp) { P.r = clamp(P.r + delta, 400, 2400); P.n++; }
+    if (!clean && !drill.wp) { const M = wpState().miss; if (!M.includes(it.pid) && !(P.wp && P.wp.set.includes(it.pid))) { M.push(it.pid); if (M.length > 40) M.shift(); } }
+    { const h = P.hist || (P.hist = []), d0 = dayStr(0); if (h.length && h[h.length - 1][0] === d0) h[h.length - 1][1] = P.r; else h.push([d0, P.r]); if (h.length > 120) h.shift(); } if (clean) { if (!drill.wp) P.ok++; drill.solved++; }
+    if (!drill.wp) { const x = P.th[it.main] || (P.th[it.main] = [0, 0]); x[1]++; if (clean) x[0]++; }
     P.done[it.pid] = 1;
     const d = dayStr(0);
     if (P.day !== d) { P.streak = P.day === dayStr(-1) ? (P.streak || 0) + 1 : 1; P.day = d; P.today = 0; }
-    P.dayCount = d; P.today = (P.today || 0) + 1;
+    P.dayCount = d; if (!drill.wp) P.today = (P.today || 0) + 1;
     drill.state = clean ? 'right' : 'shown'; drill.delta = delta; busy = false;
     if (clean) drill.msg = `✅ <b>פתרת!</b>${drill.hint ? ' (עם רמז)' : ''}`;
     save(); renderAll();
@@ -564,7 +597,7 @@
       if (drill.hint >= 2) { const u = it.line[drill.step] || '', pc = drill.pos.b[E.nameSq(u.slice(0, 2))] & 7; if (u) h += `<div class="alert hintbox">💡 שחק עם ${C.DEF[pc]} שב-<bdi>${u.slice(0, 2)}</bdi>.</div>`; }
       if (drill.state === 'ask') h += `<div class="btnrow">${drill.hint < 2 ? `<button class="btn hint" data-act="dhint">💡 ${drill.hint ? 'עוד רמז' : 'רמז'}</button>` : ''}<button class="btn" data-act="dshow">👀 הראה פתרון</button></div>`;
     } else {
-      h += drill.state === 'right' ? `<div class="alert book">${drill.msg} <span class="pzd up">+${Math.max(0, drill.delta)}</span></div>` : `<div class="alert dang">❌ הפעם לא. <span class="pzd down">${drill.delta}</span> <span class="muted small">— זה בסדר, ככה לומדים לזהות את התבנית.</span></div>`;
+      h += drill.state === 'right' ? `<div class="alert book">${drill.msg} ${drill.wp ? '' : `<span class="pzd up">+${Math.max(0, drill.delta)}</span>`}</div>` : `<div class="alert dang">❌ הפעם לא. ${drill.wp ? '' : `<span class="pzd down">${drill.delta}</span>`} <span class="muted small">— זה בסדר, ככה לומדים לזהות את התבנית.</span></div>`;
       h += `<div class="alert teach">🧠 <b>הנושא: ${T[0]}</b><br>${T[2]}${learnChip(T[1])}</div>`;
       const st = P.th[it.main]; if (st && st[1] >= 2) h += `<p class="small muted" style="margin:4px 0">ב${T[0]} פתרת ${st[0]} מתוך ${st[1]}.${st[0] / st[1] < 0.5 ? ' המאמן יביא לך עוד כאלה.' : ''}</p>`;
       h += `<div class="btnrow"><button class="btn pri" data-act="dnext">${drill.k + 1 < N ? 'לפאזל הבא ›' : 'סיום'}</button><a class="btn ghost" href="https://lichess.org/training/${it.pid}" target="_blank" rel="noopener">↗ lichess</a></div>`;
@@ -573,7 +606,7 @@
   }
   function puzInvite() {
     const P = puzState(), left = Math.max(0, 5 - (P.today || 0));
-    return `<div class="alert pzinv">🧩 <b>${left ? `${left} פאזלים יומיים` : 'סיימת את הפאזלים של היום!'}</b>${P.streak ? ` · 🔥 רצף ${P.streak} ${P.streak === 1 ? 'יום' : 'ימים'}` : ''}<br><span class="small">${P.n ? puzSummary() : 'טקטיקה קצרה כל יום — ההרגל שהכי מקדם שחקנים ברמה 1000: מזלגות, ריתוקים, כלים תלויים ומטים.'}</span><div class="btnrow"><button class="btn${left ? ' pri' : ''}" data-act="puz">🧩 ${left ? 'לפאזלים' : 'עוד 5 פאזלים'}</button></div></div>`;
+    return `<div class="alert pzinv">🧩 <b>${left ? `${left} פאזלים יומיים` : 'סיימת את הפאזלים של היום!'}</b>${P.streak ? ` · 🔥 רצף ${P.streak} ${P.streak === 1 ? 'יום' : 'ימים'}` : ''}<br><span class="small">${P.n ? puzSummary() : 'טקטיקה קצרה כל יום — ההרגל שהכי מקדם שחקנים ברמה 1000: מזלגות, ריתוקים, כלים תלויים ומטים.'}</span><div class="btnrow"><button class="btn${left ? ' pri' : ''}" data-act="puz">🧩 ${left ? 'לפאזלים' : 'עוד 5 פאזלים'}</button></div>${wpHtml()}</div>`;
   }
   function puzSummary() {
     const P = puzState(), rows = Object.entries(P.th).filter(([t]) => PZ_THEME[t]).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]);
@@ -1340,7 +1373,7 @@
   // ================= "something broke" — the error log, shown and copied (nothing leaves the phone) =================
   function openBugs() {
     const L = window.__errLog ? window.__errLog.get() : [];
-    const ver = 'גרסה 23', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
+    const ver = 'גרסה 24', dev = (navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X|Windows)[^;)]*/) || [''])[0];
     const txt = [`המורה לשחמט — ${ver}`, dev, `משחקים: ${S.games.length} · דירוג ${S.rating}`, G ? `עמדה: ${posAt().fen()}${G.eg ? ' · סיום ' + G.eg : ''}` : '', ...L.slice(-10).map(e => `${new Date(e.t).toLocaleString('he-IL')} · ${e.m} @ ${e.w}`)].filter(Boolean).join('\n');
     openSheet({ title: '🛠 דווח על בעיה', render: body => {
       body.innerHTML = `<p class="small" style="margin:0 0 8px">משהו לא עבד? כאן רשומות התקלות האחרונות שהאפליקציה זיהתה. הכל נשמר רק בטלפון שלך. לחץ "העתק", והדבק את זה בשיחה עם מי שמתחזק את האפליקציה — יחד עם משפט על מה ניסית לעשות.</p>
@@ -1592,7 +1625,7 @@
       if (a === 'dhint') { drill.hint = Math.min(2, drill.hint + 1); arrows = []; }
       if (a === 'dshow') return puzShow();
       if (a === 'dnext') {
-        if (drill.k + 1 >= drill.items.length) { const n = drill.items.length, ok = drill.solved; endDrill(); toast(`פתרת ${ok} מתוך ${n} · דירוג פאזלים ${S.puz.r}`); return; }
+        if (drill.k + 1 >= drill.items.length) { const n = drill.items.length, ok = drill.solved; if (drill.wp) { const m = wpFinish(); endDrill(); toast(m); return; } endDrill(); toast(`פתרת ${ok} מתוך ${n} · דירוג פאזלים ${S.puz.r}`); return; }
         drill.k++; loadDrill();
       }
       return renderAll();
@@ -2659,7 +2692,7 @@
     return h + `</div>`;
   }
   function moreRow() {
-    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 23</span></div>`;
+    return `<div class="morerow"><span class="muted small">📚 להעמיק:</span><button class="chip" data-sheet="open">📖 הפתיחה</button><button class="chip" data-sheet="strat">🧭 אסטרטגיה</button><button class="chip" data-act="guide">🗂 כל הפתיחות</button><button class="chip" data-act="puz">🧩 פאזלים</button>${(() => { const n = dueDrills(9).length; return n ? `<button class="chip due" data-act="drill-warm">🔁 חזרה <b>${n}</b></button>` : ''; })()}<button class="chip" data-act="egmenu">🏁 סיומים</button><button class="chip" data-act="stats">📈 התקדמות</button><span class="spacer"></span><button class="chip ghostchip" data-act="bugs" aria-label="דווח על בעיה">🛠</button><span class="muted small" style="opacity:.6">גרסה 24</span></div>`;
   }
   function openCoachSheet(title, fn) {
     openSheet({ title, render: body => { body.innerHTML = fn(); bindCoach(body, true); } });
@@ -3015,6 +3048,7 @@
     if (a === 'cont') { G.pause = null; clearView(); save(); renderAll(); botTurn(); return; }
     if (a === 'drill-game') return startDrill(gameDrills(), 'הטעויות מהמשחק הזה');
     if (a === 'puz') return startPuzzles();
+    if (a === 'wp') return startWoodpecker();
     if (a === 'drill-warm') { startDrill(warmDrills(), '🔁 חזרה על טעויות'); if (drill) drill.review = true; return; }
     if (a === 'stats') return openStats();
     if (a === 'egmenu') return openEgMenu();
