@@ -684,3 +684,9 @@ body.reviewing #undoBtn,body.reviewing #redoBtn,body.reviewing .ctrl .sep{displa
 
 /* ===== v24: woodpecker ===== */
 .wp{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.14)}
+
+/* ===== v25: opening repertoire ===== */
+.repdots{display:flex;gap:4px;margin:6px 0;direction:ltr}
+.repdots span{flex:1;height:8px;border-radius:4px;background:#4a4743}
+.repdots span.me{background:#5d5a55}
+.repdots span.on{background:var(--acc)}

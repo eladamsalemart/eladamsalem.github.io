@@ -11,7 +11,7 @@ if ! curl -s -o /dev/null "http://localhost:8765/chess-coach/"; then
   (cd "$ROOT" && python3 -m http.server 8765 >/dev/null 2>&1 &) ; STARTED=1; sleep 1
 fi
 node --check "$ROOT/chess-coach/js/app.js" || { echo "❌ syntax error in app.js"; exit 1; }
-TESTS="${*:-game-full review strategy-room mistake-lab puzzles teacher-report progress-srs endgames stop-check woodpecker}"
+TESTS="${*:-game-full review strategy-room mistake-lab puzzles teacher-report progress-srs endgames stop-check woodpecker repertoire}"
 pass=0; fail=0; failed=""
 for t in $TESTS; do
   start=$(date +%s)
