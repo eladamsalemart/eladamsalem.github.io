@@ -15,6 +15,22 @@
 <meta name="apple-mobile-web-app-title" content="מאמן שחמט">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
+<script>
+/* Error log (v23): the last 20 errors stay on this phone, so "🛠 דווח על בעיה" can show and copy them. Nothing is sent anywhere. */
+(function () {
+  var K = 'chessCoach.errs';
+  function add(msg, where) {
+    try {
+      var a = JSON.parse(localStorage.getItem(K) || '[]');
+      a.push({ t: Date.now(), m: String(msg).slice(0, 300), w: String(where || '').slice(0, 120) });
+      localStorage.setItem(K, JSON.stringify(a.slice(-20)));
+    } catch (e) { }
+  }
+  window.addEventListener('error', function (e) { add(e.message || 'error', (e.filename || '').split('/').pop() + ':' + (e.lineno || '') + ':' + (e.colno || '')); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; if (r === 'reset') return; add('promise: ' + (r && r.message ? r.message : r), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
+  window.__errLog = { add: add, get: function () { try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) { return []; } }, clear: function () { localStorage.removeItem(K); } };
+})();
+</script>
 </head>
 <body>
 <div id="app">
