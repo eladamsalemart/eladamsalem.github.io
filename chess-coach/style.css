@@ -534,3 +534,94 @@ p.hp{margin:4px 0 0;font-size:13px}
 .ctop .th .brt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14.5px}
 .lc .sn{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:11px;font-weight:900;color:#fff;margin-left:3px;vertical-align:middle}
 .lc{font-size:14px;min-height:34px}
+
+/* ================= v19: the chess.com look — warm dark theme, classic green board edge to edge,
+   a white speech bubble next to the coach, flat bottom buttons and a big green button ================= */
+:root{
+  --bg:#302e2b; --panel:#262421; --card:#3c3a37; --card2:#454340; --line:#4f4c48;
+  --text:#fff; --mute:#a9a7a3; --acc:#81b64c; --acc2:#5d9948;
+  --sq-l:#ebecd0; --sq-d:#739552; --hl:rgba(255,255,51,.5);
+  --ink:#312e2b; --ink2:#6b6863; --soft:#f1f0ee; --soft2:#e3e1dd;
+}
+header.top{background:var(--panel)}
+.opening{background:transparent;margin:2px 8px 4px;color:#e8c37a}
+.newbtn,.btn.pri,.q.go{background:#81b64c!important;color:#fff!important;border:0!important;border-radius:10px!important;font-weight:800!important;box-shadow:0 4px 0 #45753c;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.newbtn:active,.q.go:active{transform:translateY(2px);box-shadow:0 2px 0 #45753c}
+
+/* the board: full width on a phone, square corners, classic colours */
+@media (max-width:819px){ .boardcol{width:100%;max-width:720px} }
+.board{margin:0 auto;border-radius:0;box-shadow:none}
+.board.past{outline:0}
+.coord{font-size:11px;font-weight:800}
+.evalbar,.strip,.rvbar,.lenscap{margin-left:8px;margin-right:8px}
+.evalbar{height:18px;border-radius:4px;background:#403d39}
+#evalTxt{line-height:18px}
+
+/* the coach: avatar at the side, the bubble is white with dark text */
+.ctop{margin:0 8px 10px}
+.ctop::before{content:'👨‍🏫';position:absolute;right:0;bottom:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:linear-gradient(160deg,#5b5752,#3a3734);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.ctop::after{content:'';position:absolute;right:48px;bottom:16px;width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:10px solid #fff;z-index:2}
+.ctop>.cin{right:56px;background:#fff;color:var(--ink);border:0;border-radius:16px;box-shadow:0 3px 12px rgba(0,0,0,.35);padding:8px 12px 9px;font-size:14px}
+.ctop.big>.cin{right:56px;border:0}
+.ctop .th .av{display:none}
+.ctop .cin b,.ctop .cin strong{color:var(--ink)}
+.ctop .cin .muted{color:var(--ink2)}
+.ctop .cin .q,.ctop .cin .hb,.ctop .cin .seg3 button,.ctop .cin .lc,.ctop .cin .br,.ctop .cin .srow{background:var(--soft);border:1px solid var(--soft2);color:var(--ink)}
+.ctop .cin .q.main{background:#fff3e6;border-color:#f39a5a;color:#b5541a}
+.ctop .cin .q.ghost{background:transparent;color:var(--ink2)}
+.ctop .cin .seg3 button.on,.ctop .cin .lc.on,.ctop .cin .br.on,.ctop .cin .srow.on,.ctop .cin .hb.on{background:#e7f2dc;border-color:#81b64c;color:#2f5d1d;outline:0;box-shadow:none}
+.ctop .cin .srow.it{background:#eef2f7}
+.ctop .cin .srow .sw small{color:var(--ink2)}
+.ctop .cin .pausebar{background:#fff6ec;border-color:#f3c79a}
+.ctop .cin .sumbox{background:#f6f5f3;border-color:var(--soft2)}
+.ctop .cin .verdict{background:#fbf3df}.ctop .cin .verdict.ok{background:#e9f5e0}
+.ctop .cin .key{background:#ffe7d6;color:#b5541a}
+.ctop .cin .tt.chap{background:#eef3fa}
+.ctop .cin .pz{color:#c0581c}
+.ctop .cin .up{color:#3f8a24}.ctop .cin .down{color:#c8402e}
+.ctop .cin .lg.gold{color:#c99400}.ctop .cin .lg.green{color:#3f9a3a}.ctop .cin .lg.blue{color:#2f73d9}.ctop .cin .lg.red{color:#d8402f}.ctop .cin .lg.purple{color:#8a5ad8}
+.ctop .cin .lbl{color:var(--c,var(--ink));font-weight:800}
+.ctop .cin .c-inaccuracy.lbl{color:#b98500}
+.ctop .cin .thinking{color:var(--ink2)}
+.ctop .cin a{color:#2f73d9}
+.ctop .cin .qs.turnq{background:#fff}
+.ctop .cexp{background:#fff;color:var(--ink);border:1px solid var(--soft2);left:calc(50% - 28px)}
+
+/* move-quality icons: round, like chess.com */
+.c-best{--c:#81b64c}.c-excellent{--c:#81b64c}.c-good{--c:#95b776}.c-book{--c:#a88865}.c-inaccuracy{--c:#f7c631}.c-mistake{--c:#ffa459}.c-blunder{--c:#fa412d}
+.mbig{border-radius:50%!important}
+
+/* the review summary: a table like chess.com */
+.rvtab{margin:6px 0 4px}
+.rvr{display:grid;grid-template-columns:1fr 64px 34px 64px;align-items:center;gap:6px;min-height:34px;font-size:14.5px}
+.rvr>span:first-child{font-weight:700;color:var(--ink)}
+.rvr .n{text-align:center;font-size:19px;font-weight:900;color:var(--c,var(--ink))}
+.rvr.c-inaccuracy .n{color:#c99a00}
+.rvr .mbig{justify-self:center;width:28px;height:28px;font-size:14px}
+.rvr.who{font-size:12.5px;color:var(--ink2);min-height:22px}
+.rvr.who span{text-align:center}
+.rvr.acc{min-height:48px;border-bottom:1px solid var(--soft2);margin-bottom:4px;padding-bottom:6px}
+.accbox{justify-self:stretch;text-align:center;font-size:20px;font-weight:900;border-radius:8px;padding:6px 0;background:#3c3a37;color:#fff}
+.accbox.me{background:#fff;color:var(--ink);border:2px solid var(--soft2)}
+.rvr.acc span:nth-child(4){grid-column:4}
+.phrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--ink2);margin:4px 0}
+.ctop .cin .q.go{flex:2 1 auto;font-size:16px;min-height:44px}
+
+/* the bottom bar: flat icons with a grey label; in the review the ▶ becomes a big green "הבא" */
+.ctrl{background:var(--panel);margin:4px 0 0;padding:6px 6px 4px;gap:2px}
+.ctrl button,.ctrl button.big{background:transparent;border:0;border-radius:10px}
+.ctrl button svg{stroke:#d9d7d3}
+.ctrl button small{color:var(--mute);font-size:11.5px;font-weight:700}
+.ctrl button:active:not(.off){background:#3a3835;filter:none}
+body.reviewing #navNext{flex:2.2;background:#81b64c;box-shadow:0 4px 0 #45753c;margin-bottom:4px}
+body.reviewing #navNext svg{stroke:#fff}
+body.reviewing #navNext small{color:#fff;font-size:15px;font-weight:900}
+body.reviewing #undoBtn,body.reviewing #redoBtn,body.reviewing .ctrl .sep{display:none}
+.ctop::after{transform:none;background:none;border-right:0;inset-inline-start:auto;right:46px;bottom:16px;border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:11px solid #fff;width:0;height:0}
+.ctop.big::after{display:none}
+.rvl{color:#cfccc7!important}.rvl.up{color:#4a4743!important}
+.ctop .cin .lnav{background:#fff;border-top:1px solid var(--soft2)}
+.ctop .cin .qs.turnq{flex-wrap:wrap;gap:4px}
+.ctop .cin .qs.turnq .q{flex:1 1 auto;font-size:12.5px;padding:4px 7px;min-height:34px}
+.ctop:not(.big)::after{display:block}
+.ctop .cin .qs.turnq{box-shadow:0 -6px 8px -4px #fff}
