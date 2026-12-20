@@ -8,9 +8,10 @@ const $ = s => document.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+|(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, u => { const c = u.replace(/[.,;:!?)\]]+$/, ''); const mail = !/^https?:/i.test(c), href = mail ? 'mailto:' + c.replace(/^mailto:/i, '') : c, txt = mail ? c.replace(/^mailto:/i, '') : c; return `<a href="${href}"${mail ? '' : ' target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${txt}</a>${u.slice(c.length)}`; });   // links and email addresses the lead sends open with a tap (owner 9.12, emails 12.12)
 const when = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+import * as CHO from '../choices.js';
 import { picker, upload, bodyFor, attsHTML, loadAtts, AT_CSS } from '../chat-attach.js';
 import { ROLE, KIND, NOTE_COLS, todoBox, wireTodo, loadItems, loadShots, loadNoteMap, chatCard, shotSlot, placeOf, NT_CSS, openUrl, when as whenN, esc as escN } from '../notes-core.js';
-{ const st = document.getElementById('nt-css'); if (st) st.textContent = NT_CSS({ h: 64, line: 'var(--line)', field: '#fff', ink: 'var(--ink)', card: 'var(--paper)', mute: 'var(--mute)', fs: 16, btn: 44 }) + 'form.nt-do{padding:0;border:0;background:none}' + AT_CSS({ clip: 44, r: 14, line: 'var(--line)', card: '#fff', ink: 'var(--ink)', mute: 'var(--mute)' }); }
+{ const st = document.getElementById('nt-css'); if (st) st.textContent = NT_CSS({ h: 64, line: 'var(--line)', field: '#fff', ink: 'var(--ink)', card: 'var(--paper)', mute: 'var(--mute)', fs: 16, btn: 44 }) + 'form.nt-do{padding:0;border:0;background:none}' + CHO.CSS({ line: 'var(--line)', card: '#fff', ink: 'var(--ink)', mute: 'var(--mute)', fs: 16 }) + AT_CSS({ clip: 44, r: 14, line: 'var(--line)', card: '#fff', ink: 'var(--ink)', mute: 'var(--mute)' }); }
 let sb = null, ROWS = [], STAT = null, NOTES = [], ITEMS = new Map(), SHOTS = new Map(), ATTS = new Map(), PK = null, FB = new Map(), TAB = 'chat';
 
 async function client() {
@@ -47,11 +48,16 @@ const hasAtt = r => Array.isArray(r.attachments) && r.attachments.length > 0;
 function draw(stick = true) {
   const lg = $('#log'); if (!lg) return;
   const near = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 120;
-  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small>${hasAtt(r) && /^📎 /.test(r.body) ? '' : `<span dir="auto">${linkify(r.body)}</span>`}${attsHTML(r.attachments)}${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
+  lg.innerHTML = ROWS.map(r => `<div class="m ${r.author}"><small>${r.author === 'lead' ? 'הראשי' : 'אתה'} · ${when(r.created_at)}</small>${hasAtt(r) && /^📎 /.test(r.body) ? '' : `<span dir="auto">${linkify(CHO.clean(r.body))}</span>`}${CHO.html(r, ROWS)}${attsHTML(r.attachments)}${r.feedback_id != null ? chatCard(FB.get(r.feedback_id)) : ''}</div>`).join('')
     || '<p class="empty">כתוב כאן, וההודעה תגיע ישר לסשן הראשי. התשובה תופיע כאן.</p>';
+  CHO.wire(lg, () => ROWS, sendChoice, () => draw(false));
   if (sb) { loadShots(lg, sb, SHOTS); loadAtts(lg, sb, ATTS); }
   if (sb && ROWS.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) loadNoteMap(sb, ROWS, FB).then(() => draw(false)).catch(() => {});
   if (stick && near) lg.scrollTop = lg.scrollHeight;
+}
+async function sendChoice(text) {                                    // a tap on a chip sends the owner's reply as one normal line
+  if (DEMO) { add({ id: 'd' + Date.now(), created_at: new Date().toISOString(), author: 'owner', body: text }); return; }
+  const c = await client(); const { data, error } = await c.from('lead_chat').insert({ author: 'owner', section: 'work', body: text }).select().single(); if (error) throw error; add(data);
 }
 const add = r => { if (!r || ROWS.some(x => x.id === r.id)) return; ROWS.push(r); ROWS.sort((a, b) => a.created_at < b.created_at ? -1 : 1); draw(); };
 
@@ -117,4 +123,4 @@ function shell() {
     } catch (x) { alert('לא נשלח: ' + (x.message || x)); } b.disabled = false; PK.disable(false); t.focus();
   };
 }
-if (DEMO) { shell(); ROWS = [{ id: 'a', created_at: new Date().toISOString(), author: 'lead', body: 'שלום, אני כאן.' }]; draw(); STAT = { state: 'listening', beat_at: new Date().toISOString() }; status(); } else boot();
+if (DEMO) { shell(); ROWS = [{ id: 'a', created_at: new Date().toISOString(), author: 'lead', body: 'שלום, אני כאן.' }, { id: 'q1', created_at: new Date().toISOString(), author: 'lead', body: 'שתי שאלות\n<!--choices:' + JSON.stringify({ q: [{ t: '1. איזה כיוון?', o: ['א. הכהה', 'ב. הבהיר', 'ג. לא יודע'] }, { t: '2. מתי?', o: ['א. עכשיו', 'ב. בלילה'] }] }) + '-->' }]; draw(); STAT = { state: 'listening', beat_at: new Date().toISOString() }; status(); } else boot();

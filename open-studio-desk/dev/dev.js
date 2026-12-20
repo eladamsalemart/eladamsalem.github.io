@@ -6,9 +6,10 @@
 // Keyboard first: Ctrl+K command bar, j/k, Enter, x, 1/2/3, c, /, g+letter, ? (see KEYS below).
 import { api, APP, guest } from '../data.js';
 import { loadShots, loadNoteMap, chatCard, NT_CSS } from '../notes-core.js';
+import * as CHO from '../choices.js';
 import { picker, upload, bodyFor, attsHTML, loadAtts, AT_CSS } from '../chat-attach.js';
 const FB = new Map(), SHOTS = new Map(), ATTS = new Map(); let PK = null;
-{ const st = document.createElement('style'); st.textContent = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--soft)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13, btn: 34 }) + AT_CSS({ clip: 32, r: 6, line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', mute: 'var(--muted)' }); document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = NT_CSS({ h: 54, line: 'var(--line)', field: 'var(--soft)', ink: 'var(--ink)', card: 'var(--card)', mute: 'var(--muted)', fs: 13, btn: 34 }) + AT_CSS({ clip: 32, r: 6, line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', mute: 'var(--muted)' }); st.textContent += CHO.CSS({ line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', mute: 'var(--muted)', fs: 13 }); document.head.appendChild(st); }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+|(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, u => { const c = u.replace(/[.,;:!?)\]]+$/, ''); const mail = !/^https?:/i.test(c), href = mail ? 'mailto:' + c.replace(/^mailto:/i, '') : c, txt = mail ? c.replace(/^mailto:/i, '') : c; return `<a href="${href}"${mail ? '' : ' target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${txt}</a>${u.slice(c.length)}`; });   // links and email addresses the lead sends open with a tap (owner 9.12, emails 12.12)
@@ -69,11 +70,12 @@ let CLOUD = [], BLOG = [], CSTAT = null, CLOUD_ON = null;
 // One thread (Supabase lead_chat, the same rows as the phone chat at ../chat/). The local bridge stays as the fallback for sending
 // and as a source of "the lead is listening" on this computer.
 async function tell(section, text, kind = 'msg', item, attachments = []) {         // a line for the lead session
-  if (guest) { LOG.push({ at: new Date().toISOString(), from: 'owner', section, kind, text, item, att: attachments }); return true; }
+  if (guest) { LOG.push({ at: new Date().toISOString(), from: 'owner', section, kind, text, item, att: attachments }); return true; }   // the demo thread starts with one lead line with two tappable questions (see choices.js)
   try { await api.leadSend(section, text, UUID.test(String(item || '')) ? item : null, attachments); CLOUD_ON = true; return true; } catch { CLOUD_ON = false; }
   if (attachments.length) return false;                           // files only travel through the cloud thread
   try { const r = await fetch(BRIDGE + '/lead', { method: 'POST', headers: head(), body: JSON.stringify({ section, text, kind, item }) }); return r.ok; } catch { return false; }
 }
+if (guest) LOG.push({ id: 'demo-q', at: new Date().toISOString(), from: 'lead', section: 'work', kind: 'msg', text: 'שתי שאלות קצרות\n<!--choices:' + JSON.stringify({ q: [{ t: '1. איזה כיוון?', o: ['א. הכהה', 'ב. הבהיר', 'ג. לא יודע'] }, { t: '2. מתי?', o: ['א. עכשיו', 'ב. בלילה'] }] }) + '-->' });
 const mergeLog = () => {                                          // cloud thread + bridge lines the cloud does not have (old or fallback)
   const seen = new Set(CLOUD.map(r => r.from + '|' + r.text));
   LOG = CLOUD.concat(BLOG.filter(r => !seen.has(r.from + '|' + r.text))).sort((x, y) => x.at < y.at ? -1 : 1);
@@ -83,7 +85,7 @@ async function poll() {
   const before = CLOUD.length + ':' + BLOG.length + ':' + FB.size;
   try {
     const j = await api.leadChat(); CLOUD_ON = true; CSTAT = j.status;
-    CLOUD = j.rows.map(r => ({ at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id, fb: r.feedback_id, att: r.attachments }));
+    CLOUD = j.rows.map(r => ({ id: r.id, at: r.created_at, from: r.author, section: r.section, kind: 'msg', text: r.body, item: r.item_id, fb: r.feedback_id, att: r.attachments }));
     if (j.rows.some(r => r.feedback_id != null && !FB.has(r.feedback_id))) { const c = await api.sb(); await loadNoteMap(c, j.rows, FB); }
   } catch { CLOUD_ON = false; }
   try {
@@ -425,13 +427,15 @@ function chat() {
     } catch (x) { fail(x); } });
   drawLog(); drawState();
 }
-function drawLog() {
-  const lg = $('#c-lg'); if (!lg) return;
+const chRows = () => LOG.map(x => ({ id: x.id, author: x.from, body: x.text }));
+function drawLog(keep) {
+  const lg = $('#c-lg'); if (!lg) return; const top = lg.scrollTop;
   const rows = LOG.filter(r => CUR === 'work' || r.section === CUR).slice(-60);
-  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small>${Array.isArray(r.att) && r.att.length && /^📎 /.test(r.text) ? '' : `<span dir="auto">${linkify(r.text)}</span>`}${attsHTML(r.att)}${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
+  lg.innerHTML = rows.map(r => `<div class="m ${r.from}${r.kind === 'task' ? ' task' : ''}"><small>${r.from === 'lead' ? 'השיחה הראשית' : 'אתה'}${CUR === 'work' && SEC[r.section] ? ' · ' + SEC[r.section][1] : ''} · <span class="mo">${when(r.at)}</span></small>${Array.isArray(r.att) && r.att.length && /^📎 /.test(r.text) ? '' : `<span dir="auto">${linkify(CHO.clean(r.text))}</span>`}${r.id ? CHO.html({ id: r.id, author: r.from, body: r.text }, chRows()) : ''}${attsHTML(r.att)}${r.fb != null ? chatCard(FB.get(r.fb)) : ''}</div>`).join('')
     || '<p class="qe">כאן אתה כותב ישירות לשיחה הראשית. כל משימה שאתה מוסיף מגיעה אליה גם.</p>';
+  CHO.wire(lg, chRows, async (text) => { const sec = (LOG.find(x => x.id === (/<!--ans:([^:]+):/.exec(text) || [])[1]) || {}).section || CUR; if (!await tell(sec, text)) throw new Error('אין חיבור'); if (guest) drawLog(true); else await poll(); }, () => drawLog(true));
   if (!guest) api.sb().then(c => { loadShots(lg, c, SHOTS); loadAtts(lg, c, ATTS); }).catch(() => {});
-  lg.scrollTop = lg.scrollHeight;
+  lg.scrollTop = keep ? top : lg.scrollHeight;
 }
 function drawState() {
   const st = $('#c-st'), tok = $('#c-tok'); if (!st) return;
