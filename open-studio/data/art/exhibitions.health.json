@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-19",
+ "updated": "2026-12-20",
  "sources": [
   {
    "source": "haifa-museum",
@@ -372,8 +372,8 @@
    "place": "hanina-gallery",
    "url": "https://www.hanina.org/",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -733,7 +733,7 @@
    "url": "http://www.beitajerusalem.com",
    "auto": true,
    "status": "ok",
-   "shows": 3,
+   "shows": 1,
    "events": 0
   },
   {
@@ -791,8 +791,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 13,
-   "seconds": 905,
+   "calls": 56,
+   "seconds": 1696,
    "status": "ok"
   },
   {
@@ -800,7 +800,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 10
+   "events": 11
   }
  ]
 }
