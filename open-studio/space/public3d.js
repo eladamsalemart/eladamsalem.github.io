@@ -25,32 +25,43 @@ function kit(THREE, renderer) {
   const grain = new THREE.CanvasTexture(sc); grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.colorSpace = THREE.SRGBColorSpace;
   const dc = document.createElement('canvas'); dc.width = dc.height = 64; const d = dc.getContext('2d'), dg = d.createRadialGradient(32, 32, 4, 32, 32, 32); dg.addColorStop(0, 'rgba(0,0,0,0.5)'); dg.addColorStop(0.55, 'rgba(0,0,0,0.22)'); dg.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = dg; d.fillRect(0, 0, 64, 64);
   const shadow = new THREE.CanvasTexture(dc); shadow.colorSpace = THREE.SRGBColorSpace;
-  return shared = { env, grain, shadow, loader: null };
+  return shared = { env, grain, shadow, flow: flowNormal(THREE), loader: null };
 }
 
 // (a grade on the baked colour: marble a little warmer and less white, as weathered stone; the painted iron the near-black green of a street fountain)
-const GRADE = { marble: 'diffuseColor.rgb *= vec3(0.95, 0.90, 0.82);', painted: 'diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.33))), diffuseColor.rgb, 0.5) * 0.62;' };
+const GRADE = { marble: 'diffuseColor.rgb *= vec3(0.96, 0.925, 0.86);', painted: 'diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.33))), diffuseColor.rgb, 0.5) * 0.62;' };
 // Marble is not a shiny skin: light goes a little way into the stone and comes out warm. Two cheap terms stand in for that (no extra pass, no texture):
 // (1) where the direct light falls away (the shadow side, the turn of a form) the stone keeps a warm glow instead of going grey; (2) at a grazing view the
 // edge of a form glows the same warm colour (a thin part, a finger or a nose, lets light through). The surface itself is rough (0.8), the sheen of the room
 // is low: no plastic highlight.
 const SSS = 'float sL = dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ); float sV = clamp( dot( normalize( normal ), normalize( vViewPosition ) ), 0.0, 1.0 );\n' +
   ' float sc = ( 1.0 - smoothstep( 0.04, 0.45, sL ) ) * 0.5 + pow( 1.0 - sV, 2.2 ) * 0.22;\n' +
-  ' outgoingLight += diffuseColor.rgb * vec3( 0.55, 0.33, 0.22 ) * sc * 0.28; outgoingLight *= mix( vec3( 1.0 ), vec3( 1.04, 0.985, 0.93 ), 0.5 );\n#include <opaque_fragment>';
-// the statue's material: PBR, its colour and polish from the vertices (A = polish: a polished patch turns to bright metal, smoother)
-function statueMat(THREE, env, finish) {
+  ' outgoingLight += diffuseColor.rgb * vec3( 0.5, 0.36, 0.27 ) * sc * 0.24; outgoingLight *= mix( vec3( 1.0 ), vec3( 1.04, 0.985, 0.93 ), 0.5 );\n#include <opaque_fragment>';
+// the statue's material: PBR, its colour and polish from the vertices (A = polish: a polished patch turns to bright metal, smoother).
+// With maps (the two finest levels: a normal map and an ORM map baked from the full-resolution scan, KTX2; studio/tools/artwork3d/blender_lod.py): the normal map gives back
+// the scan's relief; R = fine occlusion (three applies it to the indirect light), G = roughness, B = metalness (both from curvature: worn high points polished metal,
+// recesses rough and patinated; for marble B is the thickness instead: a thin part lets the warm light through). The convexity is read back from G (patina green in the
+// recesses, copper on the worn high points) and the chips of painted iron from B (bare iron where the paint is chipped).
+const MAPCOL = {
+  bronze: 'float cx = clamp( ( 0.75 - pm.g ) * 2.0, 0.0, 1.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.06, 0.12, 0.09 ), smoothstep( 0.42, 0.08, cx ) * 0.4 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.15, 0.07 ), smoothstep( 0.72, 1.0, cx ) * 0.22 );',
+  painted: 'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.1, 0.055 ), smoothstep( 0.5, 0.9, pm.b ) * 0.6 ); diffuseColor.rgb *= 0.9 + 0.2 * pm.r;',
+  marble: 'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.38, 0.34 ), smoothstep( 0.8, 0.2, pm.r ) * 0.4 );' };
+MAPCOL.verdigris = MAPCOL.bronze + ' diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.07, 0.13, 0.10 ), 0.3 ) * 0.8;';       // (the Paris-garden cast: a darker, greener patina over all of it)
+function statueMat(THREE, env, finish, tex) {
   const F = { bronze: { metalness: 0.55, roughness: 0.5, envMapIntensity: 1.15 }, verdigris: { metalness: 0.62, roughness: 0.4, envMapIntensity: 1.2 },
     marble: { metalness: 0, roughness: 0.8, envMapIntensity: 0.32 }, painted: { metalness: 0.08, roughness: 0.42, envMapIntensity: 0.6 } }[finish] || {};
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, ...F });
+  if (tex) { m.normalMap = tex.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = tex.roughnessMap; m.roughness = 1; m.metalness = finish === 'bronze' || finish === 'verdigris' ? 0.5 : 1; if (finish === 'verdigris') m.envMapIntensity = 0.85; m.normalScale.set(1, 1); }
   m.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <color_fragment>', '#if defined( USE_COLOR_ALPHA )\n diffuseColor.rgb *= vColor.rgb; float pol = vColor.a;\n#elif defined( USE_COLOR )\n diffuseColor.rgb *= vColor; float pol = 0.0;\n#else\n float pol = 0.0;\n#endif')
+      .replace('#include <color_fragment>', '#if defined( USE_COLOR_ALPHA )\n diffuseColor.rgb *= vColor.rgb; float pol = vColor.a;\n#elif defined( USE_COLOR )\n diffuseColor.rgb *= vColor; float pol = 0.0;\n#else\n float pol = 0.0;\n#endif' +
+        (tex ? '\n vec4 pm = texture2D( roughnessMap, vRoughnessMapUv ); ' + MAPCOL[finish] : ''))
       .replace('#include <alphamap_fragment>', GRADE[finish] || '#include <alphamap_fragment>')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( roughness, 0.22, pol );')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix( metalness, 1.0, pol );');
-    if (finish === 'marble') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SSS);
+      .replace('#include <roughnessmap_fragment>', tex ? 'float roughnessFactor = mix( roughness * pm.g, 0.22, pol );' : 'float roughnessFactor = mix( roughness, 0.22, pol );')
+      .replace('#include <metalnessmap_fragment>', tex ? ( finish === 'marble' ? 'float metalnessFactor = 0.0;' : 'float metalnessFactor = mix( metalness * pm.b, 1.0, pol );' ) : 'float metalnessFactor = mix( metalness, 1.0, pol );');
+    if (finish === 'marble') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', tex ? SSS.replace('sc * 0.28', 'sc * 0.28 * ( 0.55 + 1.5 * ( 1.0 - pm.b ) )') : SSS);
   };
-  m.customProgramCacheKey = () => 'public3d-' + finish;
+  m.customProgramCacheKey = () => 'public3d-' + finish + (tex ? '-maps' : '');
   return m;
 }
 
@@ -58,7 +69,7 @@ function statueMat(THREE, env, finish) {
 // shape 'octagon': the plan is an elongated octagon (chamfered corners), as the Porcellino's real base in the Loggia is, with a stepped foot, a moulded cornice, a
 // bronze plaque on the front and a stone lip round the grate where the water lands (made in addWork).
 function pedestal(THREE, K, U, g, w, d, h, stone, ext = 0, shape = 'box') {
-  const col = new THREE.Color(stone === 'limestone' ? 0xe0d8c8 : 0xc9b79a).multiplyScalar(1.6), dark = new THREE.Color(0x3a2e1f), parts = [];
+  const col = new THREE.Color(stone === 'limestone' ? 0xe0d8c8 : 0xc9b79a).multiplyScalar(1.6), dark = new THREE.Color(0x3a2e1f), parts = []; let plaque = null;
   const D = d + ext, zc = ext / 2, oct = shape === 'octagon';
   const slab = (sw, sd, y0, t, z = zc, c = 0, colr = col) => {                      // a chamfered-rectangle slab, y0 .. y0+t
     const x = sw / 2, y = sd / 2, k = Math.min(c, x * 0.9, y * 0.9), sp = new THREE.Shape();
@@ -77,11 +88,24 @@ function pedestal(THREE, K, U, g, w, d, h, stone, ext = 0, shape = 'box') {
     const fz = zc + D / 2, py0 = h * 0.42, frame = new THREE.Color(0xa07a40).multiplyScalar(1.5), face = new THREE.Color(0xe0c27c).multiplyScalar(1.5), ink = new THREE.Color(0x5a4020);
     slab(0.36, 0.02, py0 - 0.02, 0.23, fz + 0.004, 0, frame);                                            // the bronze plaque on the front: a frame, a lighter face, three lines of lettering in relief
     slab(0.30, 0.03, py0, 0.19, fz + 0.006, 0, face);
-    for (let k = 0; k < 3; k++) slab(k === 1 ? 0.2 : 0.24, 0.036, py0 + 0.03 + k * 0.05, 0.014, fz + 0.006, 0, ink);
+    plaque = { fz, py0 };                                                                                // (the lettering is a canvas on the plaque's face, below)
   }
   const geo = U.mergeGeometries(parts.map(p => p.toNonIndexed ? (p.index ? p.toNonIndexed() : p) : p), false); parts.forEach(p => p.dispose());
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: K.grain, roughness: 0.9, metalness: 0, envMap: K.env, envMapIntensity: 0.7 });
-  const mesh = new THREE.Mesh(geo, m); g.add(mesh); return m;
+  const mesh = new THREE.Mesh(geo, m); g.add(mesh);
+  if (plaque) {                                                                                          // the plaque's lettering: cut letters, dark in a gold-brown face (a real inscription, not three bars)
+    const c = document.createElement('canvas'); c.width = 512; c.height = 324; const x = c.getContext('2d');
+    x.fillStyle = '#b08a4a'; x.fillRect(0, 0, 512, 324); for (let i = 0; i < 2600; i++) { const v = 150 + Math.random() * 40; x.fillStyle = `rgba(${v},${v * 0.78},${v * 0.42},0.35)`; x.fillRect(Math.random() * 512, Math.random() * 324, 1 + Math.random() * 2, 1); }
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2b1d0c'; x.shadowColor = 'rgba(255,230,170,0.55)'; x.shadowOffsetY = 2; x.shadowBlur = 0;
+    x.font = '600 50px Georgia, "Times New Roman", serif'; x.fillText('IL PORCELLINO', 256, 82);
+    x.font = '400 36px Georgia, "Times New Roman", serif'; x.fillText('FONTANA DEL CINGHIALE', 256, 160);
+    x.font = '500 40px Georgia, "Times New Roman", serif'; x.fillText('PIETRO TACCA  ·  1633', 256, 238);
+    x.strokeStyle = 'rgba(43,29,12,0.7)'; x.lineWidth = 3; x.strokeRect(12, 12, 488, 300);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.19), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, metalness: 0.45, envMap: K.env, envMapIntensity: 0.8 }));
+    pl.position.set(0, plaque.py0 + 0.095, plaque.fz + 0.0225); g.add(pl);
+  }
+  return m;
 }
 
 // a dais: the round stone a street fountain stands on (the Wallace fountains in Paris stand on a granite kerb round a paved disc). The statue is sunk into it,
@@ -98,33 +122,97 @@ function dais(THREE, K, U, g, R, h) {
   g.add(new THREE.Mesh(geo, m));
 }
 
-function streamOf(THREE, from, to, r, uT) {
-  // a thin fall of water: a curved tube from `from` to `to` (a parabola), streaks running down it at different speeds, brighter at the edges
-  const mid = from.clone().lerp(to, 0.5); mid.y = from.y + (to.y - from.y) * 0.32; mid.add(to.clone().sub(from).setY(0).multiplyScalar(0.18));
-  const curve = new THREE.QuadraticBezierCurve3(from, mid, to), geo = new THREE.TubeGeometry(curve, 24, r, 6, false);
-  const mat = new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 w = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }',
-    fragmentShader: `uniform float uT; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      float h1(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }
-      void main() {
-        float lane = floor(vUv.y * 6.0), sp = 2.6 + 1.6 * h1(lane), s = pow(sin((vUv.x * 9.0 - uT * sp + h1(lane + 3.0) * 7.0) * 3.1) * 0.5 + 0.5, 4.0);
-        float rim = pow(1.0 - abs(dot(vN, vV)), 1.6);
-        float a = clamp((0.78 + 0.3 * s) * (0.8 + 0.3 * rim), 0.0, 1.0) * smoothstep(0.0, 0.05, vUv.x) * (1.0 - 0.2 * smoothstep(0.75, 1.0, vUv.x));
-        gl_FragColor = vec4(mix(vec3(0.9, 0.96, 1.0), vec3(1.0), s * 0.75 + rim * 0.4) * 1.15, a);
-      }` });
-  const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; return m;
+// ---- water (19.12, owner notes #70-73: "water looks bad: learn to make realistic flowing water"; research-water-scans.md A) ----
+// A real fall is not a glass rod: it thins as it speeds up (r ~ 1/sqrt(v)), is glassy and smooth at the top, grows a travelling wobble and breaks into beads in its
+// last third (Plateau-Rayleigh), is nearly clear face-on and bright only where it turns away from the eye (Fresnel), and carries streaks that run down it faster
+// than its body. Where it lands: dark water reflecting the hall, rings with ripple normals, a foam ring, drops thrown up and a breath of mist.
+// Cost: the tube is 40x8 quads, the two flow normals are ONE shared 256 px texture read twice, the splash is a plane and ONE Points draw (drops, mist and
+// stray drops of the fall's last third, their flight computed in the vertex shader from a seed). No render target, no refraction pass.
+const TBN = `mat3 wTBN( vec3 eye, vec3 N, vec2 uv ) { vec3 q0 = dFdx( eye ), q1 = dFdy( eye ); vec2 s0 = dFdx( uv ), s1 = dFdy( uv ); vec3 a = cross( q1, N ), b = cross( N, q0 );
+  vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max( dot( T, T ), dot( B, B ) ); float k = d == 0.0 ? 0.0 : inversesqrt( d ); return mat3( T * k, B * k, N ); }`;
+
+function flowNormal(THREE) {                        // a tileable normal map of running water (256 px): sums of integer-frequency waves, stretched a little, so it repeats without a seam
+  const n = 256, h = new Float32Array(n * n), rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  for (let k = 0; k < 26; k++) {
+    const fx = 1 + Math.floor(rnd() * 14), fy = Math.floor(rnd() * 5), ph = rnd() * 6.283, amp = 1 / Math.pow(1 + Math.hypot(fx, fy * 2), 1.15);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] += amp * Math.sin(6.283185 * (fx * x + fy * y) / n + ph);
+  }
+  const c = document.createElement('canvas'); c.width = c.height = n; const x2 = c.getContext('2d'), im = x2.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], i = (y * n + x) * 4, L = Math.hypot(dx * 3, dy * 3, 1);
+    im.data[i] = (-dx * 3 / L * 0.5 + 0.5) * 255; im.data[i + 1] = (-dy * 3 / L * 0.5 + 0.5) * 255; im.data[i + 2] = (1 / L * 0.5 + 0.5) * 255; im.data[i + 3] = 255;
+  }
+  x2.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
-function splashOf(THREE, at, R, uT, base) {
-  // where the fall lands: rings running out on a small round of water (or on a wet grate), the water dark and reflecting the hall
+function waterMat(THREE, K, uT, extra) {            // a clear, smooth, reflecting water on three's own standard material (so the shared environment, the hall's lights and the fog all apply)
+  const m = new THREE.MeshStandardMaterial({ color: extra.color || 0x9db9c4, roughness: 0.05, metalness: 0, envMap: K.env, envMapIntensity: 1.7, transparent: true, depthWrite: false });
+  const U = { uT, uFlow: { value: K.flow }, ...extra.uniforms };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWU; uniform float uT;\n' + (extra.vpars || '')).replace('#include <begin_vertex>', extra.vertex);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWU; uniform float uT; uniform sampler2D uFlow;\n' + TBN + '\n' + (extra.fpars || ''))
+      .replace('#include <normal_fragment_maps>', extra.normal).replace('#include <opaque_fragment>', extra.alpha);
+  };
+  m.customProgramCacheKey = () => 'public3d-water-' + extra.key;
+  return m;
+}
+
+function streamOf(THREE, K, from, to, r, uT, aer) {
+  // the fall: a curved tube from `from` to `to` (a parabola), thinned and wobbled in the vertex shader, clear with a bright rim, two flow normals running down it
+  const mid = from.clone().lerp(to, 0.5); mid.y = from.y + (to.y - from.y) * 0.32; mid.add(to.clone().sub(from).setY(0).multiplyScalar(0.18));
+  const curve = new THREE.QuadraticBezierCurve3(from, mid, to), len = curve.getLength(), geo = new THREE.TubeGeometry(curve, 40, r, 8, false);
+  const circ = 2 * Math.PI * r, mat = waterMat(THREE, K, uT, { key: 'jet', uniforms: { uR: { value: r }, uLen: { value: len }, uAer: { value: aer }, uA1: { value: Math.max(1, Math.round(circ / 0.05)) }, uA2: { value: Math.max(1, Math.round(circ / 0.034)) },
+      uWK: { value: 2 * Math.PI * len / (9 * r) } },
+    vpars: 'uniform float uR, uWK;',
+    vertex: `float tq = uv.x; float sq = 1.0 / sqrt( 1.0 + 1.7 * tq ); sq *= 1.0 + 0.17 * smoothstep( 0.28, 1.0, tq ) * sin( tq * uWK - uT * 9.0 ) + 0.05 * sin( tq * uWK * 2.3 - uT * 15.0 ) * smoothstep( 0.5, 1.0, tq );
+      vWU = uv; vec3 transformed = position + normal * uR * ( sq - 1.0 );`,
+    fpars: 'uniform float uLen, uAer, uA1, uA2, uWK;',
+    normal: `{ float tt = vWU.x; vec3 fa = texture2D( uFlow, vec2( vWU.y * uA1, tt * uLen / 0.28 - uT * 1.6 ) ).xyz * 2.0 - 1.0, fb = texture2D( uFlow, vec2( vWU.y * uA2 + 0.31, tt * uLen / 0.17 - uT * 2.5 ) ).xyz * 2.0 - 1.0;
+      vec3 mapN = normalize( vec3( ( fa.xy + fb.xy ) * 0.7, 1.0 ) ); normal = normalize( wTBN( - vViewPosition, normal, vec2( vWU.y * uA1, tt * uLen ) ) * mapN ); }`,
+    alpha: `float nv = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), fr = pow( 1.0 - nv, 3.0 ), tt = vWU.x;
+      float bead = 0.5 + 0.5 * sin( tt * uWK * 1.9 - uT * 13.0 ), brk = smoothstep( 0.55, 1.0, tt );
+      float al = mix( 0.17, 0.92, fr ) * ( 1.0 - brk * 0.55 * pow( bead, 1.4 ) );
+      al += uAer * 0.1 * smoothstep( 0.15, 1.0, tt ) * ( 0.5 + 0.5 * sin( tt * 61.0 + vWU.y * 19.0 - uT * 11.0 ) );
+      al *= smoothstep( 0.0, 0.05, tt ); outgoingLight += vec3( 0.8, 0.9, 1.0 ) * pow( fr, 2.0 ) * 0.25;
+      gl_FragColor = vec4( outgoingLight, clamp( al, 0.0, 1.0 ) );` });
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; m.userData.bez = [from, mid, to]; return m;
+}
+
+function splashOf(THREE, K, at, R, uT, base, jet) {
+  // where the fall lands: a round of dark water that reflects the hall, rings running out of the impact with their own ripple normals, a foam ring, drops thrown up,
+  // a breath of mist (and the stray drops that leave the fall's last third)
   const geo = new THREE.CircleGeometry(R, 32); geo.rotateX(-Math.PI / 2);
-  const mat = new THREE.ShaderMaterial({ uniforms: { uT, uR: { value: R } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT, uR; varying vec2 vP;
-      void main() { float d = length(vP) / uR, w = sin(d * 38.0 - uT * 7.0) * exp(-d * 3.2), e = smoothstep(1.0, 0.75, d);
-        vec3 col = mix(vec3(0.10, 0.12, 0.12), vec3(0.85, 0.9, 0.92), clamp(w * 0.5 + 0.25 * (1.0 - d), 0.0, 1.0));
-        gl_FragColor = vec4(col, e * (${base.toFixed(2)} + 0.35 * abs(w))); }` });
-  const m = new THREE.Mesh(geo, mat); m.position.copy(at); m.renderOrder = 2; return m;
+  const mat = waterMat(THREE, K, uT, { key: 'basin', color: 0x1b292e, uniforms: { uR: { value: R } },
+    vertex: 'vWU = position.xz; vec3 transformed = vec3( position );',
+    fpars: 'uniform float uR;',
+    normal: `{ vec2 p = vWU / uR; float d = length( p ), ph = d * 34.0 - uT * 6.5, env = exp( - d * 2.6 ); vec2 dir = d > 1e-3 ? p / d : vec2( 0.0 );
+      float dh = ( 34.0 * cos( ph ) - 2.6 * sin( ph ) ) * env * 0.012 + ( 21.0 * cos( d * 21.0 - uT * 3.1 ) ) * env * 0.006;
+      vec3 f1 = texture2D( uFlow, vWU * 5.0 + vec2( uT * 0.05, uT * 0.03 ) ).xyz * 2.0 - 1.0, f2 = texture2D( uFlow, vWU * 9.0 - vec2( uT * 0.04, - uT * 0.06 ) ).xyz * 2.0 - 1.0;
+      vec2 g = dir * dh * 6.0 + ( f1.xy + f2.xy ) * 0.16 * ( 0.35 + d ); vec3 mapN = normalize( vec3( - g, 1.0 ) ); normal = normalize( wTBN( - vViewPosition, normal, vWU ) * mapN ); }`,
+    alpha: `{ vec2 p = vWU / uR; float d = length( p ), edge = smoothstep( 1.0, 0.78, d );
+      float nz = texture2D( uFlow, vWU * 14.0 + uT * 0.03 ).x;
+      float foam = exp( - pow( ( d - 0.26 - 0.03 * sin( uT * 5.0 ) ) / 0.085, 2.0 ) ) * smoothstep( 0.4, 0.8, nz + 0.2 ) * 0.85 + exp( - d * d * 300.0 ) * 0.6 + 0.12 * smoothstep( 0.6, 0.95, d ) * smoothstep( 1.0, 0.8, d ) * nz;
+      foam = clamp( foam, 0.0, 1.0 ); outgoingLight = mix( outgoingLight, vec3( 0.93, 0.96, 0.98 ) * 0.9, foam );
+      gl_FragColor = vec4( outgoingLight, edge * clamp( ${base.toFixed(2)} + 0.45 * foam, 0.0, 1.0 ) ); }` });
+  const m = new THREE.Mesh(geo, mat); m.position.copy(at); m.renderOrder = 2; m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -2;
+  // drops (type 0, thrown up from the impact in a ballistic arc), mist (type 1, slow and wide), stray drops (type 2, falling along the last third of the jet)
+  const N = 44, pos = new Float32Array(N * 3), A = new Float32Array(N * 4); let s = 3; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < N; i++) { A.set([rnd(), rnd() * 6.283, rnd(), i < 28 ? 0 : i < 36 ? 1 : 2], i * 4); }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('aS', new THREE.BufferAttribute(A, 4)); pg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 1.2);
+  const J = jet ? jet.map(v => v.clone().sub(at)) : [new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 0.25, 0), new THREE.Vector3()];
+  const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT, uR: { value: R }, uScale: { value: 400 }, uP0: { value: J[0] }, uP1: { value: J[1] } },
+    vertexShader: `attribute vec4 aS; uniform float uT, uR, uScale; uniform vec3 uP0, uP1; varying float vA;
+      void main() { float ty = aS.w, ph = fract( aS.x + uT * ( ty < 0.5 ? 2.1 : ty < 1.5 ? 0.45 : 1.3 ) ), sz = 0.0, al = 0.0; vec3 p = vec3( 0.0 );
+        if ( ty < 0.5 ) { float fl = ph / 0.42; if ( fl < 1.0 ) { float vy = 0.8 + 0.7 * aS.z, vh = uR * ( 0.7 + 1.6 * aS.z ), tau = fl * 2.0 * vy / 9.8; vec2 o = vec2( cos( aS.y ), sin( aS.y ) ) * uR * 0.22 * aS.z;
+            p = vec3( o.x + cos( aS.y ) * vh * tau, vy * tau - 4.9 * tau * tau, o.y + sin( aS.y ) * vh * tau ); sz = 0.0085 * ( 1.0 - 0.4 * fl ); al = 0.8 * smoothstep( 1.0, 0.8, fl ); } }
+        else if ( ty < 1.5 ) { vec2 o = vec2( cos( aS.y ), sin( aS.y ) ) * uR * ( 0.15 + 0.75 * aS.z ); p = vec3( o.x * ( 1.0 + ph * 0.5 ), 0.03 + 0.2 * ph * ( 0.6 + aS.z ), o.y * ( 1.0 + ph * 0.5 ) ); sz = 0.07 + 0.09 * ph; al = 0.07 * sin( 3.14159 * ph ); }
+        else { float t = 0.72 + 0.28 * ph; vec3 q = ( 1.0 - t ) * ( 1.0 - t ) * uP0 + 2.0 * ( 1.0 - t ) * t * uP1; p = q + vec3( cos( aS.y ), 0.0, sin( aS.y ) ) * 0.012 * ( 0.4 + aS.z ) * ( 1.0 + 3.0 * ph ); sz = 0.0075; al = 0.55 * smoothstep( 0.0, 0.1, ph ) * smoothstep( 1.0, 0.9, ph ); }
+        vec4 mv = modelViewMatrix * vec4( p, 1.0 ); vA = al; gl_PointSize = max( sz * uScale / max( - mv.z, 0.1 ), 0.0 ); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: 'varying float vA; void main() { float d = length( gl_PointCoord - 0.5 ); float a = smoothstep( 0.5, 0.12, d ) * vA; if ( a < 0.01 ) discard; gl_FragColor = vec4( vec3( 0.93, 0.96, 0.99 ), a ); }' });
+  const pts = new THREE.Points(pg, pm); pts.renderOrder = 4; pts.frustumCulled = false;
+  pts.onBeforeRender = (rr, sc, cam) => { const v = rr.getDrawingBufferSize(new THREE.Vector2()); pm.uniforms.uScale.value = v.y / (2 * Math.tan(cam.fov * Math.PI / 360)); };
+  m.add(pts); return m;
 }
 
 export async function addWork({ THREE, renderer, root, p, water, mark }) {
@@ -132,6 +220,7 @@ export async function addWork({ THREE, renderer, root, p, water, mark }) {
   if (!K.loader) {
     const [{ GLTFLoader }, { MeshoptDecoder }, U] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
     K.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); K.U = U;
+    try { const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js'); K.loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(new URL('../vendor/basis/', import.meta.url).href).detectSupport(renderer)); } catch (e) { console.warn('public work: no KTX2 loader', e); }
   }
   const g = new THREE.Group(); g.name = 'public:' + w.id; root.add(g);
   const ped = w.pedestal, f = M.foot || [-0.3, -0.3, 0.3, 0.3], fw = f[2] - f[0], fd = f[3] - f[1], cx = (f[0] + f[2]) / 2, cz = (f[1] + f[3]) / 2;
@@ -143,7 +232,7 @@ export async function addWork({ THREE, renderer, root, p, water, mark }) {
   const H = (M.dims_m || [1, w.height_m, 1])[1], dz = w.dais && !ped ? w.dais : null, T = ph + H - (dz ? dz.sink - dz.h : 0), lod = new THREE.LOD(); lod.position.set(-cx, ph + (dz ? dz.h - dz.sink : 0), -cz); g.add(lod);
   if (dz) dais(THREE, K, K.U, g, dz.r, dz.h);
   const near = Math.max(5, 2.4 * T), midD = Math.max(14, 5 * T), mat = statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish);
-  const load = (file, dist) => K.loader.loadAsync(M.dir + file).then(gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh) { o.material = mat; mesh = mesh || o; } }); gl.scene.userData.kind = 'public'; lod.addLevel(gl.scene, dist); mark(); return mesh; });
+  const maps = {}, load = (file, dist) => K.loader.loadAsync(M.dir + file).then(gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh) { const t = o.material && o.material.normalMap ? o.material : null; o.material = t ? (maps[dist] = maps[dist] || statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish, t)) : mat; mesh = mesh || o; } }); gl.scene.userData.kind = 'public'; lod.addLevel(gl.scene, dist); mark(); return mesh; });
   const [fine, mid, far] = M.levels;
   const farMesh = await load(far, midD).catch(e => { console.warn('public model', w.id, e); return null; });
   let fineAsked = false;
@@ -177,8 +266,8 @@ export async function addWork({ THREE, renderer, root, p, water, mark }) {
     }
     if (from && to) {
       const dome = w.water.from !== 'mouth';
-      g.add(streamOf(THREE, from, to, dome ? 0.034 : 0.016, uT)); for (const [f, t] of jets) g.add(streamOf(THREE, f, t, 0.024, uT));
-      g.add(splashOf(THREE, to, dome ? 0.2 : 0.14, uT, 0.5));
+      const main = streamOf(THREE, K, from, to, dome ? 0.022 : 0.016, uT, dome ? 1 : 0); g.add(main); for (const [f, t] of jets) g.add(streamOf(THREE, K, f, t, 0.016, uT, 1));
+      g.add(splashOf(THREE, K, to, dome ? 0.2 : 0.14, uT, 0.62, main.userData.bez));
       wet.push(g.localToWorld(from.clone().lerp(to, 0.5)));
       const bs = new THREE.Box3().setFromPoints(wet), c = bs.getCenter(new THREE.Vector3()), r = bs.getSize(new THREE.Vector3()).length() / 2 + 1.5;
       if (water) water.ctl = { x: c.x, y: c.y, z: c.z, r, update: t => { uT.value = t; } };

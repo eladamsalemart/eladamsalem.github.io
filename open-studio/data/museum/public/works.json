@@ -61,6 +61,7 @@
     "stone": "pietra",
     "shape": "octagon"
    },
+   "dais": null,
    "water": {
     "from": "mouth",
     "basin": true
@@ -139,12 +140,14 @@
      1.079,
      0.727
     ],
-    "finish": "marble"
+    "finish": "marble",
+    "patina": null
    },
    "pedestal": {
     "h": 1.6,
     "stone": "limestone"
    },
+   "dais": null,
    "water": null,
    "at": {
     "x": 40.5,
@@ -228,6 +231,7 @@
     "h": 1.7,
     "stone": "limestone"
    },
+   "dais": null,
    "water": null,
    "at": {
     "x": 56.5,
