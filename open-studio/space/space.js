@@ -125,6 +125,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // melting, and a fine procedural grain (plaster, concrete, brick, boards) of the real surface's scale is laid over
   // it, fading out as it gets smaller than a pixel. Real tours (spec.baked absent) are untouched.
   const BK = spec.baked || null;
+  const NOMAT = /[?&]nomat/.test(location.search);      // (?nomat: the museum's surfaces without the real material tiles and without the merged contact shadows, to compare in one session)
   const DETAIL = {                       // grain strength: [walls, floor, ceiling]
     'white-cube': [0.02, 0.028, 0.016], 'loft': [0.055, 0.06, 0.04], 'skylit-hall': [0.035, 0.03, 0.025], 'salon': [0.035, 0.03, 0.02],
     'concrete': [0.06, 0.055, 0.05], 'studio': [0.05, 0.04, 0.03], 'apartment': [0.025, 0.03, 0.02], 'black-box': [0.015, 0.02, 0.012],
@@ -139,12 +140,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const det = BK && DETAIL_TILE[BK.kind] ? DETAIL_TILE[BK.kind] : null;
   const detU = { value: null }, detK = { value: 0 };
   if (det) {
-    detU.value = new THREE.TextureLoader().load(new URL('../data/rooms/detail/' + det[0] + '.jpg', import.meta.url).href, t => { detK.value = det[2]; dirty = true; });
-    detU.value.wrapS = detU.value.wrapT = THREE.RepeatWrapping; detU.value.colorSpace = THREE.NoColorSpace; detU.value.anisotropy = aniso;
+    opt.tile(new URL('../data/rooms/detail/' + det[0] + '.jpg', import.meta.url).href).then(t => { if (!t) return; t.wrapS = t.wrapT = THREE.RepeatWrapping; detU.value = t; detK.value = det[2]; dirty = true; });      // (its KTX2 beside it when the GPU reads one)
   }
   const HQ_FRAG = `
     uniform vec2 hqTex; uniform vec2 hqSize; uniform float hqAmp; uniform vec2 hqMask[4];
-    uniform vec3 hqEO; uniform vec3 hqEU; uniform vec2 hqEL; uniform sampler2D hqDetail; uniform float hqDetK; uniform float hqDetM; uniform float hqSoft;
+    uniform vec3 hqEO; uniform vec3 hqEU; uniform vec2 hqEL; uniform sampler2D hqDetail; uniform float hqDetK; uniform float hqDetM; uniform float hqDetA; uniform float hqSoft;
     float hqH(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float hqN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
       return mix(mix(hqH(i), hqH(i + vec2(1., 0.)), f.x), mix(hqH(i + vec2(0., 1.)), hqH(i + vec2(1., 1.)), f.x), f.y); }
@@ -173,7 +173,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       if (hqDetK > 0.0) {
         // the detail tile repeats every hqDetM metres: a second read at 0.73x scale, turned 36 degrees, is blended in by a slow world-space noise (cells of ~2.2 m), and the contrast the blend loses is put back (realism pass 3)
         vec2 q = p / hqDetM; float d1 = texture2D(hqDetail, q).r, d2 = texture2D(hqDetail, mat2(0.809, 0.588, -0.588, 0.809) * q * 0.73 + vec2(0.37, 0.61)).r;
-        float w = smoothstep(0.3, 0.7, hqN(p * 0.45 + 11.7) * 0.6 + hqN(p * 1.1 + 3.3) * 0.4);
+        float w = hqDetA > 0.5 ? 0.0 : smoothstep(0.3, 0.7, hqN(p * 0.45 + 11.7) * 0.6 + hqN(p * 1.1 + 3.3) * 0.4);      // (hqDetA: a tile with a joint grid (stone, concrete panels) is read straight: a turned second read would skew its joints)
         dt = (mix(d1, d2, w) - 0.5) * hqDetK * inversesqrt((1.0 - w) * (1.0 - w) + w * w);
       }
       return (1.0 + hqAmp * g * 2.0 * m) * (1.0 + dt * m * hqSoft);
@@ -184,9 +184,14 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // e.g. the museum's terrazzo floor, whose painted picture is too coarse up close; one texture per picture, shared
   const ownDetail = new Map();
   const detailOf = d => {
+    if (d && d.mat && NOMAT) d = d.was || null;      // (a surface's real material tile (d.mat) has its old procedural one in d.was)
     if (!d || !d.texture) return null;
-    if (!ownDetail.has(d.texture)) { const t = new THREE.TextureLoader().load(d.texture, () => { dirty = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = aniso; ownDetail.set(d.texture, t); }
-    return { tex: ownDetail.get(d.texture), m: d.m || 1, k: d.k || 1 };
+    let e = ownDetail.get(d.texture);
+    if (!e) {
+      e = { u: { value: null }, tex: null, wait: [] }; ownDetail.set(d.texture, e);
+      opt.tile(d.texture).then(t => { if (!t) return; t.wrapS = t.wrapT = THREE.RepeatWrapping; e.tex = t; e.u.value = t; for (const f of e.wait) f(); e.wait.length = 0; dirty = true; });
+    }
+    return { e, m: d.m || 1, k: d.k || 1, aligned: !!d.aligned };
   };
   // track-light pools on a gallery wall (a spot's pool ~1.4x the work, art-view 8.12): brighter around each work, falling off above and (faster) below, the rest of the wall a little dimmer.
   // From the works' own places (no texture, no draw call): up to 12 per wall, summed in the wall's shader (gap 4, realism pass 2).
@@ -218,8 +223,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       sh.uniforms.hqMask = { value: mk }; sh.uniforms.hqSoft = { value: soft };
       sh.uniforms.hqEO = { value: edge ? edge.o : new THREE.Vector3() }; sh.uniforms.hqEU = { value: edge ? edge.u : new THREE.Vector3() }; sh.uniforms.hqEL = { value: new THREE.Vector2(edge ? edge.len : 0, edge ? edge.mode : 0) };
       sh.uniforms.hqPR = { value: Array.from({ length: 8 }, (_, i) => extra && extra.piers[i] ? new THREE.Vector2(...extra.piers[i]) : new THREE.Vector2(-99, -99)) }; sh.uniforms.hqPRN = { value: extra ? Math.min(8, extra.piers.length) : 0 }; sh.uniforms.hqSk = { value: extra ? extra.skirt : 0 };  sh.uniforms.hqPA = { value: pa }; sh.uniforms.hqPB = { value: pb }; sh.uniforms.hqPN = { value: pools.length };
-      sh.uniforms.hqDetail = own ? { value: own.tex } : detU; sh.uniforms.hqDetM = { value: own ? own.m : det ? det[1] : 2 };
-      sh.uniforms.hqDetK = own ? { value: own.k } : kind === 1 ? { value: 0 } : detK;                         // (walls and ceiling; the floor's boards are in its photograph)
+      sh.uniforms.hqDetail = own ? own.e.u : detU; sh.uniforms.hqDetM = { value: own ? own.m : det ? det[1] : 2 }; sh.uniforms.hqDetA = { value: own && own.aligned ? 1 : 0 };
+      { const kU = own ? { value: own.e.tex ? own.k : 0 } : null; if (kU && !own.e.tex) own.e.wait.push(() => { kU.value = own.k; });      // (the tile's strength only once it has arrived: an empty sampler reads black)
+        sh.uniforms.hqDetK = own ? kU : kind === 1 ? { value: 0 } : detK; }                         // (walls and ceiling; the floor's boards are in its photograph)
       // a wall meets its floor in shade (ambient occlusion, 5 cm to 1 m): a wall-foot gradient from the world height, no draw call, no texture (walls only)
       if (kind === 0) {
         sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float hqY;\nvarying vec3 hqWP;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n hqWP = (modelMatrix * vec4(position, 1.0)).xyz; hqY = abs(normalize(mat3(modelMatrix) * normal).y) < 0.5 ? hqWP.y : 9.0;');
@@ -488,7 +494,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     }
   }
   addOutside();
-  if (spec.props) import('./props.js').then(m => m.addProps({ THREE, scene, spec, renderer, water, mark: () => { dirty = true; } })).catch(e => console.warn('props', e));      // (sculpture and maquettes on plinths)
+  if (spec.props) import('./props.js').then(m => m.addProps({ THREE, scene, spec, renderer, water, nomat: NOMAT, mark: () => { dirty = true; } })).catch(e => console.warn('props', e));      // (sculpture and maquettes on plinths)
   if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; } })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
 
   // through an opening: the wall's thickness, and a plain room beyond with the same floor

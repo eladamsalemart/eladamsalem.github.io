@@ -215,19 +215,20 @@ function splashOf(THREE, K, at, R, uT, base, jet) {
   m.add(pts); return m;
 }
 
-export async function addWork({ THREE, renderer, root, p, water, mark }) {
+export async function addWork({ THREE, renderer, root, p, water, mark, contact }) {
   const w = p.work, M = w.model, K = kit(THREE, renderer);
   if (!K.loader) {
     const [{ GLTFLoader }, { MeshoptDecoder }, U] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
     K.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); K.U = U;
-    try { const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js'); K.loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(new URL('../vendor/basis/', import.meta.url).href).detectSupport(renderer)); } catch (e) { console.warn('public work: no KTX2 loader', e); }
+    try { K.loader.setKTX2Loader(await (await import('./texopt.js')).sharedKtx2(renderer)); } catch (e) { console.warn('public work: no KTX2 loader', e); }
   }
   const g = new THREE.Group(); g.name = 'public:' + w.id; root.add(g);
   const ped = w.pedestal, f = M.foot || [-0.3, -0.3, 0.3, 0.3], fw = f[2] - f[0], fd = f[3] - f[1], cx = (f[0] + f[2]) / 2, cz = (f[1] + f[3]) / 2;
   const pw = Math.max(0.6, fw + 0.3), pd = Math.max(0.6, fd + 0.3), ph = ped ? ped.h : 0, ext = w.water && w.water.from === 'mouth' ? 0.42 : 0;
   const stoneMat = ped ? pedestal(THREE, K, K.U, g, pw, pd, ph, ped.stone, ext, ped.shape) : null;
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: K.shadow, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
-  sh.rotation.x = -Math.PI / 2; sh.scale.set((ped ? pw : fw) + 0.9, (ped ? pd + ext : fd) + 0.9, 1); sh.position.set(0, 0.004, ext / 2); sh.userData.kind = 'benchshade'; g.add(sh);      // (grounds it: nothing floats)
+  if (contact) { const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0), oz = ext / 2, foot = ped && ped.shape === 'octagon' ? 0.62 : 0.18; contact.add({ x: p.x + oz * sn, z: p.z + oz * c, w: ped ? pw + foot : fw, d: ped ? pd + ext + foot : fd, rot: p.rot || 0, m: 0.5, k: 0.7 }); }      // (the merged contact shadow: space/contact.js, one draw for all)
+  else { const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: K.shadow, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
+  sh.rotation.x = -Math.PI / 2; sh.scale.set((ped ? pw : fw) + 0.9, (ped ? pd + ext : fd) + 0.9, 1); sh.position.set(0, 0.004, ext / 2); sh.userData.kind = 'benchshade'; g.add(sh); }      // (grounds it: nothing floats)
   // the statue in three distance levels, all at one fit (the files are already in metres, the foot's centre at the origin)
   const H = (M.dims_m || [1, w.height_m, 1])[1], dz = w.dais && !ped ? w.dais : null, T = ph + H - (dz ? dz.sink - dz.h : 0), lod = new THREE.LOD(); lod.position.set(-cx, ph + (dz ? dz.h - dz.sink : 0), -cz); g.add(lod);
   if (dz) dais(THREE, K, K.U, g, dz.r, dz.h);

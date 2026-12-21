@@ -11,6 +11,12 @@
 const APP = new URL('../', import.meta.url);
 const BUCKET = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/';
 let manifests = null;
+// ONE KTX2 loader for the whole page (the pictures, the material tiles, the public works' models): three warns of several, each holds its own worker pool
+let sharedKtx = null;
+export async function sharedKtx2(renderer) {
+  if (!sharedKtx) sharedKtx = import('three/addons/loaders/KTX2Loader.js').then(({ KTX2Loader }) => new KTX2Loader().setTranscoderPath(new URL('vendor/basis/', APP).href).detectSupport(renderer));
+  return sharedKtx;
+}
 
 const getJson = (u, ms) => Promise.race([fetch(u, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
 
@@ -38,12 +44,23 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
   let ktx = null;
   if (!off && (Object.keys(man.site).length || Object.keys(man.bucket).length)) {
     try {
-      const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
-      ktx = new KTX2Loader().setTranscoderPath(new URL('vendor/basis/', APP).href).detectSupport(renderer);
+      ktx = await sharedKtx2(renderer);
       const w = ktx.workerConfig || {};
       if (!(w.astcSupported || w.etc2Supported || w.etc1Supported || w.bptcSupported || w.dxtSupported || w.pvrtcSupported)) ktx = null;   // (a GPU with no compressed format: the WebP and JPEG copies)
     } catch (e) { console.warn('texopt: no KTX2 loader', e); ktx = null; }
   }
+  // a material tile (data/rooms/detail/<name>.jpg) has its own mip-mapped KTX2 beside it (material_tiles.py): no manifest, so no server step
+  // is needed; a GPU with no compressed format, ?notexopt and ?nomat read the JPEG
+  let tileP = null;
+  const tileLoader = () => tileP || (tileP = (async () => {
+    if (ktx) return ktx;
+    if (off || new URLSearchParams(location.search).has('nomat')) return null;
+    try {
+      const k = await sharedKtx2(renderer), w = k.workerConfig || {};
+      if (w.astcSupported || w.etc2Supported || w.etc1Supported || w.bptcSupported || w.dxtSupported || w.pvrtcSupported) return k;
+    } catch (e) { console.warn('texopt: no KTX2 loader for tiles', e); }
+    return null;
+  })());
   const entry = url => { const k = keyOf(url); return k ? [k[0], man[k[0]][k[1]]] : [null, null]; };
   const at = (where, p) => (where === 'bucket' ? BUCKET + p : new URL(p, APP).href);
   const hint = url => { const m = /#(\d+)$/.exec(String(url || '')); return m ? +m[1] : 0; };
@@ -69,8 +86,14 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
     }
     return loadPlain(src(bare), color);
   }
+  async function tile(url) {      // -> a grey tile (linear, no colour), compressed when it can be
+    const k = /\.jpg$/.test(url) && await tileLoader();
+    if (k) { const t = await new Promise(res => k.load(url.replace(/\.jpg$/, '.ktx2'), t => { if (t.image.width % 4 || t.image.height % 4) { t.dispose(); return res(null); } t.userData.bytes = (t.mipmaps || []).reduce((s, m) => s + (m.data ? m.data.byteLength : 0), 0); res(t); }, undefined, () => res(null)));
+      if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = aniso; return t; } }
+    return loadPlain(url, false);
+  }
   return {
-    load,
+    load, tile,
     small: url => { const [, e] = entry(url); return e && ((ktx && (e.v || []).some(v => v[0] === 768)) || e.fb) ? `${url}#768` : null; },
     relief: (url, done) => { const [where, e] = entry(url); if (!ktx || !e || !e.r) return false; loadKtx(at(where, e.r), false).then(t => t && done(t)); return true; },
     bytes: t => (!t ? 0 : t.isCompressedTexture ? t.userData.bytes || 0 : t.image ? (t.image.width || 0) * (t.image.height || 0) * 4 * (t.generateMipmaps === false ? 1 : 1.34) : 0),

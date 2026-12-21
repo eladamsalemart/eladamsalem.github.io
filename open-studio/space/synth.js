@@ -728,6 +728,10 @@ let terrazzoTile = null;
 // the pavilions' outer skin: Poly Haven's CC0 plaster as a grey detail tile (space/rooms/detail_tiles.py), laid at its true scale
 const PLASTER_TILE = new URL('../data/rooms/detail/plaster.jpg', import.meta.url).href;
 const PAINTED_TILE = new URL('../data/rooms/detail/painted.jpg', import.meta.url).href, CONCRETE_TILE = new URL('../data/rooms/detail/concrete.jpg', import.meta.url).href, CLAY_TILE = new URL('../data/rooms/detail/clay.jpg', import.meta.url).href;
+// the real surfaces (ROADMAP 16, 20.12; Poly Haven CC0, studio/app/data/rooms/detail/README.md): grey tiles the viewer multiplies into the baked colour and the shell's
+// lightmap, each with a KTX2 beside it. `mat: 1` marks a layer that ?nomat leaves out (or swaps for its `was`).
+const D_ = n => new URL('../data/rooms/detail/' + n + '.jpg', import.meta.url).href;
+const TERRAZZO_TILE = D_('terrazzo'), PIER_TILE = D_('concrete-pier'), FLOORC_TILE = D_('concrete-floor'), OAK_TILE = D_('oak');
 function terrazzoDetail() {
   if (terrazzoTile) return terrazzoTile;
   const N = 512, r = rng(77), c = canvas(N, N), x = c.getContext('2d');
@@ -1631,7 +1635,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       y.restore(); }
     lite(y, fw, fh, 0.5);
     rect('hall-floor', 'wall', [0, 0], [HX, HZ], 0.02, true, jpg(c, 0.88));
-    surfaces[surfaces.length - 1].detail = { texture: terrazzoDetail(), m: 0.8, k: 3.5 };      // (the painted floor is 16 px a metre: up close its chips are this tile, at their true size)
+    surfaces[surfaces.length - 1].detail = { texture: TERRAZZO_TILE, m: 4.8, k: 4, aligned: true, mat: 1, was: { texture: terrazzoDetail(), m: 0.8, k: 3.5 } };      // (terrazzo_tiles: 8 x 8 tiles in 4.8 m = 0.6 m tiles with their joints, chips of ~2 cm; read straight, a turned second read would skew the joints)      // (the painted floor is 16 px a metre: up close its chips are this tile, at their true size)
   }
   // the pool of the Square, as a basin: a curb of honed dark basalt (0.42 m high, 0.45 m wide at the top), the water a hand below its rim: black-green, with the roof's round
   // openings lying on it (the sky, by day; the lamps, by night), a darker band of shade under the curb. The walk stays outside it (the pool's solids).
@@ -1747,6 +1751,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
 
   const pierTex = concreteTex(tintHex('#bfbcb5', { tint: tIn.map(v => Math.pow(v, 0.5)) }));
   for (const [x, z] of PLAN.piers) { const t = pierTex; for (const [nx, nz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) wall(`pier${x}-${z}-${nx}${nz}`, x + nx * 0.7, z + nz * 0.7, nx, nz, 1.4, { h: HH, tex: t }); }       // (eight piers carry the roof)
+  for (const q of surfaces) if (/^pier[0-9]/.test(q.name)) q.detail = { texture: PIER_TILE, m: 1.6, k: 2, mat: 1 };      // (the pier's board joints and tie holes (1.2 m grid) are in its picture; this is the concrete's own pores and brushed grain, at true size)
   const directory = [];
   const hotspots = [], floorPads = [];
   // --- the houses: each as the street builds its room (a porch in the show's colour, three walls to hang on), turned to its own place
@@ -1874,11 +1879,12 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     wall(`th${i}r`, ...P(M2, VD / 2), -R[0], -R[1], VD, { h: DOOR_H, tex: plain(tintHex(shade(col, 0.92), envIn)) });
     orect(`th${i}-ceil`, 'ceiling', P, R, o, -M2, M2, 0, VD, DOOR_H, false, plain(shade(col, 0.96)));
     orect(`th${i}-floor`, 'wall', P, R, o, -M2, M2, 0, VD, 0.032, true, plain(shade(col, 0.88)));
+    surfaces[surfaces.length - 1].detail = { texture: FLOORC_TILE, m: 2, k: 1.6, mat: 1 };
     const rimTex = plain(tintHex(shade(col, 0.7), envIn));
     const rim = (nm, a0, a1, y0, y1) => { const q = P(a0, -0.012); surfaces.push({ name: `rim${i}${nm}`, kind: 'wall', texture: rimTex, origin: [q[0], y1, q[1]], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [a1 - a0, y1 - y0], normal: [-o[0], 0, -o[1]], openings: [] }); };
     rim('l', -M2 - RIM, -M2, 0, DOOR_H + RIM); rim('r', M2, M2 + RIM, 0, DOOR_H + RIM); rim('t', -M2 - RIM, M2 + RIM, DOOR_H, DOOR_H + RIM);
     orect(`r${i}-floor`, 'wall', P, R, o, A0, A1, VD, VD + RD, 0.03, true, floorTex(fl));
-    if (fl) surfaces[surfaces.length - 1].detail = { texture: fl === 1 ? CONCRETE_TILE : CLAY_TILE, m: fl === 1 ? 2 : 1.6, k: fl === 1 ? 2.4 : 1.8 };      // (the concrete and the pale plaster floors: the real material's fine grain at its true scale; oak has its boards)
+    surfaces[surfaces.length - 1].detail = fl === 1 ? { texture: FLOORC_TILE, m: 2, k: 2.8, mat: 1, was: { texture: CONCRETE_TILE, m: 2, k: 2.4 } } : fl === 2 ? { texture: CLAY_TILE, m: 1.6, k: 1.8 } : { texture: OAK_TILE, m: 1.8, k: 1.3, mat: 1 };      // (the concrete and the pale plaster floors: the real material's fine grain at its true scale; oak has its boards)
     orect(`r${i}-ceil`, 'ceiling', P, R, o, A0, A1, VD, VD + RD, rh, false, ceil);
     wall(`r${i}-front`, ...P(0, VD), o[0], o[1], RW, { holes: [[A1 - M2, A1 + M2]], h: rh, tex: roomWall });
     const runs = [wall(`r${i}-left`, ...P(A0, VD + RD / 2), R[0], R[1], RD, { h: rh, tex: roomWall }), wall(`r${i}-back`, ...P(0, VD + RD), -o[0], -o[1], RW, { h: rh, tex: roomWall }), wall(`r${i}-right`, ...P(A1, VD + RD / 2), -R[0], -R[1], RD, { h: rh, tex: roomWall })];
@@ -2038,6 +2044,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const [i, bay] of bays.entries()) {
       const aL = bay.aL, aR = bay.aR, len = bay.len, h = bay.h, wtex = wallTex(bay.wall || '#efe9de', false), fTex = (finish[bay.floor] || finish.oak)(), b1 = b0 + len;
       orect(`${sec.id}${i}-floor`, 'wall', P, R, o, aL, aR, b0, b1, 0.004, true, fTex);
+      surfaces[surfaces.length - 1].detail = bay.floor === 'oak' || !bay.floor ? { texture: OAK_TILE, m: 1.8, k: 1.3, mat: 1 } : { texture: FLOORC_TILE, m: 2, k: 1.2, mat: 1 };      // (the wing's floors: oak's grain, or the fine mottle of cast stone, at true size)
       orect(`${sec.id}${i}-ceil`, 'ceiling', P, R, o, aL, aR, b0, b1, h, false, bay.sky ? sky : plain('#f5f2ec'));
       const left = wall(`${sec.id}${i}-l`, ...P(aL, b0 + len / 2), R[0], R[1], len, { h, tex: wtex });
       const right = wall(`${sec.id}${i}-r`, ...P(aR, b0 + len / 2), -R[0], -R[1], len, { h, tex: wtex });

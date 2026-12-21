@@ -4,8 +4,9 @@
 // Loaded by space.js only when a spec has props. Lit by a soft light of their own (the room's surfaces are unlit pictures and ignore it).
 // Walking limits for each plinth are in the spec's `solids` (the builder adds them), so a visitor does not walk through one.
 
-export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
+export async function addProps({ THREE, scene, spec, mark, renderer, water, nomat }) {
   const list = spec.props || []; if (!list.length) return;
+  const contact = nomat ? null : (await import('./contact.js')).makeContact(THREE, scene, spec);      // (ONE mesh for every contact shadow here: benches, plinths, public works' pedestals; ?nomat draws the old separate ones)
   const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');      // (a bench or a plinth is one draw per material, not one per part: perf 19.12)
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a8478, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(6, 12, 5); scene.add(sun);
@@ -62,12 +63,12 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
   const MODELS = {
     // a museum bench (2.2 m long, 0.45 m high): a dark leather cushion with rounded, bevelled edges on an oiled-oak frame, slim steel legs,
     // and a soft baked contact shadow under each leg and the seat. One geometry set, three materials and one 64 px shadow, shared by every bench.
-    bench(g) { const k = benchKit(), by = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
+    bench(g, at) { const k = benchKit(), by = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
       const L = (geo, mat, x, y, z, flat) => { const c = geo.clone(); c.applyMatrix4(M.compose(new THREE.Vector3(x, y, z), flat ? Q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) : Q.identity(), new THREE.Vector3(1, 1, 1))); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(c); };
       L(k.cushion, k.leather, 0, 0.375, 0); L(k.frame, k.oak, 0, 0.35, 0);
-      for (const sx of [-0.9, 0.9]) for (const sz of [-0.15, 0.15]) { L(k.leg, k.steel, sx, 0.17, sz); L(k.dot, k.shade, sx, 0.004, sz, true); }
+      for (const sx of [-0.9, 0.9]) for (const sz of [-0.15, 0.15]) { L(k.leg, k.steel, sx, 0.17, sz); if (!contact) L(k.dot, k.shade, sx, 0.004, sz, true); else at(sx, sz, 0.04, 0.04, 0.08, 0.75); }
       for (const sx of [-0.9, 0.9]) L(k.rail, k.steel, sx, 0.31, 0);
-      L(k.pool, k.shade, 0, 0.003, 0, true);
+      if (!contact) L(k.pool, k.shade, 0, 0.003, 0, true); else at(0, 0, 2.06, 0.34, 0.32, 0.6);
       for (const [mat, geos] of by) { const m = new THREE.Mesh(mergeGeometries(geos, false), mat); if (mat === k.shade) m.userData.kind = 'benchshade'; g.add(m); geos.forEach(c => c.dispose()); } },
     // Bramante's Tempietto (Rome, 1502): a drum ringed by 16 columns on three steps, a dome and a lantern
     tempietto(g) { for (let i = 0; i < 3; i++) add(g, cyl(0.62 - i * 0.07, 0.66 - i * 0.07, 0.035, 36, stone), 0, 0.0175 + i * 0.035);
@@ -92,11 +93,12 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water }) {
     const pl = p.plinth || { w: 0.6, d: 0.6, h: 1.0 }, root = new THREE.Group(); root.position.set(p.x, p.y || 0, p.z); root.rotation.y = p.rot || 0; scene.add(root);
     if (p.kind !== 'work3d') {      // (a slab on top and a skirt below: a plinth, not a box; the three are ONE mesh; a public work brings its own pedestal)
       const bx = (w, h, d, y) => new THREE.BoxGeometry(w, h, d).translate(0, y, 0);
-      root.add(new THREE.Mesh(mergeGeometries([bx(pl.w, pl.h, pl.d, pl.h / 2), bx(pl.w + 0.07, 0.045, pl.d + 0.07, pl.h - 0.0225), bx(pl.w + 0.05, 0.07, pl.d + 0.05, 0.035)], false), plinthMat)); }
+      root.add(new THREE.Mesh(mergeGeometries([bx(pl.w, pl.h, pl.d, pl.h / 2), bx(pl.w + 0.07, 0.045, pl.d + 0.07, pl.h - 0.0225), bx(pl.w + 0.05, 0.07, pl.d + 0.05, 0.035)], false), plinthMat));
+      if (contact && pl.h > 0.05) contact.add({ x: p.x, z: p.z, w: pl.w + 0.05, d: pl.d + 0.05, rot: p.rot || 0, m: 0.3, k: 0.55 }); }      // (a plinth had none: it stood on the floor with no dark at its foot)
     if (p.label) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), new THREE.MeshBasicMaterial({ map: plateTex(p.label), toneMapped: false })); pt.position.set(pl.w / 2 - 0.2, pl.h * 0.78, pl.d / 2 + 0.004); root.add(pt); }
     const holder = new THREE.Group(); holder.position.y = pl.h; root.add(holder);
-    if (p.kind === 'work3d') { import('./public3d.js').then(m => m.addWork({ THREE, renderer, root, p, water, mark })).catch(e => console.warn('public work', e)); }      // (a scanned public work at its real size: public3d.js)
-    else if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); holder.add(m); }
+    if (p.kind === 'work3d') { import('./public3d.js').then(m => m.addWork({ THREE, renderer, root, p, water, mark, contact })).catch(e => console.warn('public work', e)); }      // (a scanned public work at its real size: public3d.js)
+    else if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m, (lx, lz, w, d, mg, k) => { const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0); contact.add({ x: p.x + lx * c + lz * sn, z: p.z - lx * sn + lz * c, w, d, rot: p.rot || 0, m: mg, k }); }); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); holder.add(m); }
     else if (p.kind === 'glb' && p.url && loader) {
       // a sculpture in distance levels (12k, 40k, 100k faces: blender/sculpture_lod.py): the small one at once, the finer ones as they arrive;
       // a phone keeps to 12k + 40k. All levels share one fit, so they swap in place; the marble is shaded per vertex (veins, a darker underside).
