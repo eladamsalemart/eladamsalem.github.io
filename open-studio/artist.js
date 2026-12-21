@@ -1,5 +1,6 @@
 import { cvMerge } from './cv.js';
 import { t as T, loc, arrow, medium as MED } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer itself is read only when one opens)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });      // (a count: one English phrase for 1, one for more)
 // Open Studio for Artists: the artist's side of the app. Sign in, a profile (photo, statement, bio), works
 // (added with an instant check of the image and the details), exhibitions (with what a walkable tour still
@@ -341,8 +342,9 @@ async function previewSpace(slug, onChoose) {
 }
 // (the same rule as isObject in space/synth.js: sculptures stand on plinths)
 const SCULPT = /sculpt|object|ceramic|installation/i, CLAY = /ceramic|clay|porcelain|bronze|sculpt|marble|plaster|terracotta|stoneware|קרמיקה|חימר|חרס|פורצלן|ברונזה|פיסול|שיש|גבס|טרקוטה/i, FLAT = /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|print|drawing|ink|photograph|collage|etching|lithograph|שמן|אקריליק|על בד|גואש|טמפרה|צבעי מים|פסטל|הדפס|רישום|דיו|צילום|קולאז|תחריט|ליתוגרפ/i;
-const shapeWork = w => ({ id: w.id, kind: SCULPT.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || '')) || (!w.category && !FLAT.test(w.medium || '') && CLAY.test(w.medium || '')) ? 'object' : w.kind, title: w.title, image: srcOf(w.image), width: w.width, height: w.height, pairs: w.width && w.height ? [[+w.height, +w.width]] : [],
-  year: w.year, medium: w.medium, artist: { name: S.artist.name } });
+const shapeWork = w => ({ id: w.id, kind: w.modelPath || SCULPT.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || '')) || (!w.category && !FLAT.test(w.medium || '') && CLAY.test(w.medium || '')) ? 'object' : w.kind, title: w.title, image: srcOf(w.image), width: w.width, height: w.height, pairs: w.width && w.height ? [[+w.height, +w.width]] : [],
+  year: w.year, medium: w.medium, artist: { name: S.artist.name }, depth: w.depth,
+  ...(w.modelPath ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}) });
 // the hang editor: inside the walkable room the artist adds, removes and places the works and plinths
 async function hangIn(v, done, add) {
   const [{ openHangEditor }, { openSpace }, { wallTextImage, WALL_TEXT }] = await Promise.all([import('./space/hang-editor.js'), import('./space/space.js'), synth()]);

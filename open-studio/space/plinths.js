@@ -8,13 +8,17 @@ export function addPlinths(THREE, scene, list, loadTex, room = {}) {
   // a dark room (the Black box): charcoal plinths, each in a spotlight from the grid above; a light room: white plinths
   const mat = new THREE.MeshLambertMaterial({ color: room.dark ? 0x2c2c2f : 0xe9e6df });
   const top = new THREE.MeshLambertMaterial({ color: room.dark ? 0x3a3a3d : 0xf4f2ec });
+  // (a colour is one material for every plinth that has it: the room keeps its draw calls and its memory)
+  const made = new Map(), lam = c => { const k = String(c); if (!made.has(k)) made.set(k, new THREE.MeshLambertMaterial({ color: c })); return made.get(k); };
+  const hexOf = c => /^#[0-9a-f]{6}$/i.test(c || '') ? ['Custom', parseInt(c.slice(1), 16), new THREE.Color(c).multiplyScalar(1.06).getHex()] : null;
   for (const p of list || []) {
-    const [w, d, h] = p.size.map(v => v / 100);
+    // (a work on the floor has no plinth: its box is a hair thick, for the editor to hold on to, and is not drawn)
+    const [w, d, h0] = p.size.map(v => v / 100), h = p.floor ? 0 : h0;
     const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
-    // the artist's own colour for it (white is the room's)
-    const own = PLINTH_COLOURS[p.colour], m1 = own ? new THREE.MeshLambertMaterial({ color: own[1] }) : mat, m2 = own ? new THREE.MeshLambertMaterial({ color: own[2] }) : top;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [m1, m1, m2, m1, m1, m1]);
-    box.position.y = h / 2; box.userData.kind = 'plinth'; box.userData.plinth = p.id;
+    // the artist's own colour for it (white is the room's); a gallery colour by name, or any colour as #rrggbb
+    const own = PLINTH_COLOURS[p.colour] || hexOf(p.colour), m1 = own ? lam(own[1]) : mat, m2 = own ? lam(own[2]) : top;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, Math.max(h, 0.01), d), [m1, m1, m2, m1, m1, m1]);
+    box.position.y = Math.max(h, 0.01) / 2; box.userData.kind = 'plinth'; box.userData.plinth = p.id; if (p.floor) box.visible = false;
     // a soft shadow on the floor round the foot
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
     const gr = x.createRadialGradient(32, 32, 8, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
@@ -32,11 +36,27 @@ export function addPlinths(THREE, scene, list, loadTex, room = {}) {
     const hd = { id: p.id, group: g, box, spec: p, face: null };
     if (p.obj) {
       const ow = Math.max(0.02, p.obj.w / 100), oh = Math.max(0.02, p.obj.h / 100);
-      const face = new THREE.Group(); face.position.y = h + oh / 2; face.userData.billboard = true;
-      const m = new THREE.MeshBasicMaterial({ color: 0xd8d2c6, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, toneMapped: false });
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(ow, oh), m); q.userData.kind = 'object'; q.userData.plinth = p.id;
-      face.add(q); g.add(face); hd.face = face;
-      loadTex(p.obj.image).then(t => { if (!t) return; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; });
+      // the picture of it, standing upright and always facing the visitor (a work with no 3D model, or one whose model won't open)
+      const flat = () => {
+        const face = hd.face || new THREE.Group(); face.position.y = h + oh / 2; face.userData.billboard = true; face.clear();
+        const m = new THREE.MeshBasicMaterial({ color: 0xd8d2c6, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, toneMapped: false });
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(ow, oh), m); q.userData.kind = 'object'; q.userData.plinth = p.id;
+        face.add(q); if (!hd.face) { g.add(face); hd.face = face; }
+        loadTex(p.obj.image).then(t => { if (!t) return; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; room.mark && room.mark(); });
+      };
+      if (p.obj.model) {
+        // its 3D model (the artist's, from photos or a scanner): one mesh group at its real height on the plinth, which the visitor walks round
+        const face = new THREE.Group(); face.position.y = h; face.userData.billboard = false; g.add(face); hd.face = face;
+        const pick = new THREE.Mesh(new THREE.BoxGeometry(Math.max(ow, 0.12), oh, Math.max(ow, 0.12)), new THREE.MeshBasicMaterial({ visible: false }));      // (what a tap or the editor's ray finds)
+        pick.position.y = oh / 2; pick.userData.kind = 'object'; pick.userData.plinth = p.id; face.add(pick);
+        import('./viewer3d.js').then(async V => {
+          const { group, size } = V.fitModel(THREE, await V.loadModel(p.obj.model, room.renderer), oh);
+          if (room.renderer) await V.lit(room.renderer, group);
+          group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.kind = 'object'; o.userData.plinth = p.id; } });
+          pick.scale.set(Math.max(size.x, 0.12) / Math.max(ow, 0.12), 1, Math.max(size.z, 0.12) / Math.max(ow, 0.12));
+          face.add(group); room.mark && room.mark();
+        }).catch(e => { console.warn('plinth model', p.obj.model, e); face.clear(); flat(); });
+      } else flat();
     }
     scene.add(g); handles.push(hd);
   }

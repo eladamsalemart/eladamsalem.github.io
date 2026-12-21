@@ -1,5 +1,6 @@
 import { envFor, tintHex } from './outdoors.js';
-import { t as T, isHe } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js: room names, sizes, paints, the words painted in the rooms)
+import { t as T, isHe } from '../i18n/i18n.js';
+import { placementOf } from './viewer3d.js';      // (a 3D work's placement: on a plinth of its size and colour, or on the floor)      // (English is the key; Hebrew from i18n/he.js: room names, sizes, paints, the words painted in the rooms)
 const DIR = isHe ? 'rtl' : 'inherit';
 // a room's label as the rooms index writes it ('Hall under a skylight, 15 × 10 m'): the words translated, the measure kept
 const roomLabel = s => { s = String(s || ''); const i = s.lastIndexOf(', '); return i < 0 ? T(s, null, 'roomsize') : T(s.slice(0, i), null, 'roomsize') + ', ' + s.slice(i + 2).replace(/ m$/, isHe ? ' מ׳' : ' m'); };
@@ -579,7 +580,17 @@ export async function buildRoom(design, src) {
   const plinths = (design.plinths || []).filter(p => !p.kind && (PLINTHS[p.size] || p.dims)).map(p => ({ ...p }));
   const free = objects.filter(o => !plinths.some(p => p.work === o.id));
   free.forEach((o, i) => plinths.push({ id: 'p-' + (o.id || i), x: R.w * (i + 1) / (free.length + 1), z: R.d / 2, size: 'm', work: o.id }));
-  for (const p of plinths) { const [pw, pd] = plinthDims(p); p.x = clampN(p.x, pw / 200 + 0.4, Math.max(pw / 200 + 0.4, R.w - pw / 200 - 0.4)); p.z = clampN(p.z, pd / 200 + 0.4, Math.max(pd / 200 + 0.4, R.d - pd / 200 - 0.4)); }
+  // a 3D work stands as its artist placed it (on a plinth of their size and colour, or on the floor), else on a plinth that suits its size;
+  // the plinth the artist set in the hang editor keeps its own size and colour. Only for the room's drawing: the saved plinths stay as they are.
+  const look = new Map();
+  for (const p of plinths) {
+    const o = p.work && objects.find(q => q.id === p.work); if (!o || !(o.model || o.placement)) continue;
+    const pc = placementOf(o);
+    if (pc.on === 'floor') look.set(p.id, { floor: true, dims: [clampN(+o.width || 40, PLINTH_LIMITS.w[0], PLINTH_LIMITS.w[1]), clampN(+o.depth || +o.width || 40, PLINTH_LIMITS.d[0], PLINTH_LIMITS.d[1]), PLINTH_LIMITS.h[0]] });
+    else look.set(p.id, { dims: p.dims || (p.size && PLINTHS[p.size] && p.size !== 'm' ? null : [pc.w, pc.d, pc.h]), colour: p.colour || pc.color });
+  }
+  const dimsOf = p => { const l = look.get(p.id); return plinthDims(l && l.dims ? { dims: l.dims } : p); };
+  for (const p of plinths) { const [pw, pd] = dimsOf(p); p.x = clampN(p.x, pw / 200 + 0.4, Math.max(pw / 200 + 0.4, R.w - pw / 200 - 0.4)); p.z = clampN(p.z, pd / 200 + 0.4, Math.max(pd / 200 + 0.4, R.d - pd / 200 - 0.4)); }
   const objSized = await Promise.all(objects.map(async o => ({ o, ...(await sizeOf(o, src)) })));
   const paint = (PAINTS[design.paint] || PAINTS[ROOMS[design.room].paint])[1];
   const seed = hash(design.title + design.room);
@@ -637,8 +648,8 @@ export async function buildRoom(design, src) {
     room: { x0: 0, x1: R.w, z0: 0, z1: R.d, height: R.h }, surfaces, works, views: [], floorReflect, plaster: await keep(plaster),
     stands: stands.map(s => ({ ...s, t: STAND.t })),
     solids: stands.map(s => { const r = s.rot * Math.PI / 180, dx = Math.cos(r) * s.len / 2, dz = Math.sin(r) * s.len / 2; return [s.x - dx, s.z - dz, s.x + dx, s.z + dz]; }),
-    plinths: plinths.map(p => { const x = objSized.find(q => q.o.id === p.work); return { id: p.id, x: p.x, z: p.z, size: plinthDims(p), key: p.size, colour: p.colour || '', work: p.work || null,
-      obj: x ? { id: x.o.id, title: x.o.title, image: x.o.image, w: x.w, h: x.h } : null }; }),
+    plinths: plinths.map(p => { const x = objSized.find(q => q.o.id === p.work), l = look.get(p.id) || {}, sz = dimsOf(p); return { id: p.id, x: p.x, z: p.z, size: l.floor ? [sz[0], sz[1], 0] : sz, key: p.size, colour: l.colour || p.colour || '', work: p.work || null, ...(l.floor ? { floor: true } : {}),
+      obj: x ? { id: x.o.id, title: x.o.title, image: x.o.image, w: x.o.model && +x.o.width ? +x.o.width : x.w, h: x.o.model && +x.o.height ? +x.o.height : x.h, ...(x.o.model ? { model: x.o.model } : {}) } : null }; }),
     blocks: blocksOf(design.room),
     // the pavilion is first seen as in its picture: from the corner by the way in, across the wings to the glass and the garden
     ...(R.kind === 'glass-pavilion' && !(R.cells > 1) ? { start: { pos: [R.w - 1.2, R.d - 0.9], look: [R.w * 0.3, 0.5] } } : {}),

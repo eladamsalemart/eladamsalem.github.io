@@ -890,7 +890,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     sm.userData.kind = 'shadow'; sm.renderOrder = 1; scene.add(sm);
   }
   // in the order the show was hung (a designed show: as its artist or curator set it), else along the room
-  const plinths = addPlinths(THREE, scene, spec.plinths, loadTex, spec.plinthRoom || {});
+  const plinths = addPlinths(THREE, scene, spec.plinths, loadTex, { ...(spec.plinthRoom || {}), renderer, mark: () => { dirty = true; } });
   plinthList.push(...plinths);
   const standBodies = (await import('./plinths.js')).addStands(THREE, scene, spec.stands, spec.plinthRoom || {});   // the freestanding walls' bodies (their faces are surfaces)
   if (spec.furniture) {    // the Living room's sofa, rug, table and lamp (space/furniture.js); a visitor does not walk through them
@@ -1594,7 +1594,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (renderer.xr.isPresenting) { rig.position.set(pos.x, 0, pos.z); rig.rotation.y = yaw; }
     else { camera.position.copy(pos); camera.up.copy(up); camera.lookAt(look); }
     updateMap();
-    for (const q of plinths) if (q.face) { const f = q.face; f.rotation.y = Math.atan2(camera.position.x - q.group.position.x, camera.position.z - q.group.position.z); }
+    for (const q of plinths) if (q.face && q.face.userData.billboard !== false) { const f = q.face; f.rotation.y = Math.atan2(camera.position.x - q.group.position.x, camera.position.z - q.group.position.z); }
     if (person) person.traverse(o => { if (o.userData.billboard) { o.lookAt(camera.position.x, o.getWorldPosition(new THREE.Vector3()).y, camera.position.z); } });
     // nothing moved and nothing new to show: the last frame still stands (a phone keeps its battery)
     const still = !renderer.xr.isPresenting && pos.distanceToSquared(lastPos) < 1e-10 && look.distanceToSquared(lastLook) < 1e-10 && Math.abs(camera.fov - lastFov) < 1e-4;

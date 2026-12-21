@@ -3,6 +3,7 @@
 // or from window.STUDIO_DATA in a baked preview.
 
 import { cvDoc, cvHas } from './cv.js';
+import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
 const app = document.getElementById('app');
@@ -51,7 +52,7 @@ async function communityData() {
   const q = path => fetch(DB + path, { headers: { apikey: DB_KEY }, signal }).then(r => r.ok ? r.json() : []);
   const [artists, works, shows, hidden] = await Promise.all([
     q('artists?select=id,slug,name,discipline,city,country,statement,bio,photo,hero,hero_pos,link,instagram,cv,exhibitions&status=eq.approved'),
-    q('works?select=id,artist_id,title,year,medium,width,height,depth,image,thumb,position,kind,category&order=position'),
+    q('works?select=*&order=position'),      // (every column: the 3D ones come with it once the database has them, and an older database never answers 400)
     q('virtual_shows?select=id,kind,slug,title,room,paint,centre,text,curator,works,plinths,starts,ends,owner_id,created_at,on_view,art_ord&status=eq.published'),
     q('app_hidden?select=key'),
   ]);
@@ -169,7 +170,9 @@ function addCommunity(m, c, uniq, seen) {
     const a = A.get(w.artist_id); if (!a) continue;
     const pairs = w.width && w.height ? [[+w.height, +w.width]] : [];
     m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, kind: w.kind || 'work', category: w.category || '',
-      size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true });
+      size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true,
+      width: +w.width || 0, height: +w.height || 0, depth: +w.depth || 0,
+      ...(w.model_path && w.model_status === 'done' ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}) });
     if (w.thumb) m.thumbs[w.image] = w.thumb;
   }
   // their exhibitions' works, now that the works are known
@@ -348,7 +351,7 @@ const exOf = w => M.exhibitions.find(e => e.works.includes(w));
 const place = e => [e.city, e.dates || e.year].filter(Boolean).join(' · ');
 
 function workRow(w) {
-  return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b${DA}>${esc(w.title)}</b></div><div class="m"${DA}>${esc(metaLine(w))}</div></div><span></span></a>`;
+  return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b${DA}>${esc(w.title)}</b>${w.model ? ` <i class="d3b">3D</i>` : ''}</div><div class="m"${DA}>${esc(metaLine(w))}</div></div><span></span></a>`;
 }
 const cover = (e, badge) => `<a href="${exHref(e)}"><span class="cv-im">${im(e.images[0], '')}${badge || e.kind === 'online' ? `<i class="badge">${esc(badge || T('Online'))}</i>` : ''}</span><div><b>${esc(e.title)}</b><div class="m">${status(e) !== 'past' ? lh(when(e)) : esc(e.space ? when(e) : [e.year, e.city].filter(Boolean).join(' · '))}</div><div class="m">${esc(byOf(e))}</div></div></a>`;
 const workCover = w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div><b>${esc(w.title)}</b><div class="m">${esc(w.artist.name)} · ${esc(w.year)}</div></div></a>`;
@@ -936,7 +939,7 @@ function artistPage(slug) {
     ${own && M.objects.length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
       <div class="covers">${M.objects.map(o => `<a href="#/object/${o.slug}">${im(o.images[0], '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc(String(o.meta || '').split(' · ').map(MED).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
     ${!own && objectsOf(a).length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
-      <div class="covers">${objectsOf(a).map(o => `<a href="#/work/${o.slug}">${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
+      <div class="covers">${objectsOf(a).map(o => `<a href="#/work/${o.slug}"${o.model ? ` data-view3d="${o.slug}"` : ''}>${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b>${o.model ? ` <i class="d3b">3D</i>` : ''}<div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
     ${legalFoot('artist', a.slug, a.name)}
   </div>`;
 }
@@ -1000,11 +1003,11 @@ function work(slug) {
   if (!w) return notFound();
   const ex = exOf(w);
   const seq = ex ? ex.works : M.works, idx = seq.indexOf(w), prev = seq[idx - 1], next = seq[idx + 1];
-  return `<div class="stage"><button type="button" data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}">${im(w.image, w.title, 'loading="eager"', '100vw')}</button></div>
+  return `<div class="stage"><button type="button" ${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}${w.model ? `<i class="d3b d3big">${T('View in 3D')}</i>` : ''}</button></div>
   <div class="wrap gut">
     <div class="work">
       <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(MED(w.medium))}</span>${w.size ? `<span class="s">${esc(cmText(w.size))}</span>` : ''}</div>
-      <div class="btns"><button type="button" class="btn f" data-zoom="${esc(src(w.image))}">${T('Zoom')}</button>${w.pairs.length ? `<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">${T('At scale')}</button>` : ''}</div>
+      <div class="btns">${w.model ? `<button type="button" class="btn f" data-view3d="${w.slug}">${T('View in 3D')}</button>` : ''}<button type="button" class="btn ${w.model ? 'g' : 'f'}" data-zoom="${esc(src(w.image))}">${T('Zoom')}</button>${w.pairs.length ? `<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">${T('At scale')}</button>` : ''}</div>
       <div class="scale" id="scale" hidden></div>
       ${ex ? `<a class="onview" href="${exHref(ex)}">${im(ex.images[0], '')}<div><h3>${esc(ex.title)}</h3><div class="m">${T('From the exhibition')} · ${esc(place(ex))}</div></div></a>` : ''}
     </div>
@@ -1505,7 +1508,7 @@ async function enterSpace2(slug, e) {
   let spec = e.space, made = null;
   if (e.space.virtual) {
     await freshShow(e);
-    const bk = /[?&]synth(?:=|&|#|$)/.test(location.search) ? null : await (await import('./space/baked.js')).bakedSpec(e.space.virtual, (e.works || []).filter(w => w && w.image).length);      // a room with a bake opens baked (owner, 10.12); ?synth: the drawn room
+    const bk = /[?&]synth(?:=|&|#|$)/.test(location.search) || (e.works || []).some(w => w && w.model) ? null : await (await import('./space/baked.js')).bakedSpec(e.space.virtual, (e.works || []).filter(w => w && w.image).length);      // a room with a bake opens baked (owner, 10.12); ?synth: the drawn room
     if (bk) spec = bk; else { made = await (await import('./space/synth.js')).buildRoom({ ...e.space.virtual, works: e.works }, src); spec = made.spec; }
   }
   openSpaceView = await openSpace({
@@ -1694,6 +1697,13 @@ function openZoom(url) {
   document.body.append(z); z.querySelector('.x').focus();
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-zoom]'); if (t) openZoom(t.dataset.zoom); });
+// a 3D work (a sculpture, a ceramic): a tap opens it to turn in the hand; the lazy viewer, three.js with it, is read only now
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-view3d]'); if (!t) return;
+  const w = M.works.find(x => x.slug === t.dataset.view3d); if (!w || !w.model) return;
+  e.preventDefault(); e.stopPropagation();
+  import('./space/viewer3d.js').then(v => v.openViewer({ title: w.title, model: w.model, poster: w.modelPoster, photo: w.image && src(w.image), h: w.height, w: w.width, d: w.depth })).catch(er => console.warn('3d', er));
+}, true);
 
 // A link that arrives with its picture: the share page of a show ('s') or an artist ('by') when one was published for it
 // (share_pages.py, at every publish), else the app's own address. Asked for once and kept, so a tap on Share has it at hand.

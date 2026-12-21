@@ -3,7 +3,8 @@
 // (virtual_shows). Row-level security lets each artist write only their own; a page is shown to visitors once
 // Open Studio approves it. artist.js keeps the same shape of studio (S) for the demo, in the browser.
 import { client } from './auth.js';
-import { t as T } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js: the messages an artist reads)
+import { t as T } from './i18n/i18n.js';
+import { pubUrl } from './space/viewer3d.js';      // (English is the key; Hebrew from i18n/he.js: the messages an artist reads)
 
 const FN = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/import-media';
 const slugify = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'artist';
@@ -14,7 +15,7 @@ export async function session() {
   return data.session ? { c, user: data.session.user, token: data.session.access_token } : null;
 }
 
-const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '',
+const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', placement: r.placement || null,
   image: r.image, thumb: r.thumb || r.image, source: r.source || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
 const rowToShow = r => ({ id: r.id, title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, text: r.text || '', status: r.status, note: r.note || '', slug: r.slug, onview: !!r.on_view, ord: r.art_ord ?? null,
   works: (r.works || []).map(w => w.id), plinths: r.plinths || [],
@@ -124,6 +125,8 @@ async function push(S) {
     }
     const row = { id: w.id, artist_id: user.id, title: w.title || 'Untitled', year: w.year || null, medium: w.medium || null, width: +w.width || null, height: +w.height || null,
       depth: +w.depth || null, image: w.image, thumb: w.thumb || null, source: w.source || null, position: i, kind: w.kind === 'object' ? 'object' : 'work', category: w.category || null };
+    // (the model and its status are the pipeline's, or the model's own save below; only a placement the artist set goes with the row, so an account before the 3D columns still saves)
+    if (w.placement) row.placement = w.placement;
     const { error } = await c.from('works').upsert(row);
     if (error) throw error;
   }
@@ -135,7 +138,8 @@ async function push(S) {
     const prev = (was.virtual || []).find(x => x.id === v.id);
     if (prev && JSON.stringify(prev) === JSON.stringify(v) && !(v.works || []).some(id => touched.has(id))) continue;
     const works = v.works.map(id => S.works.find(w => w.id === id)).filter(Boolean)
-      .map(w => ({ id: w.id, title: w.title, image: w.image, thumb: w.thumb, width: +w.width || null, height: +w.height || null, depth: +w.depth || null, year: w.year, medium: w.medium, kind: w.kind === 'object' ? 'object' : 'work',
+      .map(w => ({ id: w.id, title: w.title, image: w.image, thumb: w.thumb, width: +w.width || null, height: +w.height || null, depth: +w.depth || null, year: w.year, medium: w.medium, category: w.category || '', kind: w.kind === 'object' || w.modelPath ? 'object' : 'work',
+        ...(w.modelPath ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}),
         ...((v.placements || {})[w.id] || {}) }));
     const row = { id: v.id, owner_id: user.id, kind: 'artist', title: v.title || 'Untitled', room: v.room, paint: v.paint || null,
       centre: +v.centre || 150, text: v.text || null, works, plinths: v.plinths || [], slug: v.slug || null, on_view: !!v.onview, art_ord: v.ord ?? null };
@@ -165,6 +169,7 @@ export async function syncStatus(S) {
     const p = was && (was.virtual || []).find(x => x.id === v.id); if (p) { p.status = r.status; p.note = r.note || ''; }
   }
   if (was) last = JSON.stringify(was);
+  await syncModels(S).catch(() => {});
 }
 
 // --- material for a walkable tour only (more photos, a walk-through video): kept private, never on the page -----------
@@ -279,4 +284,82 @@ export async function fromInstagramZip(file) {
   if (!items.length) for (const n of Object.keys(zip.files).filter(k => /media\/posts\/.+\.(jpe?g|png|webp)$/i.test(k))) items.push({ title: '', caption: '', blob: zip.file(n), source: 'instagram' });
   for (const it of items) { const b = await it.blob.async('blob'); it.blob = b; it.preview = URL.createObjectURL(b); }
   return items;
+}
+
+// --- 3D models (studio/design/sculpture-3d/CONTRACT.md) ------------------------------------------------------------------
+// A sculpture's photos (20-60), a short video, or a ready 3D file go to the artist's own folder in the works bucket
+// (<uid>/scan/<job>/...) and a model_jobs row asks the server to make the model; the pipeline writes the GLB (<uid>/models/<work>/model.glb) and
+// the work's model_status. A GLB from a scanner app needs no server: it is kept as it is and the viewer scales it to the work's height.
+export const MODEL_RULES = { photos: [20, 60], seconds: 60, videoMB: 200, fileMB: 100 };
+const MODEL_EXT = { glb: 'model.glb', usdz: 'model.usdz', obj: 'model.obj' };
+const failText = e => /size|large|exceed|too big/i.test(e?.message || '') ? T('That file is too large to send. Try fewer or smaller files.') : (e?.message || T('That didn’t work.'));
+// every change to the studio has reached the database (a new work must exist before a job can point at it)
+const ensureSaved = async (c, id) => {
+  await saving.catch(() => {});
+  const { data } = await c.from('works').select('id').eq('id', id).maybeSingle();
+  if (!data) throw new Error(T('Save the work first, then make it 3D.'));
+};
+async function poster(url, h) {          // a picture of the model for the work card and for the wait before the viewer opens
+  const { mountOrbit } = await import('./space/viewer3d.js');
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;height:640px'; document.body.append(box);
+  try { const o = await mountOrbit(box, { model: url, h }); if (!(await o.ready)) return null; const b = await o.snapshot(640); o.dispose(); return b; } catch { return null; } finally { box.remove(); }
+}
+// source: 'photos' | 'video' | 'model'; files: File[]; size: { h, w, d } in cm. Resolves with the work's new fields.
+export async function makeModel(w, source, files, size, progress = () => {}) {
+  const { c, user } = await session();
+  if (!(size.h > 0)) throw new Error(T('Add the work’s real height first.'));
+  await ensureSaved(c, w.id);
+  const job = crypto.randomUUID(), dir = `${user.id}/scan/${job}`, put = async (path, blob, type) => {
+    const { error } = await c.storage.from('works').upload(path, blob, { contentType: type, upsert: true });
+    if (error) throw new Error(failText(error));
+    return path;
+  };
+  const ext = f => (f.name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
+  try {
+    if (source === 'model' && ext(files[0]) === 'glb') {
+      progress(0.1); const path = `${user.id}/models/${w.id}/model.glb`;
+      await put(path, files[0], 'model/gltf-binary'); progress(0.7);
+      const pic = await poster(pubUrl(path), size.h); let posterPath = null;
+      if (pic) posterPath = await put(`${user.id}/models/${w.id}/poster.jpg`, pic, 'image/jpeg');
+      const patch = { model_path: path, model_poster: posterPath, model_status: 'done' };
+      const { error } = await c.from('works').update(patch).eq('id', w.id); if (error) throw error;
+      progress(1); return { modelPath: path, modelPoster: posterPath || '', modelStatus: 'done', modelNote: '' };
+    }
+    const inputs = [];
+    if (source === 'photos') {
+      for (const [i, f] of files.entries()) { progress(i / files.length); const { blob } = await shrink(f, 2000, 0.86); inputs.push(await put(`${dir}/${i + 1}.jpg`, blob, 'image/jpeg')); }
+    } else if (source === 'video') { progress(0.1); inputs.push(await put(`${dir}/video.mp4`, files[0], files[0].type || 'video/mp4')); }
+    else { const e = ext(files[0]); inputs.push(await put(`${dir}/${MODEL_EXT[e] || `model.${e}`}`, files[0], 'application/octet-stream')); }
+    progress(0.95);
+    const { error } = await c.from('model_jobs').insert({ id: job, work_id: w.id, source, inputs, height_cm: size.h, width_cm: size.w || null, depth_cm: size.d || null });
+    if (error) throw error;
+    progress(1); return { modelStatus: 'queued', modelNote: '' };
+  } catch (e) { throw new Error(failText(e)); }
+}
+// the same files again (a failed model, or one the artist wants remade): a new job on the inputs already sent
+export async function retryModel(w, size) {
+  const { c } = await session();
+  const { data: j, error } = await c.from('model_jobs').select('source,inputs,height_cm,width_cm,depth_cm').eq('work_id', w.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!j) throw new Error(T('The first files are gone. Choose them again.'));
+  const { error: e2 } = await c.from('model_jobs').insert({ work_id: w.id, source: j.source, inputs: j.inputs, height_cm: size.h || j.height_cm, width_cm: size.w || j.width_cm, depth_cm: size.d || j.depth_cm });
+  if (e2) throw e2;
+  return { modelStatus: 'queued', modelNote: '' };
+}
+// where each model stands now (the pipeline moves it on while the page is open); true when something changed
+export async function syncModels(S) {
+  const s = await session(); if (!s || !(S.works || []).length) return false;
+  const [{ data: rows }, { data: jobs }] = await Promise.all([
+    s.c.from('works').select('id,model_path,model_poster,model_status').eq('artist_id', s.user.id),
+    s.c.from('model_jobs').select('work_id,status,note,created_at').eq('owner', s.user.id).order('created_at', { ascending: false }).limit(60)]);
+  if (!rows) return false;                                           // (an account before the 3D columns: nothing to show)
+  const by = new Map(rows.map(r => [r.id, r])), note = new Map(); for (const j of jobs || []) if (!note.has(j.work_id)) note.set(j.work_id, j);
+  const was = last ? JSON.parse(last) : null; let changed = false;
+  for (const w of S.works) {
+    const r = by.get(w.id); if (!r) continue;
+    const j = note.get(w.id), next = { modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: r.model_status === 'failed' && j ? j.note || '' : '' };
+    if (Object.keys(next).some(k => (w[k] || '') !== next[k])) { Object.assign(w, next); changed = true; const p = was && was.works.find(x => x.id === w.id); if (p) Object.assign(p, next); }
+  }
+  if (was) last = JSON.stringify(was);
+  return changed;
 }

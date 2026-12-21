@@ -129,6 +129,9 @@ main{padding-bottom:max(64px,env(safe-area-inset-bottom,0px))}
 .stage{background:var(--stage);display:grid;place-items:center;padding:clamp(24px,6vw,64px) 16px;min-height:50vh}
 .stage button{border:0;padding:0;background:none;cursor:zoom-in}
 .stage img{max-height:70vh;width:auto;box-shadow:0 14px 30px rgba(0,0,0,.18)}
+/* a 3D work: a small mark in lists, and on its page the picture says it turns (a tap opens the viewer) */
+.d3b{display:inline-block;vertical-align:2px;margin-left:4px;padding:1px 6px;border:1.2px solid currentColor;border-radius:99px;font:700 10px/1.5 var(--mono);letter-spacing:.08em;font-style:normal;color:var(--muted)}
+.stage button:has(.d3big){position:relative;cursor:pointer}.stage .d3big{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);margin:0;padding:10px 18px;min-height:44px;box-sizing:border-box;display:flex;align-items:center;border:0;border-radius:99px;background:rgba(27,26,23,.82);color:#fff;font:700 14px var(--sans);letter-spacing:.02em;vertical-align:baseline;pointer-events:none}
 .work{display:grid;gap:24px;padding-block:24px}
 .label{background:var(--paper);border:1px solid var(--line);padding:18px 20px;font-size:15px;line-height:1.5;max-width:420px;display:grid;gap:2px}
 .label b,.label h1{font-size:20px;font-weight:600;font-family:inherit;line-height:inherit;text-wrap:wrap}
