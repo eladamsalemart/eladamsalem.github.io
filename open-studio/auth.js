@@ -160,8 +160,9 @@ function welcome(on, err) {
     <h1>${t('Art, on view now')}</h1>
     <p class="wl-lede">${t('The shows on today, the artists behind them, and their works at their real size.')}</p>
     ${err ? `<p class="wl-err" role="alert">${esc(err)}</p>` : ''}
-    <div class="wl-btns">${btn('apple', t('Continue with Apple'))}${btn('google', t('Continue with Google'))}${btn('email', t('Continue with email'))}</div>
-    <p class="wl-fine">${t('Only you see your details.')} <a href="privacy.html">${t('Privacy')}</a></p>`, 'wl-welcome');
+    <div class="wl-btns">${btn('google', t('Continue with Google'))}${btn('apple', t('Continue with Apple'))}<p class="wl-or" aria-hidden="true"><span>${t('or')}</span></p>${btn('email', t('Continue with email'))}</div>
+    <p class="wl-fine">${t('By continuing you agree to the <a href="terms.html">Terms</a> and the <a href="privacy.html">Privacy Policy</a>.')}</p>
+    <p class="wl-fine">${t('Only you see your details.')} <a href="accessibility.html">${t('Accessibility')}</a></p>`, 'wl-welcome');
 }
 
 function emailForm(prefill, err) {
@@ -323,6 +324,8 @@ function accountPage(u) {
       ${u.role === 'artist' ? `<a class="wl-go" href="#/studio">${t('Your studio')}</a>` : ''}<button type="button" class="wl-link" data-role="${u.role === 'artist' ? 'lover' : 'artist'}">${u.role === 'artist' ? t('I’m here as an art lover') : t('I make art', null, 'acc')}</button>
       <button type="button" class="wl-go wl-out" data-signout>${t('Sign out')}</button>
       <a class="wl-link" href="privacy.html">${t('Privacy, and deleting your account')}</a>
+      <a class="wl-link" href="terms.html">${t('Terms of use')}</a>
+      <a class="wl-link" href="accessibility.html">${t('Accessibility statement')}</a>
     </div>`, 'wl-step');
 }
 
@@ -385,7 +388,7 @@ function busy(b, on, label) {
 }
 
 // who a person is here (the choice screen, the account page, and the end of the welcome): saved on the account, then the artist's promise or the guide
-async function pickRole(r, go) {
+async function pickRole(r, go, rights) {
   const u = account() || {};
   gi = 0;
   if (!u.role) tourStarts(r);
@@ -396,11 +399,33 @@ async function pickRole(r, go) {
     if (error) throw error;
     await c.from('profiles').upsert({ id: data.user.id, role: r });
     keep(data.user, { role: r });
+    await saveLegal(c, data.user.id, rights);
   } catch (e) {                                          // kept on the phone meanwhile; saved to the account next time
     console.warn(e);
     try { localStorage.setItem(USER_KEY, JSON.stringify({ ...u, role: r })); } catch {}
   }
   go(r === 'artist' ? '#/welcome/artist' : '#/');
+}
+// (Launch readiness, 21.12) "I make art" asks once for a confirmation that the works are the artist's to show; the time is kept on the profile
+// (terms_accepted_at, rights_confirmed_at). The columns come from an additive migration: saved apart, so a database without them still saves the role.
+const rightsKnown = () => { try { return !!(profile && profile.rights_confirmed_at) || localStorage.getItem('os-rights') === '1'; } catch { return false; } };
+function rightsPanel(app, go, opener) {
+  const box = app.querySelector('.wl-roles'); if (!box) return;
+  box.innerHTML = `<div class="wl-rights"><h2>${t('One thing before your studio')}</h2>
+    <label class="wl-check"><input type="checkbox" id="wlRights"><span>${t('The works I upload are mine, or I have the right to show them.')}</span></label>
+    <p class="wl-fine">${t('See the <a href="terms.html">Terms of use</a>.')}</p>
+    <button type="button" class="wl-go" id="wlRightsGo" disabled>${t('Continue')}</button>
+    <button type="button" class="wl-link" id="wlRightsBack">${t('Back')}</button></div>`;
+  const cb = box.querySelector('#wlRights'), go1 = box.querySelector('#wlRightsGo');
+  cb.onchange = () => { go1.disabled = !cb.checked; };
+  box.querySelector('#wlRightsBack').onclick = () => go(location.hash, true);
+  go1.onclick = () => { if (!cb.checked) return; go1.setAttribute('aria-busy', 'true'); go1.disabled = true; try { localStorage.setItem('os-rights', '1'); } catch {} pickRole('artist', go, true); };
+  cb.focus();
+}
+async function saveLegal(c, id, rights) {
+  const at = new Date().toISOString(), patch = { id, terms_accepted_at: (profile && profile.terms_accepted_at) || at };
+  if (rights) patch.rights_confirmed_at = at;
+  try { const { error } = await c.from('profiles').upsert(patch); if (!error) profile = { ...(profile || {}), ...patch }; } catch (e) { console.warn('legal stamp', e); }
 }
 // the first-run tour (tour.js) starts on Home once the role is chosen for the first time
 function tourStarts(r) { try { const t = JSON.parse(localStorage.getItem('os-tour')) || {}; t.start = r; localStorage.setItem('os-tour', JSON.stringify(t)); } catch {} }
@@ -491,6 +516,7 @@ function wire(app, go) {
     } catch (e) { console.warn(e); app.innerHTML = details(p, t('That didn’t save. Check the connection and try again.'), full); wire(app, go); }
   };
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
+    if (b.dataset.role === 'artist' && !rightsKnown()) return rightsPanel(app, go, b);       // an artist first confirms the works are theirs to show
     b.setAttribute('aria-busy', 'true'); app.querySelectorAll('[data-role]').forEach(x => { x.disabled = true; });
     pickRole(b.dataset.role, go);
   });
@@ -636,14 +662,19 @@ function fbSheet(opener) {
       <button type="button" role="radio" aria-checked="false" data-kind="keep"><b>${t('Keep')}</b><span>${t('Something to preserve')}</span></button></div>
     <label class="fb-l" for="fbBody">${t('Your note')}</label>
     <textarea id="fbBody" rows="4" maxlength="2000" placeholder="${t('What did you notice?')}"></textarea>
-    <p class="fb-hint">${t('A picture of this screen goes with your note, so we see what you saw.')}</p>
+    <div class="fb-shot" hidden><img alt="${t('The picture of this screen that goes with your note')}"><div><p class="fb-hint">${t('This picture of the screen goes with your note, so we see what you saw.')}</p><button type="button" class="fb-rm">${t('Remove picture')}</button></div></div>
+    <p class="fb-hint fb-noshot" hidden>${t('Sent without a picture.')}</p>
     <p class="fb-err" role="alert" hidden></p>
     <div class="fb-row"><span class="fb-where" dir="ltr">${esc(win || screen)}</span><button type="submit" class="fb-send" disabled>${t('Send')}</button></div>
     <button type="button" class="fb-mine"${account() ? '' : ' hidden'}>${t('Your notes and replies')}</button></form>`;
   document.body.appendChild(wrap); document.documentElement.classList.add('fb-open');
   const form = wrap.querySelector('form'), ta = wrap.querySelector('textarea'), send = wrap.querySelector('.fb-send'), err = wrap.querySelector('.fb-err');
-  let kind = '';
+  let kind = '', noPic = false, thumbUrl = '';
   const sync = () => { send.disabled = !kind || !ta.value.trim(); };
+  // (21.12) the captured screen is shown before it is sent; "Remove picture" sends the note without it (and nothing is uploaded)
+  const shotBox = wrap.querySelector('.fb-shot'), noShot = wrap.querySelector('.fb-noshot');
+  shot.then(got => { if (!got.blob || noPic || !wrap.isConnected) return; thumbUrl = URL.createObjectURL(got.blob); shotBox.querySelector('img').src = thumbUrl; shotBox.hidden = false; }).catch(() => {});
+  wrap.querySelector('.fb-rm').onclick = () => { noPic = true; shotBox.hidden = true; noShot.hidden = false; if (thumbUrl) URL.revokeObjectURL(thumbUrl); wrap.querySelector('[data-kind]').focus(); };
   const close = () => { wrap.classList.add('out'); document.documentElement.classList.remove('fb-open'); document.removeEventListener('keydown', key); setTimeout(() => { wrap.remove(); opener.focus(); fbDot(); }, 180); };
   const key = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', key);
@@ -655,8 +686,9 @@ function fbSheet(opener) {
     e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = t('Sending…'); err.hidden = true;
     try {
       const c = await client(); let got = await shot; const uid = await fbUid();
-      if (!got.blob) got = { ...(await fbCapture()), cam: got.cam };           // the first try failed: try once more (the sheet is filtered out of the picture)
-      let shot_path = null, why = got.blob ? null : 'capture failed';
+      if (noPic) got = { blob: null, cam: got.cam };
+      else if (!got.blob) got = { ...(await fbCapture()), cam: got.cam };           // the first try failed: try once more (the sheet is filtered out of the picture)
+      let shot_path = null, why = got.blob ? null : noPic ? 'removed by the person' : 'capture failed';
       const dev = uid ? null : fbDevice();
       if (got.blob) {
         const p = uid ? `${uid}/${Date.now()}.jpg` : `anon/${dev}/${Date.now()}.jpg`;
@@ -688,4 +720,40 @@ export function mountFeedback() {
   fbBtn.hidden = !fbOn(); if (!fbBtn.hidden) { fbPlace(); fbReplace(); }
   const h = location.hash || '#/'; fbBtn.classList.toggle('fb-home', h === '#/' || h === '#');
   if (!fbBtn.hidden && Date.now() - fbDotAt > 60000) { fbDotAt = Date.now(); fbDot(); }
+}
+
+// --- Report (launch readiness, 21.12) --------------------------------------------------------------------------------------------------
+// A quiet "Report" under an artist page, a work and an exhibition (app.js reportLink). It opens a small sheet: why (copyright, inappropriate,
+// other) and an optional word, and writes a note of kind 'report' into public.feedback, signed in or not (a phone's device id then, as the
+// notes do; at most 20 an hour). The control room (#/admin) lists them with a link to the thing reported.
+const REPORT_WHY = [['copyright', 'Copyright', 'This is my work, or someone else’s'], ['inappropriate', 'Inappropriate', 'Offensive, unsafe or not art'], ['other', 'Other', 'Something else']];
+export function reportSheet(target, label, opener) {
+  const wrap = document.createElement('div'); wrap.className = 'fb-wrap';
+  wrap.innerHTML = `<div class="fb-back"></div><form class="fb-sheet rp-sheet" role="dialog" aria-modal="true" aria-labelledby="rpT">
+    <div class="fb-h"><b id="rpT">${t('Report')}</b><button type="button" class="fb-x" aria-label="${t('Close')}"><span aria-hidden="true">×</span></button></div>
+    <p class="fb-hint" dir="auto">${esc(label || '')}</p>
+    <div class="fb-kinds rp-why" role="radiogroup" aria-label="${t('Why are you reporting this?')}">${REPORT_WHY.map(([k, h, s]) => `<button type="button" role="radio" aria-checked="false" data-why="${k}"><b>${t(h)}</b><span>${t(s)}</span></button>`).join('')}</div>
+    <label class="fb-l" for="rpBody">${t('Anything we should know? (optional)')}</label>
+    <textarea id="rpBody" rows="3" maxlength="500"></textarea>
+    <p class="fb-err" role="alert" hidden></p>
+    <div class="fb-row"><span class="fb-where"></span><button type="submit" class="fb-send" disabled>${t('Send report')}</button></div></form>`;
+  document.body.appendChild(wrap); document.documentElement.classList.add('fb-open');
+  const form = wrap.querySelector('form'), ta = wrap.querySelector('textarea'), send = wrap.querySelector('.fb-send'), err = wrap.querySelector('.fb-err');
+  let why = '';
+  const close = () => { wrap.classList.add('out'); document.documentElement.classList.remove('fb-open'); document.removeEventListener('keydown', key); setTimeout(() => { wrap.remove(); if (opener && opener.isConnected) opener.focus(); }, 180); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  wrap.querySelector('.fb-back').onclick = close; wrap.querySelector('.fb-x').onclick = close;
+  wrap.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { why = b.dataset.why; wrap.querySelectorAll('[data-why]').forEach(x => x.setAttribute('aria-checked', String(x === b))); send.disabled = false; });
+  form.onsubmit = async e => {
+    e.preventDefault(); if (send.disabled) return; send.disabled = true; send.textContent = t('Sending…'); err.hidden = true;
+    try {
+      const c = await client(), uid = await fbUid(), word = ta.value.trim();
+      const { error } = await c.from('feedback').insert({ ...(uid ? {} : { device_id: fbDevice() }), kind: 'report', report_target: target, report_reason: why,
+        body: word || `Report: ${why}`, screen: (location.hash || '#/').slice(0, 300), viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio || 1}`, user_agent: navigator.userAgent.slice(0, 400), app_version: await fbVersion() });
+      if (error) throw error;
+      form.innerHTML = `<p class="fb-ok" role="status">${t('<b>Thank you.</b> We will look at it.')}</p>`; setTimeout(close, 1800);
+    } catch (x) { err.textContent = t('Couldn’t send. Check the connection and try again.'); err.hidden = false; send.textContent = t('Send report'); send.disabled = false; console.warn(x); }
+  };
+  setTimeout(() => wrap.querySelector('[data-why]').focus(), 30);
 }

@@ -896,6 +896,8 @@ function showsByYear(shows) {
   const row = e => `<a class="row" href="${exHref(e)}">${e.images[0] ? im(e.images[0], '') : '<span class="ex-noim"></span>'}<div class="t"><div><b${DA}>${esc(e.title)}</b></div><div class="m"${DA}>${esc([e.venue, e.city].filter(Boolean).join(' · ') || (e.kind === 'online' ? T('Online exhibition') : T('Exhibition')))}</div></div><span></span></a>`;
   return `<div class="ex-years">${ys.map(y => `<div class="wk-y"><h4>${esc(y || T('Undated'))}</h4><div class="list">${shows.filter(e => yr(e) === y).map(row).join('')}</div></div>`).join('')}</div>`;
 }
+// (Launch readiness, 21.12) the quiet foot of a public page: Report (auth.js reportSheet) and the legal pages. target = "artist:<slug>" etc.
+const legalFoot = (kind, slug, label) => `<p class="lf"><button type="button" data-report="${kind}:${esc(slug)}" data-report-label="${esc(label)}">${T('Report')}</button><a href="terms.html">${T('Terms')}</a><a href="privacy.html">${T('Privacy')}</a><a href="accessibility.html">${T('Accessibility')}</a></p>`;
 function artistPage(slug) {
   let a = M.artists.find(x => x.slug === slug);
   if (a && a.alias) a = M.artist;
@@ -935,6 +937,7 @@ function artistPage(slug) {
       <div class="covers">${M.objects.map(o => `<a href="#/object/${o.slug}">${im(o.images[0], '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc(String(o.meta || '').split(' · ').map(MED).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
     ${!own && objectsOf(a).length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
       <div class="covers">${objectsOf(a).map(o => `<a href="#/work/${o.slug}">${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
+    ${legalFoot('artist', a.slug, a.name)}
   </div>`;
 }
 // On View: the artist's exhibition now, on the wall of the space it hangs in; one tap and you walk in
@@ -988,6 +991,7 @@ function exhibition(slug) {
     <section class="sec"><div class="sec-h"><h2>${T('About the exhibition')}</h2></div><div class="prose">${e.text.map(p => `<p>${esc(p)}</p>`).join('')}</div></section>
     ${e.images.length ? `<section class="sec"><div class="sec-h"><h2>${T('Installation views')}</h2></div>
       <div class="views">${e.images.map((p, i) => `<button type="button" data-zoom="${esc(src(p))}" aria-label="${T('Installation view {n}', { n: i + 1 })}">${im(p, T('Installation view {n} of {title}', { n: i + 1, title: e.title }), '', '60vw')}</button>`).join('')}</div></section>` : ''}
+    ${legalFoot('exhibition', e.slug, e.title)}
   </div>`;
 }
 
@@ -1005,6 +1009,7 @@ function work(slug) {
       ${ex ? `<a class="onview" href="${exHref(ex)}">${im(ex.images[0], '')}<div><h3>${esc(ex.title)}</h3><div class="m">${T('From the exhibition')} · ${esc(place(ex))}</div></div></a>` : ''}
     </div>
     <nav class="pn" aria-label="${T('More works')}">${prev ? `<a href="#/work/${prev.slug}">${arrow.back} ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#/work/${next.slug}">${esc(next.title)} ${arrow.next}</a>` : '<span></span>'}</nav>
+    ${legalFoot('work', w.slug, w.title)}
   </div>`;
 }
 
@@ -1594,6 +1599,7 @@ async function enterStreet() {
 }
 
 function wire() {
+  document.querySelectorAll('[data-report]').forEach(b => b.onclick = () => import('./auth.js').then(m => m.reportSheet(b.dataset.report, b.dataset.reportLabel, b)).catch(e => console.warn(e)));
   const back = document.getElementById('backBtn');
   if (back) back.onclick = () => { if (history.length > 1) history.back(); else location.hash = '#/'; };
   const q = document.getElementById('q');

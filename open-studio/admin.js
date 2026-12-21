@@ -16,9 +16,9 @@ import { client } from './auth.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const REPO = 'eladamsalemart/eladamsalem.github.io';
 const USERS = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/admin-users';
-const NAV = [['', 'תור'], ['artists', 'קהילה'], ['shows', 'תערוכות'], ['curated', 'מוזיאון'], ['agent', 'סוכן'], ['system', 'מערכת']];
-const TITLES = { '': 'תור', artists: 'קהילה', shows: 'תערוכות', agent: 'סוכן', curated: 'המוזיאון', system: 'מערכת' };
-const TAB_OF = { '': '', artists: 'artists', people: 'artists', shows: 'shows', agent: 'agent', curated: 'curated', system: 'system', requests: 'system', health: 'system' };
+const NAV = [['', 'תור'], ['artists', 'קהילה'], ['shows', 'תערוכות'], ['curated', 'מוזיאון'], ['reports', 'דיווחים'], ['agent', 'סוכן'], ['system', 'מערכת']];
+const TITLES = { '': 'תור', artists: 'קהילה', shows: 'תערוכות', agent: 'סוכן', curated: 'המוזיאון', reports: 'דיווחים', system: 'מערכת' };
+const TAB_OF = { '': '', artists: 'artists', people: 'artists', shows: 'shows', agent: 'agent', curated: 'curated', reports: 'reports', system: 'system', requests: 'system', health: 'system' };
 let M = null;                                    // the app's content
 let APP = null, GO = null, KEYS = null, QC = null, HC = null, QT = '';   // the page; navigation; key handler; queue and health caches; queue title
 const day = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -133,6 +133,7 @@ async function draw(hash, keepScroll) {
   if (tab === 'artists') body = await artists(c);
   else if (tab === 'people') body = await people(c);
   else if (tab === 'shows') body = await showsTab(c);
+  else if (tab === 'reports') body = `<div class="ax-narrow">${await reports(c)}</div>`;
   else if (tab === 'agent') body = agentTab();
   else if (tab === 'curated') body = `<div class="ax-narrow">${await curated(c)}</div>`;
   else if (nt === 'system') body = system();
@@ -261,6 +262,21 @@ async function people(c) {
   return `${seg('people', na ?? 0, rows.length)}<div class="ax-sum"><div><b>${today}</b><span>היום</span></div><div><b>${week}</b><span>השבוע</span></div><div><b>${rows.length}</b><span>בסך הכל</span></div></div>
     <div class="ax-cols" style="margin-top:12px">${kv('נרשמו בתור', count(r => roleName(r.role)))}${kv('נכנסו עם', count(r => r.provider === 'google' ? 'Google' : 'מייל'))}${kv('מאיפה', count(r => r.country).slice(0, 6))}</div>
     <section class="ax-sec ax-list" style="padding-top:22px"><h2>האחרונים</h2><div class="adm-table">${rows.slice(0, 60).map(r => `<div><b>${esc(who(r))}</b><span>${r.role ? roleName(r.role) : '—'}</span><span>${esc(r.country || '')}</span><span>${ago(r.created_at)}</span></div>`).join('')}</div></section>`;
+}
+
+// --- reports (21.12): "Report" on an artist page, a work or an exhibition lands in public.feedback as kind 'report' ----------------------
+const WHY = { copyright: 'זכויות יוצרים', inappropriate: 'תוכן לא ראוי', other: 'אחר' }, KINDS = { artist: 'אמן/ית', work: 'עבודה', exhibition: 'תערוכה' };
+const reportHref = t => { const [k, id] = String(t || '').split(':'); return k && id ? `#/${k}/${encodeURIComponent(id)}` : ''; };
+async function reports(c) {
+  const { data: rows, error } = await c.from('feedback').select('id,created_at,body,report_target,report_reason,status').eq('kind', 'report').order('created_at', { ascending: false }).limit(200);
+  if (error) return `<p class="m">אי אפשר לקרוא דיווחים עדיין (${esc(error.message)}). ייתכן שהמיגרציה 2026-12-21_launch_legal עוד לא הורצה.</p>`;
+  const open = rows.filter(r => r.status === 'open'), rest = rows.filter(r => r.status !== 'open');
+  const card = r => `<article class="ax-card" data-report-id="${r.id}"><div class="ax-hd"><div><div class="ax-kind">${esc(KINDS[String(r.report_target).split(':')[0]] || 'דיווח')} · ${esc(WHY[r.report_reason] || r.report_reason || '')}</div>
+    <h2 dir="auto">${esc(String(r.report_target || '').split(':').slice(1).join(':'))}</h2></div><span class="st-flag">${ago(r.created_at)}</span></div>
+    ${r.body && !/^Report: /.test(r.body) ? `<p class="m" dir="auto">${esc(r.body)}</p>` : ''}
+    <div class="ax-act"><a class="btn g" href="${reportHref(r.report_target)}">לפתוח את העמוד</a>${r.status === 'open' ? `<button type="button" class="btn f" data-report-done="${r.id}">טופל</button>` : `<span class="m small">טופל</span>`}</div></article>`;
+  return `<section class="ax-sec"><div class="sec-h"><h2>פתוחים</h2><span class="more">${open.length}</span></div>${open.map(card).join('') || '<p class="m small">אין דיווחים פתוחים.</p>'}</section>
+    ${rest.length ? `<section class="ax-sec"><div class="sec-h"><h2>טופלו</h2><span class="more">${rest.length}</span></div>${rest.slice(0, 40).map(card).join('')}</section>` : ''}`;
 }
 
 // --- the museum, lightly: what hangs in each room of the street (the museum and its exhibitions are edited on the Desk, on a computer) -----
@@ -493,6 +509,7 @@ function toast(msg, undo) {
 const fail = e => toast(`לא הצליח: ${e.message || e}`);
 
 function wire(app, c, tab) {
+  app.querySelectorAll('[data-report-done]').forEach(b => b.onclick = async () => { b.disabled = true; const { error } = await c.from('feedback').update({ status: 'done' }).eq('id', +b.dataset.reportDone); if (error) { b.disabled = false; return; } again(); });
   const $ = s => app.querySelector(s), go = GO;
   app.querySelectorAll('[data-preview]').forEach(b => b.onclick = async () => {
     const { startPreview } = await import('./auth.js');

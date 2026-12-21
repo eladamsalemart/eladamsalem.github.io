@@ -569,4 +569,18 @@ export default {
   'Tell us what to fix, and what to keep': 'מה לתקן, ומה לשמור', 'On every screen there is a small speech bubble. Tap it to write a note: Improve for something to fix, Keep for something you love. We see the screen you were on, and we write back there.': 'בכל מסך יש בועת דיבור קטנה. נגיעה בה, וכותבים הערה: מה לתקן, ומה לשמור. אנחנו רואים את המסך, ועונים שם.',
   'one|On view now': 'מוצגת עכשיו',
   'Prototype': 'אב־טיפוס',
+  // launch readiness (21.12): terms, accessibility, report, the rights box, the note's picture. (new) written for the owner and the lawyer to fix.
+  'or': 'או',
+  'By continuing you agree to the <a href="terms.html">Terms</a> and the <a href="privacy.html">Privacy Policy</a>.': 'בהמשך אתם מסכימים ל<a href="terms.html">תנאי השימוש</a> ול<a href="privacy.html">מדיניות הפרטיות</a>.',
+  'Accessibility': 'נגישות', 'Accessibility statement': 'הצהרת נגישות', 'Terms of use': 'תנאי שימוש', 'Terms': 'תנאי שימוש',
+  'One thing before your studio': 'עוד דבר אחד לפני הסטודיו',
+  'The works I upload are mine, or I have the right to show them.': 'העבודות שאני מעלה הן שלי, או שיש לי זכות להציג אותן.',
+  'See the <a href="terms.html">Terms of use</a>.': 'ראו את <a href="terms.html">תנאי השימוש</a>.',
+  'Report': 'דיווח', 'Why are you reporting this?': 'למה לדווח על זה?', 'Copyright': 'זכויות יוצרים', 'This is my work, or someone else’s': 'זו העבודה שלי, או של מישהו אחר',
+  'Inappropriate': 'לא ראוי', 'Offensive, unsafe or not art': 'פוגעני, מסוכן או לא אמנות', 'Other': 'אחר', 'Something else': 'משהו אחר',
+  'Anything we should know? (optional)': 'משהו שכדאי שנדע? (לא חובה)', 'Send report': 'לשלוח דיווח', '<b>Thank you.</b> We will look at it.': '<b>תודה.</b> נבדוק.',
+  'Couldn’t send. Check the connection and try again.': 'השליחה לא הצליחה. בדקו את החיבור ונסו שוב.',
+  'The picture of this screen that goes with your note': 'תמונת המסך שתצורף להערה',
+  'This picture of the screen goes with your note, so we see what you saw.': 'התמונה הזאת של המסך תישלח עם ההערה, כדי שנראה מה ראיתם.',
+  'Remove picture': 'להסיר את התמונה', 'Sent without a picture.': 'תישלח בלי תמונה.',
 };

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<!-- DRAFT: lawyer review needed -->
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Accessibility statement · Open Studio</title>
+<meta name="description" content="Open Studio accessibility statement, in Hebrew and English.">
+<link rel="canonical" href="https://eladamsalem.com/open-studio/accessibility.html">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#EFE9DD">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+:root{--wall:#EFE9DD;--paper:#F6F1E7;--ink:#1B1A17;--muted:#5E594F;--line:#CFC7B6;
+  --serif:'Fraunces',Georgia,serif;--sans:'IBM Plex Sans',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--wall:#171613;--paper:#1F1D19;--ink:#EFE9DD;--muted:#A49D8F;--line:#3A362E;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+main{max-width:680px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 72px max(20px,env(safe-area-inset-left))}
+a{color:var(--ink);text-underline-offset:3px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}
+.tabs{display:flex;gap:6px}
+.tabs button{min-height:44px;min-width:64px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:600 15px var(--sans);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--wall);border-color:var(--ink)}
+.tabs button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1{font:400 clamp(36px,9vw,54px)/1.04 var(--serif);margin:18px 0 8px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 28px}
+h2{font:400 25px/1.2 var(--serif);margin:34px 0 8px}
+p,li{max-width:62ch}
+ul,ol{padding-inline-start:22px;margin:8px 0}
+li{margin:5px 0}
+dl{display:grid;gap:0;margin:12px 0;border-top:1px solid var(--line)}
+dl div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+dt{font-weight:600}dd{margin:0;color:var(--muted)}
+@media (max-width:480px){dl div{grid-template-columns:minmax(0,1fr);gap:2px}}
+[hidden]{display:none!important}
+section[lang=he]{font-family:'Assistant','Heebo',var(--sans)}
+footer{margin-top:48px;color:var(--muted);font-size:14px}
+footer a{display:inline-block;padding:10px 4px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a class="back" href="./"><span data-en>&larr; Open Studio</span><span data-he hidden>Open Studio &rarr;</span></a>
+    <div class="tabs" role="group" aria-label="Language / שפה"><button type="button" data-l="he" lang="he" aria-pressed="false">עברית</button><button type="button" data-l="en" lang="en" aria-pressed="false">English</button></div></div>
+  <section lang="he" dir="rtl">
+  <h1>הצהרת נגישות</h1>
+  <p class="sub">הבדיקה האחרונה: 21 בדצמבר 2026.</p>
+  <p>ב־Open Studio חשוב לנו שכל אחד יוכל לראות אמנות, כולל אנשים עם מוגבלות. אנחנו פועלים להנגיש את האפליקציה, שהיא אפליקציית רשת שנפתחת בדפדפן, בעיקר בטלפון.</p>
+
+  <h2>רמת הנגישות</h2>
+  <p>היעד שלנו הוא עמידה בתקן הישראלי ת"י 5568, המבוסס על הנחיות WCAG 2.1 ברמה AA, והתאמה לתקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), התשע"ג־2013. האפליקציה עדיין אינה עומדת בתקן במלואו, ואנחנו משפרים אותה בהדרגה.</p>
+
+  <h2>מה כבר נעשה</h2>
+  <ul>
+    <li>מבנה כותרות ותפריטים שאפשר לנווט בו עם קורא מסך, ותוויות לכפתורים ולשדות.</li>
+    <li>שטח מגע של 44 על 44 פיקסלים לפחות לכל כפתור וקישור שמופעל בנגיעה.</li>
+    <li>ניגודיות צבעים, והתאמה להגדלת טקסט של המכשיר.</li>
+    <li>האפליקציה זמינה בעברית (מימין לשמאל) ובאנגלית.</li>
+    <li>צמצום תנועה למי שהגדיר זאת במכשיר.</li>
+  </ul>
+
+  <h2>מה עדיין אינו נגיש</h2>
+  <ul>
+    <li><b>החלל התלת־ממדי</b> (חדרי תערוכה והמוזיאון שמסתובבים בהם) מבוסס על ציור גרפי ועל תנועה במרחב, ואינו נגיש לקורא מסך ולהפעלה במקלדת בלבד.</li>
+    <li>חלק מהתמונות של עבודות אמנות הן תיאור חלקי בלבד, כי האמנים לא תמיד מוסיפים תיאור טקסטואלי.</li>
+    <li>המפה של מה מוצג עכשיו היא ויזואלית; רשימת המקומות והתערוכות מופיעה גם בטקסט.</li>
+  </ul>
+
+  <h2>החלופה לחלל התלת־ממדי</h2>
+  <p>כל תערוכה שאפשר להיכנס אליה בתלת־ממד מופיעה גם כעמוד רגיל: רשימת העבודות לפי הסדר, עם שם, שנה, חומר ומידות, והטקסט על התערוכה. כל עבודה היא עמוד משלה, אפשר להגדיל אותה, ורשימות התערוכות והאמנים באפליקציה זמינות לקורא מסך וללא מעבר לתלת־ממד.</p>
+
+  <h2>פנייה בנושא נגישות</h2>
+  <p>נתקלתם בבעיה, או צריכים את המידע בדרך אחרת? כתבו לרכז הנגישות של Open Studio: <a href="mailto:ooopenstudio@gmail.com?subject=%D7%A0%D7%92%D7%99%D7%A9%D7%95%D7%AA">ooopenstudio@gmail.com</a>. נא לציין את העמוד, את המכשיר ואת הדפדפן, ואת הבעיה. נשתדל להשיב בתוך 14 ימים ולטפל בפנייה בהקדם.</p>
+  <p>אם אינכם שבעי רצון מהמענה, אפשר לפנות לנציבות שוויון זכויות לאנשים עם מוגבלות במשרד המשפטים, ב־<a href="https://www.gov.il/he/departments/the_commission_for_equal_rights_of_persons_with_disabilities">gov.il</a>.</p>
+
+  <h2>פרטים</h2>
+  <p>הצהרה זו נכתבה ב־21 בדצמבר 2026, בעקבות בדיקה פנימית של האפליקציה בטלפון. היא תתעדכן אחרי שינויים מהותיים ובבדיקה תקופתית.</p>
+  </section>
+  <section lang="en" dir="ltr">
+  <h1>Accessibility statement</h1>
+  <p class="sub">Last reviewed 21 December 2026.</p>
+  <p>At Open Studio we want everyone, including people with disabilities, to be able to see art. The app is a web app that opens in a browser, mostly on a phone, and we are working to make it accessible.</p>
+
+  <h2>Target</h2>
+  <p>We aim to meet Israeli Standard 5568, which is based on WCAG 2.1 level AA, and the Equal Rights for Persons with Disabilities (Service Accessibility Adjustments) Regulations, 2013. The app does not yet meet the standard in full, and we are improving it step by step.</p>
+
+  <h2>What is in place</h2>
+  <ul>
+    <li>Headings and menus that can be navigated with a screen reader, and labels for buttons and fields.</li>
+    <li>A touch area of at least 44 by 44 pixels for every button and link used by touch.</li>
+    <li>Colour contrast, and respect for the device's text size.</li>
+    <li>Hebrew (right to left) and English.</li>
+    <li>Reduced motion for people who set it on their device.</li>
+  </ul>
+
+  <h2>What is not yet accessible</h2>
+  <ul>
+    <li><b>The 3D space</b> (the exhibition rooms and the museum you walk through) is drawn graphically and moved through in space, and cannot be used with a screen reader or a keyboard alone.</li>
+    <li>Some pictures of artworks have only a partial description, because artists do not always add a text description.</li>
+    <li>The map of what is on is visual; the list of places and exhibitions is also given as text.</li>
+  </ul>
+
+  <h2>The alternative to the 3D space</h2>
+  <p>Every exhibition you can enter in 3D also has an ordinary page: the list of works in order, with title, year, medium and size, and the exhibition text. Each work has its own page and can be enlarged, and the lists of exhibitions and artists work with a screen reader without entering 3D.</p>
+
+  <h2>Accessibility contact and complaints</h2>
+  <p>Found a problem, or need the information in another way? Write to Open Studio's accessibility contact: <a href="mailto:ooopenstudio@gmail.com?subject=Accessibility">ooopenstudio@gmail.com</a>. Please say which page, which device and browser, and what happened. We aim to reply within 14 days and to handle it promptly.</p>
+  <p>If you are not satisfied with the answer you can turn to the Commission for Equal Rights of Persons with Disabilities at Israel's Ministry of Justice, at <a href="https://www.gov.il/en/departments/the_commission_for_equal_rights_of_persons_with_disabilities">gov.il</a>.</p>
+
+  <h2>Details</h2>
+  <p>This statement was written on 21 December 2026, after an internal review of the app on a phone. It will be updated after material changes and at periodic reviews.</p>
+  </section>
+
+  <footer><a href="terms.html">Terms / תנאי שימוש</a> · <a href="privacy.html">Privacy / פרטיות</a> · <a href="accessibility.html">Accessibility / נגישות</a> · <a href="mailto:ooopenstudio@gmail.com">ooopenstudio@gmail.com</a></footer>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search).get('lang'), saved = '';
+  try { saved = localStorage.getItem('os-lang') || ''; } catch (e) {}
+  var l = q === 'he' || q === 'en' ? q : saved === 'he' || saved === 'en' ? saved : /^he|^iw/i.test(navigator.language || '') ? 'he' : 'he';
+  function show(x) {
+    document.documentElement.lang = x; document.documentElement.dir = 'ltr';
+    document.querySelectorAll('section[lang]').forEach(function (s) { s.hidden = s.lang !== x; });
+    document.querySelectorAll('[data-en]').forEach(function (s) { s.hidden = x !== 'en'; });
+    document.querySelectorAll('[data-he]').forEach(function (s) { s.hidden = x !== 'he'; });
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === x)); });
+    document.title = x === 'he' ? 'הצהרת נגישות · Open Studio' : 'Accessibility statement · Open Studio';
+  }
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { show(b.dataset.l); }; });
+  show(l);
+})();
+</script>
+</body>
+</html>

@@ -1374,6 +1374,18 @@ body.previewing{padding-top:calc(56px + env(safe-area-inset-top,0px))}
 .st-how{margin:10px 0;padding-left:22px;display:grid;gap:8px;font-size:15px}.st-how li::marker{font-weight:700}.st-after{padding:14px;border:1.5px dashed var(--edge,var(--line));border-radius:12px}
 .st-step h2{font-size:20px}
 .lite .adm{font-size:17px;line-height:1.55}.lite .ax-meta,.lite .ax-sum span,.lite .ax-keys,.lite .adm .m,.lite .adm small{font-size:15px!important;color:var(--muted)}.lite .ax-l,.lite .ax-tabs a{font-size:15px;font-weight:600}.lite .ax-badge{font-size:13px;background:#1B5E3F}.lite .ax-card h3,.lite .ax-row b{font-weight:700}
+/* Launch readiness (21.12): the quiet foot of an artist, work or exhibition page (Report, Terms, Privacy, Accessibility), the sign-in screen's order, the artist's rights box */
+.lf{display:flex;flex-wrap:wrap;gap:0 4px;margin:34px 0 18px;padding-top:6px;border-top:1px solid var(--line);font-size:13px}
+.lf a,.lf button{display:inline-flex;align-items:center;min-height:44px;padding:0 10px 0 0;border:0;background:none;color:var(--muted);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lf button{margin-inline-end:6px}
+.wl-or{display:flex;align-items:center;gap:12px;margin:2px 0;color:var(--muted);font-size:13px}.wl-or::before,.wl-or::after{content:"";flex:1;height:1px;background:var(--line)}
+main .wl-google{min-height:58px;border:1.5px solid var(--ink)}
+main .wl-btns .wl-email{background:none;color:var(--ink);border-color:var(--line);min-height:50px;font-weight:500}
+.wl-fine+.wl-fine{margin-top:4px}
+.wl-rights{display:grid;gap:14px;padding:6px 0}.wl-rights h2{font:400 26px/1.15 var(--serif);margin:0}
+.wl-check{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;min-height:44px;font-size:16px;line-height:1.4;cursor:pointer}
+.wl-check input{width:26px;height:26px;margin:2px 0 0;accent-color:var(--ink)}
+.rp-why{grid-template-columns:1fr}
 /* Notes: "Improve / Keep" on every screen (auth.js mountFeedback, 29.11). The button is itself 44x44 (the touch area); only a 30px
    quiet circle shows. Sits just above the tab bar on the right, never over the 3D viewer's own controls (there: right edge, mid-height). */
 .fb-btn{position:fixed;z-index:150;right:calc(max(0px,(100vw - 430px)/2) + 2px);bottom:calc(58px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
@@ -1406,6 +1418,10 @@ body:has(.sv) .fb-btn{bottom:auto;top:calc(50% + 40px)}
 .fb-send:disabled{opacity:.35;cursor:default}
 .fb-ok{margin:18px 0;text-align:center;font-size:16px}
 .fb-btn.fb-new::after{content:'';position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#C2503A;border:2px solid var(--paper)}
+.fb-shot{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center}.fb-shot[hidden],.fb-noshot[hidden]{display:none}
+.fb-shot img{width:96px;max-height:128px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);background:var(--wall)}
+.fb-shot>div{display:grid;gap:2px;justify-items:start}
+.fb-rm{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .fb-hint{margin:0;font-size:12.5px;color:var(--muted)}
 .fb-mine{min-height:44px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .fb-t{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}.fb-tm{margin:0;font-size:12.5px;color:var(--muted)}.fb-tb{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}

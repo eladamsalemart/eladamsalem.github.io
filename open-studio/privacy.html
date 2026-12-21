@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- DRAFT: lawyer review needed -->
+<html lang="he">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Privacy · Open Studio</title>
-<meta name="description" content="What Open Studio keeps about you, why, and how to have it deleted.">
+<meta name="description" content="What Open Studio keeps about you, why, and how to have it deleted. Hebrew and English.">
 <link rel="canonical" href="https://eladamsalem.com/open-studio/privacy.html">
 <link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#EFE9DD">
@@ -19,70 +20,161 @@
 body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 main{max-width:680px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 72px max(20px,env(safe-area-inset-left))}
 a{color:var(--ink);text-underline-offset:3px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}
-h1{font:400 clamp(38px,9vw,56px)/1.02 var(--serif);margin:18px 0 8px;letter-spacing:-.01em}
+.tabs{display:flex;gap:6px}
+.tabs button{min-height:44px;min-width:64px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:600 15px var(--sans);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--wall);border-color:var(--ink)}
+.tabs button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1{font:400 clamp(36px,9vw,54px)/1.04 var(--serif);margin:18px 0 8px;letter-spacing:-.01em}
 .sub{color:var(--muted);margin:0 0 28px}
-h2{font:400 26px/1.15 var(--serif);margin:36px 0 8px}
+h2{font:400 25px/1.2 var(--serif);margin:34px 0 8px}
 p,li{max-width:62ch}
-ul{padding-left:20px;margin:8px 0}
-li{margin:4px 0}
+ul,ol{padding-inline-start:22px;margin:8px 0}
+li{margin:5px 0}
 dl{display:grid;gap:0;margin:12px 0;border-top:1px solid var(--line)}
 dl div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 dt{font-weight:600}dd{margin:0;color:var(--muted)}
 @media (max-width:480px){dl div{grid-template-columns:minmax(0,1fr);gap:2px}}
+[hidden]{display:none!important}
+section[lang=he]{font-family:'Assistant','Heebo',var(--sans)}
 footer{margin-top:48px;color:var(--muted);font-size:14px}
+footer a{display:inline-block;padding:10px 4px}
 </style>
 </head>
 <body>
 <main>
-  <a class="back" href="./">← Open Studio</a>
-  <h1>Privacy</h1>
-  <p class="sub">What Open Studio keeps about you, why, and how to have it deleted. Updated 3 November 2026.</p>
+  <div class="top"><a class="back" href="./"><span data-en>&larr; Open Studio</span><span data-he hidden>Open Studio &rarr;</span></a>
+    <div class="tabs" role="group" aria-label="Language / שפה"><button type="button" data-l="he" lang="he" aria-pressed="false">עברית</button><button type="button" data-l="en" lang="en" aria-pressed="false">English</button></div></div>
+  <section lang="he" dir="rtl">
+  <h1>מדיניות פרטיות</h1>
+  <p class="sub">מה Open Studio שומרת עליכם, למה, ואיך למחוק. עודכן לאחרונה: 21 בדצמבר 2026.</p>
+  <p>Open Studio היא אפליקציה לצפייה באמנות, שנעשית בישראל. אפשר לפנות אלינו בכתובת <a href="mailto:ooopenstudio@gmail.com">ooopenstudio@gmail.com</a>. מדיניות זו חלה על האפליקציה ועל האתר שלה, ונכתבה בהתאם לחוק הגנת הפרטיות, התשמ"א־1981, כולל תיקון 13.</p>
 
-  <p>Open Studio is an app for seeing art: artists' works at their real size, exhibitions you can walk through, and a map
-  of what's on. It is made in Israel. You can reach us at <a href="mailto:ooopenstudio@gmail.com">ooopenstudio@gmail.com</a>.</p>
-
-  <h2>What we keep</h2>
+  <h2>איזה מידע אנחנו שומרים, ולאיזו מטרה</h2>
   <dl>
-    <div><dt>Your email address</dt><dd>To sign you in. We send it a code or a link, and nothing else unless you ask.</dd></div>
-    <div><dt>Your name</dt><dd>Typed by you, or taken from your Google account if you sign in with Google.</dd></div>
-    <div><dt>Age, country, gender</dt><dd>Asked when you sign up with email, so what we show suits you. Gender can be “Prefer not to say”.</dd></div>
-    <div><dt>Artist or art lover</dt><dd>Which you chose, so the app opens the right way for you.</dd></div>
+    <div><dt>כתובת מייל</dt><dd>כדי להיכנס לחשבון. אנחנו שולחים אליה קוד או קישור, ולא שולחים שום דבר אחר אם לא ביקשתם. המטרה: זיהוי והתחברות.</dd></div>
+    <div><dt>שם</dt><dd>שמוזן על ידכם, או נלקח מחשבון Google אם נכנסתם איתו. המטרה: להציג אתכם באפליקציה ולפנות אליכם.</dd></div>
+    <div><dt>גיל, מדינה, מגדר (לא חובה)</dt><dd>אם תבחרו למסור. המטרה: התאמת מה שמוצג לכם. אפשר "מעדיפים לא לומר".</dd></div>
+    <div><dt>אמן או אוהב אמנות</dt><dd>מה בחרתם, כדי שהאפליקציה תיפתח בדרך הנכונה.</dd></div>
+    <div><dt>שפה</dt><dd>העברית או האנגלית שבחרתם, כדי שהאפליקציה תיפתח בה גם בטלפון אחר.</dd></div>
+    <div><dt>הסכמה לתנאים</dt><dd>מתי אישרתם את תנאי השימוש, ולאמנים גם מתי אישרתם שהעבודות שלכם הן שלכם או שיש לכם זכות להציגן. המטרה: הוכחת הסכמה.</dd></div>
+    <div><dt>עבודות, תמונות וטקסטים של אמנים</dt><dd>מה שאמן מעלה לסטודיו שלו, כולל תמונות ששמורות אצלנו. המטרה: להציג אותם באפליקציה, לפי הרישיון שבתנאי השימוש. אמן שמחבר חשבון Instagram: אנחנו שומרים את הפוסטים שבחר להביא ומפתח לקריאתם, ולא מפרסמים בשמו.</dd></div>
+    <div><dt>הערות ודיווחים</dt><dd>הערה שנשלחה דרך כפתור ההערות: הטקסט, המסך שבו הייתם, סוג המכשיר, גרסת האפליקציה, ותמונת המסך אם לא הסרתם אותה לפני השליחה. כשאין חשבון, מזהה אקראי של המכשיר. גם דיווח על תוכן נשמר כך: מה דווח, הסיבה והטקסט שכתבתם. המטרה: לתקן ולשפר את האפליקציה ולטפל בדיווחים. תמונת המסך עלולה להכיל מידע שמופיע על המסך, ולכן היא מוצגת לכם לפני השליחה ואפשר להסירה.</dd></div>
+    <div><dt>נתוני ביצועים אנונימיים</dt><dd>בחלק מהביקורים בחדר תלת־ממדי נשלחת רשומה קטנה: סוג המכשיר, גודל המסך, זמני ציור ושימוש בזיכרון, ומזהה אקראי לביקור. ללא חשבון, ללא כתובת IP וללא פרטים אישיים. נמחקת אחרי 60 יום. המטרה: לוודא שהחדרים רצים היטב בטלפונים.</dd></div>
   </dl>
-  <p>When you sign in with Google, Google tells us your name, your email address and your profile picture. We keep the
-  name and the email. We never see your Google password, and we ask Google for nothing more.</p>
-  <p>When an artist connects their Instagram account, we keep the posts they choose to bring into their studio (the
-  pictures and their captions) and a key from Instagram that lets us read them. We never see the Instagram password,
-  and we don't post, comment or send messages.</p>
+  <p>כשנכנסים עם Google, Google מוסרת לנו שם, כתובת מייל ותמונת פרופיל; אנחנו שומרים את השם והמייל. אנחנו לא רואים את הסיסמה ולא מבקשים דבר נוסף. אין אצלנו כלי ניתוח התנהגות או פרסום של צד שלישי.</p>
 
-  <h2>What stays on your phone</h2>
-  <p>The artists, shows and places you follow, and what you looked at last, are kept in your own browser, not on our
-  servers. If you let the map use your location, it is used on your phone to show where you are and is never sent to
-  us. A route you ask for sends its start and end points to the open routing service of OpenStreetMap.</p>
+  <h2>הבסיס לשימוש במידע</h2>
+  <p>אנחנו משתמשים במידע בהסכמתכם (כשנרשמים, ובמה שתבחרו למסור), כדי לתת לכם את השירות שביקשתם, ולצורך אינטרסים לגיטימיים כמו אבטחה, טיפול בדיווחים ושיפור האפליקציה. אין חובה חוקית למסור מידע, אך בלי כתובת מייל או חשבון Google אי אפשר ליצור חשבון. את ההסכמה אפשר לבטל בכל עת בסגירת החשבון.</p>
 
-  <h2>Who sees it</h2>
+  <h2>מה נשאר אצלכם בטלפון</h2>
+  <p>האמנים, התערוכות והמקומות שאתם עוקבים אחריהם, ומה שראיתם לאחרונה, נשמרים בדפדפן שלכם ולא בשרתים שלנו. אם תתירו למפה להשתמש במיקום, הוא משמש בטלפון בלבד ולא נשלח אלינו. מסלול שתבקשו שולח את נקודת ההתחלה והסיום לשירות הניווט הפתוח של OpenStreetMap.</p>
+
+  <h2>מי מקבל את המידע, והעברה אל מחוץ לישראל</h2>
   <ul>
-    <li>Only you can read your details. Other people using Open Studio can't see them.</li>
-    <li>We don't sell your details, share them with advertisers, or show ads.</li>
-    <li>Your account is held by Supabase, the service that runs our sign-in and database. Sign-in emails are sent
-      through Google's Gmail.</li>
-    <li>Pages load fonts from Google Fonts and map images from OpenFreeMap, which see your device's address the way
-      any website does.</li>
+    <li>המידע שלכם נשמר אצל <b>Supabase</b>, שמספקת לנו את ההתחברות ומסד הנתונים. <b>השרתים נמצאים בסיאול, דרום קוריאה (אזור ap-northeast-2), כלומר מחוץ לישראל.</b> בכך אתם מסכימים להעברת המידע לשם לצורך מתן השירות.</li>
+    <li>כניסה עם Google מתבצעת מול Google. מיילים של קוד כניסה נשלחים דרך Gmail של Google.</li>
+    <li>העמודים טוענים גופנים מ־Google Fonts ותמונות מפה מ־OpenFreeMap, שרואים את כתובת ה־IP של המכשיר, כמו בכל אתר.</li>
+    <li>איננו מוכרים מידע, איננו מעבירים אותו למפרסמים ואיננו מציגים פרסומות.</li>
+    <li>רק אתם רואים את הפרטים שלכם. העבודות והעמודים שאמנים מפרסמים גלויים לכולם. בעלי האפליקציה ניגשים למידע רק כדי לתפעל את השירות ולטפל בפניות.</li>
+    <li>אנחנו עשויים למסור מידע אם הדין או צו שיפוטי מחייבים זאת.</li>
   </ul>
 
-  <h2>Deleting your account</h2>
-  <p>Write to <a href="mailto:ooopenstudio@gmail.com?subject=Delete%20my%20account">ooopenstudio@gmail.com</a> from the
-  address you signed up with, and we delete your account and everything kept with it within 30 days. You can change
-  your details at any time under Account, “Change your details”. To clear what is kept on your phone, clear the site's
-  data in your browser. Step by step, Instagram included: <a href="data-deletion.html">Deleting your data</a>.</p>
+  <h2>כמה זמן אנחנו שומרים</h2>
+  <ul>
+    <li>פרטי החשבון והעבודות: כל עוד החשבון קיים, ונמחקים עד 30 יום מבקשת מחיקה.</li>
+    <li>הערות, דיווחים ותמונות מסך: עד 24 חודשים מיום השליחה, או עד שתבקשו למחוק.</li>
+    <li>נתוני ביצועים אנונימיים: 60 יום.</li>
+    <li>גיבויים: מתרוקנים מתוך מחזור הגיבוי של השירות, עד כ־35 יום אחרי המחיקה.</li>
+  </ul>
+
+  <h2>הזכויות שלכם</h2>
+  <p>לפי החוק, מותר לכם לעיין במידע שנשמר עליכם, לבקש לתקן מידע שאינו נכון, ולבקש למחוק אותו. את הפרטים אפשר לשנות בכל עת בחשבון, ב"לשנות את הפרטים". לבקשה לעיון, לתיקון או למחיקה כתבו אלינו בכתובת <a href="mailto:ooopenstudio@gmail.com?subject=%D7%91%D7%A7%D7%A9%D7%AA%20%D7%9E%D7%99%D7%93%D7%A2">ooopenstudio@gmail.com</a> מהכתובת שנרשמתם איתה, ונענה בתוך 30 יום. לפרטים צעד אחר צעד, כולל Instagram: <a href="data-deletion.html">מחיקת המידע שלכם</a>. אפשר גם לפנות לרשות להגנת הפרטיות.</p>
+
+  <h2>קטינים</h2>
+  <p>האפליקציה מיועדת לבני 16 ומעלה. מי שטרם מלאו לו 18 פותח חשבון בהסכמת הורה או אפוטרופוס. אם נודע לנו שנפתח חשבון בניגוד לכך, נמחק אותו.</p>
+
+  <h2>אבטחה</h2>
+  <p>המידע נשמר אצל ספק מוכר, בחיבור מוצפן, ועם הרשאות שמגבילות את הגישה לכל שורה לבעליה. אין שיטה מאובטחת לחלוטין, ונשתדל לצמצם סיכונים.</p>
+
+  <h2>שינויים</h2>
+  <p>אם המדיניות משתנה באופן מהותי, נאמר זאת באפליקציה לפני שהשינוי חל.</p>
+  </section>
+  <section lang="en" dir="ltr">
+  <h1>Privacy Policy</h1>
+  <p class="sub">What Open Studio keeps about you, why, and how to have it deleted. Last updated 21 December 2026.</p>
+  <p>Open Studio is an app for seeing art, made in Israel. You can reach us at <a href="mailto:ooopenstudio@gmail.com">ooopenstudio@gmail.com</a>. This policy covers the app and its site and is written under the Israeli Protection of Privacy Law, 5741-1981, including Amendment 13.</p>
+
+  <h2>What we keep, and why</h2>
+  <dl>
+    <div><dt>Email address</dt><dd>To sign you in. We send it a code or a link, and nothing else unless you ask. Purpose: identification and sign-in.</dd></div>
+    <div><dt>Name</dt><dd>Typed by you, or taken from your Google account if you sign in with Google. Purpose: to show you in the app and to address you.</dd></div>
+    <div><dt>Age, country, gender (optional)</dt><dd>Only if you choose to give them. Purpose: so what we show suits you. "Prefer not to say" is always there.</dd></div>
+    <div><dt>Artist or art lover</dt><dd>What you chose, so the app opens the right way for you.</dd></div>
+    <div><dt>Language</dt><dd>The Hebrew or English you chose, so a new phone opens in it.</dd></div>
+    <div><dt>Your agreement to the terms</dt><dd>When you accepted the Terms of use and, for artists, when you confirmed that your works are yours or that you have the right to show them. Purpose: a record of your agreement.</dd></div>
+    <div><dt>Artists' works, pictures and texts</dt><dd>What an artist uploads to their studio, including pictures stored with us. Purpose: to show them in the app, under the licence in the Terms of use. An artist who connects Instagram: we keep the posts they choose to bring in and a key to read them, and never post for them.</dd></div>
+    <div><dt>Notes and reports</dt><dd>A note sent with the notes button: its text, the screen you were on, the kind of device, the app version, and the screenshot unless you remove it before sending. Without an account, a random device id. A report about content is kept the same way: what was reported, the reason and your words. Purpose: to fix and improve the app and to handle reports. A screenshot may contain what is on your screen, so it is shown to you before sending and you can remove it.</dd></div>
+    <div><dt>Anonymous performance data</dt><dd>On some visits to a 3D room a small record is sent: device type, screen size, drawing times and memory use, and a random id for the visit. No account, no IP address, no personal details. Deleted after 60 days. Purpose: to make sure rooms run well on phones.</dd></div>
+  </dl>
+  <p>When you sign in with Google, Google tells us your name, email address and profile picture; we keep the name and the email. We never see your Google password and ask for nothing more. We use no third-party behavioural analytics or advertising.</p>
+
+  <h2>Legal basis</h2>
+  <p>We use information with your consent (when you sign up, and for what you choose to give), to give you the service you asked for, and for legitimate interests such as security, handling reports and improving the app. You are not legally required to give information, but without an email address or a Google account an account cannot be made. You can withdraw consent at any time by closing your account.</p>
+
+  <h2>What stays on your phone</h2>
+  <p>The artists, shows and places you follow, and what you looked at last, are kept in your own browser, not on our servers. If you let the map use your location, it is used on your phone only and never sent to us. A route you ask for sends its start and end points to the open routing service of OpenStreetMap.</p>
+
+  <h2>Who receives it, and transfer outside Israel</h2>
+  <ul>
+    <li>Your information is held by <b>Supabase</b>, which runs our sign-in and database. <b>Its servers are in Seoul, South Korea (region ap-northeast-2), that is outside Israel.</b> By using the app you agree to your information being transferred there to provide the service.</li>
+    <li>Google sign-in is done with Google. Sign-in code emails are sent through Google's Gmail.</li>
+    <li>Pages load fonts from Google Fonts and map images from OpenFreeMap, which see your device's IP address the way any website does.</li>
+    <li>We do not sell your information, share it with advertisers or show ads.</li>
+    <li>Only you see your details. Works and pages that artists publish are public. The people who run the app reach the information only to operate the service and answer requests.</li>
+    <li>We may disclose information where the law or a court order requires it.</li>
+  </ul>
+
+  <h2>How long we keep it</h2>
+  <ul>
+    <li>Account details and works: while the account exists, and deleted within 30 days of a deletion request.</li>
+    <li>Notes, reports and screenshots: up to 24 months from sending, or until you ask for deletion.</li>
+    <li>Anonymous performance data: 60 days.</li>
+    <li>Backups: drop out with the service's backup cycle, up to about 35 days after deletion.</li>
+  </ul>
+
+  <h2>Your rights</h2>
+  <p>Under the law you may see the information kept about you, ask to correct what is wrong, and ask to delete it. You can change your details at any time under Account, "Change your details". To ask to see, correct or delete, write to <a href="mailto:ooopenstudio@gmail.com?subject=Privacy%20request">ooopenstudio@gmail.com</a> from the address you signed up with and we will answer within 30 days. Step by step, Instagram included: <a href="data-deletion.html">Deleting your data</a>. You may also turn to the Privacy Protection Authority.</p>
 
   <h2>Children</h2>
-  <p>Open Studio is for people aged 13 and over.</p>
+  <p>The app is for people aged 16 and over. Anyone under 18 opens an account with the consent of a parent or guardian. If we learn that an account was opened otherwise, we will delete it.</p>
+
+  <h2>Security</h2>
+  <p>Information is kept with an established provider, over an encrypted connection, with permissions that limit each row to its owner. No method is perfectly secure, and we work to reduce the risks.</p>
 
   <h2>Changes</h2>
-  <p>If this page changes in a way that matters, we'll say so in the app before it applies.</p>
+  <p>If this policy changes in a way that matters, we will say so in the app before it applies.</p>
+  </section>
 
-  <footer>Open Studio · <a href="mailto:ooopenstudio@gmail.com">ooopenstudio@gmail.com</a></footer>
+  <footer><a href="terms.html">Terms / תנאי שימוש</a> · <a href="privacy.html">Privacy / פרטיות</a> · <a href="accessibility.html">Accessibility / נגישות</a> · <a href="mailto:ooopenstudio@gmail.com">ooopenstudio@gmail.com</a></footer>
 </main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search).get('lang'), saved = '';
+  try { saved = localStorage.getItem('os-lang') || ''; } catch (e) {}
+  var l = q === 'he' || q === 'en' ? q : saved === 'he' || saved === 'en' ? saved : /^he|^iw/i.test(navigator.language || '') ? 'he' : 'he';
+  function show(x) {
+    document.documentElement.lang = x; document.documentElement.dir = 'ltr';
+    document.querySelectorAll('section[lang]').forEach(function (s) { s.hidden = s.lang !== x; });
+    document.querySelectorAll('[data-en]').forEach(function (s) { s.hidden = x !== 'en'; });
+    document.querySelectorAll('[data-he]').forEach(function (s) { s.hidden = x !== 'he'; });
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === x)); });
+    document.title = x === 'he' ? 'פרטיות · Open Studio' : 'Privacy · Open Studio';
+  }
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { show(b.dataset.l); }; });
+  show(l);
+})();
+</script>
 </body>
 </html>
