@@ -29,6 +29,7 @@ env:
   BLENDER_VER: 4.5.16
   OPENMVS_TAG: v2.4.0
   CGAL_VER: 6.0.1
+  NANOFLANN_VER: 1.9.0
 
 jobs:
   models:
@@ -87,7 +88,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/openmvs
-          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v1
+          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v2
       - name: Build OpenMVS (cache miss only, ~25 min)
         if: steps.q.outputs.queued != '0' && steps.omvs.outputs.cache-hit != 'true'
         run: |
@@ -95,9 +96,12 @@ jobs:
           exec > >(tee ~/install.log) 2>&1
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libboost-iostreams-dev libboost-program-options-dev libboost-system-dev \
-            libboost-serialization-dev libopencv-dev libeigen3-dev libgmp-dev libmpfr-dev libpng-dev libjpeg-dev libtiff-dev zlib1g-dev
+            libboost-serialization-dev libopencv-dev libeigen3-dev libgmp-dev libmpfr-dev libpng-dev libjpeg-dev libtiff-dev libjxl-dev zlib1g-dev pkg-config
           curl -fsSL --retry 4 "https://github.com/CGAL/cgal/releases/download/v${CGAL_VER}/CGAL-${CGAL_VER}-library.tar.xz" | tar xJ -C /tmp
           cmake -S /tmp/CGAL-${CGAL_VER} -B /tmp/cgal-build -DCMAKE_BUILD_TYPE=Release > /dev/null && sudo cmake --install /tmp/cgal-build > /dev/null
+          # nanoflann (header only): the release current when OpenMVS v2.4.0 came out (2.x changed the API)
+          git clone -q --depth 1 --branch "v${NANOFLANN_VER}" https://github.com/jlblancoc/nanoflann.git /tmp/nanoflann
+          cmake -S /tmp/nanoflann -B /tmp/nanoflann-build -DNANOFLANN_BUILD_EXAMPLES=OFF -DNANOFLANN_BUILD_TESTS=OFF > /dev/null && sudo cmake --install /tmp/nanoflann-build > /dev/null
           git clone -q --depth 1 https://github.com/cdcseacave/VCG.git /tmp/vcglib
           git clone -q --depth 1 --branch "$OPENMVS_TAG" https://github.com/cdcseacave/openMVS.git /tmp/openMVS
           unset VCPKG_ROOT
@@ -121,7 +125,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/openmvs
-          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v1
+          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v2
       - name: Check the tools
         if: steps.q.outputs.queued != '0'
         run: |
