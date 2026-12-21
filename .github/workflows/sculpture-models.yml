@@ -2,6 +2,9 @@
 # Runs when the app queues a job (repository_dispatch `sculpture-job`), by hand, and every 15 minutes as a fallback.
 # With nothing queued it ends in seconds: it only asks Supabase how many model_jobs are queued, before installing anything.
 # The scripts come from the private source (SOURCE_TOKEN, read only); results go to Supabase with SUPABASE_SECRET_KEY.
+# Tools come from caches (target: install < 5 min): Blender 4.5 LTS (official tarball), a static ffmpeg, and OpenMVS v2.4.0
+# built here once from its official source (the docker image openmvs/openmvs-ubuntu:latest is a 2019 v1.0 build: it cannot read
+# COLMAP's model and lacks the flags recon.py uses), bundled with the shared libraries it needs. A cache miss rebuilds it (~25 min).
 name: Sculpture models
 
 on:
@@ -22,10 +25,15 @@ concurrency:
   group: sculpture-models
   cancel-in-progress: false
 
+env:
+  BLENDER_VER: 4.5.16
+  OPENMVS_TAG: v2.4.0
+  CGAL_VER: 6.0.1
+
 jobs:
   models:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,21 +53,88 @@ jobs:
         if: steps.q.outputs.queued != '0'
         with:
           python-version: '3.12'
-      - name: Install (COLMAP through pycolmap, Blender, ffmpeg, the OpenMVS image)
+          cache: pip
+          cache-dependency-path: studio/app/space/sculpt3d/requirements.txt
+      - name: Python packages (COLMAP through pycolmap)
+        if: steps.q.outputs.queued != '0'
+        run: pip install -q -r studio/app/space/sculpt3d/requirements.txt
+
+      - name: Restore Blender, ffmpeg
+        if: steps.q.outputs.queued != '0'
+        id: tools
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/tools
+          key: sculpt-tools-blender${{ env.BLENDER_VER }}-ffmpeg-v1
+      - name: Download Blender, ffmpeg (cache miss)
+        if: steps.q.outputs.queued != '0' && steps.tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/tools && cd ~/tools
+          curl -fsSL --retry 4 "https://download.blender.org/release/Blender${BLENDER_VER%.*}/blender-${BLENDER_VER}-linux-x64.tar.xz" | tar xJ
+          mv "blender-${BLENDER_VER}-linux-x64" blender
+          curl -fsSL --retry 4 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar xJ
+          mkdir -p ffmpeg && mv ffmpeg-master-latest-linux64-gpl/bin/ffmpeg ffmpeg-master-latest-linux64-gpl/bin/ffprobe ffmpeg/ && rm -rf ffmpeg-master-latest-linux64-gpl
+      - name: Save Blender, ffmpeg
+        if: steps.q.outputs.queued != '0' && steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/tools
+          key: sculpt-tools-blender${{ env.BLENDER_VER }}-ffmpeg-v1
+
+      - name: Restore OpenMVS
+        if: steps.q.outputs.queued != '0'
+        id: omvs
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/openmvs
+          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v1
+      - name: Build OpenMVS (cache miss only, ~25 min)
+        if: steps.q.outputs.queued != '0' && steps.omvs.outputs.cache-hit != 'true'
+        run: |
+          set -eo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libboost-iostreams-dev libboost-program-options-dev libboost-system-dev \
+            libboost-serialization-dev libopencv-dev libeigen3-dev libgmp-dev libmpfr-dev libpng-dev libjpeg-dev libtiff-dev zlib1g-dev
+          curl -fsSL --retry 4 "https://github.com/CGAL/cgal/releases/download/v${CGAL_VER}/CGAL-${CGAL_VER}-library.tar.xz" | tar xJ -C /tmp
+          cmake -S /tmp/CGAL-${CGAL_VER} -B /tmp/cgal-build -DCMAKE_BUILD_TYPE=Release > /dev/null && sudo cmake --install /tmp/cgal-build > /dev/null
+          git clone -q --depth 1 https://github.com/cdcseacave/VCG.git /tmp/vcglib
+          git clone -q --depth 1 --branch "$OPENMVS_TAG" https://github.com/cdcseacave/openMVS.git /tmp/openMVS
+          unset VCPKG_ROOT
+          cmake -S /tmp/openMVS -B /tmp/omvs-build -DCMAKE_BUILD_TYPE=Release -DVCG_ROOT=/tmp/vcglib -DCMAKE_INSTALL_PREFIX=/tmp/omvs-inst \
+            -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_BUILD_VIEWER=OFF -DOpenMVS_USE_BREAKPAD=OFF \
+            -DOpenMVS_ENABLE_TESTS=OFF -DOpenMVS_ENABLE_IPO=OFF
+          cmake --build /tmp/omvs-build -j"$(nproc)" 2>&1 | grep -E "error|warning: unused|Built target" | tail -40
+          cmake --install /tmp/omvs-build > /dev/null
+          # bundle: the apps + every shared library they load except glibc's own, so a run needs no apt at all
+          B=~/openmvs; mkdir -p $B/bin $B/lib
+          for a in InterfaceCOLMAP DensifyPointCloud ReconstructMesh RefineMesh TextureMesh; do cp "$(find /tmp/omvs-inst -type f -name $a | head -1)" $B/bin/; done
+          for b in $B/bin/*; do ldd "$b" | awk '/=> \//{print $3}'; done | sort -u \
+            | grep -vE '/(libc|libm|libpthread|libdl|librt|libresolv|ld-linux[^/]*)\.so' | xargs -I{} cp -L {} $B/lib/
+          du -sh $B/bin $B/lib
+      - name: Save OpenMVS
+        if: steps.q.outputs.queued != '0' && steps.omvs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/openmvs
+          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v1
+      - name: Check the tools
         if: steps.q.outputs.queued != '0'
         run: |
-          pip install pycolmap==4.2.1 numpy pillow
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq blender ffmpeg
-          docker pull openmvs/openmvs-ubuntu:latest
-          blender --version | head -1
+          echo "$HOME/tools/ffmpeg" >> "$GITHUB_PATH"
+          ~/tools/blender/blender --version | head -1
+          missing=$(ldd ~/tools/blender/blender | grep "not found" || true)
+          if [ -n "$missing" ]; then echo "$missing"; sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends \
+            libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3 libxrender1 libx11-6; fi
+          for b in ~/openmvs/bin/*; do LD_LIBRARY_PATH=~/openmvs/lib ldd "$b" | grep "not found" && exit 1 || true; done
+          ls ~/openmvs/bin; du -sh ~/openmvs
       - name: Build the queued models
         if: steps.q.outputs.queued != '0'
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          MVS_MODE: docker
+          MVS_MODE: local
           JOB: ${{ github.event.inputs.job }}
         run: |
+          export BLENDER=~/tools/blender/blender OPENMVS_BIN=~/openmvs/bin OPENMVS_LIB=~/openmvs/lib
           if [ -n "$JOB" ]; then
             python3 studio/app/space/sculpt3d/run.py --job "$JOB"
           else
