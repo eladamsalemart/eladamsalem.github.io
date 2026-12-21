@@ -1,0 +1,67 @@
+# Sculpture models: an artist's photos / video / scanner file -> a 3D model at true size, for the app (Open Studio, side B of studio/design/sculpture-3d/CONTRACT.md).
+# Runs when the app queues a job (repository_dispatch `sculpture-job`), by hand, and every 15 minutes as a fallback.
+# With nothing queued it ends in seconds: it only asks Supabase how many model_jobs are queued, before installing anything.
+# The scripts come from the private source (SOURCE_TOKEN, read only); results go to Supabase with SUPABASE_SECRET_KEY.
+name: Sculpture models
+
+on:
+  repository_dispatch:
+    types: [sculpture-job]
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'model_jobs id to run now (forced, even if not queued); empty = whatever is queued'
+        required: false
+  schedule:
+    - cron: '*/15 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sculpture-models
+  cancel-in-progress: false
+
+jobs:
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: eladamsalemart/open-studio
+          ref: studio
+          token: ${{ secrets.SOURCE_TOKEN }}
+          sparse-checkout: studio/app/space/sculpt3d
+      - name: Anything queued?
+        id: q
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          JOB: ${{ github.event.inputs.job }}
+        run: |
+          python3 studio/app/space/sculpt3d/run.py --check
+          if [ -n "$JOB" ]; then echo "queued=forced" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.q.outputs.queued != '0'
+        with:
+          python-version: '3.12'
+      - name: Install (COLMAP through pycolmap, Blender, ffmpeg, the OpenMVS image)
+        if: steps.q.outputs.queued != '0'
+        run: |
+          pip install pycolmap==4.2.1 numpy pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender ffmpeg
+          docker pull openmvs/openmvs-ubuntu:latest
+          blender --version | head -1
+      - name: Build the queued models
+        if: steps.q.outputs.queued != '0'
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          MVS_MODE: docker
+          JOB: ${{ github.event.inputs.job }}
+        run: |
+          if [ -n "$JOB" ]; then
+            python3 studio/app/space/sculpt3d/run.py --job "$JOB"
+          else
+            python3 studio/app/space/sculpt3d/run.py --max-minutes 45
+          fi
