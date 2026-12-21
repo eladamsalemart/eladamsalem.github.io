@@ -410,7 +410,7 @@ async function pickRole(r, go, rights) {
 // (terms_accepted_at, rights_confirmed_at). The columns come from an additive migration: saved apart, so a database without them still saves the role.
 const rightsKnown = () => { try { return !!(profile && profile.rights_confirmed_at) || localStorage.getItem('os-rights') === '1'; } catch { return false; } };
 function rightsPanel(app, go, opener) {
-  const box = app.querySelector('.wl-roles'); if (!box) return;
+  const box = app.querySelector('.wl-roles') || app.querySelector('.wl-btns'); if (!box) return;   // the choice screen, or the account page (its buttons)
   box.innerHTML = `<div class="wl-rights"><h2>${t('One thing before your studio')}</h2>
     <label class="wl-check"><input type="checkbox" id="wlRights"><span>${t('The works I upload are mine, or I have the right to show them.')}</span></label>
     <p class="wl-fine">${t('See the <a href="terms.html">Terms of use</a>.')}</p>
