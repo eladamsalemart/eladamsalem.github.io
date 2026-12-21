@@ -92,6 +92,7 @@ jobs:
         if: steps.q.outputs.queued != '0' && steps.omvs.outputs.cache-hit != 'true'
         run: |
           set -eo pipefail
+          exec > >(tee ~/install.log) 2>&1
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libboost-iostreams-dev libboost-program-options-dev libboost-system-dev \
             libboost-serialization-dev libopencv-dev libeigen3-dev libgmp-dev libmpfr-dev libpng-dev libjpeg-dev libtiff-dev zlib1g-dev
@@ -111,6 +112,10 @@ jobs:
           for b in $B/bin/*; do ldd "$b" | awk '/=> \//{print $3}'; done | sort -u \
             | grep -vE '/(libc|libm|libpthread|libdl|librt|libresolv|ld-linux[^/]*)\.so' | xargs -I{} cp -L {} $B/lib/
           du -sh $B/bin $B/lib
+      - name: Why the install failed (as an annotation, readable without a GitHub login)
+        if: failure()
+        run: |
+          tail -n 60 ~/install.log 2>/dev/null | python3 -c "import sys; t=sys.stdin.read()[-6000:]; print('::error title=install log::' + t.replace('%','%25').replace('\r','').replace('\n','%0A'))"
       - name: Save OpenMVS
         if: steps.q.outputs.queued != '0' && steps.omvs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
