@@ -124,7 +124,7 @@ body.sh-open{overflow:hidden}
 .ed-toast{display:flex;gap:14px;align-items:center;white-space:nowrap}.ed-toast button{min-height:44px;padding:0 6px;background:none;border:0;color:var(--wall);font:700 16px var(--sans);text-decoration:underline;cursor:pointer}
 .m3s{display:inline-flex;align-items:center;gap:6px;justify-self:start;font:700 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .m3s::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.m3s.done{color:#2f7d4f}.m3s.failed{color:#B3261E}.m3s.queued::before,.m3s.running::before{animation:m3p 1.4s ease-in-out infinite}
-@keyframes m3p{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.m3s.queued::before,.m3s.running::before{animation:none}}
+html[dir=rtl] .m3s,html[dir=rtl] .m3h b{letter-spacing:0}@keyframes m3p{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.m3s.queued::before,.m3s.running::before{animation:none}}
 .wk-t .m3n{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;color:#B3261E}
 .m3-retry{justify-self:start;min-height:44px;min-width:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:700 15px var(--sans);text-decoration:underline;cursor:pointer}
 .m3b{display:grid;gap:10px;padding:14px;border:1.5px solid var(--edge);border-radius:14px;background:var(--card)}.m3b p{margin:0}
@@ -134,10 +134,10 @@ body.sh-open{overflow:hidden}
 .m3seg{display:flex;gap:8px}.m3seg label{position:relative;flex:1;display:block}.m3seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
 .m3seg span{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 10px;border-radius:12px;border:1.5px solid var(--edge);background:var(--paper);font:600 16px var(--sans);color:var(--ink);text-align:center}
 .m3seg input:checked+span{background:var(--ink);color:var(--wall);border-color:var(--ink)}.m3seg input:focus-visible+span{outline:3px solid var(--dot);outline-offset:2px}
-.m3t{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px;line-height:1.4;color:var(--ink)}.m3warn{color:#7A4300}
-.m3pick{position:relative;min-height:52px;justify-content:center;cursor:pointer}.m3files{min-height:1.2em}
+.m3t{margin:0;padding-inline-start:18px;display:grid;gap:5px;font-size:14px;line-height:1.45;color:var(--ink)}.m3t li::marker{color:var(--muted)}.m3warn{color:#7A4300;margin:10px 0 0}
+.m3pick{position:relative;min-height:52px;justify-content:center;cursor:pointer}.m3files{min-height:0}.m3files:empty{display:none}.sh-f [data-reset]{font-size:15px;line-height:1.2;padding-inline:12px}.sh-f [data-save]+[data-reset]{flex:1 1 0}
 #m3prog{width:100%;height:6px;accent-color:var(--ink)}
-.pl-pv{position:relative;height:min(40vh,300px);margin:-4px -20px 6px;background:radial-gradient(120% 90% at 50% 40%,#f6f3ec,#e2ddd0);touch-action:none}
+.pl-pv{position:relative;height:min(30vh,240px);margin:-4px -20px 6px;background:radial-gradient(120% 90% at 50% 40%,#f6f3ec,#e2ddd0);touch-action:none}
 .pl-sws{display:flex;flex-wrap:wrap;gap:6px}.pl-sw{position:relative;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:2px solid var(--edge);padding:0;cursor:pointer;display:block}
 .pl-sw.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--wall),0 0 0 4px var(--ink)}
 .pl-sw.custom{background:conic-gradient(#d65b5b,#e4b84d,#6fb36f,#4aa3c8,#8b6fd0,#d65b5b);overflow:hidden}.pl-sw.custom input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer}
@@ -393,7 +393,7 @@ export function mount(c) {
   if (S.cloud) window.__m3poll = setInterval(async () => {
     if (!app.isConnected) return clearInterval(window.__m3poll);
     if (document.hidden || !S.works.some(w => w.modelStatus === 'queued' || w.modelStatus === 'running')) return;
-    try { const n = () => S.works.filter(w => w.modelStatus === 'done').length, was = n(); if (await (await c.cloud()).syncModels(S)) { drawWorks(); if (n() > was) toast(T('A 3D model is ready.')); } } catch { /* the next look */ }
+    try { const n = () => S.works.filter(w => w.modelStatus === 'done').length, was = n(); if (await (await c.cloud()).syncModels(S)) { drawWorks(); if (n() > was) { toast(T('A 3D model is ready.')); window.dispatchEvent(new CustomEvent('studio-models')); } } } catch { /* the next look */ }
   }, 15000);
   const coachNow = () => coach({ app, S: mode() === 'edit' ? S : null, screen: sub === 'about' ? 'about' : 'page', cloud: c.cloud, onPause: () => refreshCard(true) });
   const refreshCard = quiet => {
@@ -866,8 +866,17 @@ export function mount(c) {
   const sizeOfWork = w => ({ h: +w.height || 0, w: +w.width || 0, d: +w.depth || 0 });
   const viewer = () => import('./space/viewer3d.js');
   const open3d = w => viewer().then(m => m.openViewer({ title: w.title, model: m.pubUrl(w.modelPath), poster: m.pubUrl(w.modelPoster), photo: w.image, h: w.height, w: w.width, d: w.depth }));
+  // the pipeline writes why a model failed in English; known notes are read in the artist's language, the rest stay as written
+  const m3Note = n => {
+    if (!n) return T('We couldn’t make a model from those files.');
+    let m = n.match(/^We need at least 8 clear photos of the sculpture and found (\d+)\. .*/);
+    if (m) return T('We need at least 8 clear photos of the sculpture and found {n}. Take 20 to 60, walking all the way round it, at three heights.', { n: m[1] });
+    m = n.match(/^We could only line up (\d+) of your (\d+) photos\. .*/);
+    if (m) return T('We could only line up {reg} of your {total} photos. Take more photos, closer together, in even light, and avoid shiny glare on glaze.', { reg: m[1], total: m[2] });
+    return T(n);
+  };
   // the line on a work's card: where its model stands, and a way out when it failed
-  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${w.modelStatus}" role="status">${M3S[w.modelStatus] || ''}</span>${w.modelStatus === 'failed' ? `<span class="m3n">${esc(w.modelNote || T('We couldn’t make a model from those files.'))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
+  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${w.modelStatus}" role="status">${M3S[w.modelStatus] || ''}</span>${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
   async function retry3d(w) {
     try {
       const cl = S.cloud ? await c.cloud() : null; if (!cl) return toast(T('Sign in as an artist to make 3D models from photos or video.'));
@@ -883,7 +892,7 @@ export function mount(c) {
     if (st === 'queued' || st === 'running') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${st}">${M3S[st]}</span></div>
       <p class="m small">${st === 'queued' ? T('Your files are in. It usually takes a few hours. You can leave this page: the card shows when it is ready.') : T('This takes a while. You can leave this page: the card shows when it is ready.')}</p></div>`;
     if (st === 'failed') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s failed">${M3S.failed}</span></div>
-      <p class="m small">${esc(w.modelNote || T('We couldn’t make a model from those files.'))}</p>
+      <p class="m small">${esc(m3Note(w.modelNote))}</p>
       <div class="m3a"><button type="button" class="btn f" data-m3retry>${T('Try again')}</button><button type="button" class="btn g" data-m3make>${T('Choose new files')}</button></div></div>`;
     return `<div class="m3b"><div class="m3h"><b>3D</b></div><p class="m small">${T('Make a model people can turn in their hand. From photos, a short video, or a 3D file from a scanner app.')}</p>
       <div class="m3a"><button type="button" class="btn f" data-m3make>${T('Make it 3D')}</button></div></div>`;

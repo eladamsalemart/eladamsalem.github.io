@@ -261,7 +261,7 @@ function stretches(walls, R = {}) {
 // stretch's works evenly. Returns placements and the works that didn't fit.
 export function hang(design, sized) {
   const R = { ...ROOMS[design.room] }, stands = standsOf(design, R), walls = [...wallsOf(R), ...standWalls(stands)], H = R.h;
-  const centre = Math.min(Math.max(+(design.centre || 150) / 100, 1.3), 1.7);
+  const centre = Math.min(Math.max(+(design.centre || 145) / 100, 1.3), 1.7);
   const order = sized.map((s, i) => ({ ...s, i }));
   // works on the door wall only if the other walls are full
   const runs = stretches(walls, R).map(s => ({ ...s, items: [] }));
@@ -290,7 +290,7 @@ export function hang(design, sized) {
     let a = run.from - g;
     for (const it of run.items) {
       const wm = it.w / 100, hm = it.h / 100;
-      const WH = run.wall.h || H, y = Math.min(Math.max(Math.min(centre, WH / 2 + 0.2), hm / 2 + 0.35), Math.max(WH - hm / 2 - 0.2, WH / 2));
+      const WH = run.wall.h || H, y = Math.min(Math.max(Math.min(centre, WH / 2 + 0.2), hm / 2 + 0.5), Math.max(WH - hm / 2 - 0.2, WH / 2));
       placed.push({ ...it, wall: run.wall, a: a - wm / 2, y });
       a -= wm + g;
     }
@@ -610,7 +610,7 @@ export async function buildRoom(design, src) {
     surfaces.push({
       name: wl.name, kind: 'wall', texture: plain ? file : await keep(img ? drawBakedWall(R, wl, on, img, design.editing) : drawWall(R, wl, on, paint, seed + surfaces.length)),
       origin: wl.origin, u: wl.u, v: [0, -1, 0], size: [wl.len, R.h], normal: wl.normal,
-      openings: wl.door ? [{ from: wl.door[0], to: wl.door[1], height: R.doorHeight || Math.min(2.7, R.h - 0.6), arch: false, depth: PART, ...(wl.partition ? { through: true, bare: !!wl.bare } : {}) }] : [],
+      openings: wl.door ? [{ from: wl.door[0], to: wl.door[1], height: R.doorHeight || Math.min(2.6, R.h - 0.6), arch: false, depth: PART, ...(wl.partition ? { through: true, bare: !!wl.bare } : {}) }] : [],
     });
   }
   if (R.baked) {
@@ -715,7 +715,7 @@ export const streetShows = M => M.exhibitions.filter(e => (e.virtual || e.kind =
 // proportions after the approved spec (street_spec.py, concept 6): a street 7 m wide and 5 m high, rooms 3.8 m high, doors 3.2 x 3.3 m, thresholds 1.8 m deep
 // a work hung by hand keeps its real size up to 2.6 m on its longest side (the automatic hang caps at 1.4 m)
 export const streetFit = (w, h) => { const k = Math.min(1, 260 / Math.max(w, h)); return [w * k, h * k]; };
-const SH = { H: 5.0, RH: 3.8, W: 7, RD: 6, RW: 8, VD: 1.8, PITCH: 10, MOUTH: 3.2, DOOR_H: 3.3, RIM: 0.22 };
+const SH = { H: 5.0, RH: 3.8, W: 7, RD: 6, RW: 8, VD: 1.8, PITCH: 10, MOUTH: 1.8, DOOR_H: 2.7, RIM: 0.22 };
 const shade = (hex, k) => '#' + [1, 3, 5].map(i => hex2(parseInt(hex.slice(i, i + 2), 16) * k)).join('');
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 // the hall's floor and roof, drawn at 16 px a metre (12 on a phone: 5 MB less each, both seen from over 2 m and lit softly; the roof's openings stay crisp at its 5 px edge)
@@ -923,7 +923,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
       if (r.labels) {
         const sg = ac + wm / 2 + 0.55 > run.len ? -1 : 1, d = sg * (wm / 2 + 0.3);
         plate(`r${i}-lab${works.length}`, [work.title, [work.artist && (work.artist.name || work.artist), work.year].filter(Boolean).join(', '), work.medium || '', work.note || ''].filter(Boolean),
-          px + ux * d + N[0] * 0.012, Math.max(0.6, y - hm / 2 + 0.2), pz + uz * d + N[2] * 0.012, N, 0.4, 0.28);
+          px + ux * d + N[0] * 0.012, 1.4, pz + uz * d + N[2] * 0.012, N, 0.4, 0.28);
       }
     };
     // manual hang (the Desk: s = metres along the three walls in walking order, y = height of the work's middle), else the automatic one
@@ -933,7 +933,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
       // (s is as a visitor at the door sees the room: left wall, back wall, right wall; a room on the south side is built the other way round)
       const sv = isN ? work.s : 2 * dpt + RW - work.s;
       const k = sv < dpt ? 0 : sv < dpt + RW ? 1 : 2, a0 = k === 0 ? 0 : k === 1 ? dpt : dpt + RW;
-      put(work, wm, hm, runs[k], Math.min(Math.max(sv - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.5);
+      put(work, wm, hm, runs[k], Math.min(Math.max(sv - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.45);
     }
     // sculptures stand on plinths: the room's own coordinates (x across 0..8, z from the front wall 0..6) become the street's
     for (const p of r.plinths || []) {
@@ -967,7 +967,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
       const run = runs[k], total = items.reduce((t, q) => t + q.w / 100, 0), g = (run.len - total) / (items.length + 1);
       let a = g;
       for (const s of items) {
-        const wm = s.w / 100, hm = s.h / 100, y = Math.min(Math.max(1.5, hm / 2 + 0.4), RH - hm / 2 - 0.5);
+        const wm = s.w / 100, hm = s.h / 100, y = Math.min(Math.max(1.45, hm / 2 + 0.5), RH - hm / 2 - 0.5);
         put(s.work, wm, hm, run, a + wm / 2, y);
         a += wm + g;
       }
@@ -1032,7 +1032,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
       centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
-      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, Math.max(0.6, y - hm / 2 + 0.2), p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
+      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
 
   // the four sides of the hall: o points out of the hall (into the rooms), r is the right hand of someone walking out through a door
@@ -1128,7 +1128,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const work of manual) {
       const sz = await sizeOf({ ...work, image: thumbOf(work) }, src), [wm, hm] = streetFit(sz.w, sz.h).map(v => v / 100);
       const k = work.s < RD ? 0 : work.s < RD + RW ? 1 : 2, a0 = k === 0 ? 0 : k === 1 ? RD : RD + RW;
-      put(work, wm, hm, runs[k], Math.min(Math.max(work.s - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.5);
+      put(work, wm, hm, runs[k], Math.min(Math.max(work.s - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.45);
     }
     for (const p of r.plinths || []) {
       const key = PLINTHS[p.size] ? p.size : 'm', ob = (r.objects || {})[p.work], q = P(Math.min(Math.max(p.x, 0.5), RW - 0.5) + A0, VD + Math.min(Math.max(p.z, 0.5), RD - 0.5));
@@ -1155,7 +1155,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
       if (!items.length) return;
       const run = runs[k], total = items.reduce((t, q) => t + q.w / 100, 0), g = (run.len - total) / (items.length + 1);
       let a = g;
-      for (const s of items) { const wm = s.w / 100, hm = s.h / 100; put(s.work, wm, hm, run, a + wm / 2, Math.min(Math.max(1.5, hm / 2 + 0.4), RH - hm / 2 - 0.5)); a += wm + g; }
+      for (const s of items) { const wm = s.w / 100, hm = s.h / 100; put(s.work, wm, hm, run, a + wm / 2, Math.min(Math.max(1.45, hm / 2 + 0.5), RH - hm / 2 - 0.5)); a += wm + g; }
     });
   }
 
@@ -1197,7 +1197,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
 // street's room (same walls, same hang, same plinths and words), so nothing changes on the Desk; a house's way in has its
 // colour as a threshold and its title above it.
 // =====================================================================================================================
-const CL = { C: [60, 60], PLAZA: 12, RAD: [12.5, 16.2], JIT: [6, -7, 5, -6, 7, -5, 6, -6], RH: [4.4, 4.0, 4.6, 5.4, 4.2, 4.8, 4.0, 6.0] };
+const CL = { C: [60, 60], PLAZA: 12, RAD: [12.5, 16.2], JIT: [6, -7, 5, -6, 7, -5, 6, -6], RH: [4.2, 4.0, 4.4, 4.5, 4.2, 4.4, 4.0, 4.5] };
 // where the eight houses stand: round the plaza, leaving the south open (the way in), the slots filling from the two ahead of the way in outward
 export function clusterLayout() {
   const A = Array.from({ length: 8 }, (_, k) => k === 7 ? 405 : 135 + k * 270 / 7), order = [3, 4, 2, 5, 1, 6, 0, 7];
@@ -1239,7 +1239,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
       centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
-      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, Math.max(0.6, y - hm / 2 + 0.2), p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
+      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
 
   // --- the garden (the 'floor': the grass, drawn once, wide) and the plaza (pale terrazzo, a darker border, daylight pooled in the middle)
@@ -1295,7 +1295,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
     // its title, above the way in, on the face that looks at the plaza
     { const cv = canvas(1024, 256), x = cv.getContext('2d'); x.fillStyle = dark ? '#8d8b85' : ft; x.fillRect(0, 0, 1024, 256);
       x.fillStyle = dark ? 'rgba(250,248,244,0.95)' : 'rgba(40,36,30,0.88)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 120, t = r.title; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 940 && fs > 24) { fs -= 4; x.font = `500 ${fs}px Georgia, serif`; }
-      x.fillText(t, 512, 108); x.fillStyle = col; x.fillRect(512 - 90, 190, 180, 8); const q = P(0, VD - 0.01), th = Math.min(0.8, rh - DOOR_H - 0.2), y1 = DOOR_H + 0.1 + th;
+      x.fillText(t, 512, 108); x.fillStyle = col; x.fillRect(512 - 90, 190, 180, 8); const q = P(0, VD - 0.01), th = Math.min(0.8, rh - DOOR_H - RIM - 0.2), y1 = DOOR_H + RIM + 0.1 + th;
       surfaces.push({ name: `r${i}-title`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0] - R[0] * 1.8, y1, q[1] - R[1] * 1.8], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [3.6, th], normal: [-o[0], 0, -o[1]], openings: [] }); }
     const put = (work, wm, hm, run, ac, y) => hangAt(work, wm, hm, run.at(ac), run.n, y, r.labels ? { side: ac + wm / 2 + 0.55 > run.len ? -1 : 1,
       lines: [work.title, [work.artist && (work.artist.name || work.artist), work.year].filter(Boolean).join(', '), work.medium || '', work.note || ''].filter(Boolean) } : null);
@@ -1303,7 +1303,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
     for (const work of manual) {
       const sz = await sizeOf({ ...work, image: thumbOf(work) }, src), [wm, hm] = streetFit(sz.w, sz.h).map(v => v / 100);
       const k = work.s < RD ? 0 : work.s < RD + RW ? 1 : 2, a0 = k === 0 ? 0 : k === 1 ? RD : RD + RW;
-      put(work, wm, hm, runs[k], Math.min(Math.max(work.s - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.5);
+      put(work, wm, hm, runs[k], Math.min(Math.max(work.s - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.45);
     }
     for (const p of r.plinths || []) {
       const key = PLINTHS[p.size] ? p.size : 'm', ob = (r.objects || {})[p.work], q = P(Math.min(Math.max(p.x, 0.5), RW - 0.5) + A0, VD + Math.min(Math.max(p.z, 0.5), RD - 0.5));
@@ -1330,7 +1330,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       if (!items.length) return;
       const run = runs[k], total = items.reduce((t, q) => t + q.w / 100, 0), g = (run.len - total) / (items.length + 1);
       let a = g;
-      for (const s of items) { const wm = s.w / 100, hm = s.h / 100; put(s.work, wm, hm, run, a + wm / 2, Math.min(Math.max(1.5, hm / 2 + 0.4), rh - hm / 2 - 0.5)); a += wm + g; }
+      for (const s of items) { const wm = s.w / 100, hm = s.h / 100; put(s.work, wm, hm, run, a + wm / 2, Math.min(Math.max(1.45, hm / 2 + 0.5), rh - hm / 2 - 0.5)); a += wm + g; }
     });
   }
 
@@ -1383,7 +1383,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
         const cv = canvas(1024, 256), x = cv.getContext('2d'); x.fillStyle = tintHex('#c9bba3', { tint: [1, 1, 1] }); x.fillRect(0, 0, 1024, 256); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textAlign = 'center'; x.textBaseline = 'middle';
         let fs = 120, t = sec.title; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 940 && fs > 24) { fs -= 4; x.font = `500 ${fs}px Georgia, serif`; } x.fillText(t, 512, 100);
         x.font = '400 46px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.62)'; x.fillText(sec.years || '', 512, 200);
-        const q = P(oc, -0.31), th = Math.min(0.9, h - DOOR_H - 0.2), y1 = DOOR_H + 0.1 + th;
+        const q = P(oc, -0.31), th = Math.min(0.9, h - DOOR_H - RIM - 0.2), y1 = DOOR_H + RIM + 0.1 + th;
         surfaces.push({ name: `${sec.id}-title`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0] - R[0] * 1.8, y1, q[1] - R[1] * 1.8], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [3.6, th], normal: [-o[0], 0, -o[1]], openings: [] });
       }
       if (next) {
@@ -1418,7 +1418,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       const GAP = 0.55; let ri = 0; const bucket = runs.map(() => []);
       for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].w.len - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
-        const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.55, hm / 2 + 0.55), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
+        const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
         hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
         at += wm + GAP; } });
       // sculpture and maquettes
@@ -1576,7 +1576,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
       centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
-      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, Math.max(0.6, y - hm / 2 + 0.2), p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
+      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
 
   const places = skyLayout(PLAN), bySlot = new Map(rooms.map((r, i) => [r.slot ?? i + 1, r])), houseList = places.map((d, k) => ({ d, r: bySlot.get(d.no), k })).filter(q => q.r);      // (a house stands only where its slot holds an exhibition)
@@ -1760,10 +1760,10 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   //     building (plaster skin, a door with depth, the text beside it); stepping through the door is stepping into the original design.
   //     r.original = { design } (an artist's virtual room, built by buildRoom) | { spec } or { tour: url } (a photographed real space), base: path prefix for data/ files
   const buildOriginal = async (i, d, r, ft, col) => {
-    const sp = await originalSpec(r.original, src), rm = sp.room, H = rm.height || 3.6, { o, c, r: R } = d, WT = 0.22, DW = 1.9;
+    const sp = await originalSpec(r.original, src), rm = sp.room, H = rm.height || 3.6, { o, c, r: R } = d, WT = 0.22, DW = 1.5;
     const virt = !!sp.surfaces.find(s => s.name === 'wall-x1' && (s.openings || []).length);
     // the door wall of the original and where its door is (local x/z), then the frame: local inward direction -> the pavilion's `o`
-    let n, dc, dw = DW, dh = 2.7, ways = null, dws = null;          // ways: every opening of the door wall that is a way in (local centre, width, height); dws: the door wall and its openings
+    let n, dc, dw = DW, dh = 2.6, ways = null, dws = null;          // ways: every opening of the door wall that is a way in (local centre, width, height); dws: the door wall and its openings
     if (virt) { const s = sp.surfaces.find(q => q.name === 'wall-x1'), op = s.openings[0]; n = [-1, 0]; dc = [rm.x1, s.origin[2] + (op.from + op.to) / 2]; dw = op.to - op.from; dh = op.height || dh;
       // the virtual room's own door is only marked here (the plaster skin carries the opening): left as it is, the viewer built a plain 'room beyond' box in front of it, which hid the door from the side the visitor comes from whenever the house stood exactly on an axis (what the Desk places at 90/270 degrees)
       for (const q of s.openings) { q.through = true; q.bare = true; q.depth = 0.01; delete q.view; } }
@@ -1894,7 +1894,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     // its title, above the way in, on the face that looks at the plaza
     { const cv = canvas(1024, 256), x = cv.getContext('2d'); x.fillStyle = dark ? '#8d8b85' : ft; x.fillRect(0, 0, 1024, 256);
       x.fillStyle = dark ? 'rgba(250,248,244,0.95)' : 'rgba(40,36,30,0.88)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 120, t = r.title; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 940 && fs > 24) { fs -= 4; x.font = `500 ${fs}px Georgia, serif`; }
-      x.fillText(t, 512, 108); x.fillStyle = col; x.fillRect(512 - 90, 190, 180, 8); const q = P(0, VD - 0.01), th = Math.min(0.8, rh - DOOR_H - 0.2), y1 = DOOR_H + 0.1 + th;
+      x.fillText(t, 512, 108); x.fillStyle = col; x.fillRect(512 - 90, 190, 180, 8); const q = P(0, VD - 0.01), th = Math.min(0.8, rh - DOOR_H - RIM - 0.2), y1 = DOOR_H + RIM + 0.1 + th;
       surfaces.push({ name: `r${i}-title`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0] - R[0] * 1.8, y1, q[1] - R[1] * 1.8], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [3.6, th], normal: [-o[0], 0, -o[1]], openings: [] }); }
     directory.push({ title: r.title, kind: 'room', note: T('{n} works', { n: r.works.length }), at: P(0, -5.4), look: P(0, VD + 3.5) });
     const put = (work, wm, hm, run, ac, y) => hangAt(work, wm, hm, run.at(ac), run.n, y, r.labels ? { side: ac + wm / 2 + 0.55 > run.len ? -1 : 1,
@@ -1903,7 +1903,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const work of manual) {
       const sz = await sizeOf({ ...work, image: thumbOf(work) }, src), [wm, hm] = streetFit(sz.w, sz.h).map(v => v / 100);
       const k = work.s < RD ? 0 : work.s < RD + RW ? 1 : 2, a0 = k === 0 ? 0 : k === 1 ? RD : RD + RW;
-      put(work, wm, hm, runs[k], Math.min(Math.max(work.s - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.5);
+      put(work, wm, hm, runs[k], Math.min(Math.max(work.s - a0, wm / 2 + 0.1), runs[k].len - wm / 2 - 0.1), work.y != null ? work.y : 1.45);
     }
     for (const p of r.plinths || []) {
       const key = PLINTHS[p.size] ? p.size : 'm', ob = (r.objects || {})[p.work], q = P(Math.min(Math.max(p.x, 0.5), RW - 0.5) + A0, VD + Math.min(Math.max(p.z, 0.5), RD - 0.5));
@@ -1966,7 +1966,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       if (!items.length) return;
       const run = runs[k], total = items.reduce((t, q) => t + q.w / 100, 0), g = (run.len - total) / (items.length + 1);
       let a = g;
-      for (const s of items) { const wm = s.w / 100, hm = s.h / 100; put(s.work, wm, hm, run, a + wm / 2, Math.min(Math.max(1.5, hm / 2 + 0.4), rh - hm / 2 - 0.5)); a += wm + g; }
+      for (const s of items) { const wm = s.w / 100, hm = s.h / 100; put(s.work, wm, hm, run, a + wm / 2, Math.min(Math.max(1.45, hm / 2 + 0.5), rh - hm / 2 - 0.5)); a += wm + g; }
     });
   }
 
@@ -2077,7 +2077,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         const cv = canvas(1024, 256), x = cv.getContext('2d'); x.fillStyle = tintHex('#c9bba3', { tint: [1, 1, 1] }); x.fillRect(0, 0, 1024, 256); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textAlign = 'center'; x.textBaseline = 'middle';
         let fs = 120, t = sec.title; x.font = `500 ${fs}px Georgia, serif`; while (x.measureText(t).width > 940 && fs > 24) { fs -= 4; x.font = `500 ${fs}px Georgia, serif`; } x.fillText(t, 512, 100);
         x.font = '400 46px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.62)'; x.fillText(sec.years || '', 512, 200);
-        const q = P(oc, -0.31), th = Math.min(0.9, h - DOOR_H - 0.2), y1 = DOOR_H + 0.1 + th;
+        const q = P(oc, -0.31), th = Math.min(0.9, h - DOOR_H - RIM - 0.2), y1 = DOOR_H + RIM + 0.1 + th;
         surfaces.push({ name: `${sec.id}-title`, kind: 'wall', texture: jpg(cv, 0.92), origin: [q[0] - R[0] * 1.8, y1, q[1] - R[1] * 1.8], u: [R[0], 0, R[1]], v: [0, -1, 0], size: [3.6, th], normal: [-o[0], 0, -o[1]], openings: [] });
         // the wing's text at its entrance, beside the door (every exhibition has its text at the way in): what it is and what its rooms are
         { const paras = [[sec.title, sec.years].filter(Boolean).join(', ') + '.', ...(sec.before && sec.after ? [T('From the {a} to the {b}.', { a: sec.before, b: sec.after })] : []), T('{n} rooms: ', { n: bays.length }) + bays.map(q => q.title).join('; ') + '.'];
@@ -2126,7 +2126,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       const GAP = 0.55; let ri = 0; const bucket = runs.map(() => []);
       for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].w.len - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
-        const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.55, hm / 2 + 0.55), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
+        const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
         hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
         at += wm + GAP; } });
       // sculpture and maquettes

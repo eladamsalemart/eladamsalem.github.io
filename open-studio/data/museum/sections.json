@@ -28,7 +28,7 @@
      "h": 4.4,
      "floor": "stone",
      "wall": "#e4dccb",
-     "door": 3.4,
+     "door": 1.6,
      "open": 3.4,
      "works": [
       "giotto-lamentation",

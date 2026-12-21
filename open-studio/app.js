@@ -1390,7 +1390,7 @@ function ownPage(S) {
   const uniq = base => { let s = base, i = 2; while (seen.has(s)) s = `${base}-${i++}`; seen.add(s); return s; };
   const row = { id: uid, slug: S.slug || slugify(a.name) || 'artist', name: a.name, discipline: a.discipline, city: a.city, photo: a.photo, hero: a.hero, hero_pos: a.heroPos, statement: a.statement, bio: a.bio, link: a.link,
     instagram: a.instagram, cv: a.cv || [], exhibitions: (S.exhibitions || []).map(e => ({ ...e, photos: (e.photos || []).length ? e.photos : e.cover ? [{ src: e.cover }] : [] })) };
-  addCommunity(M, { artists: [row], works: S.works.map(w => ({ ...w, artist_id: uid })), shows: [] }, uniq, seen);
+  addCommunity(M, { artists: [row], works: S.works.map(w => ({ ...w, artist_id: uid, ...(w.modelPath ? { model_path: w.modelPath, model_poster: w.modelPoster || '', model_status: w.modelStatus || 'done' } : {}) })), shows: [] }, uniq, seen);      // (the studio keeps a model as modelPath: the page reads model_path)
   return M.artists.find(x => x.uid === uid);
 }
 const STUDIO_TOOLS = { ownPage, artistPage: a => artistPage(a.slug), about: a => aboutOf(a.slug), wire: () => wire(), im, curly: s => curly(s) };
@@ -1724,7 +1724,7 @@ document.addEventListener('click', async ev => {
 });
 
 const returning = /[?&](code|token_hash|error_description)=/.test(location.search) ? import('./auth.js').then(m => m.finishReturn()).catch(() => {}) : Promise.resolve();
-Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); window.addEventListener('studio-saved', () => freshCommunity(d)); })
+Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); window.addEventListener('studio-saved', () => freshCommunity(d)); window.addEventListener('studio-models', () => freshCommunity(d)); })
   .then(() => {
     // the Improve / Keep note control (auth.js), for a signed-in person; never in an inspection
     const fb = () => { if ((signedIn() || location.hash.startsWith('#/welcome')) && !/[?&]inspect(=|&|$)/.test(location.search)) import('./auth.js').then(m => m.mountFeedback()).catch(() => {}); };
