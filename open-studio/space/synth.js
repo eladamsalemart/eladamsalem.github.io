@@ -1664,7 +1664,12 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   }
   {
     const FP = HALL_PX, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d'), night = env.day < 0.3;
-    y.fillStyle = night ? '#4a4846' : '#cdc6b6'; y.fillRect(0, 0, fw, fh); noise(y, fw, fh, 9000, 0.07);
+    // (realism 21.12, gap 1: the soffit is lit only by the bounce from the floor and the glass, so by day it is the darkest plane of the hall, as at Louvre-Lens: it was the
+    //  floor's own brightness (luma 0.79 against the photo's 0.26-0.58); now a mid stone grey, brighter within ~9 m of the glass walls, with the bright openings standing out of it)
+    y.fillStyle = night ? '#4a4846' : '#98928a'; y.fillRect(0, 0, fw, fh);
+    if (!night) { const side = (x0, z0, x1, z1) => { const g = y.createLinearGradient(x0 * FP, z0 * FP, x1 * FP, z1 * FP); g.addColorStop(0, 'rgba(236,232,224,0.42)'); g.addColorStop(1, 'rgba(236,232,224,0)'); y.fillStyle = g; y.fillRect(0, 0, fw, fh); };
+      side(0, 0, 9, 0); side(HX, 0, HX - 9, 0); side(0, 0, 0, 9); side(0, HZ, 0, HZ - 9); }
+    noise(y, fw, fh, 9000, 0.07);
     for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {
       const r = ((i + j) % 2 === 0 ? 1.05 : 0.6) * 1.35 * FP, cx = (2 + i * 4) * FP, cz = (2 + j * 4) * FP, gr = y.createRadialGradient(cx, cz, 0, cx, cz, r);
       if (night) { gr.addColorStop(0, 'rgba(74,90,126,1)'); gr.addColorStop(0.5, 'rgba(70,84,118,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = gr; y.fillRect(cx - r, cz - r, 2 * r, 2 * r); }
@@ -2146,7 +2151,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', hall: [HX, HZ], entrance: PLAN.entrance.at },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
-    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.1, 0.4], y: 0.01 }, floorPads, solids, directory, hotspots,
+    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,
     stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}),
     start: { pos: PLAN.start.pos, look: PLAN.start.look },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
