@@ -26,6 +26,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Sculpture jobs waiting
+        # GitHub's schedule for "Sculpture models" can lag for hours on a new workflow; this one fires every 10 min,
+        # so it starts the build whenever an artist's 3D job is queued (the build claims it: queued -> running).
+        continue-on-error: true
+        env:
+          SB_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$(curl -fsS "https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/model_jobs?status=eq.queued&select=id" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" | jq length)
+          echo "queued sculpture jobs: $N"
+          if [ "${N:-0}" -gt 0 ]; then
+            gh api -X POST "repos/${{ github.repository }}/dispatches" -f event_type=sculpture-job && echo "sent sculpture-job"
+          fi
       - name: Compare and send
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
