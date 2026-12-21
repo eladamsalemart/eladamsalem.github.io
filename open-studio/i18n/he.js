@@ -583,4 +583,5 @@ export default {
   'The picture of this screen that goes with your note': 'תמונת המסך שתצורף להערה',
   'This picture of the screen goes with your note, so we see what you saw.': 'התמונה הזאת של המסך תישלח עם ההערה, כדי שנראה מה ראיתם.',
   'Remove picture': 'להסיר את התמונה', 'Sent without a picture.': 'תישלח בלי תמונה.',
+  'Read more': 'לקרוא עוד', 'Drag to turn it · pinch to zoom': 'גוררים כדי לסובב · צביטה להגדלה', 'Source of the 3D scan': 'מקור הסריקה התלת־ממדית', 'Licence': 'רישיון',
 };

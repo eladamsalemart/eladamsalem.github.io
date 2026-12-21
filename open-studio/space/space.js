@@ -1187,7 +1187,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const sh = new THREE.Mesh(new THREE.CircleGeometry(0.32, 32), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, toneMapped: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.004; person.add(sh);
       let at, faceTo;
-      if (focused) {                                            // beside the work in view, looking at it
+      if (focused && focused.facing) {                                            // beside the work in view, looking at it
         const side = new THREE.Vector3(focused.facing.z, 0, -focused.facing.x);
         const toCam = pos.clone().sub(focused.centre).dot(side) > 0 ? -1 : 1;   // on the side away from the visitor
         const hw = focused.size.w / 200;
@@ -1297,11 +1297,22 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const ray = new THREE.Raycaster(), centreRay = new THREE.Vector2(0, 0);
   function focus() {
     ray.setFromCamera(centreRay, camera);
-    const hit = ray.intersectObjects(pieces.map(p => p.mesh))[0];
-    const p = hit && hit.distance < 5 ? pieces.find(x => x.mesh === hit.object) : null;
-    if (p === focused) return;
-    focused = p; $('.sv-card').hidden = !p; $('.sv-info').innerHTML = p ? workInfo(p) : '';
-    const b = $('.sv-open'); if (p && b) b.onclick = () => onOpenWork(p.w);
+    CARDS = CARDS || HOT.filter(q => q.spec.kind === 'arch' || q.spec.m3d);
+    const hit = ray.intersectObjects([...pieces.map(p => p.mesh), ...CARDS.map(q => q.mesh)]).find(x => { const q = CARDS.find(c => c.mesh === x.object); return !q || cardOk(q.spec, x, false); });
+    const p = hit && hit.distance < 5 ? pieces.find(x => x.mesh === hit.object) : null, hs = hit && !p ? (CARDS.find(c => c.mesh === hit.object) || {}).spec : null;
+    if ((p || hs || null) === focused) return;
+    focused = p || hs || null; const f = p || hs; $('.sv-card').hidden = !f; $('.sv-info').innerHTML = p ? workInfo(p) : hs ? hotInfo(hs) : '';
+    const b = $('.sv-open'); if (b) { if (p) b.onclick = () => onOpenWork(p.w); else if (hs) b.onclick = () => openHot(hs); }
+  }
+  // a sculpture or an architectural element that opens a card (a hotspot with a model, or kind 'arch'): offered within its reach, and only where the walker can see it
+  let CARDS = null;
+  const hotInfo = h => `<b>${esc(h.title)}</b><span>${esc(h.sub || '')}</span><button type="button" class="sv-open">${h.kind === 'arch' ? T('Read more') : T('Open work')}</button>`;
+  function cardOk(h, x, tap) {
+    if (h.reach && x.distance > h.reach * (tap ? 1.5 : 1)) return false;
+    if (h.grid) { const g = h.grid, i = Math.round((x.point.x - g.o[0]) / g.step), j = Math.round((x.point.z - g.o[1]) / g.step), r = g.r[(i + j) % 2 === 0 ? 0 : 1] + g.pad; if (i < 0 || j < 0 || Math.hypot(x.point.x - (g.o[0] + i * g.step), x.point.z - (g.o[1] + j * g.step)) > r) return false; }
+    if (h.kind === 'arch') { const ax = pos.x, az = pos.z, bx = x.point.x, bz = x.point.z;      // (no wall between: the plan's own lines)
+      for (const [cx, cz, dx, dz] of spec.solids || []) { const d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax), d3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx); if (d1 * d2 < 0 && d3 * d4 < 0) return false; } }
+    return true;
   }
   root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); idx = 0; show(); });
   $('.sv-next').onclick = () => { stopPlay(); idx++; show(); };
@@ -1368,7 +1379,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (editor) return;      // while hanging, a tap chooses things and never walks: a tap that missed a work used to walk the artist to the wall
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1 }, camera);
-    const hit = ray.intersectObjects([...pieces.map(p => p.mesh), ...(floorMesh ? [floorMesh] : []), ...HOT.map(h => h.mesh)])[0];
+    const hit = ray.intersectObjects([...pieces.map(p => p.mesh), ...(floorMesh ? [floorMesh] : []), ...HOT.map(h => h.mesh)]).find(x => { const q = HOT.find(c => c.mesh === x.object); return !q || cardOk(q.spec, x, true); });
     if (!hit) return;
     dropHint();
     { const h = HOT.find(q => q.mesh === hit.object); if (h) { openHot(h.spec); return; } }
@@ -1386,6 +1397,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   function openHot(h) {
     if (h.direct) { if (onHotspot) onHotspot({ ...h, go: true }); return; }
     if (onHotspot && onHotspot(h) === true) return;
+    if (h.m3d && !card3d) { import('./card3d.js').then(m => { const c = m.openCard({ THREE, renderer, scene, root, h, T, esc, onClose: () => { card3d = null; dirty = true; } }); if (c) card3d = c; else readCard(h); }).catch(() => readCard(h)); return; }
+    readCard(h);
+  }
+  let card3d = null;
+  function readCard(h) {
     const el = $('.sv-read'); if (!el) return;
     const rtl = h.lang === 'he';
     el.innerHTML = `<div class="sv-read-h"><b>${esc(h.title)}</b><button class="sv-read-x" aria-label="${T('Close')}">×</button></div>${h.sub ? `<p class="sv-read-s">${esc(h.sub)}</p>` : ''}<div class="sv-read-b" dir="${rtl ? 'rtl' : 'ltr'}">${(h.text || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>${(h.artists || []).length ? `<div class="sv-read-by">${h.artists.map(a => `<div class="sv-by"><a class="sv-by-a" ${a.slug ? `href="#/artist/${esc(a.slug)}"` : ''}>${a.photo ? `<img src="${esc(a.photo)}" alt="">` : `<i>${esc(String(a.name).charAt(0))}</i>`}<b>${esc(a.name)}</b></a>${follow && a.slug ? `<button type="button" class="sv-fo${follow.is(a.slug) ? ' on' : ''}" data-slug="${esc(a.slug)}" aria-pressed="${!!follow.is(a.slug)}">${follow.is(a.slug) ? T('Following') : T('Follow')}</button>` : ''}</div>`).join('')}</div>` : ''}${h.enter ? `<button class="sv-read-go">${esc(h.enter.label || T('Walk in'))}</button>` : ''}`;
@@ -1423,6 +1439,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const keys = new Set();
   const onKey = e => {
     const k = e.key.toLowerCase();
+    if (card3d) { if (k === 'escape') card3d.close(); return; }
     if (k === 'escape') return close();
     if (k === 'shift') { keys.add('shift'); return; }
     if (mode !== 'walk' && (k === 'arrowright' || k === 'arrowleft')) { idx += k === 'arrowright' ? 1 : -1; show(); return; }
@@ -1533,7 +1550,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const zon = ZONE_ON && zones ? zones : null; let vz = -1;
     if (zon) { let bd = 1e9; zon.forEach((z, j) => { const dd = Math.hypot(pos.x - z.x, pos.z - z.z); if (dd <= z.r && dd < bd) { bd = dd; vz = j; } }); curZone = vz; }
     // the work the visitor faces: the tapped one (close view), or the one in the middle of the screen; it is served first, past the load limit, and never freed while looked at
-    const faced = mode === 'works' ? pieces[idx] : focused;
+    const faced = mode === 'works' ? pieces[idx] : focused && focused.centre ? focused : null;
     for (const f of pendingFull) {
       const v = new THREE.Vector3().subVectors(f.centre, pos), d = Math.max(0.5, v.length()), seen = d < 3 || v.dot(dir) / d > 0.25;
       f.focus = !!faced && faced.centre.distanceToSquared(f.centre) < 1e-6;
@@ -1571,6 +1588,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (!running) return;
     water.ticks++;
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (card3d) { card3d.frame(dt, now); return; }       // (a sculpture's card is open: the room rests, the statue turns)
     if (free) {
       const turn = (keys.has('arrowleft') || keys.has('q') ? 1 : 0) - (keys.has('arrowright') || keys.has('e') ? 1 : 0);
       yaw += turn * 1.6 * dt;
