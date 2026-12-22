@@ -1608,7 +1608,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   // the floor, the roof's openings hold the night sky (stars, the moon in one). NB: 0 by day and at dusk (golden hour is another band), 1 from 18:30 to 05:00.
   const NB = (h => h >= 18.5 || h < 5 ? 1 : h >= 18 ? (h - 18) / 0.5 : h < 6 ? 6 - h : 0)(((env.hour % 24) + 24) % 24) * env.night;
   const nightDoors = []; let nightFloor = null;
-  const nightSkin = hex => NB > 0 ? tintHex(hex, { tint: [1 - 0.58 * NB, 1 - 0.62 * NB, 1 - 0.67 * NB] }) : hex;      // (a house's outer plaster by night: unlit but for the lamps that wash it)
+  const nightSkin = hex => NB > 0 ? tintHex(hex, { tint: [1 - 0.26 * NB, 1 - 0.37 * NB, 1 - 0.52 * NB] }) : hex;      // (a house's outer plaster by night: warm stone in the lamps' wash, as p11's houses (round 2: the grey of round 1 read unlit))
   const MOON = (() => { const [sx, sz] = PLAN.start.pos, [lx, lz] = PLAN.start.look, L = Math.hypot(lx - sx, lz - sz) || 1, fx = (lx - sx) / L, fz = (lz - sz) / L;      // (the moon: in the big opening about 24 m ahead of where the visitor comes in, a little to the right)
     let best = null; for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) { if ((i + j) % 2) continue; const x = 2 + i * 4, z = 2 + j * 4, a = (x - sx) * fx + (z - sz) * fz, b = (x - sx) * -fz + (z - sz) * fx, e = Math.abs(a - 24) + Math.abs(b - 3);
       if (!best || e < best[2]) best = [x, z, e]; } return best; })();       // each house's way in and its front face, for the night's lamps: { c: door centre, o: into the house, R: along the face, faces: [{ p0, u, len, n, h, holes }] }
@@ -1726,7 +1726,8 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     lite(y, fw, fh, 0.5);
     // the night band: the floor carries its light in its own picture (no baked map: the night bake lit pools under the roof's openings as if the sun stood above them), the
     // stone dark and warm; the lamps' pools and the houses' doorways are painted on it once the houses stand (nightFloor, below)
-    if (NB > 0) { y.save(); y.globalCompositeOperation = 'multiply'; const m = [1 - 0.5 * NB, 1 - 0.55 * NB, 1 - 0.6 * NB]; y.fillStyle = `rgb(${m.map(v => Math.round(255 * v))})`; y.fillRect(0, 0, fw, fh); y.restore(); }
+    if (NB > 0) { y.save(); y.globalCompositeOperation = 'multiply'; const m = [1 - 0.05 * NB, 1 - 0.16 * NB, 1 - 0.34 * NB]; y.fillStyle = `rgb(${m.map(v => Math.round(255 * v))})`; y.fillRect(0, 0, fw, fh);
+      y.globalCompositeOperation = 'lighter'; y.fillStyle = `rgb(${[30, 20, 9].map(v => Math.round(v * NB))})`; y.fillRect(0, 0, fw, fh); y.restore(); }      // (round 2: p11's floor is warm and lit, the lamps' glow everywhere on the polished stone)
     rect('hall-floor', 'wall', [0, 0], [HX, HZ], 0.02, true, NB > 0 ? null : jpg(c, 0.88));
     if (NB > 0) nightFloor = { c, y, FP, s: surfaces[surfaces.length - 1] };
     surfaces[surfaces.length - 1].detail = { texture: TERRAZZO_TILE, m: 4.8, k: 4, aligned: true, mat: 1, was: { texture: terrazzoDetail(), m: 0.8, k: 3.5 } }; surfaces[surfaces.length - 1].foot = 'stone';      // (terrazzo_tiles: 8 x 8 tiles in 4.8 m = 0.6 m tiles with their joints, chips of ~2 cm; read straight, a turned second read would skew the joints)      // (the painted floor is 16 px a metre: up close its chips are this tile, at their true size)
@@ -1762,9 +1763,9 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const FP = HALL_PX, fw = HX * FP, fh = HZ * FP, c = canvas(fw, fh), y = c.getContext('2d'), night = env.day < 0.3;
     // (realism 21.12, gap 1: the soffit is lit only by the bounce from the floor and the glass, so by day it is the darkest plane of the hall, as at Louvre-Lens: it was the
     //  floor's own brightness (luma 0.79 against the photo's 0.26-0.58); now a mid stone grey, brighter within ~9 m of the glass walls, with the bright openings standing out of it)
-    y.fillStyle = night ? (NB > 0.5 ? '#4f463e' : '#4a4846') : '#98928a'; y.fillRect(0, 0, fw, fh);      // (night band: the concrete a little warm, lit from below by the lamps)
-    if (NB > 0) for (const { d } of houseList) { const hx = (d.c[0] + d.o[0] * 4) * FP, hz = (d.c[1] + d.o[1] * 4) * FP, rr = 9 * FP, gw = y.createRadialGradient(hx, hz, 0, hx, hz, rr);      // the lit houses' bounce on the soffit above them
-      gw.addColorStop(0, `rgba(255,196,130,${(0.16 * NB).toFixed(3)})`); gw.addColorStop(1, 'rgba(255,196,130,0)'); y.fillStyle = gw; y.fillRect(hx - rr, hz - rr, 2 * rr, 2 * rr); }
+    y.fillStyle = night ? (NB > 0.5 ? '#665241' : '#4a4846') : '#98928a'; y.fillRect(0, 0, fw, fh);      // (night band: the concrete a little warm, lit from below by the lamps)
+    if (NB > 0) for (const { d } of houseList) { const hx = (d.c[0] + d.o[0] * 4) * FP, hz = (d.c[1] + d.o[1] * 4) * FP, rr = 12 * FP, gw = y.createRadialGradient(hx, hz, 0, hx, hz, rr);      // the lit houses' bounce on the soffit above them
+      gw.addColorStop(0, `rgba(255,190,120,${(0.24 * NB).toFixed(3)})`); gw.addColorStop(1, 'rgba(255,196,130,0)'); y.fillStyle = gw; y.fillRect(hx - rr, hz - rr, 2 * rr, 2 * rr); }
     if (!night) { const side = (x0, z0, x1, z1) => { const g = y.createLinearGradient(x0 * FP, z0 * FP, x1 * FP, z1 * FP); g.addColorStop(0, 'rgba(236,232,224,0.42)'); g.addColorStop(1, 'rgba(236,232,224,0)'); y.fillStyle = g; y.fillRect(0, 0, fw, fh); };
       side(0, 0, 9, 0); side(HX, 0, HX - 9, 0); side(0, 0, 0, 9); side(0, HZ, 0, HZ - 9); }
     if (goldW > 0) { y.save(); y.globalCompositeOperation = 'multiply'; y.fillStyle = `rgb(${[1, 0.9, 0.76].map(v => Math.round(255 * (1 - goldW * (1 - v))))})`; y.fillRect(0, 0, fw, fh); y.restore(); }      // (at five the soffit is lit by the bounce off a sunlit floor: warm)
@@ -2131,7 +2132,11 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const pool = (x, z, rx, rz, ang, a) => { if (!y) return; y.save(); y.translate(x * FP, z * FP); y.rotate(ang); y.scale(1, rz / rx); const g = y.createRadialGradient(0, 0, 0, 0, 0, rx * FP);
       g.addColorStop(0, `rgba(255,190,120,${a.toFixed(3)})`); g.addColorStop(0.45, `rgba(255,176,104,${(a * 0.55).toFixed(3)})`); g.addColorStop(1, 'rgba(255,170,100,0)'); y.fillStyle = g; y.fillRect(-rx * FP, -rx * FP, 2 * rx * FP, 2 * rx * FP); y.restore(); };
     let n = 0;
-    for (const { face: f } of nightDoors) {
+    // each way in framed in colour (p11: a terracotta portal, an olive one), lit from the floor by the lamps: two pictures, so at most two draws for every frame in the hall
+    const FRAMES = ['#a4482a', '#6f6a33'].map(hex => { const fc = canvas(32, 128), fx = fc.getContext('2d'); fx.fillStyle = hex; fx.fillRect(0, 0, 32, 128);
+      const g = fx.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(0,0,0,0.18)'); g.addColorStop(0.6, 'rgba(255,200,140,0.06)'); g.addColorStop(1, 'rgba(255,200,140,0.22)'); fx.fillStyle = g; fx.fillRect(0, 0, 32, 128);
+      noise(fx, 32, 128, 260, 0.08); return fc.toDataURL('image/png'); });
+    for (const { face: f, i: hi } of nightDoors) {
       const [len, h] = f.size, U = f.u, N = f.normal, O = f.origin, at = a => [O[0] + U[0] * a + N[0] * 0.016, O[2] + U[2] * a + N[2] * 0.016], ang = Math.atan2(U[2], U[0]);
       const holes = (f.openings || []).filter(q => !q.sill).map(q => [q.from, q.to]).sort((p, q) => p[0] - q[0]), runs = []; let a0 = 0;
       for (const [fr, to] of [...holes, [len, len]]) { if (fr - a0 > 1.4) runs.push([a0, fr]); a0 = Math.max(a0, to); }
@@ -2140,6 +2145,9 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
           surfaces.push({ name: `nightwash${n++}`, kind: 'wall', glass: true, batch: 'nightwash', texture: scallop, origin: [p[0], H, p[1]], u: U, v: [0, -1, 0], size: [W, H], normal: N, openings: [] });
           const q = at(a); pool(q[0] + N[0] * 0.5, q[1] + N[2] * 0.5, 1.5, 0.9, ang, 0.34 * NB); } }
       for (const op of (f.openings || []).filter(q => !q.sill)) { const p = at(op.from), d = (op.depth || 0.1) * 0.5 + 0.016;
+        const FT = 0.3, w = op.to - op.from, pf = at(op.from - FT), k = (hi || 0) % 2;      // (the frame: a band FT wide round the opening, a hair in front of the skin, cut to the opening's own shape, so it hides nothing of the way in)
+        surfaces.push({ name: `nightframe${n++}`, kind: 'wall', glass: true, batch: `nightframe${k}`, texture: FRAMES[k], origin: [pf[0] + N[0] * 0.008, op.height + FT, pf[1] + N[2] * 0.008], u: U, v: [0, -1, 0], size: [w + 2 * FT, op.height + FT + 0.02], normal: N,
+          openings: [{ from: FT, to: FT + w, height: op.height + 0.02, sill: 0.02, arch: op.arch, rise: op.rise }] });
         surfaces.push({ name: `nightdoor${n++}`, kind: 'wall', glass: true, batch: 'nightdoor', texture: doorGlow, origin: [p[0] - N[0] * d, op.height, p[1] - N[2] * d], u: U, v: [0, -1, 0], size: [op.to - op.from, op.height], normal: N, openings: [] }); }
       for (const [fr, to] of holes) { const m = (fr + to) / 2, w = to - fr, q = at(m);      // the way in: its light spilling out, a fan that widens and fades over ~4 m
         if (!y) continue; y.save(); y.translate(q[0] * FP, q[1] * FP); y.rotate(Math.atan2(N[2], N[0])); const g = y.createLinearGradient(0, 0, 4.2 * FP, 0);
@@ -2148,12 +2156,25 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     }
     if (y) y.restore();
   }
-  if (nightFloor) { nightFloor.s.texture = jpg(nightFloor.c, 0.88); nightFloor.s.noLm = true; }      // (the night floor's light is all in its picture: space.js leaves the baked map off it)
+  if (nightFloor) { nightFloor.s.texture = jpg(nightFloor.c, 0.88); nightFloor.s.noLm = true; }
+  // the night band, inside the houses (the owner, 22.12, on p11's top picture: "that's how the pavilions should look"): pale plaster lit warm from within, so from the hall
+  //   each house reads as a lantern; a warm pool of light on the wall round every work (baked, one translucent picture: ONE draw for all of them), the works themselves untouched
+  if (NB > 0) {
+    const warm = [1, 1 - 0.1 * NB, 1 - 0.27 * NB];      // (s.tone: space.js multiplies the surface's picture by it: the rooms' own plaster, floor and ceiling, never a work)
+    for (const s of surfaces) if ((/^o\d+-/.test(s.name) && !/^o\d+-(skin|text)/.test(s.name)) || /^r\d+-(left|back|right|front|ceil|floor)$/.test(s.name) || /^th\d+/.test(s.name)) s.tone = warm;
+    const kc = canvas(128, 128), kx = kc.getContext('2d'), kg = kx.createRadialGradient(64, 56, 0, 64, 60, 64);
+    kg.addColorStop(0, `rgba(255,214,150,${(0.55 * NB).toFixed(3)})`); kg.addColorStop(0.55, `rgba(255,200,130,${(0.3 * NB).toFixed(3)})`); kg.addColorStop(1, 'rgba(255,190,120,0)'); kx.fillStyle = kg; kx.fillRect(0, 0, 128, 128);
+    const spot = kc.toDataURL('image/png'); let n = 0;
+    for (const w of works) { const [U, Up, N] = w.axes || []; if (!U || !N || Math.abs((Up || [0, 1, 0])[1]) < 0.9 || !w.size) continue;
+      const sw = w.size[0] / 100 + 1.1, sh = w.size[1] / 100 + 1.3, c = w.centre, back = 0.025;
+      surfaces.push({ name: `nightspot${n++}`, kind: 'wall', glass: true, batch: 'nightspot', texture: spot, origin: [c[0] - U[0] * sw / 2 - N[0] * back, c[1] + 0.15 + sh / 2, c[2] - U[2] * sw / 2 - N[2] * back],
+        u: [U[0], 0, U[2]], v: [0, -1, 0], size: [sw, sh], normal: [N[0], 0, N[2]], openings: [] }); }
+  }      // (the night floor's light is all in its picture: space.js leaves the baked map off it)
 
   // --- on the plaza: three freestanding walls at their own angles, the first work of each exhibition on their faces (the name beside it);
   //     and the exhibitions' objects (up to three) on plinths
   const stands = PLAN.stands.map(q => ({ ...q }));
-  const faces = standWalls(stands), face = (() => { const c = canvas(256, 256), x = c.getContext('2d'); x.fillStyle = tintHex(tintHex('#f6f4ef', { tint: tIn.map(v => Math.pow(v, 0.55)) }), { tint: [1 - 0.4 * NB, 1 - 0.44 * NB, 1 - 0.5 * NB] }); x.fillRect(0, 0, 256, 256);      // (NB: by night the plaza's walls stand in the dark between the lamps)
+  const faces = standWalls(stands), face = (() => { const c = canvas(256, 256), x = c.getContext('2d'); x.fillStyle = tintHex(tintHex('#f6f4ef', { tint: tIn.map(v => Math.pow(v, 0.55)) }), { tint: [1 - 0.28 * NB, 1 - 0.36 * NB, 1 - 0.48 * NB] }); x.fillRect(0, 0, 256, 256);      // (NB: by night the plaza's walls stand in the dark between the lamps)
     const b = x.createLinearGradient(0, 200, 0, 256); b.addColorStop(0, 'rgba(70,58,44,0)'); b.addColorStop(1, 'rgba(70,58,44,0.16)'); x.fillStyle = b; x.fillRect(0, 200, 256, 56); return jpg(c); })();
   for (const f of faces) surfaces.push({ name: f.name, kind: 'wall', stand: f.stand, texture: face, origin: f.origin, u: f.u, v: [0, -1, 0], size: [f.len, f.h], normal: f.normal, openings: [], detail: { texture: PLASTER_TILE, m: 1.6, k: 2.6 }, capT: STAND.t });
   for (const s of stands) { const a = s.rot * Math.PI / 180; solids.push([s.x - Math.cos(a) * s.len / 2, s.z - Math.sin(a) * s.len / 2, s.x + Math.cos(a) * s.len / 2, s.z + Math.sin(a) * s.len / 2]); }
@@ -2244,7 +2265,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const L = sec.len || 20.45, Wd = sec.w || 6.7, HS = sec.hs || 8, HC = sec.hc || 10.4, A = Wd / 2, TH = 0.3, HO = HC + TH, dw = sec.doorW || 1.8, dh = sec.doorH || 2.7;
     const o = sec.door.o, ax = [-o[0], -o[1]], cr = [-ax[1], ax[0]], O = [sec.door.x + o[0] * (TH + L), sec.door.z + o[1] * (TH + L)];
     const Wp = (a, s2) => [O[0] + ax[0] * a + cr[0] * s2, O[1] + ax[1] * a + cr[1] * s2], W3 = (a, s2, y) => { const q = Wp(a, s2); return [q[0], y, q[1]]; };
-    const cr2 = sec.credits || {}, tone = tintHex('#b7a189', envIn);
+    const cr2 = sec.credits || {}, tone = tintHex(tintHex('#b7a189', envIn), { tint: [1 - 0.5 * NB, 1 - 0.55 * NB, 1 - 0.6 * NB] });      // (night band: the chapel's brick unlit, behind the lit houses)
     // the brick shell (its four faces, the roof, the doorway's jambs and head) is ONE mesh drawn by chapel.js (one draw seen from the Square, 22.12: the Square is
     // near its draw budget); here only the plan's lines: the walker meets the outer faces from outside, the inner faces from inside, the jambs in the doorway
     for (const [a0, a1] of [[-A - TH, A + TH], [-A, A]]) { const e0 = a1 === A ? L : L + TH, w0 = a1 === A ? 0 : -TH, c = [Wp(w0, a1), Wp(e0, a1), Wp(e0, a0), Wp(w0, a0)], d0 = Wp(e0, dw / 2), d1 = Wp(e0, -dw / 2);
