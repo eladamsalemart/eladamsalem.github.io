@@ -7,6 +7,11 @@ import { t as T } from './i18n/i18n.js';
 import { pubUrl } from './space/viewer3d.js';      // (English is the key; Hebrew from i18n/he.js: the messages an artist reads)
 
 const FN = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/import-media';
+const DISPATCH = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/sculpture-dispatch';
+// A queued 3D job: ask the server to start its build now (fire and forget: if it fails the build still starts by itself within minutes).
+function startBuild(c) {
+  try { c.auth.getSession().then(({ data }) => { const tk = data.session?.access_token; if (tk) return fetch(DISPATCH, { method: 'POST', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body: '{}', keepalive: true }); }).catch(() => {}); } catch { /* never breaks the upload */ }
+}
 const slugify = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'artist';
 
 export async function session() {
@@ -367,6 +372,7 @@ export async function makeModel(w, source, files, size, progress = () => {}, res
     progress(0.98, { i: n - 1, n, name: '', file: 1, step: 'queue' });
     const { error } = await c.from('model_jobs').insert({ id: job, work_id: w.id, source, inputs, height_cm: size.h, width_cm: size.w || null, depth_cm: size.d || null });
     if (error && error.code !== '23505') throw error;           // (23505: a first try that did reach the database)
+    startBuild(c);
     progress(1, { i: n - 1, n, name: '', file: 1, step: 'send' }); return { modelStatus: 'queued', modelNote: '' };
   } catch (e) { throw new Error(failText(e)); }
 }
@@ -378,6 +384,7 @@ export async function retryModel(w, size) {
   if (!j) throw new Error(T('The first files are gone. Choose them again.'));
   const { error: e2 } = await c.from('model_jobs').insert({ work_id: w.id, source: j.source, inputs: j.inputs, height_cm: size.h || j.height_cm, width_cm: size.w || j.width_cm, depth_cm: size.d || j.depth_cm });
   if (e2) throw e2;
+  startBuild(c);
   return { modelStatus: 'queued', modelNote: '' };
 }
 // the pipeline may mark a finished model rough in the job's note: a note that starts with "draft" or "rough", or JSON with quality "draft"/"rough".
