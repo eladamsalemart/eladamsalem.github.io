@@ -1650,13 +1650,13 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const { d, r } of houseList) { const px = (d.c[0] - d.o[0] * 2) * FP, pz = (d.c[1] - d.o[1] * 2) * FP, rad = 4.6 * FP, gr = y.createRadialGradient(px, pz, 0, px, pz, rad);      // each house's colour spills on the floor before its door
       gr.addColorStop(0, rgba(r.colour, 0.34)); gr.addColorStop(1, rgba(r.colour, 0)); y.fillStyle = gr; y.fillRect(px - rad, pz - rad, 2 * rad, 2 * rad); }
     if (env.day > 0.12) {
-      const sx = -Math.cos(sunA), sz = -Math.sin(sunA), shift = HH / Math.tan(sunEl), ang = Math.atan2(sz, sx), a = 0.62 * env.day;
+      const sx = -Math.cos(sunA), sz = -Math.sin(sunA), shift = HH / Math.tan(sunEl), ang = Math.atan2(sz, sx), wp = Math.round(Math.min(1, env.warm * 1.2) * 100) / 100, a = 0.62 * env.day * (1 - 0.3 * wp);      // (wp: a low sun's pools are warm and long, and weaker: exposure-1222)
       const pl = canvas(fw, fh), py = pl.getContext('2d'); py.globalCompositeOperation = 'lighter';
       for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {
         const big = (i + j) % 2 === 0, r = (big ? 1.05 : 0.6) * 2.1, cx = (2 + i * 4 + sx * shift) * FP, cz = (2 + j * 4 + sz * shift) * FP;
         if (cx < -r * FP * 2 || cz < -r * FP * 2 || cx > fw + r * FP * 2 || cz > fh + r * FP * 2) continue;
         py.save(); py.translate(cx, cz); py.rotate(ang); py.scale(1 / Math.sqrt(Math.sin(sunEl)), 1);
-        const gr = py.createRadialGradient(0, 0, 0, 0, 0, r * FP); gr.addColorStop(0, `rgba(255,246,226,${a})`); gr.addColorStop(0.6, `rgba(255,244,222,${a * 0.9})`); gr.addColorStop(1, 'rgba(255,240,215,0)');
+        const gr = py.createRadialGradient(0, 0, 0, 0, 0, r * FP); gr.addColorStop(0, `rgba(255,${246 - wp * 50},${226 - wp * 96},${a})`); gr.addColorStop(0.6, `rgba(255,${244 - wp * 52},${222 - wp * 98},${a * 0.9})`); gr.addColorStop(1, `rgba(255,${240 - wp * 54},${215 - wp * 95},0)`);
         py.fillStyle = gr; py.fillRect(-r * FP, -r * FP, 2 * r * FP, 2 * r * FP); py.restore();
       }
       // what stands in the sun's way keeps the light off the floor behind it: each house, pier and stand throws a soft shadow along the slant, cut out of the pools (the roof only lets the sun in through its openings, so the shadow shows only where there is light)
@@ -1670,10 +1670,10 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         for (const st of PLAN.stands) { const a2 = st.rot * Math.PI / 180, c2 = [Math.cos(a2), Math.sin(a2)], n2 = [-c2[1], c2[0]], hh = st.len / 2; cast([[st.x - c2[0] * hh - n2[0] * 0.1, st.z - c2[1] * hh - n2[1] * 0.1], [st.x + c2[0] * hh - n2[0] * 0.1, st.z + c2[1] * hh - n2[1] * 0.1], [st.x + c2[0] * hh + n2[0] * 0.1, st.z + c2[1] * hh + n2[1] * 0.1], [st.x - c2[0] * hh + n2[0] * 0.1, st.z - c2[1] * hh + n2[1] * 0.1]], st.h); } }
       y.save(); y.globalCompositeOperation = 'lighter'; y.drawImage(pl, 0, 0); y.restore();
     }
-    if (env.day <= 0.3) {                                           // by night the museum's own lamps: warm round pools on the floor under the roof's openings
+    if (env.day <= 0.3) {                                           // by night only a faint cool glow under the roof's openings (exposure-1222: the warm 'lamp' pools read as sun in a moonlit hall)
       const k = 1 - env.day / 0.3; y.save(); y.globalCompositeOperation = 'lighter';
       for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) { const big = (i + j) % 2 === 0, r = (big ? 1.05 : 0.6) * 2.2 * FP, cx = (2 + i * 4) * FP, cz = (2 + j * 4) * FP, g = y.createRadialGradient(cx, cz, 0, cx, cz, r);
-        g.addColorStop(0, `rgba(255,214,160,${(0.2 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,160,0)'); y.fillStyle = g; y.fillRect(cx - r, cz - r, 2 * r, 2 * r); }
+        g.addColorStop(0, `rgba(196,208,232,${(0.08 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(196,208,232,0)'); y.fillStyle = g; y.fillRect(cx - r, cz - r, 2 * r, 2 * r); }
       y.restore(); }
     lite(y, fw, fh, 0.5);
     rect('hall-floor', 'wall', [0, 0], [HX, HZ], 0.02, true, jpg(c, 0.88));
@@ -1725,7 +1725,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     // light shafts: a few of the roof's round openings let down a faint beam of dusty light along the sun's slant (two crossed soft planes each, one shared small texture); only by day
     if (env.day > 0.12) {
       const sx = -Math.cos(sunA), sz = -Math.sin(sunA), shift = HH / Math.tan(sunEl), L = Math.hypot(shift, HH), vv = [sx * shift / L, -HH / L, sz * shift / L], px = -sz, pz = sx;
-      const tc = canvas(64, 256), tx = tc.getContext('2d'), a0 = (0.15 + 0.2 * (1 - Math.sin(sunEl))) * Math.min(1, env.day * 1.4);
+      const tc = canvas(64, 256), tx = tc.getContext('2d'), a0 = (0.15 + 0.2 * (1 - Math.sin(sunEl))) * Math.min(1, env.day * 1.4) * (1 - 0.55 * env.warm);      // (a low sun's shafts were a white haze over the whole hall at 17h: exposure-1222)
       const gx = tx.createLinearGradient(0, 0, 64, 0); gx.addColorStop(0, 'rgba(255,246,226,0)'); gx.addColorStop(0.5, `rgba(255,246,226,${a0.toFixed(3)})`); gx.addColorStop(1, 'rgba(255,246,226,0)'); tx.fillStyle = gx; tx.fillRect(0, 0, 64, 256);
       tx.globalCompositeOperation = 'destination-in'; const gy = tx.createLinearGradient(0, 0, 0, 256); gy.addColorStop(0, 'rgba(0,0,0,1)'); gy.addColorStop(0.55, 'rgba(0,0,0,0.55)'); gy.addColorStop(1, 'rgba(0,0,0,0)'); tx.fillStyle = gy; tx.fillRect(0, 0, 64, 256);
       const beam = tc.toDataURL('image/png');
@@ -2187,6 +2187,14 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const q of surfaces) { if (own.test(q.name)) q.detail = { texture: PAINTED_TILE, m: 1.6, k: 1.6 }; else if (outer.test(q.name)) q.detail = { texture: PLASTER_TILE, m: 1.6, k: 2.6 }; }
     endZ = Math.max(endZ, dz + b0 + 4); void prev; void sects;
   }
+  // the hall's exposure (22.12, after realism-1221): our hall sat 2-3 stops brighter than the Louvre-Lens / Kimbell photographs, its soffit as bright as its floor. A real
+  // daylit museum is exposed for the art: the roof's underside is the darkest plane, the deep floor a stop or so under the walls, the openings and the glass blaze. Each
+  // shell surface gets a luminance curve L -> L^ev (space.js expose(): white stays white, mid-tones go down, colour kept); works, glass, the outside and the houses'
+  // hung walls are not touched. By night (lamps) the curve is gentler. Measured: design/museum-sky/exposure-1222/.
+  // (golden hour: a low sun reaches the floor only in long slants and the soffit hardly at all, so the curve is steeper by env.warm)
+  { const d = env.day, w = env.warm * d, g = (night, day, gold = 0) => +(night + (day - night) * d + gold * w).toFixed(3);
+    const EV = [[/^hall-roof$/, g(1.35, 1.9, 0.3)], [/^hall-floor$/, g(1.35, 1.8, 0.25)], [/^pier|skin\d|^pool-(rim|out)/, g(1.2, 1.4, 0.15)], [/^r\d+-(floor|ceil)$/, 1.25]];
+    for (const q of surfaces) { const e = EV.find(([re]) => re.test(q.name)); if (e) q.ev = e[1]; if (q.name === 'hall-floor') q.lmK = +(0.25 + 0.75 * d).toFixed(3); } }      // (lmK: the night bake's pools on the floor read as sun under a moonless roof: by night the floor keeps a quarter of it)
   directory.unshift({ title: T('The Square'), kind: 'place', note: T('the heart of the museum'), at: PLAN.start.pos, look: PLAN.start.look });
   const spec = {
     version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 190, noSpots: true,

@@ -304,36 +304,70 @@ async function poster(url, h) {          // a picture of the model for the work 
   const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;height:640px'; document.body.append(box);
   try { const o = await mountOrbit(box, { model: url, h }); if (!(await o.ready)) return null; const b = await o.snapshot(640); o.dispose(); return b; } catch { return null; } finally { box.remove(); }
 }
+// One file to the works bucket with real progress (bytes sent) and a few tries: a signal that drops for a moment on a train or a slow 4G
+// connection must not lose 40 photos. A client error (a file too large, no permission) is not tried again.
+const STORE = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/works/';
+const PUB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function putBytes(token, path, blob, type, onFrac) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); x.open('POST', STORE + path.split('/').map(encodeURIComponent).join('/'));
+    x.setRequestHeader('Authorization', `Bearer ${token}`); x.setRequestHeader('apikey', PUB_KEY); x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('Content-Type', type || 'application/octet-stream');
+    x.timeout = 15 * 60 * 1000;
+    x.upload.onprogress = e => { if (e.lengthComputable) onFrac(e.loaded / e.total); };
+    x.onload = () => { if (x.status >= 200 && x.status < 300) { onFrac(1); ok(path); } else { let m = ''; try { m = JSON.parse(x.responseText).message || ''; } catch {} const e = new Error(m || `upload ${x.status}`); e.status = x.status; no(e); } };
+    x.onerror = () => no(Object.assign(new Error('network'), { status: 0 })); x.ontimeout = () => no(Object.assign(new Error('network'), { status: 0 }));
+    x.send(blob);
+  });
+}
 // source: 'photos' | 'video' | 'model'; files: File[]; size: { h, w, d } in cm. Resolves with the work's new fields.
-export async function makeModel(w, source, files, size, progress = () => {}) {
-  const { c, user } = await session();
+// progress(total 0..1, { i, n, name, file 0..1, step }) says where it is: which file, and how much of it has gone.
+// resume: one object kept by the caller between tries: a second try skips the files that already arrived.
+export async function makeModel(w, source, files, size, progress = () => {}, resume = {}) {
+  const { c, user, token } = await session();
   if (!(size.h > 0)) throw new Error(T('Add the work’s real height first.'));
   await ensureSaved(c, w.id);
-  const job = crypto.randomUUID(), dir = `${user.id}/scan/${job}`, put = async (path, blob, type) => {
-    const { error } = await c.storage.from('works').upload(path, blob, { contentType: type, upsert: true });
-    if (error) throw new Error(failText(error));
-    return path;
+  const job = resume.job || (resume.job = crypto.randomUUID()), dir = `${user.id}/scan/${job}`, sent = resume.sent || (resume.sent = {});
+  const fkey = f => `${f.name}|${f.size}|${f.lastModified}`, n = files.length;
+  const put = async (path, blob, type, f, i) => {
+    const mark = f ? fkey(f) : path;
+    if (sent[path] === mark) { progress((i + 1) / n, { i, n, name: f ? f.name : '', file: 1, step: 'send' }); return path; }
+    let last;
+    for (let a = 0; a < 4; a++) {
+      try {
+        const tk = (await c.auth.getSession()).data.session?.access_token || token;
+        await putBytes(tk, path, blob, type, fr => progress((i + fr) / n, { i, n, name: f ? f.name : '', file: fr, step: 'send' }));
+        sent[path] = mark; return path;
+      } catch (e) { last = e; if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break; await sleep(700 * 2 ** a); }
+    }
+    throw last;
   };
   const ext = f => (f.name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
   try {
     if (source === 'model' && ext(files[0]) === 'glb') {
-      progress(0.1); const path = `${user.id}/models/${w.id}/model.glb`;
-      await put(path, files[0], 'model/gltf-binary'); progress(0.7);
+      const path = `${user.id}/models/${w.id}/model.glb`;
+      await put(path, files[0], 'model/gltf-binary', files[0], 0);
+      progress(0.9, { i: 0, n: 1, name: files[0].name, file: 1, step: 'poster' });
       const pic = await poster(pubUrl(path), size.h); let posterPath = null;
-      if (pic) posterPath = await put(`${user.id}/models/${w.id}/poster.jpg`, pic, 'image/jpeg');
+      if (pic) posterPath = await put(`${user.id}/models/${w.id}/poster.jpg`, pic, 'image/jpeg', null, 0);
       const patch = { model_path: path, model_poster: posterPath, model_status: 'done' };
       const { error } = await c.from('works').update(patch).eq('id', w.id); if (error) throw error;
-      progress(1); return { modelPath: path, modelPoster: posterPath || '', modelStatus: 'done', modelNote: '' };
+      progress(1, { i: 0, n: 1, name: files[0].name, file: 1, step: 'send' }); return { modelPath: path, modelPoster: posterPath || '', modelStatus: 'done', modelNote: '' };
     }
     const inputs = [];
     if (source === 'photos') {
-      for (const [i, f] of files.entries()) { progress(i / files.length); const { blob } = await shrink(f, 2000, 0.86); inputs.push(await put(`${dir}/${i + 1}.jpg`, blob, 'image/jpeg')); }
-    } else if (source === 'video') { progress(0.1); inputs.push(await put(`${dir}/video.mp4`, files[0], files[0].type || 'video/mp4')); }
-    else { const e = ext(files[0]); inputs.push(await put(`${dir}/${MODEL_EXT[e] || `model.${e}`}`, files[0], 'application/octet-stream')); }
-    progress(0.95);
+      for (const [i, f] of files.entries()) {
+        progress(i / n, { i, n, name: f.name, file: 0, step: 'prep' });
+        const path = `${dir}/${i + 1}.jpg`;
+        if (sent[path] === fkey(f)) { inputs.push(path); progress((i + 1) / n, { i, n, name: f.name, file: 1, step: 'send' }); continue; }
+        const { blob } = await shrink(f, 2000, 0.86); inputs.push(await put(path, blob, 'image/jpeg', f, i));
+      }
+    } else if (source === 'video') inputs.push(await put(`${dir}/video.mp4`, files[0], files[0].type || 'video/mp4', files[0], 0));
+    else { const e = ext(files[0]); inputs.push(await put(`${dir}/${MODEL_EXT[e] || `model.${e}`}`, files[0], 'application/octet-stream', files[0], 0)); }
+    progress(0.98, { i: n - 1, n, name: '', file: 1, step: 'queue' });
     const { error } = await c.from('model_jobs').insert({ id: job, work_id: w.id, source, inputs, height_cm: size.h, width_cm: size.w || null, depth_cm: size.d || null });
-    if (error) throw error;
-    progress(1); return { modelStatus: 'queued', modelNote: '' };
+    if (error && error.code !== '23505') throw error;           // (23505: a first try that did reach the database)
+    progress(1, { i: n - 1, n, name: '', file: 1, step: 'send' }); return { modelStatus: 'queued', modelNote: '' };
   } catch (e) { throw new Error(failText(e)); }
 }
 // the same files again (a failed model, or one the artist wants remade): a new job on the inputs already sent

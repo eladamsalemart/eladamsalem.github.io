@@ -242,6 +242,23 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     return mat;
   }
 
+  // the hall's exposure (22.12): a real daylit museum photograph is exposed for the art, so its soffit and deep floor sit 1-2 stops under the walls and the openings
+  // and glass blaze out of them. A surface with s.ev (synth.js, per hour) has its light (texture x lightmap) bent by a luminance curve L -> L^ev: the mid-tones go down,
+  // white stays white (the roof's openings, the sun pools), hue and saturation are kept (the colour is scaled, not each channel). Works, glass and the outside are
+  // never touched. One uniform per material, no texture, no pass, no draw.
+  const exposed = [];
+  function expose(mat, ev) {
+    if (!(ev > 1)) return mat;
+    const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey.bind(mat), u = { value: ev }; exposed.push([u, ev]);
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(mat, sh, r); sh.uniforms.hqEv = u;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float hqEv;\nvoid main() {')
+        .replace('#include <opaque_fragment>', '{ float eL = clamp(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 1.0); outgoingLight *= pow(eL, hqEv - 1.0); }\n#include <opaque_fragment>');
+    };
+    mat.customProgramCacheKey = () => key() + 'ev';
+    return mat;
+  }
+
   // a flat surface with holes, as triangles in its own (along, up-from-bottom) coordinates
   // pad: how far the surface runs on past its sides and top (and 1 cm under the floor), hidden behind its
   // neighbours: two planes that just meet leave a hairline between them, at a room's corner, a wall's foot or top
@@ -376,8 +393,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (s.glass) { const gm = planeMesh(s, new THREE.MeshBasicMaterial({ map: texs[i], transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), s.openings || [], 0); gm.renderOrder = 4; gm.userData.kind = 'glass'; if (s.batch) { (batches[s.batch] = batches[s.batch] || { mat: gm.material, geos: [] }).geos.push(gm.geometry); return; } scene.add(gm); return; }      // (a glass wall: its mullions and a faint sheen, you see through the rest)
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
-      const m = planeMesh(s, enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
-      if (shellLm) shellLm.apply(m, s.name);
+      const m = planeMesh(s, expose(enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.ev), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
+      if (shellLm && shellLm.apply(m, s.name) && s.lmK >= 0) m.material.lightMapIntensity *= s.lmK;      // (s.lmK: the baked light's share on this surface at this hour, synth.js: the hall floor's pools fade by night)
       m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m); if (lazyBy.has(i)) lazyBy.get(i).mesh = m;
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }
@@ -1841,6 +1858,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     setVisible: (kind, v) => { scene.traverse(m => { if (m.userData && m.userData.kind === kind) m.visible = !!v; }); dirty = true; },
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, programs: (renderer.info.programs || []).length }),
     heavy: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; if (n > 2000) o.push([m.userData.kind || m.name || m.type, Math.round(n), m.visible]); } }); return o.sort((a, b) => b[1] - a[1]).slice(0, 12); },
+    exposure: on => { if (on !== undefined) { for (const [u, ev] of exposed) u.value = on ? ev : 1; dirty = true; } return { surfaces: exposed.length, on: exposed.length ? exposed[0][0].value !== 1 : false }; },      // (the hall's exposure curve: off/on in one session, for the pixel proof)
     lightmap: on => shellLm ? (on === undefined ? shellLm.info() : (shellLm.set(!!on), dirty = true, shellLm.info())) : null,      // (no argument: what the shell's baked light holds; true/false: put it on or off, for comparing in one session)
     pads: () => padList, hallMirror: () => hallMirrorCtl,
     lazy: (force) => { if (force !== undefined) { lazyForce = !!force; lazyTick(); } return lazyList.map(L => ({ name: L.s.name, held: !!L.real, loading: L.busy, mb: L.real ? +(opt.bytes(L.real) / 1048576).toFixed(2) : 0 })); },      // (the interiors built on demand: which are held; lazy(true) loads every one, for a shot of the whole building)

@@ -6,6 +6,8 @@ import { cvDoc, cvHas } from './cv.js';
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
+// the small cube that says "3D" (a work you can turn in the hand)
+const CUBE = '<svg class="cube" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>';
 const app = document.getElementById('app');
 // the shell's own words (tabs, loading), in the chosen language
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T(e.textContent); });
@@ -351,7 +353,7 @@ const exOf = w => M.exhibitions.find(e => e.works.includes(w));
 const place = e => [e.city, e.dates || e.year].filter(Boolean).join(' · ');
 
 function workRow(w) {
-  return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b${DA}>${esc(w.title)}</b>${w.model ? ` <i class="d3b">3D</i>` : ''}</div><div class="m"${DA}>${esc(metaLine(w))}</div></div><span></span></a>`;
+  return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b${DA}>${esc(w.title)}</b>${w.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}</div><div class="m"${DA}>${esc(metaLine(w))}</div></div><span></span></a>`;
 }
 const cover = (e, badge) => `<a href="${exHref(e)}"><span class="cv-im">${im(e.images[0], '')}${badge || e.kind === 'online' ? `<i class="badge">${esc(badge || T('Online'))}</i>` : ''}</span><div><b>${esc(e.title)}</b><div class="m">${status(e) !== 'past' ? lh(when(e)) : esc(e.space ? when(e) : [e.year, e.city].filter(Boolean).join(' · '))}</div><div class="m">${esc(byOf(e))}</div></div></a>`;
 const workCover = w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div><b>${esc(w.title)}</b><div class="m">${esc(w.artist.name)} · ${esc(w.year)}</div></div></a>`;
@@ -939,7 +941,7 @@ function artistPage(slug) {
     ${own && M.objects.length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
       <div class="covers">${M.objects.map(o => `<a href="#/object/${o.slug}">${im(o.images[0], '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc(String(o.meta || '').split(' · ').map(MED).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
     ${!own && objectsOf(a).length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
-      <div class="covers">${objectsOf(a).map(o => `<a href="#/work/${o.slug}"${o.model ? ` data-view3d="${o.slug}"` : ''}>${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b>${o.model ? ` <i class="d3b">3D</i>` : ''}<div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
+      <div class="covers">${objectsOf(a).map(o => `<a href="#/work/${o.slug}"${o.model ? ` data-view3d="${o.slug}"` : ''}>${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b>${o.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}<div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
     ${legalFoot('artist', a.slug, a.name)}
   </div>`;
 }
@@ -1003,11 +1005,11 @@ function work(slug) {
   if (!w) return notFound();
   const ex = exOf(w);
   const seq = ex ? ex.works : M.works, idx = seq.indexOf(w), prev = seq[idx - 1], next = seq[idx + 1];
-  return `<div class="stage"><button type="button" ${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}${w.model ? `<i class="d3b d3big">${T('View in 3D')}</i>` : ''}</button></div>
+  return `<div class="stage"><button type="button" ${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('View in 3D')}</span></button>` : ''}</div>
   <div class="wrap gut">
     <div class="work">
       <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(MED(w.medium))}</span>${w.size ? `<span class="s">${esc(cmText(w.size))}</span>` : ''}</div>
-      <div class="btns">${w.model ? `<button type="button" class="btn f" data-view3d="${w.slug}">${T('View in 3D')}</button>` : ''}<button type="button" class="btn ${w.model ? 'g' : 'f'}" data-zoom="${esc(src(w.image))}">${T('Zoom')}</button>${w.pairs.length ? `<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">${T('At scale')}</button>` : ''}</div>
+      <div class="btns"><button type="button" class="btn ${w.model ? 'g' : 'f'}" data-zoom="${esc(src(w.image))}">${T('Zoom')}</button>${w.pairs.length ? `<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">${T('At scale')}</button>` : ''}</div>
       <div class="scale" id="scale" hidden></div>
       ${ex ? `<a class="onview" href="${exHref(ex)}">${im(ex.images[0], '')}<div><h3>${esc(ex.title)}</h3><div class="m">${T('From the exhibition')} · ${esc(place(ex))}</div></div></a>` : ''}
     </div>

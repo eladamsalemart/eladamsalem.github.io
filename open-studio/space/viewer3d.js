@@ -33,21 +33,24 @@ export const placementOf = w => { const p = w && w.placement; if (p && p.on === 
 let kit = null;
 async function three() {
   if (kit) return kit;
-  const [THREE, { GLTFLoader }, { MeshoptDecoder }, { RoomEnvironment }] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'),
-    import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js')]);
-  return kit = { THREE, GLTFLoader, MeshoptDecoder, RoomEnvironment };
+  const [THREE, { GLTFLoader }, { MeshoptDecoder }, { RoomEnvironment }, BGU] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
+  return kit = { THREE, GLTFLoader, MeshoptDecoder, RoomEnvironment, BGU };
 }
 // the GLB, read once per address; a texture in KTX2 is read when the browser can (a renderer is needed to ask)
 const cache = new Map();
-export async function loadModel(url, renderer) {
+const listeners = new Map();
+export async function loadModel(url, renderer, onProgress) {
   const { GLTFLoader, MeshoptDecoder } = await three();
   const key = String(url);
+  if (onProgress) { if (!listeners.has(key)) listeners.set(key, []); listeners.get(key).push(onProgress); }
   if (!cache.has(key)) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     if (renderer) try { const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js'); loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(new URL('../vendor/basis/', import.meta.url).href).detectSupport(renderer)); } catch (e) { console.warn('viewer3d: no KTX2', e); }
-    cache.set(key, loader.loadAsync(url).catch(e => { cache.delete(key); throw e; }));
-  }
-  return (await cache.get(key)).scene.clone(true);
+    cache.set(key, new Promise((ok, no) => loader.load(url, ok, e => { if (e && e.lengthComputable) (listeners.get(key) || []).forEach(f => f(e.loaded / e.total)); }, no)).catch(e => { cache.delete(key); throw e; }));
+  } else if (onProgress) onProgress(1);
+  const gltf = await cache.get(key); listeners.delete(key);
+  return gltf.scene.clone(true);
 }
 // One soft studio environment for the rooms' sculptures: a room's own lights are made for walls, and a standard material with no environment
 // (a metallic scan above all) draws black in it. Made once per renderer, only when a 3D work is in the room.
@@ -56,6 +59,22 @@ export async function lit(renderer, obj, k = 0.7) {
   const { THREE, RoomEnvironment } = await three();
   if (!roomEnv || roomEnv.r !== renderer) { const pm = new THREE.PMREMGenerator(renderer); roomEnv = { r: renderer, t: pm.fromScene(new RoomEnvironment(), 0.04).texture }; pm.dispose(); }
   obj.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial) { m.envMap = roomEnv.t; m.envMapIntensity = k; m.needsUpdate = true; } });
+}
+// A scan is shaded flat and dull when it comes out of a phone app: smooth its faces (when it has no normal map of its own), and let a glaze catch
+// the light: a baked roughness near 1 is capped, so the studio environment and the key and rim lights leave a soft highlight on it.
+export async function polish(obj) {
+  const { BGU } = await three();
+  obj.traverse(o => {
+    if (!o.isMesh || o.isSkinnedMesh) return;
+    const mats = [].concat(o.material), g = o.geometry;
+    for (const m of mats) if (m && m.isMeshStandardMaterial) { m.flatShading = false; if (!m.roughnessMap && !m.metalnessMap && m.roughness > 0.6) m.roughness = 0.6; m.needsUpdate = true; }
+    if (!g || !g.attributes.position || g.attributes.position.count > 150000 || Object.keys(g.morphAttributes || {}).length || mats.some(m => m && m.normalMap)) return;
+    try {
+      let ng = g.clone(); ng.deleteAttribute('normal');
+      if (!ng.index) ng = BGU.mergeVertices(ng, 1e-4);
+      ng.computeVertexNormals(); o.geometry = ng;
+    } catch (e) { console.warn('viewer3d: smooth', e); }
+  });
 }
 // stands on y = 0, centred over its middle, scaled so its height is heightM; returns its size in metres
 export function fitModel(THREE, obj, heightM) {
@@ -82,22 +101,32 @@ export async function mountOrbit(box, o) {
   box.append(cv);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.01, 60);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-  const key = new THREE.DirectionalLight(0xfff3e2, 1.3); key.position.set(2, 4, 3); scene.add(key);
+  scene.environmentIntensity = 1.15;
+  const key = new THREE.DirectionalLight(0xfff3e2, 1.6); key.position.set(2, 4, 3); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xdfe8ff, 1.1); rim.position.set(-3, 2.5, -3); scene.add(rim);     // from behind: an edge of light, so the shape lifts off the paper
+  const fill = new THREE.HemisphereLight(0xffffff, 0xd9d0bf, 0.35); scene.add(fill);
   const stage = new THREE.Group(); scene.add(stage);
   const hM = Math.max(0.02, (+o.h || 30) / 100);
   let dirty = true, dead = false, touched = false, R = 1, plinthG = null, modelG = null, size = new THREE.Vector3(hM * 0.6, hM, hM * 0.6);
-  const ob = { th: 0.6, ph: 1.2, r: 3, tY: hM / 2 }, home = { ...ob }, goal = { ...ob };
+  const ob = { th: 0.6, ph: 1.28, zm: 1, tY: hM / 2 }, home = { ...ob }, goal = { ...ob };
   const base = () => (plinthG ? plinthG.userData.h : 0);
-  // the view fits the model on its plinth
+  // The view fits the model on its plinth. The distance follows the way it is turned: seen from where it is widest the camera stands back,
+  // seen narrow it comes close, so a tall work fills ~70 % of the stage's height (a work on a plinth: all of it, down to a little plinth,
+  // fits) and a wide one never leaves the screen. The visitor's pinch is a multiplier on top (zm).
+  const bounds = () => {
+    const top = base() + hM, ylow = plinthG ? Math.max(0, base() - hM * 0.9) : 0;
+    return { top, ylow, fx: Math.max(size.x, plinthG ? plinthG.userData.w : 0), fz: Math.max(size.z, plinthG ? plinthG.userData.d : 0) };
+  };
+  const rFit = (th, b = bounds()) => {
+    const c = Math.cos(th), s = Math.sin(th), W = 2 * Math.hypot(b.fx / 2 * c, b.fz / 2 * s), D = 2 * Math.hypot(b.fx / 2 * s, b.fz / 2 * c), H = b.top - b.ylow;
+    const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), asp = cam.aspect || 0.6, fillH = plinthG ? 0.8 : 0.7;
+    return Math.max(0.1, (H / 2) / (tv * fillH) + D * 0.25, (W / 2) / (tv * asp * 0.94) + D * 0.1);
+  };
   const frame = () => {
-    // far enough that its height and its width (turned any way) both fit the screen, whatever the screen's shape
-    const top = base() + hM, diag = Math.hypot(Math.max(size.x, plinthG ? plinthG.userData.w : 0), Math.max(size.z, plinthG ? plinthG.userData.d : 0));
-    R = Math.max(0.12, Math.hypot(top, diag) * 0.5);
-    const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), th = tv * (cam.aspect || 0.6);
-    const r = Math.max((top * 0.62) / tv, (diag * 0.56) / th) + diag * 0.2;
-    Object.assign(home, { r, tY: top * 0.5, th: 0.6, ph: 1.28 });
+    const b = bounds(); R = Math.max(0.12, Math.hypot(b.top, b.fx, b.fz) * 0.5);
+    home.tY = (b.ylow + b.top) * 0.5; home.th = 0.6; home.ph = 1.28; home.zm = 1;
     if (!frame.set) { Object.assign(goal, home); Object.assign(ob, home); frame.set = true; }
-    else if (!touched) { goal.r = home.r; goal.tY = home.tY; }       // (until a finger has turned it, a new plinth re-frames the view)
+    else if (!touched) { goal.tY = home.tY; goal.zm = 1; }       // (until a finger has turned it, a new plinth re-frames the view)
     dirty = true;
   };
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex(THREE), transparent: true, depthWrite: false, toneMapped: false }));
@@ -122,7 +151,9 @@ export async function mountOrbit(box, o) {
   let failed = false;
   const ready = (async () => {
     try {
-      const raw = await loadModel(o.model, renderer);
+      const raw = await loadModel(o.model, renderer, o.onProgress);
+      if (dead) return;
+      await polish(raw);
       if (dead) return;
       const f = fitModel(THREE, raw, hM); modelG = f.group; size = f.size; stage.add(modelG); modelG.position.y = base();
       if (!plinthG) sh.scale.set(size.x + 0.3, size.z + 0.3, 1);
@@ -139,7 +170,7 @@ export async function mountOrbit(box, o) {
     const p = ptr.get(e.pointerId); if (!p) return;
     touched = true; const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
     if (ptr.size === 1) { goal.th -= dx * 0.0085; goal.ph = Math.min(1.62, Math.max(0.18, goal.ph - dy * 0.0065)); }
-    else if (ptr.size === 2) { const [a, b] = [...ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) goal.r = Math.min(home.r * 3, Math.max(R * 0.55, goal.r * pinch / dd)); pinch = dd; }
+    else if (ptr.size === 2) { const [a, b] = [...ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) goal.zm = Math.min(3, Math.max(0.35, goal.zm * pinch / dd)); pinch = dd; }
     dirty = true;
   });
   const up = e => {
@@ -147,28 +178,27 @@ export async function mountOrbit(box, o) {
     if (!ptr.size && moved < 10 && e.type === 'pointerup') { const now = performance.now(); if (now - lastTap < 320) { reset(); lastTap = 0; } else lastTap = now; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); goal.r = Math.min(home.r * 3, Math.max(R * 0.55, goal.r * Math.exp(e.deltaY * 0.0012))); dirty = true; }, { passive: false });
-  cv.addEventListener('keydown', e => { const k = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key]; if (k) { e.preventDefault(); goal.th += k[0]; goal.ph = Math.min(1.62, Math.max(0.18, goal.ph + k[1])); dirty = true; } else if (e.key === '+' || e.key === '=') { goal.r *= 0.85; dirty = true; } else if (e.key === '-') { goal.r *= 1.18; dirty = true; } else if (e.key === '0') reset(); });
+  cv.addEventListener('wheel', e => { e.preventDefault(); goal.zm = Math.min(3, Math.max(0.35, goal.zm * Math.exp(e.deltaY * 0.0012))); dirty = true; }, { passive: false });
+  cv.addEventListener('keydown', e => { const k = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key]; if (k) { e.preventDefault(); goal.th += k[0]; goal.ph = Math.min(1.62, Math.max(0.18, goal.ph + k[1])); dirty = true; } else if (e.key === '+' || e.key === '=') { goal.zm = Math.max(0.35, goal.zm * 0.85); dirty = true; } else if (e.key === '-') { goal.zm = Math.min(3, goal.zm * 1.18); dirty = true; } else if (e.key === '0') reset(); });
+  const place = () => { const r = rFit(ob.th) * ob.zm, sp = Math.sin(ob.ph); cam.position.set(Math.sin(ob.th) * sp * r, ob.tY + Math.cos(ob.ph) * r, Math.cos(ob.th) * sp * r); cam.lookAt(0, ob.tY, 0); };
   // draws only while something moves
   const loop = () => {
     if (dead) return; requestAnimationFrame(loop);
     const k = 0.2; let moving = false;
-    for (const a of ['th', 'ph', 'r', 'tY']) { const d = goal[a] - ob[a]; if (Math.abs(d) > 1e-4) { ob[a] += d * k; moving = true; } }
+    for (const a of ['th', 'ph', 'zm', 'tY']) { const d = goal[a] - ob[a]; if (Math.abs(d) > 1e-4) { ob[a] += d * k; moving = true; } }
     if (!moving && !dirty) return;
-    const sp = Math.sin(ob.ph); cam.position.set(Math.sin(ob.th) * sp * ob.r, ob.tY + Math.cos(ob.ph) * ob.r, Math.cos(ob.th) * sp * ob.r); cam.lookAt(0, ob.tY, 0);
-    renderer.render(scene, cam); dirty = false;
+    place(); renderer.render(scene, cam); dirty = false;
   };
   requestAnimationFrame(loop);
   const dispose = () => { dead = true; ro.disconnect(); scene.traverse(m => { if (m.isMesh) { m.geometry.dispose(); [].concat(m.material).forEach(q => { for (const v of Object.values(q)) if (v && v.isTexture) v.dispose(); q.dispose(); }); } }); renderer.dispose(); renderer.forceContextLoss(); cv.remove(); };
   // a still of it, on paper (for the work card and for the wait before the viewer opens)
   const snapshot = px => new Promise(ok => {
     renderer.setSize(px, px, false); cam.aspect = 1; cam.updateProjectionMatrix(); Object.assign(ob, home); Object.assign(goal, home);
-    const sp = Math.sin(ob.ph); cam.position.set(Math.sin(ob.th) * sp * ob.r, ob.tY + Math.cos(ob.ph) * ob.r, Math.cos(ob.th) * sp * ob.r); cam.lookAt(0, ob.tY, 0);
-    renderer.render(scene, cam);
+    place(); renderer.render(scene, cam);
     const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); x.fillStyle = '#ece8de'; x.fillRect(0, 0, px, px); x.drawImage(cv, 0, 0, px, px);
     c.toBlob(ok, 'image/jpeg', 0.86);
   });
-  return { setPlinth, reset, dispose, ready, snapshot, get failed() { return failed; } };
+  return { setPlinth, reset, dispose, ready, snapshot, get failed() { return failed; }, view: () => ({ home: { ...home }, ob: { ...ob }, r: cam.position.length(), size: size.toArray(), top: base() + hM, aspect: cam.aspect }) };
 }
 
 // --- full screen: a tap on a 3D work opens it ---------------------------------------------------------------------------
@@ -181,35 +211,39 @@ const CSS = `
 .v3-x{flex:none;width:44px;height:44px;border:0;border-radius:99px;background:rgba(38,34,29,.08);color:inherit;font:400 26px/1 var(--sans,system-ui);cursor:pointer;display:grid;place-items:center}
 .v3-x:active{transform:scale(.94)}
 .v3-st{position:relative;flex:1;min-height:0;margin-top:6px}
-.v3-st img.ph{position:absolute;inset:6% 6% 12%;width:88%;height:82%;object-fit:contain;mix-blend-mode:multiply;transition:opacity .35s;filter:saturate(.9)}
-.v3-st.on img.ph{opacity:0;pointer-events:none}
-.v3-st .v3-cv{opacity:0;transition:opacity .35s}.v3-st.on .v3-cv{opacity:1}
-.v3-st .wait{position:absolute;left:0;right:0;bottom:14%;text-align:center;font:500 13px var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;color:#5b554b}
-.v3-st.on .wait{display:none}
+.v3-st img.ph{position:absolute;left:6%;top:15%;width:88%;height:70%;object-fit:contain;mix-blend-mode:multiply;transition:opacity .6s ease,transform .6s ease;filter:saturate(.9)}
+.v3-st.on img.ph{opacity:0;transform:scale(1.02);pointer-events:none}
+.v3-st .v3-cv{opacity:0;transition:opacity .6s ease}.v3-st.on .v3-cv{opacity:1}
+.v3-st .wait{position:absolute;left:0;right:0;bottom:7%;text-align:center;font:500 13px var(--sans,system-ui);color:#5b554b;transition:opacity .3s}
+.v3-st.on .wait,.v3-st.on .v3-bar{opacity:0}
+.v3-bar{position:absolute;left:18px;right:18px;bottom:calc(7% + 26px);height:2px;border-radius:2px;background:rgba(38,34,29,.12);overflow:hidden;transition:opacity .3s}
+.v3-bar b{display:block;height:100%;width:100%;background:#26221d;transform-origin:0 50%;transform:scaleX(var(--p,.08));transition:transform .25s ease-out}
+.v3-bar.ind b{animation:v3ind 1.4s ease-in-out infinite}@keyframes v3ind{0%{transform:translateX(-100%) scaleX(.4)}100%{transform:translateX(250%) scaleX(.4)}}
+html[dir=rtl] .v3-bar b{transform-origin:100% 50%}
 .v3-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 18px calc(env(safe-area-inset-bottom) + 16px)}
 .v3-foot span{font:500 13px/1.3 var(--sans,system-ui);color:#5b554b}
 .v3-r{flex:none;min-height:44px;min-width:44px;padding:0 16px;border:1.5px solid #26221d;border-radius:12px;background:none;color:#26221d;font:700 15px var(--sans,system-ui);cursor:pointer}
-@media (prefers-reduced-motion:reduce){.v3{animation:none}.v3-st img.ph,.v3-st .v3-cv{transition:none}}`;
+@media (prefers-reduced-motion:reduce){.v3{animation:none}.v3-st img.ph,.v3-st .v3-cv{transition:none}.v3-bar.ind b{animation:none}}`;
 export async function openViewer(o) {
   if (!document.getElementById('v3css')) { const s = document.createElement('style'); s.id = 'v3css'; s.textContent = CSS; document.head.append(s); }
   const opener = document.activeElement, el = document.createElement('div');
   el.className = 'v3'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T('{title} in 3D', { title: o.title || T('Work') }));
   const size = sizeLabel(o), photo = o.poster || o.photo || '';
   el.innerHTML = `<div class="v3-top"><h2>${esc(o.title || T('Untitled'))}${size ? `<span class="sz">${esc(size)}</span>` : ''}</h2><button type="button" class="v3-x" aria-label="${T('Close')}">×</button></div>
-    <div class="v3-st">${photo ? `<img class="ph" src="${esc(photo)}" alt="">` : ''}<span class="wait" role="status">${T('Loading the 3D view…')}</span></div>
-    <div class="v3-foot"><span>${T('Drag to turn · pinch to zoom · double-tap to reset')}</span><button type="button" class="v3-r">${T('Reset')}</button></div>`;
+    <div class="v3-st">${photo ? `<img class="ph" src="${esc(photo)}" alt="">` : ''}<span class="v3-bar ind" aria-hidden="true"><b></b></span><span class="wait" role="status">${T('Loading the 3D view…')}</span></div>
+    <div class="v3-foot"><span>${T('Drag to turn · pinch to zoom')}</span><button type="button" class="v3-r">${T('Reset')}</button></div>`;
   document.body.append(el); document.body.classList.add('sh-open');
-  const stage = el.querySelector('.v3-st'), wait = el.querySelector('.wait'); let orbit = null, closed = false;
+  const stage = el.querySelector('.v3-st'), wait = el.querySelector('.wait'), bar = el.querySelector('.v3-bar'); let orbit = null, closed = false;
   const close = () => { if (closed) return; closed = true; document.removeEventListener('keydown', key); if (orbit) orbit.dispose(); el.remove(); document.body.classList.remove('sh-open'); if (opener && opener.focus && document.contains(opener)) try { opener.focus({ preventScroll: true }); } catch {} };
   const key = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', key);
   el.querySelector('.v3-x').onclick = close; el.querySelector('.v3-x').focus();
   el.querySelector('.v3-r').onclick = () => orbit && orbit.reset();
   // no model (or one that won't open): the work's photo, as it was
-  const fallback = msg => { wait.textContent = msg; wait.style.bottom = '8%'; stage.querySelector('img.ph') && (stage.querySelector('img.ph').style.cssText = 'opacity:1'); el.querySelector('.v3-foot span').textContent = ''; el.querySelector('.v3-r').hidden = true; };
+  const fallback = msg => { wait.textContent = msg; bar.hidden = true; stage.querySelector('img.ph') && (stage.querySelector('img.ph').style.cssText = 'opacity:1'); el.querySelector('.v3-foot span').textContent = ''; el.querySelector('.v3-r').hidden = true; };
   if (!o.model) { fallback(T('This work has no 3D view yet.')); return { close }; }
   try {
-    orbit = await mountOrbit(stage, { model: o.model, h: o.h, label: T('{title}, a 3D view you can turn with your finger', { title: o.title || T('Work') }) });
+    orbit = await mountOrbit(stage, { model: o.model, h: o.h, onProgress: p => { bar.classList.remove('ind'); bar.style.setProperty('--p', Math.max(0.08, p)); }, label: T('{title}, a 3D view you can turn with your finger', { title: o.title || T('Work') }) });
     if (closed) { orbit.dispose(); return { close }; }
     const ok = await orbit.ready;
     if (closed) return { close };

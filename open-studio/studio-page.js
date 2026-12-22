@@ -1,5 +1,6 @@
 import { cvNorm, cvStore, cvCount, cvHas, cvDoc, CV_SECTIONS } from './cv.js';
-import { t as T, arrow, medium as MED } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+import { t as T, arrow, medium as MED } from './i18n/i18n.js';
+import { pubUrl } from './space/viewer3d.js';      // (a storage path as the address a browser reads; the viewer's heavy part is only loaded when needed)      // (English is the key; Hebrew from i18n/he.js)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
 // Your page is your studio. The artist's own public page (app.js's artistPage, untouched in look) with an edit mode on
 // top: tap the portrait to change it, tap the statement or the About text to write in place, tap a work or an
@@ -121,14 +122,22 @@ body.sh-open{overflow:hidden}
 .kd-c span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--edge);font:600 16px var(--sans);color:var(--ink);background:var(--paper)}
 .kd-c input:checked+span{background:var(--ink);color:var(--wall);border-color:var(--ink)}.kd-c input:focus-visible+span{outline:3px solid var(--dot);outline-offset:2px}
 .wk-prev{display:grid;grid-template-columns:132px auto;gap:14px;align-items:center;justify-items:start}.wk-pv{width:132px;height:132px;box-sizing:border-box;padding:6px;background:var(--card);border-radius:3px;overflow:hidden;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(27,26,23,.08)}.wk-pv img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;box-shadow:0 1px 4px rgba(27,26,23,.28)}
-.ed-toast{display:flex;gap:14px;align-items:center;white-space:nowrap}.ed-toast button{min-height:44px;padding:0 6px;background:none;border:0;color:var(--wall);font:700 16px var(--sans);text-decoration:underline;cursor:pointer}
-.m3s{display:inline-flex;align-items:center;gap:6px;justify-self:start;font:700 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.m3s::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.m3s.done{color:#2f7d4f}.m3s.failed{color:#B3261E}.m3s.queued::before,.m3s.running::before{animation:m3p 1.4s ease-in-out infinite}
-html[dir=rtl] .m3s,html[dir=rtl] .m3h b{letter-spacing:0}@keyframes m3p{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.m3s.queued::before,.m3s.running::before{animation:none}}
+.ed-toast{display:flex;gap:14px;align-items:center;white-space:normal;width:max-content;max-width:min(88vw,380px);line-height:1.35;overflow-wrap:anywhere}.ed-toast button{min-height:44px;padding:0 6px;background:none;border:0;color:var(--wall);font:700 16px var(--sans);text-decoration:underline;cursor:pointer}
+.m3s{display:inline-flex;align-items:center;gap:7px;justify-self:start;min-height:26px;padding:0 11px 0 9px;border-radius:99px;font:600 14px/1 var(--sans);color:var(--muted);background:var(--card)}
+.m3s::before{content:"";flex:none;width:9px;height:9px;box-sizing:border-box;border-radius:50%;border:2px solid currentColor}
+.m3s.queued{color:#7A4300;background:#F6E9D2}.m3s.queued::before{border-style:dashed}
+.m3s.running{color:#1F4E79;background:#DEEAF4}.m3s.running::before{border-color:currentColor currentColor currentColor transparent;animation:m3r 1s linear infinite}
+.m3s.done{color:#1F6B42;background:#DCEDE2}.m3s.done::before{width:5px;height:9px;border-radius:0;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.m3s.failed{color:#B3261E;background:#F8DEDB}.m3s.failed::before{background:currentColor;border-color:currentColor}
+.m3e{font-size:14px;color:var(--muted)}
+@keyframes m3r{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.m3s.running::before{animation:none}}
+.wk-t .wk-sz{font-variant-numeric:tabular-nums}
+.wk-t>b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.wk-t>span:not(.m3s):not(.m3n){white-space:normal;overflow:visible}
+html[dir=rtl] .m3h b{letter-spacing:0}
 .wk-t .m3n{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;color:#B3261E}
 .m3-retry{justify-self:start;min-height:44px;min-width:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:700 15px var(--sans);text-decoration:underline;cursor:pointer}
 .m3b{display:grid;gap:10px;padding:14px;border:1.5px solid var(--edge);border-radius:14px;background:var(--card)}.m3b p{margin:0}
-.m3h{display:flex;align-items:center;justify-content:space-between;gap:10px}.m3h b{font:700 13px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.m3h{display:flex;align-items:center;justify-content:space-between;gap:10px}.m3h b{font:700 16px var(--sans)}
 .m3r{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center}.m3r img{width:84px;height:84px;object-fit:cover;border-radius:6px;background:var(--paper)}
 .m3a{display:flex;flex-wrap:wrap;gap:8px}.m3a .btn{flex:1 1 auto;min-height:48px;justify-content:center}
 .m3seg{display:flex;gap:8px}.m3seg label{position:relative;flex:1;display:block}.m3seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
@@ -137,9 +146,19 @@ html[dir=rtl] .m3s,html[dir=rtl] .m3h b{letter-spacing:0}@keyframes m3p{50%{opac
 .m3t{margin:0;padding-inline-start:18px;display:grid;gap:5px;font-size:14px;line-height:1.45;color:var(--ink)}.m3t li::marker{color:var(--muted)}.m3warn{color:#7A4300;margin:10px 0 0}
 .m3pick{position:relative;min-height:52px;justify-content:center;cursor:pointer}.m3files{min-height:0}.m3files:empty{display:none}.sh-f [data-reset]{font-size:15px;line-height:1.2;padding-inline:12px}.sh-f [data-save]+[data-reset]{flex:1 1 0}
 #m3prog{width:100%;height:6px;accent-color:var(--ink)}
-.pl-pv{position:relative;height:min(30vh,240px);margin:-4px -20px 6px;background:radial-gradient(120% 90% at 50% 40%,#f6f3ec,#e2ddd0);touch-action:none}
+.pl-pv{position:relative;height:clamp(220px,34vh,320px);margin:-4px -20px 6px;background:radial-gradient(120% 90% at 50% 40%,#f6f3ec,#e2ddd0);touch-action:none}
 .pl-sws{display:flex;flex-wrap:wrap;gap:6px}.pl-sw{position:relative;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:2px solid var(--edge);padding:0;cursor:pointer;display:block}
 .pl-sw.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--wall),0 0 0 4px var(--ink)}
+.sh-f .btn:disabled{opacity:.4;cursor:default;box-shadow:none}.sh-f:has(.m3why){flex-wrap:wrap}.sh-f .m3why{flex:1 0 100%;margin:0;font-size:14px;color:var(--muted)}.sh-f .m3why:empty{display:none}
+.m3alt{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin:2px 0 8px;font-size:14px;color:var(--muted)}.m3alt button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--ink);font:700 14px var(--sans);text-decoration:underline;cursor:pointer}
+.m3sel{display:grid;gap:8px}.m3cnt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:14px}.m3cnt b{font:600 16px var(--sans)}.m3cnt span{color:#7A4300}.m3cnt.ok span{color:#1F6B42}
+.m3meter{position:relative;height:6px;border-radius:3px;background:var(--line)}.m3meter i{display:block;height:100%;border-radius:3px;background:var(--ink);transition:width .2s}.m3meter u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted);text-decoration:none}
+.m3grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.m3th{position:relative;aspect-ratio:1;min-width:44px;min-height:44px;padding:0;border:0;border-radius:8px;overflow:hidden;background:var(--card);cursor:pointer;display:grid;place-items:center;font:600 14px var(--sans);color:var(--muted)}
+.m3th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.m3th em{position:absolute;top:4px;inset-inline-end:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(27,26,23,.72);color:#fff;font:400 15px/1 var(--sans);font-style:normal}.m3th:active{transform:scale(.96)}
+.m3chip{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid var(--edge);border-radius:12px;background:var(--card);font-size:15px}.m3chip bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.m3chip span{flex:none;color:var(--muted)}
+.m3pg{display:grid;gap:6px;padding:12px 14px;border:1.5px solid var(--edge);border-radius:12px;background:var(--card)}.m3pt{display:flex;justify-content:space-between;font:600 15px var(--sans)}.m3pf{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}.m3pf bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m3pg p{margin:4px 0 0}
+.m3bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.m3bar.thin{height:3px}.m3bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s linear}
+body.sh-open .fb-btn{visibility:hidden}.sh-b{scroll-padding-bottom:24px}.pl-sws{padding-bottom:6px}.sh-f [data-reset]{white-space:nowrap;flex:0 0 auto;min-width:96px}
 .pl-sw.custom{background:conic-gradient(#d65b5b,#e4b84d,#6fb36f,#4aa3c8,#8b6fd0,#d65b5b);overflow:hidden}.pl-sw.custom input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer}
 `;
 const hook = () => { if (!document.getElementById('edCss')) { const s = document.createElement('style'); s.id = 'edCss'; s.textContent = CSS; document.head.append(s); } };
@@ -645,9 +664,9 @@ export function mount(c) {
     const groups = [...years.map(y => [y, wall.filter(w => yearKey(w) === y)]), ...(objs.length ? [[T('Objects'), objs]] : [])];
     const row = w => {
       const up = pending(w), size = w.width && w.height ? `${w.height} × ${w.width}${w.depth ? ` × ${w.depth}` : ''} ${T('cm')}` : '';
-      const meta = [MED(w.medium), size].filter(Boolean).join(' · ');
-      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy" decoding="async">${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
-        <span class="wk-t"><b>${esc(w.title || T('Untitled'))}</b><span>${esc(meta || T('No details yet'))}</span>${m3Line(w)}${up ? `<em class="up">${T('Uploading…')}</em>` : !size && w.kind !== 'object' ? `<em>${T('Add its size')}</em>` : ''}</span>
+      const meta = MED(w.medium) || (size ? '' : T('No details yet')), pic = w.modelStatus === 'done' && w.modelPoster ? pubUrl(w.modelPoster) : (w.thumb || w.image);
+      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(pic)}" alt="" loading="lazy" decoding="async">${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
+        <span class="wk-t"><b dir="auto">${esc(w.title || T('Untitled'))}</b>${meta ? `<span dir="auto">${esc(meta)}</span>` : ''}${size ? `<span class="wk-sz" dir="ltr">${esc(size)}</span>` : ''}${m3Line(w)}${up ? `<em class="up">${T('Uploading…')}</em>` : !size && w.kind !== 'object' ? `<em>${T('Add its size')}</em>` : ''}</span>
         <button type="button" class="wk-grip" aria-label="${T('Move {title}: drag, or use the up and down arrow keys', { title: esc(w.title || T('Untitled')) })}"></button></div>`;
     };
     if (!sub) return `<div class="sec-h"><h2>${T('Recent works')}</h2><span class="more">${n}</span></div><div class="wk-list wk-short">${S.works.slice(0, 5).map(row).join('')}</div>
@@ -862,7 +881,10 @@ export function mount(c) {
   }
   // --- 3D: a sculpture, ceramic or object made into a model people turn in their hand (studio/design/sculpture-3d/CONTRACT.md) ---
   const is3d = w => w.kind === 'object' || /sculpt|object|installation|ceramic/i.test(w.category || '') || !!w.modelPath;
-  const M3S = { queued: T('In the queue'), running: T('Making the 3D model'), done: T('3D ready'), failed: T('3D didn’t work') };
+  const M3S = { queued: T('Waiting to be made'), running: T('Making the 3D model'), done: T('3D ready'), failed: T('3D didn’t work') };
+  const M3E = { queued: T('Usually within a few hours'), running: T('Usually within a few hours') };
+  // (in Hebrew, a Latin name or word inside a sentence keeps its own direction: no colon or comma jumping to the wrong side)
+  const lat = h => document.documentElement.dir === 'rtl' ? h.replace(/<[^>]*>|([A-Za-z0-9][A-Za-z0-9’'.+\-]*(?: [A-Za-z0-9][A-Za-z0-9’'.+\-]*)*)/g, (m, l) => l ? `<bdi>${l}</bdi>` : m) : h;
   const sizeOfWork = w => ({ h: +w.height || 0, w: +w.width || 0, d: +w.depth || 0 });
   const viewer = () => import('./space/viewer3d.js');
   const open3d = w => viewer().then(m => m.openViewer({ title: w.title, model: m.pubUrl(w.modelPath), poster: m.pubUrl(w.modelPoster), photo: w.image, h: w.height, w: w.width, d: w.depth }));
@@ -876,7 +898,7 @@ export function mount(c) {
     return T(n);
   };
   // the line on a work's card: where its model stands, and a way out when it failed
-  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${w.modelStatus}" role="status">${M3S[w.modelStatus] || ''}</span>${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
+  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${w.modelStatus}" role="status">${M3S[w.modelStatus] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
   async function retry3d(w) {
     try {
       const cl = S.cloud ? await c.cloud() : null; if (!cl) return toast(T('Sign in as an artist to make 3D models from photos or video.'));
@@ -885,12 +907,12 @@ export function mount(c) {
   }
   // the 3D part of the edit sheet: what to do next, by where the model stands
   const m3Block = w => {
-    const st = w.modelStatus, ph = w.modelPoster || '';
+    const st = w.modelStatus, ph = pubUrl(w.modelPoster || '');
     if (st === 'done' && w.modelPath) return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s done">${M3S.done}</span></div>
       <div class="m3r">${ph ? `<img src="${esc(ph)}" alt="" width="84" height="84">` : ''}<p class="m small">${T('People can turn it in their hand, and it stands in your virtual exhibitions at its real size.')}</p></div>
       <div class="m3a"><button type="button" class="btn f" data-m3view>${T('View in 3D')}</button><button type="button" class="btn g" data-m3place>${T('Placement')}</button><button type="button" class="btn g" data-m3make>${T('Make it again')}</button></div></div>`;
     if (st === 'queued' || st === 'running') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${st}">${M3S[st]}</span></div>
-      <p class="m small">${st === 'queued' ? T('Your files are in. It usually takes a few hours. You can leave this page: the card shows when it is ready.') : T('This takes a while. You can leave this page: the card shows when it is ready.')}</p></div>`;
+      <p class="m small">${st === 'queued' ? T('Your files are in and waiting their turn. It usually takes a few hours. You can leave this page: the card shows when it is ready.') : T('It usually takes a few hours. You can leave this page: the card shows when it is ready.')}</p></div>`;
     if (st === 'failed') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s failed">${M3S.failed}</span></div>
       <p class="m small">${esc(m3Note(w.modelNote))}</p>
       <div class="m3a"><button type="button" class="btn f" data-m3retry>${T('Try again')}</button><button type="button" class="btn g" data-m3make>${T('Choose new files')}</button></div></div>`;
@@ -908,66 +930,109 @@ export function mount(c) {
   // the three ways in, then the real size, then Send
   function make3d(w, f, done) {
     const cloud = !!S.cloud, R = { photos: [20, 60], seconds: 60, videoMB: 200, fileMB: cloud ? 100 : 6 };
-    let src = 'photos', files = [], busy = false;
+    let src = 'photos', files = [], busy = false, resume = {};
     const ACC = { photos: 'image/*', video: 'video/*', model: '.glb,.usdz,.obj,model/gltf-binary' };
+    const li = a => `<ul class="m3t">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    // glaze comes first and is short: it is what most often goes wrong for a ceramic
+    const ALT = `<div class="m3alt"><span>${T('Can’t avoid shine?')}</span><button type="button" data-go="video">${T('Use a video')}</button><button type="button" data-go="model">${T('Use a 3D file')}</button></div>`;
     const TIPS = {
-      photos: `<ul class="m3t"><li>${T('Take 20 to 60 photos, walking slowly all the way round it.')}</li><li>${T('Three heights: low, level with it, and from above. Each photo overlaps the last by about two thirds.')}</li>
-        <li>${T('Soft, even light: a window on a cloudy day, or open shade. No lamp pointing at it.')}</li><li><b>${T('Glaze and glare:')}</b> ${T('a shiny glaze mirrors the room and confuses the scan. Keep windows and lamps out of its reflection, turn it so the shine stays off, or use a matte spray made for scanning.')}</li>
-        <li>${T('Put it on a plain, matte surface, and don’t move it between photos.')}</li></ul>`,
-      video: `<ul class="m3t"><li>${T('A video of up to 60 seconds and 200 MB.')}</li><li>${T('Walk slowly once round it at middle height, then once more from higher up. Move smoothly, never fast.')}</li>
-        <li>${T('Same light as for photos: soft and even, no reflections on a glaze.')}</li></ul>`,
-      model: `<ul class="m3t"><li>${T('A 3D file from a scanner app on your phone: Scaniverse, Polycam, or the iPhone’s Object Capture.')}</li><li>${T('GLB is ready at once. USDZ and OBJ take a little longer.')}</li></ul>`,
+      photos: () => li([`<b>${T('Glaze first:')}</b> ${T('Shine mirrors the room and fools a scan. A matte spray washes off, so don’t count on one.')}`]) + ALT
+        + li([T('20 to 60 photos, slowly all the way round, at three heights.'), T('Soft, even light on a plain, matte surface. Don’t move it between photos.')]),
+      video: () => li([`<b>${T('Glaze first:')}</b> ${T('A video copes with shine better than photos do. Keep windows and lamps out of its reflection.')}`, T('Up to 60 seconds and 200 MB. Walk slowly round it twice: once at middle height, once from higher up.')]),
+      model: () => li([T('A 3D file from a scanner app on your phone: Scaniverse, Polycam, or the iPhone’s Object Capture.'), T('GLB is ready at once. USDZ and OBJ take a little longer.')]),
     };
     const sz = sizeOfWork(w), fld = (n, l, v, req) => `<label>${l}<input name="${n}" inputmode="decimal" value="${v || ''}" ${req ? 'required' : `placeholder="${T('Optional')}"`} autocomplete="off"></label>`;
     sheet(T('Make it 3D'), `<form class="st-form" id="m3Form" novalidate>
-      <fieldset class="m3src"><legend>${T('Start from')}</legend><div class="m3seg" role="radiogroup">${[['photos', T('Photos')], ['video', T('A video')], ['model', T('A 3D file')]].map(([k, l]) => `<label><input type="radio" name="src" value="${k}" ${k === src ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
+      <fieldset class="m3src"><legend>${T('Where to start')}</legend><div class="m3seg" role="radiogroup">${[['photos', T('Photos')], ['video', T('A video')], ['model', T('A 3D file')]].map(([k, l]) => `<label><input type="radio" name="src" value="${k}" ${k === src ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
       <div id="m3tips"></div>
       <label class="btn g m3pick" id="m3pickBtn"><input type="file" id="m3file" hidden><span></span></label>
-      <p class="m small m3files" id="m3files" aria-live="polite"></p>
+      <div class="m3sel" id="m3sel" hidden></div>
       <fieldset><legend>${T('Real size, in centimetres')}</legend><div class="st-row three">${fld('height', T('Height'), sz.h, 1)}${fld('width', T('Width'), sz.w)}${fld('depth', T('Depth'), sz.d)}</div>
         <p class="m small">${T('The model is set to this size, so it stands as tall as the real work.')}</p></fieldset>
-      <progress id="m3prog" max="1" value="0" hidden></progress><p class="err m small" role="alert" id="m3err"></p></form>`, (b, close) => {
-      const g = b.querySelector('#m3Form'), tips = b.querySelector('#m3tips'), inp = b.querySelector('#m3file'), lab = b.querySelector('#m3pickBtn span'), list = b.querySelector('#m3files'), err = b.querySelector('#m3err'), prog = b.querySelector('#m3prog');
-      const send = b.closest('.sh').querySelector('[data-send]');
-      const fix = () => { const h = +g.height.value > 0, n = files.length, ok = src === 'photos' ? n >= R.photos[0] && n <= R.photos[1] : n === 1;
-        send.disabled = busy || !ok || !h || (!cloud && src !== 'model'); };
+      <div class="m3pg" id="m3pg" hidden><div class="m3pt"><b id="m3pn"></b><span id="m3pp"></span></div><div class="m3bar"><i id="m3bt"></i></div>
+        <div class="m3pf" id="m3pfw"><bdi id="m3pfn"></bdi><span id="m3pfp"></span></div><div class="m3bar thin" id="m3bfw"><i id="m3bf"></i></div>
+        <p class="m small">${T('Keep this page open until it says Sent. If the signal drops, tap Send again: what already arrived is kept.')}</p></div>
+      <p class="err m small" role="alert" id="m3err"></p></form>`, (b, close) => {
+      const g = b.querySelector('#m3Form'), tips = b.querySelector('#m3tips'), inp = b.querySelector('#m3file'), lab = b.querySelector('#m3pickBtn span'), sel = b.querySelector('#m3sel'), err = b.querySelector('#m3err');
+      const pg = b.querySelector('#m3pg'), $ = id => b.querySelector('#' + id);
+      const send = b.closest('.sh').querySelector('[data-send]'), why = b.closest('.sh').querySelector('.m3why');
+      const fkey = x => `${x.name}|${x.size}|${x.lastModified}`, thumbs = new Map();
+      const fix = () => {
+        const hOk = +g.height.value > 0, n = files.length, ok = src === 'photos' ? n >= R.photos[0] && n <= R.photos[1] : n === 1, blocked = !cloud && src !== 'model';
+        send.disabled = busy || !ok || !hOk || blocked;
+        why.textContent = busy || blocked ? '' : !ok ? (src === 'photos' ? T('Choose at least {min} photos to send.', { min: R.photos[0] }) : src === 'video' ? T('Choose a video to send.') : T('Choose a 3D file to send.')) : !hOk ? T('Add the real height to send.') : '';
+      };
+      // the chosen photos: a counter against 20 to 60, and a thumbnail each (a tap on one takes it out)
+      const drawSel = () => {
+        const n = files.length, [mn, mx] = R.photos;
+        if (src === 'photos') {
+          sel.hidden = !n; if (!n) return;
+          const ok = n >= mn;
+          sel.innerHTML = `<div class="m3cnt ${ok ? 'ok' : 'low'}" role="status"><b>${T('{n} of {max} photos', { n, max: mx })}</b><span>${ok ? T('Enough to start') : T('Add {k} more, at least {min}', { k: mn - n, min: mn })}</span></div>
+            <div class="m3meter" aria-hidden="true"><i style="width:${Math.min(100, n / mx * 100)}%"></i><u style="inset-inline-start:${mn / mx * 100}%"></u></div>
+            <div class="m3grid">${files.map((x, i) => { const t = thumbs.get(fkey(x)); return `<button type="button" class="m3th" data-i="${i}" data-k="${esc(fkey(x))}" aria-label="${T('Remove photo {n}', { n: i + 1 })}">${t ? `<img alt="" src="${t}">` : `<span>${i + 1}</span>`}<em aria-hidden="true">×</em></button>`; }).join('')}</div>`;
+        } else {
+          const x = files[0]; sel.hidden = !x; if (x) sel.innerHTML = `<div class="m3chip"><bdi>${esc(x.name)}</bdi><span>${Math.round(x.size / 104857.6) / 10} MB</span></div>`;
+        }
+      };
+      const thumbMake = async () => {                    // small pictures, one at a time, so sixty big photos never sit decoded together
+        for (const x of [...files]) {
+          const k = fkey(x); if (thumbs.has(k)) continue;
+          let u = ''; try { const bm = await createImageBitmap(x, { resizeWidth: 160, resizeQuality: 'low' }), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); if (bm.close) bm.close(); u = c.toDataURL('image/jpeg', 0.6); } catch { u = ''; }
+          thumbs.set(k, u); if (!document.body.contains(sel)) return;
+          const tile = [...sel.querySelectorAll('.m3th')].find(t => t.dataset.k === k);
+          if (tile && u) { const sp = tile.querySelector('span'); if (sp) { const im = document.createElement('img'); im.alt = ''; im.src = u; sp.replaceWith(im); } }
+        }
+      };
       const draw = () => {
-        tips.innerHTML = TIPS[src] + (!cloud && src !== 'model' ? `<p class="m small m3warn">${T('Photos and video are made on Open Studio’s server, which needs your artist account. In this demo studio, use a 3D file.')}</p>` : '');
-        inp.accept = ACC[src]; inp.multiple = src === 'photos'; inp.value = ''; files = [];
-        lab.textContent = src === 'photos' ? T('Choose 20 to 60 photos') : src === 'video' ? T('Choose a video') : T('Choose a 3D file');
-        list.textContent = ''; err.textContent = ''; fix();
+        tips.innerHTML = lat(TIPS[src]()) + (!cloud && src !== 'model' ? `<p class="m small m3warn">${T('In this demo studio, only a 3D file works. Photos and a video need your real artist account.')}</p>` : '');
+        inp.accept = ACC[src]; inp.multiple = src === 'photos'; inp.value = ''; files = []; resume = {};
+        lab.textContent = src === 'photos' ? T('Choose photos') : src === 'video' ? T('Choose a video') : T('Choose a 3D file');
+        err.textContent = ''; drawSel(); fix();
       };
       g.querySelectorAll('[name=src]').forEach(r => r.onchange = () => { src = r.value; draw(); });
+      tips.onclick = e => { const bt = e.target.closest('[data-go]'); if (!bt) return; const r = g.querySelector(`[name=src][value=${bt.dataset.go}]`); r.checked = true; src = r.value; draw(); };
+      sel.onclick = e => { const t = e.target.closest('.m3th'); if (!t || busy) return; files.splice(+t.dataset.i, 1); drawSel(); fix(); };
       g.height.oninput = fix;
       inp.onchange = async () => {
-        err.textContent = ''; files = [...inp.files];
+        err.textContent = ''; const got = [...inp.files]; inp.value = '';
         if (src === 'photos') {
-          files = files.filter(x => /^image\//.test(x.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(x.name));
+          const add = got.filter(x => /^image\//.test(x.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(x.name)).filter(x => !files.some(y => fkey(y) === fkey(x)));
+          files = files.concat(add);
           if (files.length > R.photos[1]) { files = files.slice(0, R.photos[1]); err.textContent = T('Sixty photos at most: the first sixty are kept.'); }
-          list.textContent = files.length >= R.photos[0] ? T('{n} photos chosen', { n: files.length }) : files.length ? T('{n} photos: at least {min} are needed', { n: files.length, min: R.photos[0] }) : '';
-        } else if (src === 'video') {
+          lab.textContent = files.length ? T('Add more photos') : T('Choose photos');
+          drawSel(); fix(); thumbMake(); return;
+        }
+        files = got;
+        if (src === 'video') {
           const v = files[0]; if (!v) return fix();
           if (v.size > R.videoMB * 1048576) { files = []; err.textContent = T('That video is over 200 MB. Film it again at 1080p, or shorter.'); }
           else {
             const dur = await new Promise(ok => { const e = document.createElement('video'), u = URL.createObjectURL(v); e.preload = 'metadata'; e.onloadedmetadata = () => { ok(e.duration); URL.revokeObjectURL(u); }; e.onerror = () => { ok(0); URL.revokeObjectURL(u); }; e.src = u; });
             if (dur > R.seconds + 1) { files = []; err.textContent = T('That video is {s} seconds. Sixty at most.', { s: Math.round(dur) }); }
-            else list.textContent = `${v.name} · ${Math.round(v.size / 104857.6) / 10} MB`;
           }
         } else {
           const m = files[0]; if (!m) return fix();
           if (!/\.(glb|usdz|obj)$/i.test(m.name)) { files = []; err.textContent = T('Choose a GLB, USDZ or OBJ file.'); }
           else if (m.size > R.fileMB * 1048576) { files = []; err.textContent = T('That file is over {n} MB.', { n: R.fileMB }); }
-          else list.textContent = `${m.name} · ${Math.round(m.size / 104857.6) / 10} MB`;
         }
-        fix();
+        drawSel(); fix();
+      };
+      // where the sending is: the total, and the file it is on (real bytes, from the connection)
+      const showP = (p, i = {}) => {
+        const pct = Math.round(Math.min(1, Math.max(0, p)) * 100), fp = Math.round(Math.min(1, Math.max(0, i.file || 0)) * 100), last = i.step === 'queue' || i.step === 'poster';
+        $('m3pn').textContent = last ? (i.step === 'poster' ? T('Making its picture…') : T('Finishing…')) : src === 'photos' ? T('Photo {a} of {b}', { a: Math.min(i.n || files.length, (i.i || 0) + 1), b: i.n || files.length }) : T('Sending the file');
+        $('m3pp').textContent = `${pct}%`; $('m3bt').style.width = `${pct}%`;
+        $('m3pfw').hidden = $('m3bfw').hidden = last || (src === 'photos' && i.step === 'prep');
+        $('m3pfn').textContent = i.name || ''; $('m3pfp').textContent = `${fp}%`; $('m3bf').style.width = `${fp}%`;
       };
       draw();
       send.onclick = async () => {
         const size = { h: +g.height.value || 0, w: +g.width.value || 0, d: +g.depth.value || 0 };
-        busy = true; fix(); err.textContent = ''; prog.hidden = false; send.textContent = T('Sending…');
+        busy = true; fix(); err.textContent = ''; pg.hidden = false; send.textContent = T('Sending…'); showP(0, { n: files.length, i: 0 }); pg.scrollIntoView({ block: 'nearest' });
         try {
           let res;
-          if (cloud) res = await (await c.cloud()).makeModel(w, src, files, size, p => { prog.value = p; list.textContent = src === 'photos' ? T('Sending {a} of {b}…', { a: Math.min(files.length, Math.ceil(p * files.length) || 1), b: files.length }) : T('Sending…'); });
+          if (cloud) res = await (await c.cloud()).makeModel(w, src, files, size, showP, resume);
           else {                      // (the demo studio keeps a ready GLB on this phone)
             if (!/\.glb$/i.test(files[0].name)) throw new Error(T('In this demo studio only a GLB file works.'));
             const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(files[0]); });
@@ -976,10 +1041,13 @@ export function mount(c) {
           Object.assign(w, res, { height: size.h || w.height, width: size.w || w.width, depth: size.d || w.depth });
           if (f) { f.height.value = w.height || ''; f.width.value = w.width || ''; f.depth.value = w.depth || ''; }
           commit(); drawWorks(); close(); done && done();
-          toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. It usually takes a few hours; the card shows when it is ready.'));
-        } catch (e) { busy = false; prog.hidden = true; send.textContent = T('Send'); err.textContent = e.message || T('That didn’t work.'); fix(); }
+          toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. We’ll make it in a few hours. You can leave this page.'));
+        } catch (e) {
+          busy = false; const kept = Object.keys(resume.sent || {}).length;
+          send.textContent = kept ? T('Send the rest') : T('Send'); err.textContent = `${e.message || T('That didn’t work.')}${kept ? ' ' + T('{n} files already arrived and are kept.', { n: kept }) : ''}`; fix();
+        }
       };
-    }, `<button type="button" class="btn f" data-send disabled>${T('Send')}</button>`);
+    }, `<p class="m3why" id="m3why" role="status"></p><button type="button" class="btn f" data-send disabled>${T('Send')}</button>`);
   }
   // where and how it stands in a virtual exhibition: on a plinth (width, height, depth, colour) or on the floor, with a small 3D preview
   async function placementSheet(w, done) {
@@ -1015,7 +1083,7 @@ export function mount(c) {
         commit(); drawWorks(); close(); done && done();
       };
       sh.querySelector('[data-reset]').onclick = () => { w.placement = null; commit(); close(); done && done(); };
-    }, `<button type="button" class="btn f" data-save>${T('Save')}</button><button type="button" class="btn g" data-reset>${T('Use the usual plinth')}</button>`, () => { shut = true; if (orbit) orbit.dispose(); });
+    }, `<button type="button" class="btn f" data-save>${T('Save')}</button><button type="button" class="btn g" data-reset aria-label="${T('Use the usual plinth')}">${T('Reset')}</button>`, () => { shut = true; if (orbit) orbit.dispose(); });
   }
   // delete at once, with the way back: the photo stays where it is kept, so Undo is the work as it was
   function removeWork(wk) {
