@@ -154,9 +154,9 @@
    "dais": null,
    "water": null,
    "at": {
-    "x": 40.5,
-    "z": 58.5,
-    "rot": 43
+    "x": 36.2,
+    "z": 66.6,
+    "rot": 90
    },
    "default": true,
    "checked": {
@@ -173,6 +173,14 @@
       "piazza della Signoria"
      ],
      "height_m": 5.17
+    }
+   },
+   "setting": {
+    "wall": {
+     "w": 4.8,
+     "h": 9.4,
+     "t": 0.7,
+     "gap": 0.3
     }
    }
   },
@@ -234,15 +242,16 @@
     "patina": "verdigris"
    },
    "pedestal": {
-    "h": 1.7,
-    "stone": "limestone"
+    "h": 0.62,
+    "stone": "limestone",
+    "shape": "block"
    },
    "dais": null,
    "water": null,
    "at": {
-    "x": 56.5,
-    "z": 58.5,
-    "rot": -45
+    "x": 57.1,
+    "z": 65.5,
+    "rot": -90
    },
    "default": true,
    "checked": {
@@ -262,6 +271,18 @@
       "Buenos Aires"
      ],
      "height_m": 1.836
+    }
+   },
+   "setting": {
+    "pool": {
+     "rect": [
+      -0.9,
+      -11.6,
+      6.35,
+      0.7
+     ],
+     "rim": 0.5,
+     "h": 0.3
     }
    }
   },

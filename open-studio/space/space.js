@@ -302,8 +302,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   let hallMirrorCtl = null;
   function hallMirror(fm, s) {
     const [rNear, rLow] = spec.mirrorSurface.reflect || [0.15, 0.5], my = spec.mirrorSurface.y ?? 0.01, prev = fm.material.onBeforeCompile;
+    const WATER = (spec.mirrorSurface.water || []).filter(q => Array.isArray(q) && q.length === 6 && q.every(v => typeof v === 'number' && isFinite(v))).slice(0, 4);      // [cx, cz, ax, az, half w, half d]: still pools laid in the floor (synth.js, a public work's setting)
     const mU = { value: 0 }, alphaOn = v => { mU.value = v ? 1 : 0; fm.material.transparent = v; };       // (an opaque pass must write alpha 1: a smaller alpha would show through the canvas as white)
-    fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow;
+    fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow + (WATER.length ? 'w' + WATER.flat().join('_') : '');
     fm.material.onBeforeCompile = sh => {
       if (prev) prev(sh); sh.uniforms.mirrorOn = mU;
       sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('void main() {', 'varying vec3 vWorldP;\nvoid main() {');
@@ -315,7 +316,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
          { float hp = dot(texture2D(map, vMapUv).rgb - texture2D(map, vMapUv, 4.0).rgb, vec3(0.3, 0.59, 0.11)); gloss *= clamp(1.0 - 2.4 * hp, 0.45, 1.5); }      // the floor's own grain (its chips) breaks the reflection up
          #endif
          float edge = min(min(vWorldP.x - ${R.x0.toFixed(2)}, ${R.x1.toFixed(2)} - vWorldP.x), min(vWorldP.z - ${R.z0.toFixed(2)}, ${R.z1.toFixed(2)} - vWorldP.z));
-         float str = clamp(mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, fres) * gloss * smoothstep(0.0, 0.4, edge), 0.0, 0.75);
+         float str = clamp(mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, fres) * gloss * smoothstep(0.0, 0.4, edge), 0.0, 0.75);${WATER.length ? `
+         float wIn = 0.0;${WATER.map(q => ` { vec2 wd = vWorldP.xz - vec2(${q[0].toFixed(3)}, ${q[1].toFixed(3)}); wIn = max(wIn, step(abs(dot(wd, vec2(${q[2].toFixed(4)}, ${q[3].toFixed(4)}))), ${q[4].toFixed(3)}) * step(abs(dot(wd, vec2(${(-q[3]).toFixed(4)}, ${q[2].toFixed(4)}))), ${q[5].toFixed(3)})); }`).join('')}
+         if (wIn > 0.5) { float wf = pow(1.0 - facing, 5.0);                              // still water (look p07): black-lined, so it shows little but what it mirrors; Schlick for water (0.02 face-on)
+           gl_FragColor.rgb = mix(vec3(0.028, 0.040, 0.036), vec3(0.50, 0.56, 0.58), (0.02 + 0.98 * wf) * (1.0 - mirrorOn) * 0.8);
+           str = clamp(0.5 + 0.5 * (0.02 + 0.98 * wf) + 0.25 * (1.0 - facing), 0.0, 0.94); }` : ''}
          gl_FragColor.a = mix(1.0, 1.0 - str, mirrorOn);
          #include <dithering_fragment>`);
     };
@@ -329,7 +334,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         if (vs.includes('varying vec4 vUv;') && vs.includes('vUv = textureMatrix * vec4( position, 1.0 );') && fs.includes(tap) && fs.includes('varying vec4 vUv;')) {
           mirror.material.vertexShader = vs.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vMW;').replace('vUv = textureMatrix * vec4( position, 1.0 );', 'vUv = textureMatrix * vec4( position, 1.0 );\n vMW = (modelMatrix * vec4( position, 1.0 )).xyz;');
           mirror.material.fragmentShader = fs.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vMW;').replace(tap,
-            `vec2 q = vUv.xy / vUv.w; float rad = 0.0025 + 0.032 * (1.0 - exp(-length(vMW - cameraPosition) / 16.0));
+            `vec2 q = vUv.xy / vUv.w; float rad = 0.0025 + 0.032 * (1.0 - exp(-length(vMW - cameraPosition) / 16.0));${WATER.map(q => ` { vec2 wd = vMW.xz - vec2(${q[0].toFixed(3)}, ${q[1].toFixed(3)}); if (abs(dot(wd, vec2(${q[2].toFixed(4)}, ${q[3].toFixed(4)}))) < ${q[4].toFixed(3)} && abs(dot(wd, vec2(${(-q[3]).toFixed(4)}, ${q[2].toFixed(4)}))) < ${q[5].toFixed(3)}) rad *= 0.12; }`).join('')}
              float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; vec4 base = vec4(0.0);
              for (int i = 0; i < 8; i++) { float t = a0 + float(i) * 2.399963, r = sqrt((float(i) + 0.5) / 8.0) * rad; base += texture2D(tDiffuse, q + vec2(cos(t), sin(t)) * r * vec2(1.0, 0.75)); }
              base /= 8.0;`);
@@ -394,7 +399,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
       const m = planeMesh(s, expose(enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.ev), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
-      if (shellLm && shellLm.apply(m, s.name) && s.lmK >= 0) m.material.lightMapIntensity *= s.lmK;      // (s.lmK: the baked light's share on this surface at this hour, synth.js: the hall floor's pools fade by night)
+      if (shellLm && !s.noLm && shellLm.apply(m, s.name) && s.lmK >= 0) m.material.lightMapIntensity *= s.lmK;      // (s.lmK: the baked light's share on this surface at this hour, synth.js: the hall floor's pools fade by night)
       m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m); if (lazyBy.has(i)) lazyBy.get(i).mesh = m;
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }

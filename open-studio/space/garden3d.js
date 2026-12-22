@@ -48,6 +48,23 @@ export async function addGarden3d({ THREE, scene, renderer, hazy, tint, phone, m
     }
   }
 
+  // --- the court (look p07, the vision's "Sculpture under the sky"): behind a public work's setting near the glass (its wall or pool, P.court from synth.js) the bed's
+  // front is planted dense, low leaves first, so the glass behind the statue is green from the terrace's edge up (same meshes: no draw added, only leaves)
+  for (const Q of P.court || []) {
+    const xs = Q.map(q => q[0]), zs = Q.map(q => q[1]), b = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    const near = [[b[0], 0], [HX - b[2], 1], [b[1], 2], [HZ - b[3], 3]].sort((p, q) => p[0] - q[0])[0];
+    if (near[0] > 8) continue;
+    for (const k of ['calathea', 'anthurium', 'fern', 'calathea', 'anthurium', 'fern']) {
+      const S = SPECIES[k]; let n = 0, tries = 0;
+      while (n < (phone ? 3 : 5) && tries++ < 3000) {
+        const t = r(), d = 4.5 + r() * 2.6, sd = near[1], [a0, a1] = sd < 2 ? [b[1] - 3, b[3] + 3] : [b[0] - 3, b[2] + 3], along = a0 + t * (a1 - a0);
+        const x = sd === 0 ? -d : sd === 1 ? HX + d : along, z = sd === 2 ? -d : sd === 3 ? HZ + d : along;
+        if (clearPath(x, z) || pondQ(x, z) < 1.4 || !free(x, z, S.gap * S.s[0] * 0.32)) continue;
+        put(k, x, z); n++;
+      }
+    }
+  }
+
   // --- the meshes: every plant baked into ONE geometry per side of the hall (all species share one atlas, so one material): at most four
   // draws for the whole bed, and the sides out of view are culled. Each vertex keeps its plant's root (aRoot), so the wind still gives every
   // plant its own phase (the garden's WIND reads the root from the instance matrix; here it reads aRoot), and its colour (a little variety)
