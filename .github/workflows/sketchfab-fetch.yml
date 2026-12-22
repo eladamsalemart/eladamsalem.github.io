@@ -1,0 +1,96 @@
+# Sketchfab fetch: downloads the CC0 / CC-BY models listed in studio/design/museum-sky/sources-1222/sketchfab/request.json
+# (glTF zip + meta.json each) into studio/design/museum-sky/sources-1222/sketchfab/<name>/ on the private studio branch.
+# The token (SKETCHFAB_TOKEN) is only readable here; it is never printed. A failed model is an annotation, the others go on.
+# Scheduled/dispatch workflows are read from main: this file is on both branches of the public repo.
+name: Sketchfab fetch
+
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [source-push]      # sent by Source watch (client_payload.paths = changed files, one per line)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sketchfab-fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/design/museum-sky/sources-1222/sketchfab/request.json')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: eladamsalemart/open-studio   # the source lives in the private repo
+          ref: studio                                # (we push to its tip; the request file is read from there)
+          token: ${{ secrets.SOURCE_TOKEN }}
+      - name: Download the models
+        env:
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys, io, zipfile, pathlib, urllib.request, urllib.error
+          TOKEN = os.environ.get('SKETCHFAB_TOKEN', '')
+          if not TOKEN:
+              print('::error::SKETCHFAB_TOKEN is empty (secret missing in the public repo)'); sys.exit(1)
+          BASE = pathlib.Path('studio/design/museum-sky/sources-1222/sketchfab')
+          MAX = 50 * 1024 * 1024
+          ALLOWED = {'cc0-1.0', 'cc0', 'cc-by-4.0', 'by', 'by-4.0'}
+          H = {'Authorization': 'Token ' + TOKEN, 'User-Agent': 'open-studio-fetch'}
+          def get(url, auth=True):
+              req = urllib.request.Request(url, headers=H if auth else {'User-Agent': 'open-studio-fetch'})
+              return urllib.request.urlopen(req, timeout=120)
+          fails = 0
+          for m in json.loads((BASE / 'request.json').read_text()):
+              uid, name = m['uid'], m['name']
+              d = BASE / name
+              try:
+                  if (d / 'meta.json').exists() and any(p.suffix in ('.gltf', '.glb') for p in d.rglob('*')):
+                      print(name, 'already here'); continue
+                  meta = json.load(get('https://api.sketchfab.com/v3/models/' + uid))
+                  lic = ((meta.get('license') or {}).get('slug') or '').lower()
+                  if lic not in ALLOWED:
+                      raise RuntimeError('licence is "%s", not CC0 or CC-BY' % lic)
+                  dl = json.load(get('https://api.sketchfab.com/v3/models/%s/download' % uid))
+                  g = dl.get('gltf') or {}
+                  if not g.get('url'):
+                      raise RuntimeError('no gltf archive offered')
+                  size = g.get('size') or 0
+                  if size > MAX:
+                      raise RuntimeError('archive is %.0f MB, over 50 MB' % (size / 1e6))
+                  data = get(g['url'], auth=False).read()      # signed S3 url: no token to it
+                  d.mkdir(parents=True, exist_ok=True)
+                  with zipfile.ZipFile(io.BytesIO(data)) as z:
+                      for n in z.namelist():
+                          if n.startswith('/') or '..' in n.split('/'):
+                              raise RuntimeError('unsafe path in zip: ' + n)
+                      z.extractall(d)
+                  keep = {k: meta.get(k) for k in ('uid', 'name', 'viewerUrl', 'faceCount', 'vertexCount', 'publishedAt', 'description')}
+                  keep['license'] = meta.get('license')
+                  keep['author'] = {k: (meta.get('user') or {}).get(k) for k in ('username', 'displayName', 'profileUrl')}
+                  keep['bytes'] = len(data)
+                  (d / 'meta.json').write_text(json.dumps(keep, indent=1, ensure_ascii=False))
+                  print(name, 'ok', round(len(data) / 1e6, 1), 'MB', lic)
+              except urllib.error.HTTPError as e:
+                  fails += 1
+                  print('::error title=Sketchfab %s::%s HTTP %s %s' % (name, uid, e.code, e.reason))
+              except Exception as e:
+                  fails += 1
+                  print('::error title=Sketchfab %s::%s %s' % (name, uid, str(e).replace(TOKEN, '***')))
+          print('failed:', fails)
+          EOF
+      - name: Commit and push to studio
+        run: |
+          git config user.name "sketchfab-fetch"
+          git config user.email "sketchfab-fetch@users.noreply.github.com"
+          git add studio/design/museum-sky/sources-1222/sketchfab
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -m "Studio: Sketchfab garden models fetched (CC0 / CC-BY, see sketchfab/SOURCES.md)"
+          for i in 1 2 3; do
+            git pull --no-rebase --no-edit -X ours origin studio && git push origin HEAD:studio && exit 0
+            sleep 5
+          done
+          exit 1
