@@ -1590,6 +1590,8 @@ async function originalSpec(o, src) {
   if (fl) { const tx = fl.tileXY || [fl.tile || 1, fl.tile || 1], [w, d] = fl.size; if (tx[0] > 0 && tx[1] > 0 && (w > tx[0] * 1.5 || d > tx[1] * 1.5)) { fl.repeat = [w / tx[0], d / tx[1]]; delete fl.tileXY; } }
   return sp;
 }
+// (a pause between the museum's big drawings: the phone's main thread never freezes for the whole hall at once; first frame 22.12)
+const breathe = () => new Promise(r => setTimeout(r, 0));
 export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   const PLAN = planOf(opts.plan), { RD, RW, VD, MOUTH, DOOR_H, RIM } = SH, HX = PLAN.hall.w, HZ = PLAN.hall.d, HH = PLAN.hall.h, [CX, CZ] = [HX / 2, HZ / 2], TOT = Math.max(260, HX * 2.6), env = envFor(opts.hour), LIT = [0.97, 0.86, 0.7], tIn = env.tint.map((v, i) => v + (LIT[i] - v) * env.night * 0.8), envIn = { ...env, tint: tIn };      // (tIn: inside the hall by night the warm lamps, not the blue of the dark outside)
   rooms = rooms.slice(0, 64);
@@ -1679,6 +1681,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     rect('hall-floor', 'wall', [0, 0], [HX, HZ], 0.02, true, jpg(c, 0.88));
     surfaces[surfaces.length - 1].detail = { texture: TERRAZZO_TILE, m: 4.8, k: 4, aligned: true, mat: 1, was: { texture: terrazzoDetail(), m: 0.8, k: 3.5 } }; surfaces[surfaces.length - 1].foot = 'stone';      // (terrazzo_tiles: 8 x 8 tiles in 4.8 m = 0.6 m tiles with their joints, chips of ~2 cm; read straight, a turned second read would skew the joints)      // (the painted floor is 16 px a metre: up close its chips are this tile, at their true size)
   }
+  await breathe();
   // the pool of the Square, as a basin: a curb of honed dark basalt (0.42 m high, 0.45 m wide at the top), the water a hand below its rim: black-green, with the roof's round
   // openings lying on it (the sky, by day; the lamps, by night), a darker band of shade under the curb. The walk stays outside it (the pool's solids).
   if (PLAN.pool) {
@@ -1760,6 +1763,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     surfaces.push({ name, kind: 'wall', glass: true, texture: c.toDataURL('image/png'), origin: [x0, HH, z0], u: [ux, 0, uz], v: [0, -1, 0], size: [L, HH], normal: [nx, 0, nz], openings: door ? [{ from: door[0], to: door[1], height: 3.8, arch: false, depth: 0.1, through: true, bare: true }] : [] });
     let a = 0; for (const [f, t] of [...(door ? [door] : []), [L, L]].sort((p, q) => p[0] - q[0])) { if (f > a + 0.01) solids.push([x0 + ux * a, z0 + uz * a, x0 + ux * f, z0 + uz * f]); a = Math.max(a, t); }
   };
+  await breathe();
   glassWall('glass-n', 0, 0, HX, 0, 0, 1); glassWall('glass-e', HX, 0, HX, HZ, -1, 0); glassWall('glass-w', 0, 0, 0, HZ, 1, 0); glassWall('glass-s', 0, HZ, HX, HZ, 0, -1, PLAN.entrance.at);
   if (PLAN.pool) { const [a0, b0, a1, b1] = PLAN.pool; solids.push([a0, b0, a1, b0], [a1, b0, a1, b1], [a1, b1, a0, b1], [a0, b1, a0, b0]); }                 // (the pool)
   const tints = ['#f4f1ec', '#cfcdc8', '#e8dccb', '#f1efe9', '#c9a690', '#e4e8e2', '#d8d3c8', '#f4f1ec'];     // the houses' walls: white, concrete, sand, ... (their own finish, not one tone)
@@ -1796,11 +1800,13 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   const sky = (() => { const c = canvas(256, 192), x = c.getContext('2d'); x.fillStyle = '#e9e7e1'; x.fillRect(0, 0, 256, 192); x.fillStyle = '#ffffff'; x.fillRect(40, 34, 176, 124);
     const g = x.createRadialGradient(128, 96, 0, 128, 96, 120); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(220,226,230,0.5)'); x.fillStyle = g; x.fillRect(40, 34, 176, 124); return jpg(c); })();
 
+  await breathe();
   const pierTex = concreteTex(tintHex('#bfbcb5', { tint: tIn.map(v => Math.pow(v, 0.5)) }));
   for (const [x, z] of PLAN.piers) { const t = pierTex; for (const [nx, nz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) wall(`pier${x}-${z}-${nx}${nz}`, x + nx * 0.7, z + nz * 0.7, nx, nz, 1.4, { h: HH, tex: t }); }       // (eight piers carry the roof)
   for (const q of surfaces) if (/^pier[0-9]/.test(q.name)) q.detail = { texture: PIER_TILE, m: 1.6, k: 2, mat: 1 };      // (the pier's board joints and tie holes (1.2 m grid) are in its picture; this is the concrete's own pores and brushed grain, at true size)
   const directory = [];
   const hotspots = [], floorPads = [];
+  await breathe();
   // --- the houses: each as the street builds its room (a porch in the show's colour, three walls to hang on), turned to its own place
   const extraStands = [];
   // --- a pavilion that holds an exhibition designed before (r.original): the exhibition's OWN space is built in place inside a real

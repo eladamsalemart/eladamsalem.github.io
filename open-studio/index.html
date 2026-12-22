@@ -349,6 +349,16 @@ body.has-tabs main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .results{display:grid;gap:22px;padding-block:20px}
 
 /* 3D space */
+.mu-poster{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,430px);z-index:31;background:linear-gradient(#cdd6da,#e6e1d6 55%,#cfc8bb);overflow:hidden;transition:opacity .7s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+.mu-poster.night{background:linear-gradient(#141a28,#262531 55%,#1d1c22)}
+.mu-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s ease-out}
+.mu-poster img.in{opacity:1}
+.mu-poster.out{opacity:0}
+.mu-cap{position:absolute;left:24px;right:24px;bottom:calc(30px + env(safe-area-inset-bottom,0px));color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.mu-cap p{margin:0 0 10px;font:500 13px/1.3 var(--mono,ui-monospace,monospace);letter-spacing:.08em;text-transform:uppercase;opacity:.92}
+.mu-bar{height:2px;background:rgba(255,255,255,.28);border-radius:2px;overflow:hidden}
+.mu-bar i{display:block;height:100%;background:#fff;transform:scaleX(.06);transform-origin:0 50%;will-change:transform;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+[dir=rtl] .mu-bar i{transform-origin:100% 50%}
 .sv{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,430px);z-index:30;background:#d9d8d4;color:#141516;overflow:hidden;touch-action:none}
 .sv canvas{display:block;width:100%;height:100%}
 .sv-top{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;display:flex;gap:8px;align-items:center}
@@ -408,6 +418,16 @@ body.has-tabs main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .sv-turn[hidden]{display:none}
 .sv:has(.sv-turn:not([hidden])) .sv-hint{opacity:0}
 .sv-x{white-space:nowrap;flex:none}.sv-t{min-width:0}
+/* a phone's width (<=480): the title pill leaves the row of buttons (it was 55-95 px wide there and cut "Open Studi…"), takes a row of its own under them with its two lines side by side, and the
+   mode switch, the plan and the photo sit under it. The hang editor keeps its own layout. */
+@media (max-width:480px){
+  .sv:not(:has(.he)){--r2:calc(102px + env(safe-area-inset-top,0px))}
+  .sv:not(:has(.he)) .sv-top{flex-wrap:wrap;row-gap:6px}
+  .sv:not(:has(.he)) .sv-x{margin-inline-end:auto}
+  .sv:not(:has(.he)) .sv-t{order:9;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;max-width:100%;border-radius:18px;padding:5px 14px}
+  .sv:not(:has(.he)) .sv-t span{white-space:normal;overflow:visible;text-overflow:clip}
+  .sv:not(:has(.he)) .sv-modes,.sv:not(:has(.he)) .sv-map,.sv:not(:has(.he)) .sv-photo{top:var(--r2)}
+}
 .sv-turn b{font:600 17px var(--sans);margin-top:8px}.sv-turn span{font-size:13.5px;opacity:.85}
 .sv-turn .ph{transform-origin:32px 32px;animation:svturn 2.2s ease-in-out infinite}
 @keyframes svturn{0%,20%{transform:rotate(0)}55%,85%{transform:rotate(90deg)}100%{transform:rotate(0)}}
@@ -1503,6 +1523,11 @@ body.su-docked #app.ed{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 try{var L=localStorage.getItem('os-lang'),D=document.documentElement;if(L==='he'){D.lang='he';D.dir='rtl'}if(L==='he'||(L!=='en'&&!/^#\/(studio|admin)/.test(location.hash)))document.write('<link rel="stylesheet" href="i18n/he.css">')}catch(e){}</script>
 </head>
 <body>
+<script>/* the museum's first second (first frame 22.12): the room's own start view at the visitor's hour (space/museum_poster.cjs), a progress line that app.js moves at each real step and that keeps moving on the compositor while the room is built, then a crossfade into the first live frame (app.js museumPoster) */
+(function(){if(!/^#\/museum$/.test(location.hash))return;var q=/[?&]hour=([\d.]+)/.exec(location.search),d=new Date(),h=q?+q[1]%24:d.getHours()+d.getMinutes()/60,he=false;try{he=localStorage.getItem('os-lang')==='he'}catch(e){}
+var f=h>=6.5&&h<10?'8':h>=10&&h<14.5?'12':h>=14.5&&h<16.8?'16':h>=16.8&&h<18.5?'17_6':'21',night=f==='21';
+document.write('<div class="mu-poster'+(night?' night':'')+'" aria-hidden="true"><img alt="" onload="this.className=\'in\'" src="data/museum/poster/'+f+'.webp" fetchpriority="high"><div class="mu-cap"><p>'+(he?'\u05e4\u05d5\u05ea\u05d7\u05d9\u05dd \u05d0\u05ea \u05d4\u05de\u05d5\u05d6\u05d9\u05d0\u05d5\u05df':'Opening the museum')+'</p><div class="mu-bar"><i></i></div></div></div>')})();
+</script>
 <!-- app:body -->
 <header class="bar gut"><div class="wrap"><a class="brand" href="#/" aria-label="Open Studio, home" data-ta="Open Studio, home"><svg class="mark" viewBox="0 0 132 132" aria-hidden="true"><rect x="8" y="8" width="116" height="116" rx="36" fill="#1F2A44"/><path d="M42 106 V62 a24 24 0 0 1 48 0 V106 Z" fill="#F5C9B8"/></svg><span>Open Studio</span></a><span class="tag" data-t>Prototype</span></div></header>
 <main id="app"><div class="loading" data-t>Loading…</div></main>

@@ -1494,7 +1494,8 @@ function render() {
   tourHook(hash);
   const sm = hash.match(/^#\/exhibition\/([^/]+)\/space$/);
   if (sm) enterSpace(sm[1]);
-  else if (hash === '#/museum') enterStreet();
+  else if (hash === '#/museum') enterStreet().catch(e => { museumPoster.drop(); throw e; });
+  if (hash !== '#/museum') museumPoster.drop();
 }
 
 // the 3D room opens over the exhibition page; leaving it returns to the page
@@ -1554,7 +1555,15 @@ async function loadSections() {
     }));
   } catch (e) { return []; }
 }
+// the museum's poster (index.html, first frame 22.12): its line moves at each real step of the build, toward where that step ends
+//   (a long transition on the compositor, so it keeps moving while the main thread builds); the first live frame crossfades it away
+const museumPoster = {
+  to(p, ms = 1200) { const i = document.querySelector('.mu-poster .mu-bar i'); if (i) { i.style.transitionDuration = ms + 'ms'; i.style.transform = `scaleX(${p})`; } },
+  done() { const e = document.querySelector('.mu-poster'); if (!e) return; this.to(1, 250); requestAnimationFrame(() => requestAnimationFrame(() => { e.classList.add('out'); setTimeout(() => e.remove(), 800); })); },
+  drop() { const e = document.querySelector('.mu-poster'); if (e) e.remove(); },
+};
 async function enterStreet() {
+  museumPoster.to(0.22, 4000);                                    // (the museum's data and code)
   const get = t => fetch(DB + t, { headers: { apikey: DB_KEY }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined }).then(r => r.ok ? r.json() : []);
   const qs = new URLSearchParams(location.search);
   // every request the museum needs before its first frame starts now, together (a cold 4G phone paid a round trip for each, one after another): the Desk's slots (asked for afresh: the database lets through only live ones inside their dates), colours, the plan (asked ONCE) and the history sections
@@ -1564,6 +1573,7 @@ async function enterStreet() {
     pPublic = fetch('data/museum/public/works.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { works: [] }).then(j => j.works || []).catch(() => []);      // (the public works standing in the hall: scans at real size, studio/tools/artwork3d)
   const synth = await import('./space/synth.js');
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
+  museumPoster.to(0.55, 14000);                                   // (the halls, the houses and their walls drawn)
   const shows = synth.streetShows(M), thumb = w => w.thumb || M.thumbs[w.image] || w.image;
   const set = (M.virtualColours || {}), over = {};
   const slots = await pSlots;
@@ -1592,7 +1602,8 @@ async function enterStreet() {
       original: originalOf(e) });
   }
   const sections = await pSections, made = await (qs.has('street') ? synth.buildStreet : qs.has('hall') ? synth.buildHall : qs.has('cluster') ? synth.buildCluster : synth.buildSky)(rooms, src, thumb, { sections, plan, publicWorks: await pPublic, lang: isHe ? 'he' : 'en' });   // (the open museum of houses is the museum, 16.11; ?street and ?hall keep the older plans)
-  if (location.hash !== '#/museum') return;                       // (left while it was being built)
+  if (location.hash !== '#/museum') return museumPoster.drop();   // (left while it was being built)
+  museumPoster.to(0.93, 16000);                                   // (the works hung, the light, the first frame)
   openSpaceView = await openSpace({
     spec: made.spec, works: M.works, src,
     onClose: () => { openSpaceView = null; if (prevHash === '#/shows' || prevHash === '#/') history.back(); else location.replace('#/shows'); },
@@ -1601,6 +1612,7 @@ async function enterStreet() {
     onHotspot: h => { if (h.go && h.enter && h.enter.hash) { location.hash = h.enter.hash; return true; } },
   });
   window.__spaceView = openSpaceView;
+  museumPoster.done();
 }
 
 function wire() {

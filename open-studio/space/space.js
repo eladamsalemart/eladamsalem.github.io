@@ -530,7 +530,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   }
   addOutside();
   if (spec.props) import('./props.js').then(m => m.addProps({ THREE, scene, spec, renderer, water, nomat: NOMAT, mark: () => { dirty = true; } })).catch(e => console.warn('props', e));      // (sculpture and maquettes on plinths)
-  if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; }, life })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
+  let compileMs = 0, uploadMs = 0;
+  // the room's first frame (resolved a moment after it is on screen): the garden outside waits for it, so its painting never holds the first view back (first frame 22.12)
+  let firstShown = null; const firstFrame = new Promise(r => { firstShown = r; });
+  if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; }, life, after: firstFrame })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
 
   // through an opening: the wall's thickness, and a plain room beyond with the same floor
   function addOpening(s, o) {
@@ -1332,7 +1335,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   let dirOpen = false;
   if (DIR.length) {
     if (!document.getElementById('svDirCss')) document.head.insertAdjacentHTML('beforeend', `<style id="svDirCss">
-.sv-map.tap{cursor:pointer;pointer-events:auto}.sv-map .tapt{font:600 9px system-ui,sans-serif;fill:#6d675d}
+.sv-map.tap{cursor:pointer;pointer-events:auto}.sv-map .tapt{font:600 9px system-ui,sans-serif;fill:#6d675d;direction:ltr}
 .sv-dir{position:absolute;inset:0;z-index:40;background:rgba(246,243,236,.985);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px));color:#22201c;font:15px/1.4 system-ui,-apple-system,sans-serif}
 .sv-dir[hidden]{display:none}
 .sv-dir-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.sv-dir-h b{font:600 22px Georgia,serif}
@@ -1346,8 +1349,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
 .sv-dir-l button b{font-weight:600}.sv-dir-l button span{margin-left:auto;font-size:12px;color:#6d675d}
 </style>`);
     map.classList.add('tap'); map.setAttribute('role', 'button'); map.setAttribute('tabindex', '0'); map.setAttribute('aria-label', T('Floor plan. Tap it for the list of every exhibition.'));
-    map.insertAdjacentHTML('beforeend', `<text class="tapt" x="${rw * ms + 8}" y="${rd * ms + 9}" text-anchor="end">${T('tap: all exhibitions')}</text>`);
-    map.setAttribute('viewBox', `0 0 ${rw * ms + 12} ${rd * ms + 16}`);
+    map.insertAdjacentHTML('beforeend', `<text class="tapt" x="${rw * ms + 6}" y="${rd * ms + 21}" text-anchor="end">${T('tap: all exhibitions')}</text>`);        // (under the plan's own frame, never over it; the viewBox keeps a line for it)
+    map.setAttribute('viewBox', `0 0 ${rw * ms + 12} ${rd * ms + 26}`);
     const KIND = { room: T('Exhibitions'), history: T('History: a walk through time'), place: T('Places') };
     const jump = en => {
       setMode('walk'); goFree(); walkTo = null;
@@ -1796,8 +1799,32 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (ibrChoose && now > nextChoose) { ibrChoose(pos, new THREE.Vector3().subVectors(look, pos).normalize()); nextChoose = now + 700; }
     if (ibrNear) ibrNear(pos, new THREE.Vector3().subVectors(look, pos).normalize());
     if (!root.classList.contains('planning')) { renderer.render(scene, camera); water.draws++; }   // the plan covers the room: do not draw it (battery)
+    if (firstShown) { const f = firstShown; firstShown = null; requestAnimationFrame(() => setTimeout(f, 300)); }
     globalThis.osVitals?.frame(renderer);      // real-phone data (app.js): the first frame drawn, and the canvas to watch for a lost context
   }
+  // the shaders are compiled before the first frame, off the main thread where the GPU can (KHR_parallel_shader_compile): the first frame then only
+  //   draws (a phone froze ~10 s in it at CPU x4, first frame 22.12); never longer than 6 s, and any failure simply draws as before
+  // the pictures go up to the GPU one at a time, decoded off the main thread first, with a pause every ~30 ms (the first frame did all of them in
+  //   one task of ~5 s at CPU x4: decode + upload of every wall, floor and work); the first frame then finds them there
+  { const t0 = performance.now(), seen = new Set(), list = [], add = t => { if (t && t.isTexture && !seen.has(t)) { seen.add(t); list.push(t); } };
+    scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) add(m[k]); if (m.uniforms) for (const k in m.uniforms) add(m.uniforms[k] && m.uniforms[k].value); } });
+    let at = performance.now();
+    for (const t of list) {
+      const im = t.image; if (!t.isCompressedTexture && im && im.decode && im.complete) await im.decode().catch(() => {});
+      try { renderer.initTexture(t); } catch (e) { /* drawn by the first frame as before */ }
+      if (performance.now() - at > 30) { await new Promise(r => setTimeout(r, 0)); at = performance.now(); }
+    }
+    uploadMs = Math.round(performance.now() - t0); }
+  if (renderer.compileAsync) { const t = performance.now(); try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 6000))]); } catch (e) { console.warn('compile', e); }
+    // a mirror draws the room into its own picture, where every material needs a second program (linear output): compiled here too, else the
+    //   first frame compiled them all at once (~9 s at CPU x4)
+    const mirrors = []; scene.traverse(o => { if (o.isReflector && o.getRenderTarget) mirrors.push(o); });
+    for (const m of mirrors) { const was = renderer.getRenderTarget(), vis = m.visible; try { m.visible = false; renderer.setRenderTarget(m.getRenderTarget()); renderer.compile(scene, camera); } catch (e) { console.warn('compile mirror', e); } finally { m.visible = vis; renderer.setRenderTarget(was); } await new Promise(r => setTimeout(r, 0)); }
+    // (without that extension the GPU still links in its own process, but the first draw waits for every program in one task: asked here one
+    //   program at a time, with a pause every ~30 ms, each wait is a short task of its own)
+    let at = performance.now();
+    for (const pr of renderer.info.programs || []) { try { pr.getUniforms(); } catch (e) { /* the first frame reports it */ } if (performance.now() - at > 30) { await new Promise(r => setTimeout(r, 0)); at = performance.now(); } }
+    compileMs = Math.round(performance.now() - t); }
   renderer.setAnimationLoop(frame);
 
   function stop() {
@@ -1840,7 +1867,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const ID = { work: '#ff0000', workbody: '#0000ff', shadow: '#ff8000', wall: '#00ff00', ceiling: '#008000', floor: '#ffff00', reveal: '#00ffff', beyond: '#808080' };
   const inspect = {
     pieces: pieces.map(p => ({ title: p.w.title, centre: p.centre.toArray(), facing: p.facing.toArray(), size: p.size, stand: p.stand.toArray(), image: p.h.image, core: p.h.core || null })),
-    views, room: R, eye: EYE, start: { pos: pos.toArray(), look: look.toArray() },
+    views, room: R, eye: EYE, compileMs: () => compileMs, uploadMs: () => uploadMs, start: { pos: pos.toArray(), look: look.toArray() },
     walkTo(at, to) { goFree(); pos.set(...at); look.set(...to); tPos.copy(pos); tLook.copy(look); dirty = true; },      // stand there, looking there, with the room running (the tiers follow)
     tiers: () => pendingFull.map(f => ({ title: f.title, cur: f.cur, want: f.want, d: +(f.d || 0).toFixed(1), full: f.full, tries: f.tries || 0 })),
     stand: p => clampStand(V(p)).toArray(),                 // where a visitor can actually stand

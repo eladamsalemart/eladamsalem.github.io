@@ -19,20 +19,21 @@ export function openCard({ THREE, renderer, scene, root, h, T, esc, onClose }) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = 0.002; sc.add(ground);
   const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200), key = new THREE.DirectionalLight(0xfff4e6, 2.1); cam.add(key); key.position.set(1.2, 1.6, 1.4); sc.add(cam);
   sc.add(new THREE.HemisphereLight(0xffffff, 0xcdbfa6, 1.15));
-  const rs = size.length() / 2, tgt = new THREE.Vector3(0, size.y * 0.48, 0), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const D0 = rs / Math.sin(THREE.MathUtils.degToRad(32) / 2) * 1.22;
+  const rs = size.length() / 2, tgt = new THREE.Vector3(0, size.y * 0.41, 0), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const D0 = rs / Math.sin(THREE.MathUtils.degToRad(32) / 2) * 1.32;
   let yaw = 0.55, pitch = 0.12, dist = D0, userAt = performance.now() + (reduce ? 1e12 : 0);
 
   const rtl = h.lang === 'he';
   if (!document.getElementById('svC3Css')) {
     const st = document.createElement('style'); st.id = 'svC3Css';
     st.textContent = `.sv-c3{position:absolute;inset:0;z-index:46;display:flex;flex-direction:column;color:#22201c}
-.sv-c3-stage{position:relative;flex:0 0 46%;min-height:240px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.sv-c3-stage{position:relative;flex:0 0 38%;min-height:210px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .sv-c3-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .sv-c3-x{position:absolute;top:calc(10px + env(safe-area-inset-top));inset-inline-end:12px;min-width:44px;min-height:44px;border:0;border-radius:22px;background:rgba(246,243,236,.92);font-size:26px;line-height:1;color:#22201c}
-.sv-c3-hint{position:absolute;left:0;right:0;bottom:30px;text-align:center;font:12px system-ui,sans-serif;color:#7a7365;pointer-events:none;transition:opacity .4s}
+.sv-c3-hint{position:absolute;left:0;right:0;bottom:26px;text-align:center;font:12px system-ui,sans-serif;color:#7a7365;pointer-events:none;transition:opacity .4s}
 .sv-c3-panel{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#f6f3ec;border-radius:18px 18px 0 0;margin-top:-14px;padding:20px 22px calc(28px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(60,50,38,.08)}
-.sv-c3-panel h2{font:600 26px/1.2 Georgia,serif;margin:0 0 4px}.sv-c3-sub{font:italic 15px Georgia,serif;color:#6d675c;margin:0 0 14px}
+.sv-c3.fades::after{content:'';position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(rgba(246,243,236,0),#f6f3ec 85%);pointer-events:none}   /* (more text below: the panel fades out instead of ending mid-sentence) */
+.sv-c3-panel h2{font:600 26px/1.2 Georgia,serif;margin:0 0 4px;text-wrap:balance}.sv-c3-sub{font:italic 15px Georgia,serif;color:#6d675c;margin:0 0 14px;text-wrap:balance}
 .sv-c3-panel dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0 0 16px;padding:12px 0;border-top:1px solid #d9d2c3;border-bottom:1px solid #d9d2c3}
 .sv-c3-panel dt{font:600 12px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#7a7365;padding-top:3px}.sv-c3-panel dd{margin:0;font:15px/1.45 Georgia,serif}
 .sv-c3-panel p{font:17px/1.62 Georgia,serif;margin:0 0 14px}.sv-c3-panel p.sv-c3-cr{font:13px/1.5 system-ui,sans-serif;color:#7a7365;margin:18px 0 0}.sv-c3-cr a{color:inherit}
@@ -46,6 +47,8 @@ export function openCard({ THREE, renderer, scene, root, h, T, esc, onClose }) {
     `${h.credit ? `<p class="sv-c3-cr" dir="ltr">${esc(h.credit)}${h.source ? ` <a href="${esc(h.source)}" target="_blank" rel="noopener">${T('Source of the 3D scan')}</a>` : ''}</p>` : ''}</div>`;
   root.append(el);
   const stage = el.querySelector('.sv-c3-stage'), cv = document.createElement('canvas'), cx = cv.getContext('2d'), hint = el.querySelector('.sv-c3-hint');
+  const panel = el.querySelector('.sv-c3-panel'), more = () => el.classList.toggle('fades', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 8);   // (text below the fold: the panel fades, so it never looks cut off)
+  panel.addEventListener('scroll', more, { passive: true }); if (window.ResizeObserver) { const ro = new ResizeObserver(more); ro.observe(panel); [...panel.children].forEach(c => ro.observe(c)); } more(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(more);
 
   // a finger turns it, two fingers (or the wheel) zoom
   cv.className = 'sv-c3-cv'; stage.prepend(cv);
@@ -72,8 +75,10 @@ export function openCard({ THREE, renderer, scene, root, h, T, esc, onClose }) {
   el.querySelector('.sv-c3-x').onclick = close;
   el.querySelector('.sv-c3-x').focus({ preventScroll: true });
   // drawn by the room's frame while the card is open
+  let fr = 0;
   function frame(dt, now) {
     if (!open) return;
+    if (++fr % 20 === 0) more();                      // (the text's height settles after fonts and the first frames: look again, cheap)
     if (now - userAt > 3000 && P.size === 0 && !reduce) yaw += dt * 0.38;
     const rr = root.getBoundingClientRect(), r = stage.getBoundingClientRect(), w = Math.max(1, r.width), hh = Math.max(1, r.height);
     // the whole canvas is drawn (the card covers it): the statue is framed for the stage by a view offset, so no scissor and no second viewport to get wrong

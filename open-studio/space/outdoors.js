@@ -22,7 +22,7 @@ export function envFor(hour = localHour()) {
 }
 export const tintHex = (hex, env) => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return '#' + c.map((v, i) => Math.round(clamp(v * env.tint[i], 0, 255)).toString(16).padStart(2, '0')).join(''); };
 
-export async function addOutdoors({ THREE, scene, spec, loadTex, mark, renderer, life }) {
+export async function addOutdoors({ THREE, scene, spec, loadTex, mark, renderer, life, after }) {
   const o = spec.outdoors; if (!o) return;
   const env = envFor(o.hour), [CX, CZ] = o.centre, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   // --- the sky: one equirectangular picture, drawn for this hour (gradient, sun's glow, clouds by day; moon and stars by night)
@@ -56,7 +56,7 @@ export async function addOutdoors({ THREE, scene, spec, loadTex, mark, renderer,
   // --- the tropical garden (ROADMAP 19): terrace, lawn, beds, instanced palms/bananas/ferns/vines; haze in the sky's own horizon colour
   if (o.tropics) {
     const hor = mix([22, 30, 54], [206, 222, 224], env.day), hz = mix(hor, [250, 160, 104], env.warm * 0.85);
-    import('./tropics.js').then(m => m.addTropics({ THREE, scene, o, env, hazeRGB: hz.map(v => v * 0.97), loadTex, mark, renderer, life, phone: matchMedia('(pointer: coarse)').matches })).catch(e => console.warn('tropics', e));
+    Promise.resolve(after).then(() => import('./tropics.js')).then(m => m.addTropics({ THREE, scene, o, env, hazeRGB: hz.map(v => v * 0.97), loadTex, mark, renderer, life, phone: matchMedia('(pointer: coarse)').matches })).catch(e => console.warn('tropics', e));
   }
   // --- the tree line: a great ring of the panorama's real foliage (the sky cut out of it), darker and bluer at night, warm at sunset
   if (o.treeline && !o.tropics) loadTex(o.treeline).then(tx => {

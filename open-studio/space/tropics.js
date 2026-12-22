@@ -91,7 +91,10 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
     return m * amp * flat * clamp((q - 1.3) / 1.6, 0, 1) * (1 - 0.92 * sight(px, pz)) + bank;
   };
   const HG = new Float32Array((GN + 1) * (GN + 1));
-  for (let j = 0; j <= GN; j++) for (let i = 0; i <= GN; i++) HG[j * (GN + 1) + i] = heightRaw(CX - SPAN / 2 + i * GS, CZ - SPAN / 2 + j * GS);
+  // (the land and the ground's painting are a few million noise samples: done in slices of ~12 ms, so the walk never freezes while the garden grows; first frame 22.12)
+  let sliceAt = performance.now();
+  const breathe = async () => { if (performance.now() - sliceAt > 12) { await new Promise(r => setTimeout(r, 0)); sliceAt = performance.now(); } };
+  for (let j = 0; j <= GN; j++) { for (let i = 0; i <= GN; i++) HG[j * (GN + 1) + i] = heightRaw(CX - SPAN / 2 + i * GS, CZ - SPAN / 2 + j * GS); await breathe(); }
   const HsRaw = (px, pz) => {
     const u = clamp((px - (CX - SPAN / 2)) / GS, 0, GN - 0.001), v = clamp((pz - (CZ - SPAN / 2)) / GS, 0, GN - 0.001), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, W = GN + 1;
     return HG[j * W + i] * (1 - fu) * (1 - fv) + HG[j * W + i + 1] * fu * (1 - fv) + HG[(j + 1) * W + i] * (1 - fu) * fv + HG[(j + 1) * W + i + 1] * fu * fv;
@@ -101,7 +104,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark,
   const MP = 1024, g = canvas(MP, MP), x = g.getContext('2d');
   {
     const id = x.createImageData(MP, MP), d = id.data, w2c = (i, j) => [CX - SPAN / 2 + (i + 0.5) / MP * SPAN, CZ - SPAN / 2 + (j + 0.5) / MP * SPAN];
-    for (let j = 0; j < MP; j++) for (let i = 0; i < MP; i++) {
+    for (let j = 0; j < MP; j++, await breathe()) for (let i = 0; i < MP; i++) {
       const [wx, wz] = w2c(i, j), dd = dist(wx, wz), n = fbm(wx / 18, wz / 18), n2 = fbm(wx / 5 + 40, wz / 5), bed = clamp((fbm(wx / 9 + 90, wz / 9) - 0.46) * 9, 0, 1) * clamp((60 - dd) / 40, 0, 1) * clamp(dd - 3, 0, 1);
       // lush, slightly yellow-green lawn with big soft patches; beds of dark humus where the planting is thickest
       // (the photographed grass below is averaged out beyond ~3 m, so the lawn's own painting carries the mid-distance: tufts every ~1.7 m, dry yellow patches every ~7 m)
