@@ -30,9 +30,9 @@ triangles. Materials are one jpg atlas each (the baked light x albedo, already t
 
 ## slots.json
 ```
-{ template, units: "m", hangCentre: 1.5, maskSize: 64,
+{ template, units: "m", hangCentre: 1.45, maskSize: 64,
   slots: [{ id: "slot-01", wall: "wall-z0", zone: "z0",
-            centre: [x,y,z],   // centre of the work, on the wall surface, y = 1.5
+            centre: [x,y,z],   // centre of the work, on the wall surface, y = 1.45
             normal: [x,y,z],   // out of the wall, into the room
             u: [x,y,z],        // along the wall, the work's left-to-right
             maxW, maxH,        // largest work (m) the slot takes: scale a bigger work down to fit, keep a smaller one at real size

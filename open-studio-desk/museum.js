@@ -78,7 +78,8 @@ export async function walkStreet(rooms, focus, viewerCss, synth, more = {}) {
 // === the home of the museum: the street, its eight rooms, the exhibitions ===================================================
 export async function home(ctx) {
   const { page, toast, fail, $: _$, keys } = ctx;
-  let [EX, rows, apps, real, virt] = await Promise.all([api.exhibitions(), api.slots(), appShows(), realShows().catch(() => []), api.shows().then(virtShows).catch(() => [])]);
+  let [EX, rows, apps, real, virt, hid] = await Promise.all([api.exhibitions(), api.slots(), appShows(), realShows().catch(() => []), api.shows().then(virtShows).catch(() => []), api.hidden ? api.hidden().catch(() => []) : []]);
+  const HIDDEN = new Set(hid);      // (app.js drops an exhibition hidden in the control room, key 'ex:<slug>', before any room is built)
   const extras = [...real, ...virt];
   if (guest) for (const r of rows) { const e = r.exhibition_id && EX.find(x => x.id === r.exhibition_id); if (e && r.content) r.content = snapshot(e); }      // (the demo's copies are made the way a publish makes them)
   const SL = new Map(rows.map(s => [s.slot, s]));
@@ -94,11 +95,11 @@ export async function home(ctx) {
   // ---- the building's plan (stage 2): spaces are added, removed and placed here; the description is written to the table museum_plan and the app builds whatever is valid ----
   let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, selIt = null, bigBoard = false, view = null;      // view: the zoom of the plan ({ cx, cy, w } in metres; null = the whole building fits); selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
   // the app hangs a slot only when it has a copy (content) or its slug is an exhibition the app knows (the Desk's demo shows from world.json are NOT made by the app), and only when the building has a house with that number
-  const known = slug => !!slug && (apps.some(x => x.slug === slug && x.src === 'virtual') || extras.some(x => x.slug === slug));
+  const known = slug => !!slug && !HIDDEN.has('ex:' + slug) && (apps.some(x => x.slug === slug && x.src === 'virtual') || extras.some(x => x.slug === slug));
   const houseNos = () => SYm && SYm.planOf ? new Set(SYm.planOf(PLAN).spaces.filter(sp => sp.type === 'house').map(sp => sp.slot)) : null;
   const shownRows = () => [...SL.values()].filter(r => r.live && (r.content || known(r.app_slug)));
   setTruth({
-    why: r => { if (!r.content && !known(r.app_slug)) return r.app_slug ? 'לא נמצאה תערוכה' : 'אין עותק מפורסם'; const h = houseNos(); return h && !h.has(r.slot) ? 'אין ביתן כזה בבניין' : ''; },
+    why: r => { if (!r.content && !known(r.app_slug)) return r.app_slug ? (HIDDEN.has('ex:' + r.app_slug) ? 'הוסתרה בחדר הבקרה' : 'לא נמצאה תערוכה') : 'אין עותק מפורסם'; const h = houseNos(); return h && !h.has(r.slot) ? 'אין ביתן כזה בבניין' : ''; },
     dupOf: r => { if (!r.app_slug || r.content) return 0; const h = houseNos(), e = shownRows().filter(q => q.slot < r.slot && !q.content && q.app_slug === r.app_slug && (!h || h.has(q.slot))).sort((a, b) => a.slot - b.slot)[0]; return e ? e.slot : 0; },
   });
   const SECS = await getj(APP + 'data/museum/sections.json', {}).then(j => (j.sections || []).filter(x => !x.hidden)).catch(() => []);       // the museum's own themed sections (History: Renaissance, ...), built by the curator agent

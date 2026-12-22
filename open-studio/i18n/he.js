@@ -649,6 +649,9 @@ export default {
   'Something went wrong while making the shape. We\'ll look into it; you can try again.': 'משהו השתבש ביצירת הצורה. נבדוק את זה; אפשר לנסות שוב.',
   'Something went wrong while making your 3D model. We\'ll look into it; you can try again.': 'משהו השתבש ביצירת דגם התלת־ממד. נבדוק את זה; אפשר לנסות שוב.',
   // 3D upload, fixes after the design critic (22.12): glaze first, the chosen photos, real progress, plain status words
+  '3D draft': 'טיוטת תלת־ממד', 'Retake': 'לצלם מחדש',
+  'The shape came out rough. Retake the photos for a cleaner model.': 'הצורה יצאה גסה. מצלמים מחדש כדי לקבל דגם נקי יותר.',
+  'The shape came out rough. People can already turn it, and you can retake the photos for a cleaner model.': 'הצורה יצאה גסה. אפשר כבר לסובב אותה, ואפשר לצלם מחדש כדי לקבל דגם נקי יותר.',
   'Waiting to be made': 'בתור לעיבוד', 'Usually within a few hours': 'בדרך כלל תוך כמה שעות',
   'Your files are in and waiting their turn. It usually takes a few hours. You can leave this page: the card shows when it is ready.': 'הקבצים הגיעו וממתינים לתורם. זה לוקח בדרך כלל כמה שעות. אפשר לצאת מהעמוד: הכרטיס יראה כשהדגם מוכן.',
   'It usually takes a few hours. You can leave this page: the card shows when it is ready.': 'זה לוקח בדרך כלל כמה שעות. אפשר לצאת מהעמוד: הכרטיס יראה כשהדגם מוכן.',

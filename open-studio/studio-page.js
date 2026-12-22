@@ -130,11 +130,15 @@ body.sh-open{overflow:hidden}
 .m3s.done{color:#1F6B42;background:#DCEDE2}.m3s.done::before{width:5px;height:9px;border-radius:0;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .m3s.failed{color:#B3261E;background:#F8DEDB}.m3s.failed::before{background:currentColor;border-color:currentColor}
 .m3e{font-size:14px;color:var(--muted)}
+body.sh-open .ed-toast{top:calc(env(safe-area-inset-top) + 12px);bottom:auto;z-index:400}
+.pl-cn{margin:6px 0 0;font-size:14px;color:var(--ink);min-height:20px}
 @keyframes m3r{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.m3s.running::before{animation:none}}
 .wk-t .wk-sz{font-variant-numeric:tabular-nums}
 .wk-t>b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.wk-t>span:not(.m3s):not(.m3n){white-space:normal;overflow:visible}
 html[dir=rtl] .m3h b{letter-spacing:0}
-.wk-t .m3n{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;color:#B3261E}
+.wk-t .m3n{white-space:normal;overflow:visible;text-overflow:clip;display:block;font-size:14px;line-height:1.4;color:#B3261E}.wk-t .m3n.draft{color:#7A4300}
+.wk:has(.m3s.failed),.wk:has(.m3s.draft){align-items:start}.wk:has(.m3s.failed) .wk-grip,.wk:has(.m3s.draft) .wk-grip{align-self:start;height:44px}
+.m3s.draft{color:#7A4300;background:#F6E9D2}.m3s.draft::before{background:currentColor;border-color:currentColor;border-radius:2px;transform:rotate(45deg) scale(.8)}
 .m3-retry{justify-self:start;min-height:44px;min-width:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:700 15px var(--sans);text-decoration:underline;cursor:pointer}
 .m3b{display:grid;gap:10px;padding:14px;border:1.5px solid var(--edge);border-radius:14px;background:var(--card)}.m3b p{margin:0}
 .m3h{display:flex;align-items:center;justify-content:space-between;gap:10px}.m3h b{font:700 16px var(--sans)}
@@ -607,6 +611,7 @@ export function mount(c) {
     const ed = t.closest('[data-ed]'), row = t.closest('a.row[data-slug]'), cv = t.closest('.covers a[data-slug], .walkbox .wc[data-slug]');
     if (t.closest('.row > span:last-child')) { e.preventDefault(); return; }
     if (ed) { e.preventDefault(); ({ cover: coverSheet, profile: profileSheet, 'work-new': () => pickPhotos(), 'work-add': () => addSheet(), 'ex-new': () => go('#/studio/exhibition/new'), cv: cvSheet, 'sub-works': () => openSub('works'), 'sub-about': () => openSub('about'), 'sub-back': () => openSub('') })[ed.dataset.ed](); return; }
+    const rk = t.closest('[data-m3retake]'); if (rk && t.closest('.wk')) { e.preventDefault(); workSheet(t.closest('.wk').dataset.id, true); return; }
     const rt = t.closest('[data-m3retry]'); if (rt && t.closest('.wk')) { e.preventDefault(); const w3 = S.works.find(x => x.id === t.closest('.wk').dataset.id); if (w3) retry3d(w3); return; }
     const wk = t.closest('.wk');
     if (wk) { if (!t.closest('.wk-grip')) workSheet(wk.dataset.id); return; }
@@ -837,7 +842,7 @@ export function mount(c) {
   }
 
   // edit one work, in a sheet: the photo on top, then what a visitor reads, then its size; delete is undoable
-  function workSheet(id) {
+  function workSheet(id, retake) {
     const old = id ? S.works.find(x => x.id === id) : null;
     if (!old) return;
     const w = old;
@@ -858,6 +863,7 @@ export function mount(c) {
       const m3 = f.querySelector('#m3box');
       const draw3 = () => { const k = f.querySelector('[name=kind]:checked'); m3.hidden = !is3d({ ...w, category: k ? k.value : w.category }); m3.innerHTML = m3.hidden ? '' : m3Block(w); wire3(m3, f, w, draw3); };
       f.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', draw3)); draw3();
+      if (retake) { const mk = m3.querySelector('[data-m3make]'); if (mk) mk.click(); }
       const pick = pickerFor(false, async files => {
         const file = files[0]; if (!file) return;
         chk.innerHTML = `<p class="m small">${T('Preparing the photo…')}</p>`;
@@ -881,7 +887,9 @@ export function mount(c) {
   }
   // --- 3D: a sculpture, ceramic or object made into a model people turn in their hand (studio/design/sculpture-3d/CONTRACT.md) ---
   const is3d = w => w.kind === 'object' || /sculpt|object|installation|ceramic/i.test(w.category || '') || !!w.modelPath;
-  const M3S = { queued: T('Waiting to be made'), running: T('Making the 3D model'), done: T('3D ready'), failed: T('3D didn’t work') };
+  const M3S = { queued: T('Waiting to be made'), running: T('Making the 3D model'), done: T('3D ready'), draft: T('3D draft'), failed: T('3D didn’t work') };
+  // a finished model is "3D ready" only when the pipeline didn't mark it rough (job note starting "draft"/"rough", see syncModels); no mark = ready
+  const m3State = w => w.modelStatus === 'done' && w.modelQuality === 'draft' ? 'draft' : w.modelStatus;
   const M3E = { queued: T('Usually within a few hours'), running: T('Usually within a few hours') };
   // (in Hebrew, a Latin name or word inside a sentence keeps its own direction: no colon or comma jumping to the wrong side)
   const lat = h => document.documentElement.dir === 'rtl' ? h.replace(/<[^>]*>|([A-Za-z0-9][A-Za-z0-9’'.+\-]*(?: [A-Za-z0-9][A-Za-z0-9’'.+\-]*)*)/g, (m, l) => l ? `<bdi>${l}</bdi>` : m) : h;
@@ -898,7 +906,7 @@ export function mount(c) {
     return T(n);
   };
   // the line on a work's card: where its model stands, and a way out when it failed
-  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${w.modelStatus}" role="status">${M3S[w.modelStatus] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
+  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${m3State(w)}" role="status">${M3S[m3State(w)] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${m3State(w) === 'draft' ? `<span class="m3n draft">${T('The shape came out rough. Retake the photos for a cleaner model.')}</span><button type="button" class="m3-retry" data-m3retake>${T('Retake')}</button>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
   async function retry3d(w) {
     try {
       const cl = S.cloud ? await c.cloud() : null; if (!cl) return toast(T('Sign in as an artist to make 3D models from photos or video.'));
@@ -908,9 +916,10 @@ export function mount(c) {
   // the 3D part of the edit sheet: what to do next, by where the model stands
   const m3Block = w => {
     const st = w.modelStatus, ph = pubUrl(w.modelPoster || '');
-    if (st === 'done' && w.modelPath) return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s done">${M3S.done}</span></div>
-      <div class="m3r">${ph ? `<img src="${esc(ph)}" alt="" width="84" height="84">` : ''}<p class="m small">${T('People can turn it in their hand, and it stands in your virtual exhibitions at its real size.')}</p></div>
-      <div class="m3a"><button type="button" class="btn f" data-m3view>${T('View in 3D')}</button><button type="button" class="btn g" data-m3place>${T('Placement')}</button><button type="button" class="btn g" data-m3make>${T('Make it again')}</button></div></div>`;
+    const draft = m3State(w) === 'draft';
+    if (st === 'done' && w.modelPath) return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${draft ? 'draft' : 'done'}">${draft ? M3S.draft : M3S.done}</span></div>
+      <div class="m3r">${ph ? `<img src="${esc(ph)}" alt="" width="84" height="84">` : ''}<p class="m small">${draft ? T('The shape came out rough. People can already turn it, and you can retake the photos for a cleaner model.') : T('People can turn it in their hand, and it stands in your virtual exhibitions at its real size.')}</p></div>
+      <div class="m3a"><button type="button" class="btn f" data-m3view>${T('View in 3D')}</button><button type="button" class="btn g" data-m3place>${T('Placement')}</button><button type="button" class="btn ${draft ? 'f' : 'g'}" data-m3make>${draft ? T('Retake') : T('Make it again')}</button></div></div>`;
     if (st === 'queued' || st === 'running') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${st}">${M3S[st]}</span></div>
       <p class="m small">${st === 'queued' ? T('Your files are in and waiting their turn. It usually takes a few hours. You can leave this page: the card shows when it is ready.') : T('It usually takes a few hours. You can leave this page: the card shows when it is ready.')}</p></div>`;
     if (st === 'failed') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s failed">${M3S.failed}</span></div>
@@ -1057,9 +1066,8 @@ export function mount(c) {
     sheet(T('Placement'), `<div class="pl-pv" id="plPv" aria-label="${T('Preview of the work on its plinth')}"></div>
       <form class="st-form" id="plForm" novalidate>
       <fieldset><legend>${T('It stands')}</legend><div class="m3seg" role="radiogroup">${[['plinth', T('On a plinth')], ['floor', T('On the floor')]].map(([k, l]) => `<label><input type="radio" name="on" value="${k}" ${st.on === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
-      <div id="plDims"><fieldset><legend>${T('Plinth size, in centimetres')}</legend><div class="st-row three">${num('w', T('Width'))}${num('h', T('Height'))}${num('d', T('Depth'))}</div></fieldset>
-      <fieldset><legend>${T('Plinth colour')}</legend><div class="pl-sws" role="radiogroup">${V.PLINTH_COLOURS3.map(([hex, n]) => `<button type="button" class="pl-sw" role="radio" aria-checked="false" aria-label="${T(n, null, 'colour')}" data-c="${hex}" style="background:${hex}"></button>`).join('')}
-        <label class="pl-sw custom" aria-label="${T('Your own colour')}"><input type="color" name="custom" value="${/^#[0-9a-f]{6}$/i.test(st.color) ? st.color : '#ece9e2'}"></label></div></fieldset></div>
+      <div id="plDims"><fieldset><legend>${T('Plinth colour')}</legend><div class="pl-sws" role="radiogroup">${V.PLINTH_COLOURS3.map(([hex, n]) => `<button type="button" class="pl-sw" role="radio" aria-checked="false" aria-label="${T(n, null, 'colour')}" data-c="${hex}" style="background:${hex}"></button>`).join('')}
+        <label class="pl-sw custom" aria-label="${T('Your own colour')}"><input type="color" name="custom" value="${/^#[0-9a-f]{6}$/i.test(st.color) ? st.color : '#ece9e2'}"></label></div><p class="pl-cn" id="plCn" aria-live="polite"></p></fieldset><fieldset><legend>${T('Plinth size, in centimetres')}</legend><div class="st-row three">${num('w', T('Width'))}${num('h', T('Height'))}${num('d', T('Depth'))}</div></fieldset></div>
       <p class="m small" id="plNote"></p><p class="err m small" role="alert" id="plErr"></p></form>`, (b, close) => {
       const g = b.querySelector('#plForm'), pv = b.querySelector('#plPv'), dims = b.querySelector('#plDims'), err = b.querySelector('#plErr'), note = b.querySelector('#plNote');
       const read = () => ({ on: g.on.value, w: +g.w.value, h: +g.h.value, d: +g.d.value, color: st.color });
@@ -1068,6 +1076,7 @@ export function mount(c) {
         const v = read(); dims.hidden = v.on === 'floor';
         b.querySelectorAll('.pl-sw[data-c]').forEach(s => { const on = s.dataset.c.toLowerCase() === String(st.color).toLowerCase(); s.setAttribute('aria-checked', on); s.classList.toggle('on', on); });
         b.querySelector('.pl-sw.custom').classList.toggle('on', !V.PLINTH_COLOURS3.some(([x]) => x.toLowerCase() === String(st.color).toLowerCase()));
+        { const hit = V.PLINTH_COLOURS3.find(([x]) => x.toLowerCase() === String(st.color).toLowerCase()); b.querySelector('#plCn').textContent = hit ? T(hit[1], null, 'colour') : T('Your own colour'); }
         note.textContent = v.on === 'floor' ? T('It stands straight on the floor, at {h} cm tall.', { h: +w.height || '?' }) : T('The work stands {h} cm tall on a plinth {p} cm high: {t} cm from the floor to its top.', { h: +w.height || '?', p: v.h || '?', t: (+w.height || 0) + (v.h || 0) });
         err.textContent = ok(v) ? '' : T('The plinth is {a} to {b} cm wide and deep, and {c} to {d} cm high.', { a: R.w[0], b: R.w[1], c: R.h[0], d: R.h[1] });
         if (orbit && ok(v)) orbit.setPlinth(v);

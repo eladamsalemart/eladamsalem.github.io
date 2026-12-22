@@ -1,7 +1,7 @@
 {
  "template": "white-cube",
  "units": "m",
- "hangCentre": 1.5,
+ "hangCentre": 1.45,
  "maskSize": 64,
  "slots": [
   {
@@ -10,7 +10,7 @@
    "zone": "z0",
    "centre": [
     9.1,
-    1.5,
+    1.45,
     0
    ],
    "normal": [
@@ -24,7 +24,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-01.png"
   },
   {
@@ -33,7 +33,7 @@
    "zone": "z0",
    "centre": [
     6.7,
-    1.5,
+    1.45,
     0
    ],
    "normal": [
@@ -47,7 +47,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-02.png"
   },
   {
@@ -56,7 +56,7 @@
    "zone": "z0",
    "centre": [
     4.3,
-    1.5,
+    1.45,
     0
    ],
    "normal": [
@@ -70,7 +70,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-03.png"
   },
   {
@@ -79,7 +79,7 @@
    "zone": "z0",
    "centre": [
     1.9,
-    1.5,
+    1.45,
     0
    ],
    "normal": [
@@ -93,7 +93,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-04.png"
   },
   {
@@ -102,7 +102,7 @@
    "zone": "z1",
    "centre": [
     0,
-    1.5,
+    1.45,
     2.1
    ],
    "normal": [
@@ -116,7 +116,7 @@
     -1
    ],
    "maxW": 2.4,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-05.png"
   },
   {
@@ -125,7 +125,7 @@
    "zone": "z1",
    "centre": [
     0,
-    1.5,
+    1.45,
     4.9
    ],
    "normal": [
@@ -139,7 +139,7 @@
     -1
    ],
    "maxW": 2.4,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-06.png"
   },
   {
@@ -148,7 +148,7 @@
    "zone": "z2",
    "centre": [
     1.9,
-    1.5,
+    1.45,
     7
    ],
    "normal": [
@@ -162,7 +162,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-07.png"
   },
   {
@@ -171,7 +171,7 @@
    "zone": "z2",
    "centre": [
     4.3,
-    1.5,
+    1.45,
     7
    ],
    "normal": [
@@ -185,7 +185,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-08.png"
   },
   {
@@ -194,7 +194,7 @@
    "zone": "z2",
    "centre": [
     6.7,
-    1.5,
+    1.45,
     7
    ],
    "normal": [
@@ -208,7 +208,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-09.png"
   },
   {
@@ -217,7 +217,7 @@
    "zone": "z2",
    "centre": [
     9.1,
-    1.5,
+    1.45,
     7
    ],
    "normal": [
@@ -231,7 +231,7 @@
     0
    ],
    "maxW": 2,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-10.png"
   },
   {
@@ -240,7 +240,7 @@
    "zone": "z3",
    "centre": [
     11,
-    1.5,
+    1.45,
     1.425
    ],
    "normal": [
@@ -254,7 +254,7 @@
     1
    ],
    "maxW": 1.05,
-   "maxH": 2.3,
+   "maxH": 1.9,
    "mask": "masks/slot-11.png"
   }
  ]

@@ -305,7 +305,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     if (hit) {
       const i = hit.object.userData.piece, p = pieces[i], tgt = standOf(p);
       if (focus === i && pos.distanceTo(tgt) < 0.7) { openZoom(i); return; }           // already stood before it: look closer
-      focus = i; sharpen(i); glideTo(tgt, new THREE.Vector3(p.centre.x, Math.min(p.centre.y, 1.5), p.centre.z), 1.6);
+      focus = i; sharpen(i); glideTo(tgt, new THREE.Vector3(p.centre.x, Math.min(p.centre.y, 1.45), p.centre.z), 1.6);
       caption(p.w.title, [byline(p.w), dims(p), 'tap again to look closer'].filter(Boolean).join(' · ')); return;
     }
     const dir = rc.ray.direction; if (dir.y >= -0.01) return;

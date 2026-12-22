@@ -380,6 +380,9 @@ export async function retryModel(w, size) {
   if (e2) throw e2;
   return { modelStatus: 'queued', modelNote: '' };
 }
+// the pipeline may mark a finished model rough in the job's note: a note that starts with "draft" or "rough", or JSON with quality "draft"/"rough".
+// No mark (or nothing written yet) means ready.
+const qualityOf = n => { const t = String(n || '').trim(); if (/^(draft|rough)\b/i.test(t)) return 'draft'; if (t[0] === '{') { try { const q = JSON.parse(t).quality; if (/^(draft|rough)$/i.test(String(q))) return 'draft'; } catch {} } return ''; };
 // where each model stands now (the pipeline moves it on while the page is open); true when something changed
 export async function syncModels(S) {
   const s = await session(); if (!s || !(S.works || []).length) return false;
@@ -391,7 +394,7 @@ export async function syncModels(S) {
   const was = last ? JSON.parse(last) : null; let changed = false;
   for (const w of S.works) {
     const r = by.get(w.id); if (!r) continue;
-    const j = note.get(w.id), next = { modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: r.model_status === 'failed' && j ? j.note || '' : '' };
+    const j = note.get(w.id), next = { modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: r.model_status === 'failed' && j ? j.note || '' : '', modelQuality: r.model_status === 'done' && j ? qualityOf(j.note) : '' };
     if (Object.keys(next).some(k => (w[k] || '') !== next[k])) { Object.assign(w, next); changed = true; const p = was && was.works.find(x => x.id === w.id); if (p) Object.assign(p, next); }
   }
   if (was) last = JSON.stringify(was);
