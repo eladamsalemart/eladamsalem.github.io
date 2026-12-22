@@ -28,15 +28,21 @@ function kit(THREE, renderer) {
   return shared = { env, grain, shadow, flow: flowNormal(THREE), loader: null };
 }
 
-// (a grade on the baked colour: marble a little warmer and less white, as weathered stone; the painted iron the near-black green of a street fountain)
-const GRADE = { marble: 'diffuseColor.rgb *= vec3(0.96, 0.925, 0.86);', painted: 'diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.33))), diffuseColor.rgb, 0.5) * 0.62;' };
+// (a grade on the baked colour: marble a little warmer and less white, as weathered stone (cooler since look p08: the key light warms it); the Thinker's bronze browner, less copper; the painted iron the near-black green of a street fountain)
+const GRADE = { marble: 'diffuseColor.rgb *= vec3(0.95, 0.935, 0.9);',  painted: 'diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.33))), diffuseColor.rgb, 0.5) * 0.62;' };
 // Marble is not a shiny skin: light goes a little way into the stone and comes out warm. Two cheap terms stand in for that (no extra pass, no texture):
 // (1) where the direct light falls away (the shadow side, the turn of a form) the stone keeps a warm glow instead of going grey; (2) at a grazing view the
 // edge of a form glows the same warm colour (a thin part, a finger or a nose, lets light through). The surface itself is rough (0.8), the sheen of the room
 // is low: no plastic highlight.
+// (p08 round 2: the bronzes rebased to one dark brown from the scan's own light and shade: its baked hue read copper and olive with green spots. The Porcellino keeps
+// its polished snout (pol, the vertex colours' A) bright gold; the Thinker keeps only a faint dark patina deep in its recesses (the ORM map's curvature))
+const REBASE = c => `float gL = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = vec3( ${c} ) * ( 0.55 + 1.3 * gL );`;
+const gradeOf = (finish, tex) => finish === 'bronze' ? REBASE('0.085, 0.056, 0.03') + ' diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.44, 0.2 ), smoothstep( 0.6, 0.95, pol ) );'
+  : finish === 'verdigris' ? REBASE('0.15, 0.085, 0.038') + (tex ? ' { float cv = clamp( ( 0.75 - pm.g ) * 2.0, 0.0, 1.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.03, 0.045, 0.035 ), smoothstep( 0.3, 0.0, cv ) * 0.35 ); }' : '')
+  : GRADE[finish] || '#include <alphamap_fragment>';
 const SSS = 'float sL = dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ); float sV = clamp( dot( normalize( normal ), normalize( vViewPosition ) ), 0.0, 1.0 );\n' +
   ' float sc = ( 1.0 - smoothstep( 0.04, 0.45, sL ) ) * 0.5 + pow( 1.0 - sV, 2.2 ) * 0.22;\n' +
-  ' outgoingLight += diffuseColor.rgb * vec3( 0.5, 0.36, 0.27 ) * sc * 0.24; outgoingLight *= mix( vec3( 1.0 ), vec3( 1.04, 0.985, 0.93 ), 0.5 );\n#include <opaque_fragment>';
+  ' outgoingLight += diffuseColor.rgb * vec3( 0.5, 0.36, 0.27 ) * sc * 0.14; outgoingLight *= mix( vec3( 1.0 ), vec3( 1.04, 0.985, 0.93 ), 0.5 );\n#include <opaque_fragment>';
 // the statue's material: PBR, its colour and polish from the vertices (A = polish: a polished patch turns to bright metal, smoother).
 // With maps (the two finest levels: a normal map and an ORM map baked from the full-resolution scan, KTX2; studio/tools/artwork3d/blender_lod.py): the normal map gives back
 // the scan's relief; R = fine occlusion (three applies it to the indirect light), G = roughness, B = metalness (both from curvature: worn high points polished metal,
@@ -47,21 +53,38 @@ const MAPCOL = {
   painted: 'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.1, 0.055 ), smoothstep( 0.5, 0.9, pm.b ) * 0.6 ); diffuseColor.rgb *= 0.9 + 0.2 * pm.r;',
   marble: 'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.38, 0.34 ), smoothstep( 0.8, 0.2, pm.r ) * 0.4 );' };
 MAPCOL.verdigris = MAPCOL.bronze + ' diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.07, 0.13, 0.10 ), 0.3 ) * 0.8;';       // (the Paris-garden cast: a darker, greener patina over all of it)
+// The key light (look p08, 22.12: the owner wants the statues' light and shade as in the Blender render of the app's scene): the sun through the roof's openings, from
+// the same direction as the floor's pools of light (synth.js hands it in, p.key), modelling the form: wrapped diffuse (wider for marble: light goes into the stone),
+// a GGX highlight from the material's own roughness/metalness, held by the scan's occlusion (the ORM map's R near, the vertex colours far). Computed in the statues'
+// own shader (no three.js light: the hall's other materials stay as they are; no draw, no shadow map); one view-space direction for all, set before a statue draws.
+const KEY = { dir: { value: null }, col: { value: null }, world: null };
+if (typeof window !== 'undefined') window.__statueKey = KEY;      // (tests/statue_key.cjs tints it to prove it lights the statues)
+const keyFrag = (finish, tex) => `{ vec3 kN = normalize( normal ), kL = normalize( uKeyDir ), kV = normalize( vViewPosition ), kH = normalize( kL + kV );
+  float kd = dot( kN, kL ), kw = ${finish === 'marble' ? '0.45' : '0.2'}, ndl = clamp( ( kd + kw ) / ( 1.0 + kw ), 0.0, 1.0 ), ndr = clamp( kd, 0.0, 1.0 );
+  float kr = clamp( roughnessFactor, 0.12, 1.0 ), a2 = kr * kr * kr * kr, nh = clamp( dot( kN, kH ), 0.0, 1.0 ), dd = nh * nh * ( a2 - 1.0 ) + 1.0, D = min( a2 / ( 3.14159 * dd * dd ), 24.0 );
+  vec3 F0 = mix( vec3( 0.04 ), diffuseColor.rgb, metalnessFactor ), F = F0 + ( 1.0 - F0 ) * pow( 1.0 - clamp( dot( kH, kV ), 0.0, 1.0 ), 5.0 );
+  float kAO = KAO;
+  outgoingLight += uKeyCol * ${finish === 'marble' ? '0.8' : '1.0'} * kAO * ( diffuseColor.rgb * ( 1.0 - metalnessFactor ) * ndl + F * D * ndr * 0.25 ); }
+#include <opaque_fragment>`.replace('KAO', tex ? 'clamp( pm.r * 1.2, 0.0, 1.0 )' : '1.0');
 function statueMat(THREE, env, finish, tex) {
   const F = { bronze: { metalness: 0.55, roughness: 0.5, envMapIntensity: 1.15 }, verdigris: { metalness: 0.62, roughness: 0.4, envMapIntensity: 1.2 },
-    marble: { metalness: 0, roughness: 0.8, envMapIntensity: 0.32 }, painted: { metalness: 0.08, roughness: 0.42, envMapIntensity: 0.6 } }[finish] || {};
+    marble: { metalness: 0, roughness: 0.8, envMapIntensity: 0.07 }, painted: { metalness: 0.08, roughness: 0.42, envMapIntensity: 0.6 } }[finish] || {};
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, ...F });
-  if (tex) { m.normalMap = tex.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = tex.roughnessMap; m.roughness = 1; m.metalness = finish === 'bronze' || finish === 'verdigris' ? 0.5 : 1; if (finish === 'verdigris') m.envMapIntensity = 0.85; m.normalScale.set(1, 1); }
+  if (!KEY.world) { KEY.world = new THREE.Vector3(0.35, 0.8, 0.45).normalize(); KEY.dir.value = KEY.world.clone(); KEY.col.value = new THREE.Color(0, 0, 0); }
+  if (tex) { m.normalMap = tex.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = tex.roughnessMap; m.roughness = 1; m.metalness = finish === 'bronze' || finish === 'verdigris' ? 0.5 : 1; if (finish === 'verdigris') { m.envMapIntensity = 0.85; m.roughness = 0.58; /* (p08 round 3: ~0.35-0.45 over the planes: warm highlights from the key) */ } m.normalScale.set(1, 1); if (finish === 'marble') m.aoMapIntensity = 1.6; }      // (marble: the folds' occlusion deeper, p08 round 2)
   m.onBeforeCompile = sh => {
+    sh.uniforms.uKeyDir = KEY.dir; sh.uniforms.uKeyCol = KEY.col;
     sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform vec3 uKeyDir; uniform vec3 uKeyCol;\nvoid main() {')
+      .replace('#include <opaque_fragment>', keyFrag(finish, tex))
       .replace('#include <color_fragment>', '#if defined( USE_COLOR_ALPHA )\n diffuseColor.rgb *= vColor.rgb; float pol = vColor.a;\n#elif defined( USE_COLOR )\n diffuseColor.rgb *= vColor; float pol = 0.0;\n#else\n float pol = 0.0;\n#endif' +
         (tex ? '\n vec4 pm = texture2D( roughnessMap, vRoughnessMapUv ); ' + MAPCOL[finish] : ''))
-      .replace('#include <alphamap_fragment>', GRADE[finish] || '#include <alphamap_fragment>')
+      .replace('#include <alphamap_fragment>', gradeOf(finish, tex))
       .replace('#include <roughnessmap_fragment>', tex ? 'float roughnessFactor = mix( roughness * pm.g, 0.22, pol );' : 'float roughnessFactor = mix( roughness, 0.22, pol );')
       .replace('#include <metalnessmap_fragment>', tex ? ( finish === 'marble' ? 'float metalnessFactor = 0.0;' : 'float metalnessFactor = mix( metalness * pm.b, 1.0, pol );' ) : 'float metalnessFactor = mix( metalness, 1.0, pol );');
     if (finish === 'marble') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', tex ? SSS.replace('sc * 0.28', 'sc * 0.28 * ( 0.55 + 1.5 * ( 1.0 - pm.b ) )') : SSS);
   };
-  m.customProgramCacheKey = () => 'public3d-' + finish + (tex ? '-maps' : '');
+  m.customProgramCacheKey = () => 'public3d-key-' + finish + (tex ? '-maps' : '');
   return m;
 }
 
@@ -233,14 +256,16 @@ export async function addWork({ THREE, renderer, root, p, water, mark, contact }
   const H = (M.dims_m || [1, w.height_m, 1])[1], dz = w.dais && !ped ? w.dais : null, T = ph + H - (dz ? dz.sink - dz.h : 0), lod = new THREE.LOD(); lod.position.set(-cx, ph + (dz ? dz.h - dz.sink : 0), -cz); g.add(lod);
   if (dz) dais(THREE, K, K.U, g, dz.r, dz.h);
   const near = Math.max(5, 2.4 * T), midD = Math.max(14, 5 * T), mat = statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish);
-  const maps = {}, load = (file, dist) => K.loader.loadAsync(M.dir + file).then(gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh) { const t = o.material && o.material.normalMap ? o.material : null; o.material = t ? (maps[dist] = maps[dist] || statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish, t)) : mat; mesh = mesh || o; } }); gl.scene.userData.kind = 'public'; lod.addLevel(gl.scene, dist); mark(); return mesh; });
+  if (p.key && KEY.from !== JSON.stringify(p.key)) { KEY.from = JSON.stringify(p.key); KEY.world.set(...p.key.dir).normalize(); KEY.col.value.setRGB(...p.key.col); }      // (the sun of the hour, synth.js: one for every statue, set when it changes)
+  const keyView = cam => KEY.dir.value.copy(KEY.world).transformDirection(cam.matrixWorldInverse);
+  const maps = {}, load = (file, dist) => K.loader.loadAsync(M.dir + file).then(gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh) { o.onBeforeRender = (r, s, cam) => keyView(cam); const t = o.material && o.material.normalMap ? o.material : null; o.material = t ? (maps[dist] = maps[dist] || statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish, t)) : mat; mesh = mesh || o; } }); gl.scene.userData.kind = 'public'; lod.addLevel(gl.scene, dist); mark(); return mesh; });
   const [fine, mid, far] = M.levels;
   const farMesh = await load(far, midD).catch(e => { console.warn('public model', w.id, e); return null; });
   let fineAsked = false;
   // the middle level is drawn from 5+ m: no maps (its '.plain.glb' twin is the same mesh without the normal/ORM pair, 0.1-0.2 MB, not 0.4-1.2); only the finest, drawn within `near`, carries them (first frame 21.12)
   load(mid.replace(/\.glb$/, '.plain.glb'), near).catch(() => load(mid, near)).then(m => { if (!m) return;
     // the finest level only when a visitor comes near (its first frame drawn close asks for it): a phone holds the near level of what it stands by
-    m.onBeforeRender = (r, s, cam) => { if (fineAsked) return; const d = cam.getWorldPosition(new THREE.Vector3()).distanceTo(lod.getWorldPosition(new THREE.Vector3())); if (d < near) { fineAsked = true; load(fine, 0).catch(() => {}); } };
+    m.onBeforeRender = (r, s, cam) => { keyView(cam); if (fineAsked) return; const d = cam.getWorldPosition(new THREE.Vector3()).distanceTo(lod.getWorldPosition(new THREE.Vector3())); if (d < near) { fineAsked = true; load(fine, 0).catch(() => {}); } };
   }).catch(() => {});
   // water: where the real one has it, from the model itself (the boar's mouth; the line under the Wallace dome)
   if (w.water && farMesh) {

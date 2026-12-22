@@ -2219,11 +2219,14 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       const lx = rot ? 0.3 : 1.15, lz = rot ? 1.15 : 0.3; solids.push([x - lx, z - lz, x + lx, z - lz], [x + lx, z - lz, x + lx, z + lz], [x + lx, z + lz, x - lx, z + lz], [x - lx, z + lz, x - lx, z - lz]); } }
   // the public works (15.12, in the fountain's place: the owner found it 'an old computer game'): open scans of famous works from public places, at their real size, on their
   // pedestal (public3d.js); a tap opens the card (a hotspot through the statue, two crossed planes so it answers from any side); the plan lists them under Places
+  // the statues' key light (look p08): the sun through the openings, from the floor's pools' own direction; by night a weak warm light from above (public3d.js)
+  const statueKey = (() => { const d = env.day > 0.05 ? [Math.cos(sunA) * Math.cos(sunEl), Math.sin(sunEl), Math.sin(sunA) * Math.cos(sunEl)] : [0.25, 0.92, 0.3], w = Math.min(1, env.warm || 0), k = 0.3 + 1.05 * env.day;
+    return { dir: d.map(v => +v.toFixed(3)), col: [1, 0.97 - 0.2 * w, 0.92 - 0.38 * w].map(v => +(v * k).toFixed(3)) }; })();
   for (const q of publicOf(PLAN, opts.publicWorks)) {
     const w = q.w, M = w.model, f = M.foot || [-0.3, -0.3, 0.3, 0.3], ped = w.pedestal, ext = w.water && w.water.from === 'mouth' ? 0.42 : 0;
     const pw = ped ? Math.max(0.6, f[2] - f[0] + 0.3) : f[2] - f[0], pd = ped ? Math.max(0.6, f[3] - f[1] + 0.3) : f[3] - f[1], T = (ped ? ped.h : 0) + M.dims_m[1], r = q.rot * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
     const W = (lx, lz) => [q.x + lx * cs + lz * sn, q.z - lx * sn + lz * cs];      // (the prop's frame: rotation.y = r)
-    props.push({ kind: 'work3d', x: q.x, z: q.z, rot: r, h: T, plinth: { w: 0.001, d: 0.001, h: 0 }, work: w });
+    props.push({ kind: 'work3d', x: q.x, z: q.z, rot: r, h: T, plinth: { w: 0.001, d: 0.001, h: 0 }, work: w, key: statueKey });
     const hx = pw / 2 + 0.25, z0 = -pd / 2 - 0.25, z1 = pd / 2 + ext + 0.25, C = [W(-hx, z0), W(hx, z0), W(hx, z1), W(-hx, z1)];
     for (let i = 0; i < 4; i++) solids.push([...C[i], ...C[(i + 1) % 4]]);
     const he = opts.lang === 'he' && w.he, L = he ? { ...w, ...w.he } : w, span = Math.max(pw, pd) + 0.3;
