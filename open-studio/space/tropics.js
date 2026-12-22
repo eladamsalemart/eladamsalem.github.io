@@ -11,7 +11,7 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
   return hash(ix, iy) * (1 - u) * (1 - v) + hash(ix + 1, iy) * u * (1 - v) + hash(ix, iy + 1) * (1 - u) * v + hash(ix + 1, iy + 1) * u * v; };
 const fbm = (x, y) => vnoise(x, y) * 0.6 + vnoise(x * 2.3 + 7, y * 2.3 - 3) * 0.3 + vnoise(x * 5.1 - 11, y * 5.1 + 5) * 0.1;
 
-export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark, phone, renderer }) {
+export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark, phone, renderer, life }) {
   const [CX, CZ] = o.centre, [HX, HZ] = o.hall, ent = o.entrance || [43, 53];
   const tint = new THREE.Color(...env.tint.map(v => Math.pow(v, 1.05)));
   const haze = new THREE.Vector3(...hazeRGB.map(v => v / 255));
@@ -559,5 +559,28 @@ void main() {
     pondRef.mat.uniforms.uEnv.value = rt.texture; pondRef.mat.uniforms.uHave.value = 1;
     window.__pondCube = { ms: +(performance.now() - t0).toFixed(1), size };
   }
+  // life (11, eco): a few birds crossing the sky, ONE instanced mesh = one draw, flying and flapping in the vertex shader on the wind's clock (no CPU per frame); with the pond's ripples and
+  // the trees' sway they run only while a zone is on screen (space.js: 15 fps, not on a hidden page, not after the camera has stood still ~12 s, not under reduced motion)
+  if (life && env.day > 0.2) {
+    const NB = 7, bg = new THREE.BufferGeometry();
+    // a wing is a thin triangle pair: root at the body, tip out to the side; the shader lifts the tip (x is the span, 1 = tip)
+    bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, 0, 0, 0.4, -1, 0, 0.05,  0, 0, -0.5, 1, 0, 0.05, 0, 0, 0.4], 3));
+    const aP = new Float32Array(NB * 4), aV = new Float32Array(NB * 4), rb = rng(77);
+    for (let i = 0; i < NB; i++) { const fl = i < 4 ? 0 : 1, a = (fl ? 2.2 : 0.5) + (rb() - 0.5) * 0.15;      // two small flocks, each on its own bearing
+      aP.set([(rb() - 0.5) * 16, 38 + fl * 12 + rb() * 8, (rb() - 0.5) * 16, rb() * 6.28], i * 4); aV.set([Math.cos(a), Math.sin(a), 5 + rb() * 2 + fl * 1.5, 7 + rb() * 3], i * 4); }
+    bg.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); bg.setAttribute('aV', new THREE.InstancedBufferAttribute(aV, 4));
+    const bm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false,
+      uniforms: { uTime: uT, uC: { value: new THREE.Vector3(...[0.05, 0.055, 0.07].map((v, i) => v * env.tint[i])) }, uHaze: { value: haze }, uMid: { value: new THREE.Vector3(HX + 20, 0, HZ / 2) } },
+      vertexShader: `uniform float uTime; uniform vec3 uMid; attribute vec4 aP; attribute vec4 aV; varying float vK;
+void main() { float u = mod(aV.z * uTime + aP.w * 9.0, 300.0) - 150.0;                       // along the bearing, wrapping every 300 m
+  vec2 d = aV.xy, n = vec2(-d.y, d.x); vec3 w = position * 1.1;                              // a 2.2 m span
+  float fl = (0.3 + sin(uTime * aV.w + aP.w) * 0.7) * abs(w.x);        // the wing tip rises and falls (a V held up, beating)
+  vec2 xz = vec2(w.x * n.x + w.z * d.x, w.x * n.y + w.z * d.y);
+  vec3 p = uMid + vec3(aP.x, aP.y + sin(uTime * 0.6 + aP.w) * 0.8 + fl, aP.z) + vec3(d.x * u, 0.0, d.y * u) + vec3(xz.x, 0.0, xz.y);
+  vK = clamp(length(p - uMid) / 190.0, 0.0, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: `uniform vec3 uC; uniform vec3 uHaze; varying float vK; void main() { gl_FragColor = vec4(mix(uC, uHaze, 0.08 + vK * 0.35), 1.0); }` });
+    const birds = new THREE.InstancedMesh(bg, bm, NB); birds.frustumCulled = false; birds.renderOrder = 4; birds.userData.kind = 'outside'; scene.add(birds);
+  }
+  if (life) life.zones.push([POND.x, 0.5, POND.z, 16], [HX + 25, 6, HZ / 2, 32], [HX + 20, 45, HZ / 2, 45]);      // pond, the planting east of the glass, the birds' sky
   mark();
 }

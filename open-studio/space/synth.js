@@ -721,6 +721,68 @@ const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.s
 // the hall's floor and roof, drawn at 16 px a metre (12 on a phone: 5 MB less each, both seen from over 2 m and lit softly; the roof's openings stay crisp at its 5 px edge)
 const HALL_PX = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 12 : 16;
 const jpg = (c, q = 0.92) => c.toDataURL('image/jpeg', q);
+// --- wall labels (M8) --------------------------------------------------------------------------------------------------------------------------------
+// A museum's label: the artist, then the title (italic) and year, the medium, the size (height x width), the words, the credit. Drawn at 600 px a metre
+// (a 0.4 m label is 240 px wide: crisp from 30 cm), every line WRAPPED to the label's width and, if the text is longer than the label, set a little smaller
+// and then the label grows down: no line is ever cut ("The Birth of Ven" was). All of a room's labels are packed into ONE picture and drawn as ONE mesh.
+const LAB_PPM = 600, LAB_STYLE = { by: ['600', 0.0215, 1.28, 'rgba(30,27,22,0.95)'], title: ['italic 400', 0.0215, 1.28, 'rgba(30,27,22,0.92)'],
+  plain: ['400', 0.0185, 1.3, 'rgba(40,36,30,0.78)'], fine: ['italic 400', 0.0158, 1.3, 'rgba(40,36,30,0.58)'] };
+const labelLines = (lines, work, wm, hm) => {
+  const [title, by, ...rest] = lines.map(String), m = /^(.*?)(?:,\s*|\s+)?((?:c\.?\s*|ca\.?\s*)?\d{3,4}(?:\s*[–-]\s*\d{2,4})?)$/.exec(by || ''), artist = m ? m[1] : by, year = m ? m[2] : '';
+  const sz = work && work.size_cm ? work.size_cm : [Math.round(hm * 100), Math.round(wm * 100)], cm = isHe ? 'ס״מ' : 'cm';
+  const out = [artist && { t: artist, k: 'by' }, { t: title + (year ? ', ' + year : ''), k: 'title' }, rest[0] && { t: rest[0], k: 'plain' }];
+  if (!rest.some(r => /\bcm\b|ס״מ/.test(r)) && wm > 0) out.push({ t: `${sz[0]} × ${sz[1]} ${cm}`, k: 'plain' });
+  for (const r of rest.slice(1)) out.push({ t: r, k: /^In: /.test(r) ? 'plain' : 'fine' });
+  if (work && work.credit) out.push({ t: String(work.credit), k: 'fine' });
+  return out.filter(Boolean);
+};
+const addLabel = (Q, lines, cx, cy, cz, N, w, h) => {
+  const ppm = LAB_PPM, W = Math.round(w * ppm), pad = Math.round(0.017 * ppm), inner = W - 2 * pad, x = canvas(8, 8).getContext('2d');
+  const items = lines.map((l, k) => typeof l === 'string' ? { t: l, k: k === 0 ? 'title' : k === 1 ? 'by' : 'plain' } : l).filter(l => l.t);
+  const wrap = (s, font) => { x.font = font; const out = []; let cur = '';
+    for (const word of String(s).split(/\s+/)) {
+      let wd = word; if (x.measureText(wd).width > inner) { while (x.measureText(wd).width > inner && wd.length > 1) { let n = wd.length - 1; while (n > 1 && x.measureText(wd.slice(0, n)).width > inner) n--; if (cur) { out.push(cur); cur = ''; } out.push(wd.slice(0, n)); wd = wd.slice(n); } }
+      const t = cur ? cur + ' ' + wd : wd; if (cur && x.measureText(t).width > inner) { out.push(cur); cur = wd; } else cur = t; }
+    if (cur) out.push(cur); return out; };
+  const lay = sc => { let y = pad; const rows = items.map((it, i) => { const [wt, em, lh] = LAB_STYLE[it.k] || LAB_STYLE.plain, px = Math.round(em * ppm * sc * 10) / 10, font = `${wt} ${px}px Georgia, serif`, ls = wrap(it.t, font);
+      const r = { it, font, px, ls, y: y + (i && it.k === 'title' ? 0 : i ? px * 0.18 : 0) }; y = r.y + ls.length * px * lh; return r; }); return { rows, H: Math.ceil(y + pad) }; };
+  let sc = 1, L = lay(sc); const H0 = Math.round(h * ppm);
+  while (L.H > H0 && sc > 0.8) { sc -= 0.04; L = lay(sc); }                // smaller first, then the label grows: nothing is cut
+  const Hh = Math.max(H0, L.H), c = canvas(W, Hh), g = c.getContext('2d');
+  g.fillStyle = 'rgb(251,249,245)'; g.fillRect(0, 0, W, Hh); g.fillStyle = 'rgba(40,36,30,0.14)'; g.fillRect(0, 0, W, 1); g.fillRect(0, Hh - 1, W, 1);
+  g.textBaseline = 'top'; g.direction = DIR; g.textAlign = isHe ? 'right' : 'left';
+  for (const r of L.rows) { g.font = r.font; g.fillStyle = (LAB_STYLE[r.it.k] || LAB_STYLE.plain)[3]; r.ls.forEach((s, j) => g.fillText(s, isHe ? W - pad : pad, r.y + j * r.px * (LAB_STYLE[r.it.k] || LAB_STYLE.plain)[2])); }
+  Q.push({ c, w, h: Hh / ppm, top: cy + h / 2, o: [cx, cz], u: [N[2], -N[0]], n: [N[0], N[2]] });
+};
+// every label of a room in ONE picture (a shelf-packed atlas, 2048 px wide, 6 px apart) and the quads that read it: space.js draws them as one mesh
+const takeLabels = Q => {
+  if (!Q.length) return null;
+  const AW = 2048, G = 6, atlases = []; let cur = null;
+  const fresh = () => { cur = { rows: [], y: 0, x: 0, rh: 0, q: [] }; atlases.push(cur); };
+  fresh();
+  for (const l of Q) {
+    const w = l.c.width, h = l.c.height;
+    if (cur.x + w > AW) { cur.y += cur.rh + G; cur.x = 0; cur.rh = 0; }
+    if (cur.y + h > 4096) { fresh(); }
+    cur.q.push({ l, x: cur.x, y: cur.y }); cur.x += w + G; cur.rh = Math.max(cur.rh, h);
+  }
+  return atlases.map(a => { const H = Math.min(4096, 1 << Math.ceil(Math.log2(Math.max(8, a.y + a.rh)))), c = canvas(AW, H), g = c.getContext('2d'); g.fillStyle = 'rgb(251,249,245)'; g.fillRect(0, 0, AW, H);
+    for (const { l, x, y } of a.q) g.drawImage(l.c, x, y);
+    return { url: jpg(c, 0.93), w: AW, h: H, quads: a.q.map(({ l, x, y }) => ({ o: [l.o[0] - l.u[0] * l.w / 2, l.top, l.o[1] - l.u[1] * l.w / 2], u: l.u, n: l.n, w: l.w, h: l.h, r: [x, y, l.c.width, l.c.height] })) }; });
+};
+// --- frames and glass (M5): a work's frame by its period and medium (space.js builds the profile: ONE mesh for the room) ---------------------------------
+//   gilt: an old master (before 1850; on paper: oak); oak: 1850-1945 (on paper: a thin black strip); a thin black strip for contemporary work on paper, white for the rest.
+//   A work on paper (a print, a photograph, a drawing) hangs behind glass. A fresco hangs frameless. work.frame ('none' | 'gilt' | 'oak' | 'black' | 'white') overrides.
+const frameOf = w => {
+  if (!w) return {};
+  const med = String(w.medium || ''), y0 = /(\d{3,4})/.exec(String(w.year || '')), y = y0 ? +y0[1] : 0, per = String(w.period || '');
+  if (/fresco|mural/i.test(med) || w.frame === 'none') return {};
+  const paper = /paper|photo|print|drawing|\bink\b|watercolo|gouache|pastel|lithograph|etching|engrav|collage|charcoal|graphite|digital|נייר|צילום|הדפס|רישום/i.test(med) && !/canvas|panel|\boil\b|בד/i.test(med);
+  const old = (y && y < 1850) || /proto|renaiss|baroque|rococo|mannerist|gothic|medieval|byzantine|neoclass/i.test(per);
+  let kind = old ? (paper ? 'oak' : 'gilt') : (y && y < 1945) ? (paper ? 'black' : 'oak') : (paper || !y ? 'black' : 'white');
+  if (['gilt', 'oak', 'black', 'white'].includes(w.frame)) kind = w.frame;
+  return { frame: kind, ...(paper ? { glass: true } : {}) };
+};
 // terrazzo up close, as a grey tile that repeats without a seam (mean 128: it only lightens and darkens the floor's own colour):
 // marble chips of 2-14 mm in white, grey and near-black set in a fine cement, a soft cloud of polishing, a few pores.
 // 512 px over 0.8 m (1.6 mm a pixel); one picture for the whole hall, drawn once
@@ -750,6 +812,7 @@ function terrazzoDetail() {
 
 // rooms: [{ slug, title, colour: '#rrggbb', works: [work as the app has it: title, image, pairs] }]
 export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {}) {
+  const LQ = [];      // this street's wall labels, drawn into ONE atlas when it is done (M8)
   const { H, RH, W, RD, RW, VD, PITCH, MOUTH, DOOR_H, RIM } = SH;
   const Z0 = VD + RD + 0.2, Z1 = Z0 + W, ZS = Z1 + VD + RD, ZC = (Z0 + Z1) / 2;
   const n = rooms.length, S = Math.ceil(n / 2), L = 7 + PITCH * S;
@@ -909,20 +972,14 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
       ? [{ n: [1, 0], len: dpt, at: a => [rx0, zf - a] }, { n: [0, 1], len: RW, at: a => [rx0 + a, zb] }, { n: [-1, 0], len: dpt, at: a => [rx1, zb + a] }]
       : [{ n: [1, 0], len: dpt, at: a => [rx0, zf + a] }, { n: [0, -1], len: RW, at: a => [rx0 + a, zb] }, { n: [-1, 0], len: dpt, at: a => [rx1, zb - a] }];
     // a plate with a work's words, beside it on the wall
-    const plate = (name, lines, cx, cy, cz, N, w, h) => {
-      const c = canvas(w * 400, h * 400), x = c.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.96)'; x.fillRect(0, 0, c.width, c.height);
-      x.fillStyle = 'rgba(40,36,30,0.88)'; x.textBaseline = 'top';
-      let yy = 8; lines.forEach((ln, k) => { x.font = `${k === 0 ? 'italic 600 17px' : '400 14px'} Georgia, serif`; let s = String(ln); while (x.measureText(s).width > c.width - 16 && s.length > 4) s = s.slice(0, -2); x.fillText(s, 8, yy); yy += k === 0 ? 22 : 18; });
-      const ux = N[2], uz = -N[0];
-      surfaces.push({ name, kind: 'wall', texture: jpg(c, 0.9), origin: [cx - ux * w / 2, cy + h / 2, cz - uz * w / 2], u: [ux, 0, uz], v: [0, -1, 0], size: [w, h], normal: [N[0], 0, N[2]], openings: [] });
-    };
+    const plate = (name, lines, cx, cy, cz, N, w, h) => addLabel(LQ, lines, cx, cy, cz, N, w, h);
     const put = (work, wm, hm, run, ac, y) => {
       const [px, pz] = run.at(ac), N = [run.n[0], 0, run.n[1]], off = 0.039, ux = N[2], uz = -N[0];
       works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
-        centre: [px + N[0] * off, y, pz + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
+        centre: [px + N[0] * off, y, pz + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1, ...frameOf(work) });
       if (r.labels) {
         const sg = ac + wm / 2 + 0.55 > run.len ? -1 : 1, d = sg * (wm / 2 + 0.3);
-        plate(`r${i}-lab${works.length}`, [work.title, [work.artist && (work.artist.name || work.artist), work.year].filter(Boolean).join(', '), work.medium || '', work.note || ''].filter(Boolean),
+        plate(`r${i}-lab${works.length}`, labelLines([work.title, [work.artist && (work.artist.name || work.artist), work.year].filter(Boolean).join(', '), work.medium || '', work.note || ''].filter(Boolean), work, wm, hm),
           px + ux * d + N[0] * 0.012, 1.4, pz + uz * d + N[2] * 0.012, N, 0.4, 0.28);
       }
     };
@@ -976,7 +1033,7 @@ export async function buildStreet(rooms, src, thumbOf = w => w.image, opts = {})
   const spec = {
     version: 2, title: T('The Street'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 90, noSpots: true,
     baked: { kind: 'white-cube', plates: [] },                  // (the viewer's fine plaster grain over the walls, as in the baked rooms)
-    room: { x0: 0, x1: L, z0: 0, z1: ZS, height: H }, surfaces, works, views: [], floorReflect: [0, 0], solids,
+    room: { x0: 0, x1: L, z0: 0, z1: ZS, height: H }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], solids,
     start: { pos: [2.8, ZC], look: [L, ZC] },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
   };
@@ -1019,20 +1076,15 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
   // a flat rectangle between two corners at height y, facing up or down
   const rect = (name, kind, a, b, y, up, tex) => { const x = Math.min(a[0], b[0]), z = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), d = Math.abs(b[1] - a[1]);
     surfaces.push({ name, kind, texture: tex, origin: [x, y, up ? z : z + d], u: [1, 0, 0], v: up ? [0, 0, 1] : [0, 0, -1], size: [w, d], normal: [0, up ? 1 : -1, 0], openings: [] }); };
-  const plate = (name, lines, cx, cy, cz, N, w, h) => {
-    const c = canvas(w * 400, h * 400), x = c.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.96)'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = 'rgba(40,36,30,0.88)'; x.textBaseline = 'top';
-    let yy = 8; lines.forEach((ln, k) => { x.font = `${k === 0 ? 'italic 600 17px' : '400 14px'} Georgia, serif`; let s = String(ln); while (x.measureText(s).width > c.width - 16 && s.length > 4) s = s.slice(0, -2); x.fillText(s, 8, yy); yy += k === 0 ? 22 : 18; });
-    const ux = N[2], uz = -N[0];
-    surfaces.push({ name, kind: 'wall', texture: jpg(c, 0.9), origin: [cx - ux * w / 2, cy + h / 2, cz - uz * w / 2], u: [ux, 0, uz], v: [0, -1, 0], size: [w, h], normal: [N[0], 0, N[2]], openings: [] });
-  };
+  const LQ = [];      // this room's wall labels, drawn into ONE atlas (one draw) when the room is done (M8)
+  const plate = (name, lines, cx, cy, cz, N, w, h) => addLabel(LQ, lines, cx, cy, cz, N, w, h);
   // a work on a wall: p = its middle on the wall's face, n = the wall's normal
   const hangAt = (work, wm, hm, p, n, y, label) => {
     const N = [n[0], 0, n[1]], off = 0.039, ux = N[2], uz = -N[0];
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
-      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
+      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1, ...frameOf(work) });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
-      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
+      plate(`lab${works.length}`, labelLines(label.lines, work, wm, hm), p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
 
   // the four sides of the hall: o points out of the hall (into the rooms), r is the right hand of someone walking out through a door
@@ -1179,7 +1231,7 @@ export async function buildHall(rooms, src, thumbOf = w => w.image, opts = {}) {
   const spec = {
     version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 60, noSpots: true,
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: H },
-    room: { x0: 0, x1: TX, z0: 0, z1: TZ, height: H }, surfaces, works, views: [], floorReflect: [0, 0], solids,
+    room: { x0: 0, x1: TX, z0: 0, z1: TZ, height: H }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], solids,
     stands: stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })),
     start: { pos: [CX, Z1 - 1.1], look: [CX, Z0] },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
@@ -1227,19 +1279,14 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
     surfaces.push({ name, kind, texture: tex, origin: [q[0], y, q[1]], u: [R[0], 0, R[1]], v: [o[0], 0, o[1]], size: [a1 - a0, b1 - b0], normal: [0, up ? 1 : -1, 0], openings: [] }); };
   const rect = (name, kind, a, b, y, up, tex) => { const x = Math.min(a[0], b[0]), z = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), d = Math.abs(b[1] - a[1]);
     surfaces.push({ name, kind, texture: tex, origin: [x, y, up ? z : z + d], u: [1, 0, 0], v: up ? [0, 0, 1] : [0, 0, -1], size: [w, d], normal: [0, up ? 1 : -1, 0], openings: [] }); };
-  const plate = (name, lines, cx, cy, cz, N, w, h) => {
-    const c = canvas(w * 400, h * 400), x = c.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.96)'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = 'rgba(40,36,30,0.88)'; x.textBaseline = 'top';
-    let yy = 8; lines.forEach((ln, k) => { x.font = `${k === 0 ? 'italic 600 17px' : '400 14px'} Georgia, serif`; let s = String(ln); while (x.measureText(s).width > c.width - 16 && s.length > 4) s = s.slice(0, -2); x.fillText(s, 8, yy); yy += k === 0 ? 22 : 18; });
-    const ux = N[2], uz = -N[0];
-    surfaces.push({ name, kind: 'wall', texture: jpg(c, 0.9), origin: [cx - ux * w / 2, cy + h / 2, cz - uz * w / 2], u: [ux, 0, uz], v: [0, -1, 0], size: [w, h], normal: [N[0], 0, N[2]], openings: [] });
-  };
+  const LQ = [];      // this room's wall labels, drawn into ONE atlas (one draw) when the room is done (M8)
+  const plate = (name, lines, cx, cy, cz, N, w, h) => addLabel(LQ, lines, cx, cy, cz, N, w, h);
   const hangAt = (work, wm, hm, p, n, y, label) => {
     const N = [n[0], 0, n[1]], off = 0.039, ux = N[2], uz = -N[0];
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
-      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
+      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1, ...frameOf(work) });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
-      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
+      plate(`lab${works.length}`, labelLines(label.lines, work, wm, hm), p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
 
   // --- the garden (the 'floor': the grass, drawn once, wide) and the plaza (pale terrazzo, a darker border, daylight pooled in the middle)
@@ -1419,7 +1466,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].w.len - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
         const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
-        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
+        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
         at += wm + GAP; } });
       // sculpture and maquettes
       for (const p of bay.props || []) { const q = P(p.a, b0 + p.b), pl = p.plinth || { w: 0.7, d: 0.7, h: 1.0 };
@@ -1435,7 +1482,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       return [[l0, d0], [l1, d0], [l1, d1], [l0, d1]].map(([a, d]) => [+(sp.door[0] + R[0] * a + o[0] * d).toFixed(2), +(sp.door[1] + R[1] * a + o[1] * d).toFixed(2)]); }),
     outdoors: { hour: env.hour, centre: [CX, CZ], lamps, treeline: 'data/rooms/outside/treeline.webp', treeRadius: 70, treeHeight: 30 },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
-    room: { x0: 22, x1: TOT - 22, z0: 22, z1: Math.max(TOT - 22, endZ), height: 6 }, surfaces, works, views: [], floorReflect: [0, 0], solids,
+    room: { x0: 22, x1: TOT - 22, z0: 22, z1: Math.max(TOT - 22, endZ), height: 6 }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], solids,
     stands: stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...(props.length ? { props } : {}),
     start: { pos: [CX + 1.2, CZ + 10.5], look: [CX - 0.5, CZ - 5] },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
@@ -1564,19 +1611,14 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     surfaces.push({ name, kind, texture: tex, origin: [q[0], y, q[1]], u: [R[0], 0, R[1]], v: [o[0], 0, o[1]], size: [a1 - a0, b1 - b0], normal: [0, up ? 1 : -1, 0], openings: [] }); };
   const rect = (name, kind, a, b, y, up, tex) => { const x = Math.min(a[0], b[0]), z = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), d = Math.abs(b[1] - a[1]);
     surfaces.push({ name, kind, texture: tex, origin: [x, y, up ? z : z + d], u: [1, 0, 0], v: up ? [0, 0, 1] : [0, 0, -1], size: [w, d], normal: [0, up ? 1 : -1, 0], openings: [] }); };
-  const plate = (name, lines, cx, cy, cz, N, w, h) => {
-    const c = canvas(w * 400, h * 400), x = c.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.96)'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = 'rgba(40,36,30,0.88)'; x.textBaseline = 'top';
-    let yy = 8; lines.forEach((ln, k) => { x.font = `${k === 0 ? 'italic 600 17px' : '400 14px'} Georgia, serif`; let s = String(ln); while (x.measureText(s).width > c.width - 16 && s.length > 4) s = s.slice(0, -2); x.fillText(s, 8, yy); yy += k === 0 ? 22 : 18; });
-    const ux = N[2], uz = -N[0];
-    surfaces.push({ name, kind: 'wall', texture: jpg(c, 0.9), origin: [cx - ux * w / 2, cy + h / 2, cz - uz * w / 2], u: [ux, 0, uz], v: [0, -1, 0], size: [w, h], normal: [N[0], 0, N[2]], openings: [] });
-  };
+  const LQ = [];      // this room's wall labels, drawn into ONE atlas (one draw) when the room is done (M8)
+  const plate = (name, lines, cx, cy, cz, N, w, h) => addLabel(LQ, lines, cx, cy, cz, N, w, h);
   const hangAt = (work, wm, hm, p, n, y, label) => {
     const N = [n[0], 0, n[1]], off = 0.039, ux = N[2], uz = -N[0];
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
-      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1 });
+      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1, ...frameOf(work) });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
-      plate(`lab${works.length}`, label.lines, p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
+      plate(`lab${works.length}`, labelLines(label.lines, work, wm, hm), p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
 
   const places = skyLayout(PLAN), bySlot = new Map(rooms.map((r, i) => [r.slot ?? i + 1, r])), houseList = places.map((d, k) => ({ d, r: bySlot.get(d.no), k })).filter(q => q.r);      // (a house stands only where its slot holds an exhibition)
@@ -1635,7 +1677,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       y.restore(); }
     lite(y, fw, fh, 0.5);
     rect('hall-floor', 'wall', [0, 0], [HX, HZ], 0.02, true, jpg(c, 0.88));
-    surfaces[surfaces.length - 1].detail = { texture: TERRAZZO_TILE, m: 4.8, k: 4, aligned: true, mat: 1, was: { texture: terrazzoDetail(), m: 0.8, k: 3.5 } };      // (terrazzo_tiles: 8 x 8 tiles in 4.8 m = 0.6 m tiles with their joints, chips of ~2 cm; read straight, a turned second read would skew the joints)      // (the painted floor is 16 px a metre: up close its chips are this tile, at their true size)
+    surfaces[surfaces.length - 1].detail = { texture: TERRAZZO_TILE, m: 4.8, k: 4, aligned: true, mat: 1, was: { texture: terrazzoDetail(), m: 0.8, k: 3.5 } }; surfaces[surfaces.length - 1].foot = 'stone';      // (terrazzo_tiles: 8 x 8 tiles in 4.8 m = 0.6 m tiles with their joints, chips of ~2 cm; read straight, a turned second read would skew the joints)      // (the painted floor is 16 px a metre: up close its chips are this tile, at their true size)
   }
   // the pool of the Square, as a basin: a curb of honed dark basalt (0.42 m high, 0.45 m wide at the top), the water a hand below its rim: black-green, with the roof's round
   // openings lying on it (the sky, by day; the lamps, by night), a darker band of shade under the curb. The walk stays outside it (the pool's solids).
@@ -2068,7 +2110,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const [i, bay] of bays.entries()) {
       const aL = bay.aL, aR = bay.aR, len = bay.len, h = bay.h, wtex = wallTex(bay.wall || '#efe9de', false), fTex = (finish[bay.floor] || finish.oak)(), b1 = b0 + len;
       orect(`${sec.id}${i}-floor`, 'wall', P, R, o, aL, aR, b0, b1, 0.004, true, fTex);
-      surfaces[surfaces.length - 1].detail = bay.floor === 'oak' || !bay.floor ? { texture: OAK_TILE, m: 1.8, k: 1.3, mat: 1 } : { texture: FLOORC_TILE, m: 2, k: 1.2, mat: 1 };      // (the wing's floors: oak's grain, or the fine mottle of cast stone, at true size)
+      surfaces[surfaces.length - 1].detail = bay.floor === 'oak' || !bay.floor ? { texture: OAK_TILE, m: 1.8, k: 1.3, mat: 1 } : { texture: FLOORC_TILE, m: 2, k: 1.2, mat: 1 }; surfaces[surfaces.length - 1].foot = bay.floor === 'oak' || !bay.floor ? 'oak' : 'concrete';      // (the wing's floors: oak's grain, or the fine mottle of cast stone, at true size)
       orect(`${sec.id}${i}-ceil`, 'ceiling', P, R, o, aL, aR, b0, b1, h, false, bay.sky ? sky : plain('#f5f2ec'));
       const left = wall(`${sec.id}${i}-l`, ...P(aL, b0 + len / 2), R[0], R[1], len, { h, tex: wtex });
       const right = wall(`${sec.id}${i}-r`, ...P(aR, b0 + len / 2), -R[0], -R[1], len, { h, tex: wtex });
@@ -2132,7 +2174,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].w.len - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
         const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
-        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
+        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
         at += wm + GAP; } });
       // sculpture and maquettes
       for (const p of bay.props || []) { const q = P(p.a, b0 + p.b), pl = p.plinth || { w: 0.7, d: 0.7, h: 1.0 };
@@ -2151,7 +2193,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', hall: [HX, HZ], entrance: PLAN.entrance.at },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
-    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,
+    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,
     stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}),
     start: { pos: PLAN.start.pos, look: PLAN.start.look },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),

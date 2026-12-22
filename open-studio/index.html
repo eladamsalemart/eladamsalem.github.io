@@ -417,6 +417,8 @@ body.has-tabs main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .sv-person{border:0;background:#FBFBF9;border-radius:99px;min-height:40px;min-width:40px;display:grid;place-items:center;cursor:pointer;margin-left:auto}
 .sv-person[aria-pressed="true"]{background:#141516;color:#FBFBF9}
 .sv-person+.sv-gyro{margin-left:0}
+.sv-mute{flex:none;border:0;background:#FBFBF9;color:#141516;border-radius:99px;min-height:44px;min-width:44px;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.sv-mute[aria-pressed=true]{background:#141516;color:#FBFBF9}.sv-mute[hidden]{display:none}.sv-mute .off{display:none}.sv-mute[aria-pressed=true] .off{display:block}.sv-mute[aria-pressed=true] .on{display:none}
 .sv-gyro,.sv-vr{border:0;background:#FBFBF9;border-radius:99px;min-height:40px;min-width:40px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto}
 .sv-vr{margin-left:0}
 .sv-gyro[aria-pressed="true"]{background:#141516;color:#FBFBF9}

@@ -31,6 +31,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       <button type="button" class="sv-person" aria-pressed="false" title="${T('A person, for scale')}" aria-label="${T('Show a person for scale')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.2" r="2.4"/><path d="M8.6 8.2h6.8l1.3 6.6-1.9.4-.9-4.2V22h-2.2v-7.6h-.4V22H9.1V11l-.9 4.2-1.9-.4z"/></svg></button>
       <button type="button" class="sv-gyro" hidden aria-pressed="false" title="${T('Look around by moving the phone')}" aria-label="${T('Look around by moving the phone')}">◎</button>
       <button type="button" class="sv-wide" aria-pressed="false" title="${T('Step back: see more of the room')}" aria-label="${T('Wide view, like the 0.5 lens')}">0.5×</button>
+      <button type="button" class="sv-mute" hidden aria-pressed="false" aria-label="Footsteps on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="on"><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></g><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
       <button type="button" class="sv-vr" hidden>VR</button></div>
     <div class="sv-turn" hidden role="status"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><g class="ph"><rect x="22" y="8" width="20" height="48" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="50" r="1.6" fill="currentColor"/></g><path d="M50 20a22 22 0 0 1 4 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M55.5 28.5 54 34l-5-2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${T('Turn your phone sideways')}</b><span>${T('The room fills the whole screen')}</span></div>
     <div class="sv-modes seg" role="group" aria-label="${T('Move by')}"><button type="button" data-mode="walk" aria-pressed="true">${T('Walk', null, 'mode')}</button><button type="button" data-mode="works" aria-pressed="false">${T('Works', null, 'mode')}</button><button type="button" data-mode="photos" aria-pressed="false">${T('Photos', null, 'mode')}</button></div>
@@ -54,6 +55,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // the fountain's water (fountain.js registers `ctl`): drawn every frame while the visitor moves, at WATER_FPS while the camera stands still with it in view (a phone
   // keeps cool), never while it is out of view or under reduced motion
   const water = { ctl: null, inView: false, draws: 0, ticks: 0, lastAt: 0 }, WATER_FPS = +(/[?&]waterfps=(\d+)/.exec(location.search) || [0, 10])[1] || 10, waterSphere = new THREE.Sphere(), waterFr = new THREE.Frustum(), waterM = new THREE.Matrix4();
+  // life (11): the pond's ripples, the trees' sway and the birds run on the shader clock; a still room draws one frame at LIFE_FPS only while one of its zones (registered by tropics.js
+  // after the first frames) is on screen, not under reduced motion, not on a hidden page, and not after the camera has stood still LIFE_IDLE ms (a phone keeps cool)
+  const life = { zones: [], on: false, lastAt: 0, draws: 0 }, LIFE_FPS = +(/[?&]lifefps=(\d+)/.exec(location.search) || [0, 15])[1] || 15, LIFE_IDLE = 12000, lifeOff = /[?&]nolife/.test(location.search), lifeSphere = new THREE.Sphere();
   let ibrReady = () => true;                                   // (every photo in place: for the inspection)
   let ibrChoose = null, ibrNear = null, ibrLeaveOut = null;                           // with many photos (a video's frames): pick the nearest
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -396,6 +400,20 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     for (const b of Object.values(batches)) { const g = mergeGeometries(b.geos, false); if (!g) continue; const bm = new THREE.Mesh(g, b.mat); bm.renderOrder = 4; bm.userData.kind = 'glass'; scene.add(bm); b.geos.forEach(x => x.dispose()); }
   }
 
+  // wall labels (M8): synth.js packed them into one picture per room; ONE mesh, one draw, no plaster grain over the type
+  if (spec.labelAtlas) for (const at of spec.labelAtlas) {
+    const t = await new THREE.TextureLoader().loadAsync(at.url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    const pos = [], uv = [], idx = [];
+    for (const q of at.quads) {
+      const b = pos.length / 3, [x, y, z] = q.o, ux = q.u[0], uz = q.u[1], [rx, ry, rw, rh] = q.r, e = 0.5;      // (half a texel in from the edge: no bleed from the neighbour in the atlas)
+      for (const [a, d] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(x + ux * q.w * a, y - q.h * d, z + uz * q.w * a); uv.push((rx + e + (rw - 2 * e) * a) / at.w, 1 - (ry + e + (rh - 2 * e) * d) / at.h); }
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const lm = new THREE.Mesh(g, room(new THREE.MeshBasicMaterial({ map: t, color: 0xf2f0ec, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    lm.userData.kind = 'label'; lm.frustumCulled = false; scene.add(lm);
+  }
+
   let lazyForce = false;
   const lazyTick = () => {
     try { pos; } catch { return; }                 // (the visitor is placed a little later than the room is built)
@@ -495,7 +513,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   }
   addOutside();
   if (spec.props) import('./props.js').then(m => m.addProps({ THREE, scene, spec, renderer, water, nomat: NOMAT, mark: () => { dirty = true; } })).catch(e => console.warn('props', e));      // (sculpture and maquettes on plinths)
-  if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; } })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
+  if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; }, life })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
 
   // through an opening: the wall's thickness, and a plain room beyond with the same floor
   function addOpening(s, o) {
@@ -782,6 +800,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // its plain tone and streams in after the first frame, nearest first (serveTiers), so a slow connection never holds the room back
   const startAt = spec.start ? V([spec.start.pos[0], 0, spec.start.pos[1]]) : null;
   const shadowOf = [];
+  const frameOf = [];
   await Promise.all((spec.works || []).map(async (h, order) => {
     const w = works.find(x => x.title.toLowerCase() === h.work.toLowerCase()) || { title: h.work, image: h.image, artist: { name: '' }, year: '', medium: '' };
     // a light image first, so the room opens quickly on a phone (the inspection sees the full one at once)
@@ -868,6 +887,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw + Math.min(0.08, 0.15 * Math.min(bw, bh)), bh + Math.min(0.1, 0.18 * Math.min(bw, bh))), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sh.position.set(bx + Math.min(0.012, 0.03 * bw), by - Math.min(0.03, 0.06 * bh), -dM / 2 - 0.002);   // just off the wall, never in it
     sh.userData.kind = 'shadow'; scene.add(g); g.updateMatrixWorld(true);
+    if (h.frame && !h.flat && !h.core && !editor) frameOf.push({ m: g.matrixWorld.clone(), w: wM, h: hM, d: dM, kind: h.frame, glass: !!h.glass });      // (the hang editor moves works: no frames there; see the frames block below)
     if (!h.flat) { if (editor) g.add(sh); else shadowOf.push({ m: g.matrixWorld.clone(), bx, by, bw, bh, z: -dM / 2 - 0.003 }); }      // (the hang editor moves works: their shadows travel with them; everywhere else all shadows are one mesh)
     // a spot above and in front of the work: it only makes the sheen (the light itself is measured)
     const centre = V(h.centre);
@@ -894,6 +914,61 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); sg.setIndex(idx);
     const sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sm.userData.kind = 'shadow'; sm.renderOrder = 1; scene.add(sm);
+  }
+  // frames and glass (M5): ONE mesh for every frame of the room, a real profile (a gilt cove and ogee, a turned oak moulding, a thin gallery strip) in vertex colours lit
+  // from above-left, no light, no texture; the frame stands OUTSIDE the work's edge (a painting is never cropped). A work behind glass gets one more quad, all of
+  // them ONE mesh: a faint fresnel sheen of the room's sky and floor (no extra pass), stronger at a glancing angle. +2 draws for the whole room.
+  if (frameOf.length) {
+    const PROF = {       // [outward from the picture edge, height above the picture's face] in metres at the reference width; the last point falls to the wall
+      gilt:  { f: 0.08, c: [0.80, 0.62, 0.26], hi: 0.30, p: [[0, 0], [0, 0.005], [0.009, 0.018], [0.018, 0.012], [0.03, 0.026], [0.052, 0.033], [0.066, 0.024], [0.074, 0.03], [0.08, 0.014], [0.08, -1]] },
+      oak:   { f: 0.036, c: [0.62, 0.43, 0.24], hi: 0.08, p: [[0, 0], [0, 0.004], [0.005, 0.014], [0.028, 0.018], [0.036, 0.008], [0.036, -1]] },
+      black: { f: 0.018, c: [0.09, 0.09, 0.09], hi: 0.12, p: [[0, 0], [0, 0.004], [0.002, 0.017], [0.016, 0.017], [0.018, 0.012], [0.018, -1]] },
+      white: { f: 0.02, c: [0.93, 0.92, 0.89], hi: 0.0, p: [[0, 0], [0, 0.004], [0.002, 0.017], [0.018, 0.017], [0.02, 0.012], [0.02, -1]] } };
+    const LIGHT = new THREE.Vector3(-0.25, 0.55, 0.8).normalize(), SIDES = [[0, 1], [-1, 0], [0, -1], [1, 0]];       // (top, left, bottom, right: the in-plane outward direction)
+    const pos = [], col = [], idx = [], gp = [], gn = [], gi = [], P = new THREE.Vector3(), Nv = new THREE.Vector3(), tmp = new THREE.Color();
+    for (const q of frameOf) {
+      const pr = PROF[q.kind] || PROF.white, k = Math.max(0.55, Math.min(1.25, 0.6 + 0.6 * Math.min(q.w, q.h))), fw = pr.f * (q.kind === 'gilt' || q.kind === 'oak' ? k : 1), hw = q.w / 2, hh = q.h / 2, front = q.d / 2;
+      const pts = pr.p.map(([s, z]) => [s * (fw / pr.f), z < 0 ? -q.d : z * (q.kind === 'gilt' || q.kind === 'oak' ? k : 1)]);
+      for (let j = 0; j < pts.length - 1; j++) {
+        const [s0, z0] = pts[j], [s1, z1] = pts[j + 1], ds = s1 - s0, dz = z1 - z0, len = Math.hypot(ds, dz) || 1, ns = -dz / len, nz = ds / len;
+        for (let sd = 0; sd < 4; sd++) {
+          const [dx, dy] = SIDES[sd], [ex, ey] = SIDES[(sd + 1) % 4];
+          // corner a of this side and the next, at profile points 0 and 1: a corner is (+-(hw+s), +-(hh+s)): top runs from the right corner to the left one
+          const cx = [1, -1, -1, 1][sd], cy = [1, 1, -1, -1][sd], nx = [-1, -1, 1, 1][sd], ny = [1, -1, -1, 1][sd];
+          const at = (cX, cY, s, z) => P.set(cX * (hw + s), cY * (hh + s), front + z).applyMatrix4(q.m);
+          Nv.set(dx * ns, dy * ns, nz); Nv.transformDirection(q.m);
+          const lit = Math.max(-0.2, Nv.dot(LIGHT)) , shade = 0.5 + 0.62 * lit + (nz > 0.7 ? pr.hi : 0) * (0.4 + 0.6 * Math.max(0, lit));
+          tmp.setRGB(pr.c[0], pr.c[1], pr.c[2], THREE.SRGBColorSpace).multiplyScalar(Math.max(0.12, shade));
+          const base = pos.length / 3;
+          for (const [cX, cY, s, z] of [[cx, cy, s0, z0], [nx, ny, s0, z0], [nx, ny, s1, z1], [cx, cy, s1, z1]]) { at(cX, cY, s, z); pos.push(P.x, P.y, P.z); col.push(tmp.r, tmp.g, tmp.b); }
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      }
+      if (q.glass) {                      // the glazing: a quad 3 mm in front of the picture
+        const Zw = new THREE.Vector3(0, 0, 1).transformDirection(q.m), base = gp.length / 3;
+        for (const [cX, cY] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { P.set(cX * hw, cY * hh, front + 0.0035).applyMatrix4(q.m); gp.push(P.x, P.y, P.z); gn.push(Zw.x, Zw.y, Zw.z); }
+        gi.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fg.setIndex(idx);
+    const fm = new THREE.Mesh(fg, room(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))); fm.userData.kind = 'frame'; fm.matrixAutoUpdate = false; scene.add(fm);
+    if (gp.length) {
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(gn, 3)); gg.setIndex(gi);
+      const gm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+        vertexShader: 'varying vec3 vW, vN; void main() { vW = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec3 vW, vN;
+          void main() {
+            vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
+            float nv = clamp(dot(N, V), 0.0, 1.0), fr = pow(1.0 - nv, 4.0);
+            vec3 R = reflect(-V, N); float up = smoothstep(-0.3, 0.9, R.y);
+            vec3 env = mix(vec3(0.46, 0.42, 0.38), vec3(0.93, 0.96, 1.0), up);                         // floor below, sky above
+            float band = smoothstep(0.5, 0.95, sin((R.x * 0.9 + R.z * 0.6) * 2.4 + 0.7) * 0.5 + 0.5) * up;      // a soft window's gleam
+            float a = min(0.03 + 0.55 * fr + 0.06 * band * (0.5 + fr), 0.24);
+            gl_FragColor = vec4(env + 0.2 * band, a);
+          }` });
+      const gmesh = new THREE.Mesh(gg, gm); gmesh.userData.kind = 'glazing'; gmesh.renderOrder = 3; gmesh.matrixAutoUpdate = false; gmesh.frustumCulled = false; scene.add(gmesh);
+    }
+    fm.frustumCulled = false;
   }
   // in the order the show was hung (a designed show: as its artist or curator set it), else along the room
   const plinths = addPlinths(THREE, scene, spec.plinths, loadTex, { ...(spec.plinthRoom || {}), renderer, mark: () => { dirty = true; } });
@@ -1122,7 +1197,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   }
   let focused = null;
   function show() {
-    if (mode === 'walk') { goFree(); tFov = baseFov(); $('.sv-photo').hidden = true; tPos.y = EYE; focused = undefined; return; }
+    if (mode === 'walk') { goFree(); tFov = baseFov(); $('.sv-photo').hidden = true; if (sitting) standUp(); tPos.y = EYE; focused = undefined; return; }
     const list = mode === 'works' ? pieces : views;
     if (!list.length) return;
     idx = (idx + list.length) % list.length; free = false; walkTo = null; $('.sv-card').hidden = false;
@@ -1289,6 +1364,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (i != null) { setMode('works'); idx = pieces.indexOf(pieces[+i]); show(); return; }
     const b = map.getBoundingClientRect(), pad = 3, k = (rw * ms + 12) / (b.width - 2 * pad);   // screen -> plan units
     const x = R.x0 + ((e.clientX - b.left - pad) * k - 6) / ms, z = R.z0 + ((e.clientY - b.top - pad) * k - 6) / ms;
+    if (sitting) standUp();
     if (mode !== 'walk') { setMode('walk'); show(); }
     goFree(); walkTo = clampStand(new THREE.Vector3(x, EYE, z), pos.clone());
     aimFrom(pos, walkTo.clone().setY(EYE - 0.05)); dropHint();
@@ -1379,6 +1455,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (editor) return;      // while hanging, a tap chooses things and never walks: a tap that missed a work used to walk the artist to the wall
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1 }, camera);
+    if (sitting) { standUp(); dropHint(); return; }      // (a tap while seated stands up)
+    if (tapBench(ray.ray)) { dropHint(); return; }
     const hit = ray.intersectObjects([...pieces.map(p => p.mesh), ...(floorMesh ? [floorMesh] : []), ...HOT.map(h => h.mesh)]).find(x => { const q = HOT.find(c => c.mesh === x.object); return !q || cardOk(q.spec, x, true); });
     if (!hit) return;
     dropHint();
@@ -1421,6 +1499,46 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
 .sv-read-go{margin-top:8px;min-height:48px;padding:0 22px;border:0;border-radius:24px;background:#22201c;color:#f6f3ec;font:600 16px system-ui,sans-serif}`;
     document.head.appendChild(st);
   }
+
+  // --- visitors' traces (M6, 22.12): footsteps by floor, and a bench you can sit on ---
+  // The floor under a point: the wing floors and the hall's carry `.foot` (synth.js); anywhere else in the museum is garden (gravel).
+  const FOOT = (spec.surfaces || []).filter(q => q.foot && q.origin && q.u && q.v && q.size).map(q => ({ k: q.foot, o: q.origin, u: q.u, v: q.v, s: q.size, hall: q.name === 'hall-floor' }));
+  const footAt = (x, z) => { let k = null; for (const q of FOOT) { const dx = x - q.o[0], dz = z - q.o[2], a = dx * q.u[0] + dz * q.u[2], b = dx * q.v[0] + dz * q.v[2]; if (a >= 0 && a <= q.s[0] && b >= 0 && b <= q.s[1]) { if (!q.hall) return q.k; k = q.k; } } return k || 'gravel'; };
+  let steps = null;
+  if (spec.outdoors) {
+    const mute = $('.sv-mute'); if (mute) mute.hidden = false;
+    // (after the first frame, so the sounds never compete with it)
+    requestAnimationFrame(() => requestAnimationFrame(() => import('./steps.js').then(m => { steps = m.makeSteps({ root, floorAt: footAt, base: new URL('../data/museum/steps/', import.meta.url).href }); root.__steps = steps; }).catch(e => console.warn('steps', e))));
+  }
+  const stepSound = (a, b) => { if (steps) steps.tick(Math.hypot(b.x - a.x, b.z - a.z), b.x, b.z); };
+  // benches (spec.props kind 'bench': x, z, rot; 2.2 x 0.6 m, seat 0.45 m): tap one when near and the view lowers to 1.2 m, to look around from it; a tap, or a step, stands up
+  const BENCH = (spec.props || []).filter(p => p.kind === 'bench'), SEAT_Y = 0.45, SIT_EYE = 1.2;
+  let sitting = null;
+  function tapBench(rr) {
+    for (const p of BENCH) {
+      const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
+      if (rr.direction.y >= -1e-4) continue;
+      const t = (SEAT_Y - rr.origin.y) / rr.direction.y; if (t <= 0) continue;
+      const hx = rr.origin.x + rr.direction.x * t - p.x, hz = rr.origin.z + rr.direction.z * t - p.z;
+      const lx = hx * c - hz * sn, lz = hx * sn + hz * c;          // (into the bench's frame: long side along x)
+      if (Math.abs(lx) > 1.2 || Math.abs(lz) > 0.42) continue;
+      if (Math.hypot(tPos.x - p.x, tPos.z - p.z) > 4.2) return false;       // (too far: the tap walks there as before)
+      sitDown(p, lx, lz); return true;
+    }
+    return false;
+  }
+  function sitDown(p, lx, lz) {
+    const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0), side = (tPos.x - p.x) * sn + (tPos.z - p.z) * c >= 0 ? 1 : -1;      // (the bench has no back: face away from where we came, like sitting down on it)
+    const px = Math.max(-0.8, Math.min(0.8, lx));
+    if (mode !== 'walk') { setMode('walk'); show(); }
+    goFree(); walkTo = null;
+    sitting = { from: tPos.clone() };
+    tPos.set(p.x + px * c, SIT_EYE, p.z - px * sn);
+    yaw = Math.atan2(-sn * side, -c * side);      // (look along the bench's side normal (sn, c) * side)
+    pitch = -0.05; dirty = true;
+  }
+  function standUp() { if (!sitting) return; tPos.copy(sitting.from); tPos.y = EYE; sitting = null; dirty = true; }
+  root.__sit = () => sitting;
 
   // joystick: up/down walks forward/back, left/right steps sideways
   const joy = { x: 0, y: 0 }, pad = $('.sv-joy'), knob = pad.querySelector('i');
@@ -1601,14 +1719,16 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       }
       if (Math.abs(f) > 0.05 || Math.abs(s) > 0.05) {
         if (mode !== 'walk') { setMode('walk'); show(); }
+        if (sitting) standUp();
         const was = tPos.clone();
         // the museum is big: a joystick pushed far (or Shift) runs; the tour rooms keep the stroll
         const mag = Math.min(1, Math.hypot(joy.x, joy.y)), run = spec.outdoors && !inSlow(tPos) ? 1 + 1.6 * mag * mag + (keys.has('shift') ? 1.2 : 0) : 1, sp = WALK * run;
         tPos.addScaledVector(fwd, f * sp * dt).addScaledVector(sideV, s * sp * dt); tPos.y = EYE;
         tPos.copy(clampStand(tPos, was));
+        stepSound(was, tPos);
       } else if (walkTo) {
         const d = new THREE.Vector3().subVectors(walkTo, tPos), n = d.length();
-        if (n < 0.02) walkTo = null; else tPos.addScaledVector(d, Math.min(1, WALK * (spec.outdoors && !inSlow(tPos) ? 3.2 : 1.7) * dt / n));
+        if (n < 0.02) walkTo = null; else { const was = tPos.clone(); tPos.addScaledVector(d, Math.min(1, WALK * (spec.outdoors && !inSlow(tPos) ? 3.2 : 1.7) * dt / n)); stepSound(was, tPos); }
       }
       tLook.set(tPos.x - Math.sin(yaw) * Math.cos(pitch), tPos.y + Math.sin(pitch), tPos.z - Math.cos(yaw) * Math.cos(pitch));
     }
@@ -1628,10 +1748,17 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (still) { if (!stillSince) stillSince = now; } else stillSince = 0;
     water.inView = false;
     if (water.ctl && !reduce) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); waterSphere.center.set(water.ctl.x, water.ctl.y, water.ctl.z); waterSphere.radius = water.ctl.r; water.inView = waterFr.intersectsSphere(waterSphere); }
-    if (still && !dirty && !water.inView && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { renderer.render(scene, camera); dirty = false; return; }
+    life.on = false;
+    if (life.zones.length && !lifeOff && !reduce && !document.hidden && water.draws > 20 && !root.classList.contains('planning') && !(still && stillSince && now - stillSince > LIFE_IDLE)) {
+      if (!water.ctl) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); }
+      for (const z of life.zones) { lifeSphere.center.set(z[0], z[1], z[2]); lifeSphere.radius = z[3]; if (waterFr.intersectsSphere(lifeSphere)) { life.on = true; break; } }
+    }
+    if (still && !dirty && !water.inView && !life.on && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { renderer.render(scene, camera); dirty = false; return; }
     const waterOnly = still && !dirty;
-    if (waterOnly && (!water.inView || now - water.lastAt < 1000 / WATER_FPS - 4)) return;
-    if (water.inView) { water.ctl.update(now / 1000); water.lastAt = now; }
+    const wDue = water.inView && now - water.lastAt >= 1000 / WATER_FPS - 4, lDue = life.on && now - life.lastAt >= 1000 / LIFE_FPS - 4;
+    if (waterOnly && !wDue && !lDue) return;
+    if (lDue) { life.lastAt = now; life.draws++; }
+    if (water.inView && (wDue || !waterOnly)) { water.ctl.update(now / 1000); water.lastAt = now; }
     // the hang editor's plan covers the room: nothing to draw behind it (it is drawn again the moment the plan closes)
     if (root.classList.contains('planning')) { dirty = true; return; }
     dirty = false;
@@ -1708,6 +1835,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     // what a phone does as one walks, unlike shot() below)
     openHot: id => { const h = HOT.find(q => q.spec.id === id); if (h) openHot(h.spec); return !!h; },
     hotSpecs: () => HOT.map(h => h.spec),
+    traces: () => ({ benches: BENCH.map(b => ({ x: b.x, z: b.z, rot: b.rot || 0 })), sitting: !!sitting, eye: pos.y, floorAt: footAt, face: (x, z) => { yaw = Math.atan2(-(x - tPos.x), -(z - tPos.z)); pitch = -0.2; dirty = true; }, toScreen: (x, y, z) => { camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, steps: steps ? { muted: steps.state.muted, played: steps.state.played, last: steps.state.last, ctx: steps.state.ctx && steps.state.ctx.state, bufs: Object.fromEntries(Object.entries(steps.state.bufs).map(([k, v]) => [k, v.filter(Boolean).length])) } : null }),      // (for the check of M6: tests/museum_traces.cjs)
     hot: () => HOT.map(h => [h.spec.id, String(h.spec.title || '').slice(0, 40), h.spec.kind || '', (h.spec.text || []).length, (h.spec.origin || []).map(v => +(+v).toFixed(1)), h.spec.u, h.spec.v, h.spec.size, h.spec.normal]),
     meshes: () => { const o = []; scene.traverse(m => { if (m.isMesh) o.push([m.userData.kind || m.name || m.type, +m.position.y.toFixed(3), m.visible, m.renderOrder, !!(m.material && m.material.transparent), m.material && m.material.depthTest !== false]); }); return o; },
     setVisible: (kind, v) => { scene.traverse(m => { if (m.userData && m.userData.kind === kind) m.visible = !!v; }); dirty = true; },
@@ -1732,6 +1860,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory: texMB,
+    life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE }),
     water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),
     stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },
     boostInfo: () => ({ boosted: boostOn, base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip }),
