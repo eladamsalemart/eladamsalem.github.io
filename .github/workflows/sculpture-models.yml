@@ -108,7 +108,9 @@ jobs:
           cmake -S /tmp/openMVS -B /tmp/omvs-build -DCMAKE_BUILD_TYPE=Release -DVCG_ROOT=/tmp/vcglib -DCMAKE_INSTALL_PREFIX=/tmp/omvs-inst \
             -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_BUILD_VIEWER=OFF -DOpenMVS_USE_BREAKPAD=OFF \
             -DOpenMVS_ENABLE_TESTS=OFF -DOpenMVS_ENABLE_IPO=OFF
-          cmake --build /tmp/omvs-build -j"$(nproc)" 2>&1 | grep -E "error|warning: unused|Built target" | tail -40
+          # Ubuntu 24.04 has OpenCV 4.6; cv::IMWRITE_JPEGXL_QUALITY came in 4.11 (value 640), only used when saving a .jxl
+          grep -q IMWRITE_JPEGXL_QUALITY /usr/include/opencv4/opencv2/imgcodecs.hpp || sed -i 's/cv::IMWRITE_JPEGXL_QUALITY/640/' /tmp/openMVS/libs/Common/Types.inl
+          cmake --build /tmp/omvs-build -j"$(nproc)" -- -k 2>&1 | tee ~/build-full.log | grep -E "error|Built target" | tail -40
           cmake --install /tmp/omvs-build > /dev/null
           # bundle: the apps + every shared library they load except glibc's own, so a run needs no apt at all
           B=~/openmvs; mkdir -p $B/bin $B/lib
@@ -119,7 +121,7 @@ jobs:
       - name: Why the install failed (as an annotation, readable without a GitHub login)
         if: failure()
         run: |
-          tail -n 60 ~/install.log 2>/dev/null | python3 -c "import sys; t=sys.stdin.read()[-6000:]; print('::error title=install log::' + t.replace('%','%25').replace('\r','').replace('\n','%0A'))"
+          { grep -m 25 -E "error:|Error " ~/build-full.log 2>/dev/null; echo ----; tail -n 40 ~/install.log 2>/dev/null; } | python3 -c "import sys; t=sys.stdin.read()[-6000:]; print('::error title=install log::' + t.replace('%','%25').replace('\r','').replace('\n','%0A'))"
       - name: Save OpenMVS
         if: steps.q.outputs.queued != '0' && steps.omvs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
