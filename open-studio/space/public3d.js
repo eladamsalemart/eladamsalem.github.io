@@ -79,15 +79,11 @@ function pedestal(THREE, K, U, g, w, d, h, stone, ext = 0, shape = 'box') {
     const n = geo.attributes.position.count, cl = new Float32Array(n * 3); for (let i = 0; i < n; i++) { cl[i * 3] = colr.r; cl[i * 3 + 1] = colr.g; cl[i * 3 + 2] = colr.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(cl, 3)); parts.push(geo);
   };
-  if (shape === 'block') {                                                                                // a plain block of stone, its edges eased, a little darker where it meets the water
-    const k = new THREE.Color(0xcdc2ad).multiplyScalar(1.5); slab(w, D, 0, 0.06, zc, 0.02, k.clone().multiplyScalar(0.7)); slab(w, D, 0.06, h - 0.08, zc, 0.03, k); slab(w - 0.04, D - 0.04, h - 0.02, 0.02, zc, 0.03, k);
-  } else {
   const base = Math.min(0.16, h * 0.18), corn = Math.min(0.14, h * 0.16), c = oct ? Math.min(0.3, Math.min(w, D) * 0.3) : 0;
   if (oct) slab(w + 0.62, D + 0.62, 0, 0.07, zc, c + 0.22);                                              // the step the base stands on
   slab(w + 0.18, D + 0.18, oct ? 0.07 : 0, base - (oct ? 0.07 : 0), zc, c + 0.06); slab(w + 0.08, D + 0.08, base, 0.05, zc, c + 0.02);
   slab(w, D, base + 0.05, h - base - corn - 0.05, zc, c);                                                  // the die
   slab(w + 0.06, D + 0.06, h - corn, 0.05, zc, c + 0.03); slab(w + 0.12, D + 0.12, h - corn + 0.05, corn - 0.05, zc, c + 0.06);
-  }
   if (oct) {
     const fz = zc + D / 2, py0 = h * 0.42, frame = new THREE.Color(0xa07a40).multiplyScalar(1.5), face = new THREE.Color(0xe0c27c).multiplyScalar(1.5), ink = new THREE.Color(0x5a4020);
     slab(0.36, 0.02, py0 - 0.02, 0.23, fz + 0.004, 0, frame);                                            // the bronze plaque on the front: a frame, a lighter face, three lines of lettering in relief
@@ -219,36 +215,6 @@ function splashOf(THREE, K, at, R, uT, base, jet) {
   m.add(pts); return m;
 }
 
-// the work's setting (look p07: the vision's "Sculpture under the sky", pdf page 07): what the work stands against or beside, in its own frame (+z its front).
-//   wall: a board-formed concrete wall behind it, w x h x t metres, `gap` behind the pedestal (Poly Haven 'wood_textured_concrete', CC0, graded pale: data/museum/public/setting/,
-//         made by design/museum-sky/look-p07/board_concrete.py); lit as from the roof's opening above it (a soft vertical gradient in its vertex colours). ONE draw.
-//   pool: a still pool, rect [x0, z0, x1, z1] (outer edge), a stone coping `rim` wide and `h` high round it. The water itself is the hall's floor there (synth.js hands
-//         space.js its rectangle: dark water, and the floor's mirror turned near-full there), so it costs no draw; the coping is ONE draw.
-function setting(THREE, K, U, g, w, pd, renderer, contact, p, mark) {
-  const st = w.setting || {}, c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0), W = (lx, lz) => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
-  const metres = (geo, T, shade) => { const P = geo.attributes.position, N = geo.attributes.normal, uv = geo.attributes.uv, cl = new Float32Array(P.count * 3);
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
-      if (Math.abs(ny) > 0.5) uv.setXY(i, x / T, z / T); else if (Math.abs(nx) > 0.5) uv.setXY(i, z / T, y / T); else uv.setXY(i, x / T, y / T);
-      const v = shade(y, nx, ny, nz); cl[i * 3] = v[0]; cl[i * 3 + 1] = v[1]; cl[i * 3 + 2] = v[2]; }
-    geo.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return geo; };
-  if (st.wall) {
-    const a = st.wall, zb = -pd / 2 - (a.gap || 0.3), geo = new THREE.BoxGeometry(a.w, a.h, a.t, 1, 12, 1); geo.translate(0, a.h / 2, zb - a.t / 2);
-    metres(geo, 1.8, (y, nx, ny, nz) => { const up = Math.pow(Math.min(1, y / a.h), 1.6), k = (0.78 + 0.26 * up) * (ny > 0.5 ? 1.08 : Math.abs(nx) > 0.5 ? 0.86 : nz < 0 ? 0.8 : 1) * (y < 0.25 ? 0.86 + 0.56 * y : 1); return [k * 0.99, k * 0.965, k * 0.92]; });
-    const m = new THREE.MeshBasicMaterial({ color: 0xb9b7b1, vertexColors: true, toneMapped: false }), mesh = new THREE.Mesh(geo, m); mesh.userData.kind = 'public-wall'; g.add(mesh);
-    import('./texopt.js').then(o => o.sharedKtx2(renderer)).then(k2 => k2.loadAsync('data/museum/public/setting/board-concrete.ktx2')).then(t => {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; mark(); }).catch(e => console.warn('public setting: concrete', e));
-    if (contact) { const q = W(0, zb - a.t / 2); contact.add({ x: q[0], z: q[1], w: a.w + 0.25, d: a.t + 0.25, rot: p.rot || 0, m: 0.3, k: 0.6 }); }
-  }
-  if (st.pool) {
-    const [x0, z0, x1, z1] = st.pool.rect, r = st.pool.rim || 0.5, h = st.pool.h || 0.3, parts = [];
-    const bx = (a0, b0, a1, b1) => { const geo = new THREE.BoxGeometry(a1 - a0, h, b1 - b0, Math.max(1, Math.round((a1 - a0) / 1.2)), 1, Math.max(1, Math.round((b1 - b0) / 1.2))); geo.translate((a0 + a1) / 2, h / 2, (b0 + b1) / 2); parts.push(geo); };
-    bx(x0, z0, x1, z0 + r); bx(x0, z1 - r, x1, z1); bx(x0, z0 + r, x0 + r, z1 - r); bx(x1 - r, z0 + r, x1, z1 - r);
-    const stone = new THREE.Color(0xd8ccb4).multiplyScalar(1.6);
-    const geo = U.mergeGeometries(parts.map(q => metres(q, 1.6, (y, nx, ny) => { const k = ny > 0.5 ? 1 : y < 0.06 ? 0.55 : 0.82; return [stone.r * k, stone.g * k, stone.b * k]; })), false); parts.forEach(q => q.dispose());
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: K.grain, roughness: 0.85, metalness: 0, envMap: K.env, envMapIntensity: 0.7 })); mesh.userData.kind = 'public-pool'; g.add(mesh);
-  }
-}
-
 export async function addWork({ THREE, renderer, root, p, water, mark, contact }) {
   const w = p.work, M = w.model, K = kit(THREE, renderer);
   if (!K.loader) {
@@ -260,7 +226,6 @@ export async function addWork({ THREE, renderer, root, p, water, mark, contact }
   const ped = w.pedestal, f = M.foot || [-0.3, -0.3, 0.3, 0.3], fw = f[2] - f[0], fd = f[3] - f[1], cx = (f[0] + f[2]) / 2, cz = (f[1] + f[3]) / 2;
   const pw = Math.max(0.6, fw + 0.3), pd = Math.max(0.6, fd + 0.3), ph = ped ? ped.h : 0, ext = w.water && w.water.from === 'mouth' ? 0.42 : 0;
   const stoneMat = ped ? pedestal(THREE, K, K.U, g, pw, pd, ph, ped.stone, ext, ped.shape) : null;
-  if (w.setting) setting(THREE, K, K.U, g, w, pd, renderer, contact, p, mark);
   if (contact) { const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0), oz = ext / 2, foot = ped && ped.shape === 'octagon' ? 0.62 : 0.18; contact.add({ x: p.x + oz * sn, z: p.z + oz * c, w: ped ? pw + foot : fw, d: ped ? pd + ext + foot : fd, rot: p.rot || 0, m: 0.5, k: 0.7 }); }      // (the merged contact shadow: space/contact.js, one draw for all)
   else { const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: K.shadow, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
   sh.rotation.x = -Math.PI / 2; sh.scale.set((ped ? pw : fw) + 0.9, (ped ? pd + ext : fd) + 0.9, 1); sh.position.set(0, 0.004, ext / 2); sh.userData.kind = 'benchshade'; g.add(sh); }      // (grounds it: nothing floats)

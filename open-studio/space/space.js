@@ -73,6 +73,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const aniso = renderer.capabilities.getMaxAnisotropy();
   // the pictures' phone-friendly copies (GPU-compressed KTX2 with mipmaps, 768 px from afar and full near; texopt.js), the original when there are none
   const opt = await (await import('./texopt.js')).texOpt({ THREE, renderer, src });
+  const { deepLayer, DZ_HEAD, DZ_BODY } = await import('./deepzoom.js'), dzl = deepLayer({ THREE, renderer });      // (the work in focus, past its tier picture: its tiles, up to the source's own pixels)
   const loadTex = (url, color = true, edge = 0, strict = false) => opt.load(url, color, edge, strict);
   const shellLm = await (await import('./shell.js')).shellLightmap({ THREE, renderer, hour: spec.outdoors && spec.outdoors.hour });      // (the shell's baked light, day only; null when there is none)
   const V = a => new THREE.Vector3(...a);
@@ -302,9 +303,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   let hallMirrorCtl = null;
   function hallMirror(fm, s) {
     const [rNear, rLow] = spec.mirrorSurface.reflect || [0.15, 0.5], my = spec.mirrorSurface.y ?? 0.01, prev = fm.material.onBeforeCompile;
-    const WATER = (spec.mirrorSurface.water || []).filter(q => Array.isArray(q) && q.length === 6 && q.every(v => typeof v === 'number' && isFinite(v))).slice(0, 4);      // [cx, cz, ax, az, half w, half d]: still pools laid in the floor (synth.js, a public work's setting)
     const mU = { value: 0 }, alphaOn = v => { mU.value = v ? 1 : 0; fm.material.transparent = v; };       // (an opaque pass must write alpha 1: a smaller alpha would show through the canvas as white)
-    fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow + (WATER.length ? 'w' + WATER.flat().join('_') : '');
+    fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow;
     fm.material.onBeforeCompile = sh => {
       if (prev) prev(sh); sh.uniforms.mirrorOn = mU;
       sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('void main() {', 'varying vec3 vWorldP;\nvoid main() {');
@@ -316,11 +316,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
          { float hp = dot(texture2D(map, vMapUv).rgb - texture2D(map, vMapUv, 4.0).rgb, vec3(0.3, 0.59, 0.11)); gloss *= clamp(1.0 - 2.4 * hp, 0.45, 1.5); }      // the floor's own grain (its chips) breaks the reflection up
          #endif
          float edge = min(min(vWorldP.x - ${R.x0.toFixed(2)}, ${R.x1.toFixed(2)} - vWorldP.x), min(vWorldP.z - ${R.z0.toFixed(2)}, ${R.z1.toFixed(2)} - vWorldP.z));
-         float str = clamp(mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, fres) * gloss * smoothstep(0.0, 0.4, edge), 0.0, 0.75);${WATER.length ? `
-         float wIn = 0.0;${WATER.map(q => ` { vec2 wd = vWorldP.xz - vec2(${q[0].toFixed(3)}, ${q[1].toFixed(3)}); wIn = max(wIn, step(abs(dot(wd, vec2(${q[2].toFixed(4)}, ${q[3].toFixed(4)}))), ${q[4].toFixed(3)}) * step(abs(dot(wd, vec2(${(-q[3]).toFixed(4)}, ${q[2].toFixed(4)}))), ${q[5].toFixed(3)})); }`).join('')}
-         if (wIn > 0.5) { float wf = pow(1.0 - facing, 5.0);                              // still water (look p07): black-lined, so it shows little but what it mirrors; Schlick for water (0.02 face-on)
-           gl_FragColor.rgb = mix(vec3(0.028, 0.040, 0.036), vec3(0.50, 0.56, 0.58), (0.02 + 0.98 * wf) * (1.0 - mirrorOn) * 0.8);
-           str = clamp(0.5 + 0.5 * (0.02 + 0.98 * wf) + 0.25 * (1.0 - facing), 0.0, 0.94); }` : ''}
+         float str = clamp(mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, fres) * gloss * smoothstep(0.0, 0.4, edge), 0.0, 0.75);
          gl_FragColor.a = mix(1.0, 1.0 - str, mirrorOn);
          #include <dithering_fragment>`);
     };
@@ -334,7 +330,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         if (vs.includes('varying vec4 vUv;') && vs.includes('vUv = textureMatrix * vec4( position, 1.0 );') && fs.includes(tap) && fs.includes('varying vec4 vUv;')) {
           mirror.material.vertexShader = vs.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vMW;').replace('vUv = textureMatrix * vec4( position, 1.0 );', 'vUv = textureMatrix * vec4( position, 1.0 );\n vMW = (modelMatrix * vec4( position, 1.0 )).xyz;');
           mirror.material.fragmentShader = fs.replace('varying vec4 vUv;', 'varying vec4 vUv;\nvarying vec3 vMW;').replace(tap,
-            `vec2 q = vUv.xy / vUv.w; float rad = 0.0025 + 0.032 * (1.0 - exp(-length(vMW - cameraPosition) / 16.0));${WATER.map(q => ` { vec2 wd = vMW.xz - vec2(${q[0].toFixed(3)}, ${q[1].toFixed(3)}); if (abs(dot(wd, vec2(${q[2].toFixed(4)}, ${q[3].toFixed(4)}))) < ${q[4].toFixed(3)} && abs(dot(wd, vec2(${(-q[3]).toFixed(4)}, ${q[2].toFixed(4)}))) < ${q[5].toFixed(3)}) rad *= 0.12; }`).join('')}
+            `vec2 q = vUv.xy / vUv.w; float rad = 0.0025 + 0.032 * (1.0 - exp(-length(vMW - cameraPosition) / 16.0));
              float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; vec4 base = vec4(0.0);
              for (int i = 0; i < 8; i++) { float t = a0 + float(i) * 2.399963, r = sqrt((float(i) + 0.5) / 8.0) * rad; base += texture2D(tDiffuse, q + vec2(cos(t), sin(t)) * r * vec2(1.0, 0.75)); }
              base /= 8.0;`);
@@ -859,8 +855,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const k = light ? (h.lightScale || 1).toFixed(3) : '1.0';
     front.customProgramCacheKey = () => 'work' + (light ? 'L' + k : '');      // (the shader text differs by whether the work has a measured light and by its scale: one cache key for all of them shared the first compiled program, and a work built without a light sampled a texture it did not have: black)
     front.onBeforeCompile = sh => {
-      sh.uniforms.lightTex = { value: light };
-      sh.fragmentShader = (light ? 'uniform sampler2D lightTex;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      sh.uniforms.lightTex = { value: light }; Object.assign(sh.uniforms, dzl.uniforms(front));
+      sh.fragmentShader = DZ_HEAD + (light ? 'uniform sampler2D lightTex;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         {
           vec2 ts = 1.0 / vec2(textureSize(emissiveMap, 0));
@@ -873,7 +869,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
                            + texture2D(emissiveMap, vEmissiveMapUv + vec2(0.0, ts.y)).rgb + texture2D(emissiveMap, vEmissiveMapUv - vec2(0.0, ts.y)).rgb);
             totalEmissiveRadiance = max(totalEmissiveRadiance + (c - n) * amt * 1.5, 0.0);
           }
-        }
+        }${DZ_BODY}
         ${light ? `totalEmissiveRadiance *= texture2D(lightTex, vEmissiveMapUv).rgb * ${k};` : ''}`);
     };
     // a larger image of the work, when there is one, is loaded once a visitor comes close enough to see it
@@ -900,7 +896,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const edges = canvasEdges(bw, bh, dM, h.sides, null);
       edges.forEach(e => e.position.set(bx, by, 0));
       g.add(face, body, ...edges); box = face;
-      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges: [], title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1 });
+      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges: [], title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) });
     } else if (h.flat) {        // letters set on the wall (the wall text): a sheet with no body, the wall showing through where it has no ground
       tex.colorSpace = THREE.SRGBColorSpace;
       box = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.01, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -910,7 +906,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       box.userData.kind = 'work';
       const edges = canvasEdges(wM, hM, dM, h.sides, tex);
       g.add(box, ...edges);
-      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1 });
+      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) });
     }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw + Math.min(0.08, 0.15 * Math.min(bw, bh)), bh + Math.min(0.1, 0.18 * Math.min(bw, bh))), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sh.position.set(bx + Math.min(0.012, 0.03 * bw), by - Math.min(0.03, 0.06 * bh), -dM / 2 - 0.002);   // just off the wall, never in it
@@ -1650,6 +1646,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) add(m[k]); if (m.uniforms) for (const u of Object.values(m.uniforms)) [].concat(u.value).forEach(v => v && v.isTexture && add(v)); } });
       renderer.info && scene.traverse(o => { if (o.isReflector && o.getRenderTarget) { const rt = o.getRenderTarget(); b += rt.width * rt.height * 4; } });
       try { b += photo.bytes; } catch (e) { /* (before the photograph block is set up) */ }
+      b += dzl.bytes();      // (the deep layer's atlas, while a work is in focus)
       return Math.round(b / 1048576);
   }
   // M9 "standing still = photograph" (22.12, prototype at the hall's arrival stop): a Cycles cube panorama rendered from the stop's exact eye
@@ -1766,14 +1763,26 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // The browser's own MSAA buffer comes with the canvas (about 36 B/px: 4 resolve + 4x4 colour + 4x4 depth/stencil): 1179x2556 = 3.01 M px ~ 103 MB against 46 MB at ratio 2
   // (+57 MB); skipped when the textures plus that buffer would pass the 460 MB budget.
   const FB_BYTES = 36, BUDGET_MB = 460, BOOST_MAX = 3;
-  let boostOn = false, boostBase = 1, boostOff = /[?&]noboost/.test(location.search), boostSkip = '', stillSince = 0;
+  let shedMB = 0, boostOn = false, boostBase = 1, boostOff = /[?&]noboost/.test(location.search), boostSkip = '', stillSince = 0;
   const fbMB = (w, h) => w * h * FB_BYTES / 1048576;
-  function unboost() { boostOn = false; frameTimes.length = 0; renderer.setPixelRatio(boostBase); resize(); }
+  function unboost() { boostOn = false; frameTimes.length = 0; renderer.setPixelRatio(boostBase); resize(); for (const f of pendingFull) f.shed = false; }
+  // the sharp pictures of the works nobody faces go back to their light picture, farthest first, until `mb` is free (they come back once the visitor moves on)
+  function shed(mb) {
+    let freed = 0;
+    for (const f of pendingFull.filter(x => x.fullTex && !x.focus && x.small).sort((a, z) => (z.d || 0) - (a.d || 0))) {
+      if (freed >= mb) break;
+      freed += opt.bytes(f.fullTex) / 1048576; setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.shed = true;
+    }
+    shedMB += freed; return freed;
+  }
   function tryBoost(now) {
-    const cur = renderer.getPixelRatio(), r = root.getBoundingClientRect(), cw = renderer.domElement.width, ch = renderer.domElement.height, tm = texMB();
-    // (look2, 22.12) the screen's full ratio, or the largest step of 0.25 below it that still fits the budget: an iPhone (DPR 3) in the hall holds ~370 MB of pictures,
-    // so ratio 3 (+57 MB) never fitted and the standing visitor kept the walking frame; 2.5 (+25 MB) does
+    const cur = renderer.getPixelRatio(), r = root.getBoundingClientRect(), cw = renderer.domElement.width, ch = renderer.domElement.height;
     let tgt = Math.min(devicePixelRatio, BOOST_MAX), w = 0, h = 0;
+    if (tgt <= cur + 0.01) return false;
+    // (vision-art, 22.12) first make room where nobody looks (never by drawing the work in focus at fewer pixels) for the screen's full ratio ...
+    { const w0 = Math.round(r.width * tgt), h0 = Math.round(r.height * tgt); if (texMB() + fbMB(w0, h0) > BUDGET_MB) shed(texMB() + fbMB(w0, h0) - BUDGET_MB); }
+    // (look2, 22.12) ... then take that ratio, or the largest step of 0.25 below it that still fits the budget (an iPhone in the hall holds ~370 MB of pictures)
+    const tm = texMB();
     for (; tgt > cur + 0.2; tgt -= 0.25) { w = Math.round(r.width * tgt); h = Math.round(r.height * tgt); if (w * h <= Math.max(3.2e6, cw * ch) && tm + fbMB(w, h) <= BUDGET_MB) break; }
     if (tgt <= cur + 0.2) { boostSkip = tm + fbMB(Math.round(r.width * cur * 1.25), Math.round(r.height * cur * 1.25)) > BUDGET_MB ? 'memory ' + tm + ' MB' : 'big'; return false; }
     boostSkip = ''; boostBase = cur; boostOn = true; renderer.setPixelRatio(tgt); resize(); return true;
@@ -1815,12 +1824,13 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       if (zon) { if (f.zone === vz) { if (f.want) f.want = Math.max(f.want, ZONE_MIN); } else if (!f.focus) f.want = 0; }      // (inside: the highest tier; outside: only the light picture)
       used += opt.bytes(f.fullTex || f.small) / 1048576;      // (what it really holds: a compressed picture a quarter or less)
     }
+    dzl.update(faced ? pendingFull.find(x => x.focus) : null, camera, pxW / camera.aspect, now, () => { dirty = true; });      // (the work in focus: its tiles in view, at the screen's pixels)
     // the picture a work is served is the largest tier that fits what is left of the budget (a bigger one only waits for room it will never have: it would stay at the light picture)
     for (const f of pendingFull) if (!f.focus && f.want > f.cur * 1.05 && TIERS.includes(f.want)) { let i = TIERS.indexOf(f.want); const left = (zon && f.zone === vz ? ZONE_MB : TIER_MB) - used; while (i > 0 && f.want * f.want * Math.min(1, f.ar || 1) * f.bpp / 1048576 > left && TIERS[i - 1] > f.cur * 1.05) f.want = TIERS[--i]; }
     // over the budget, or no longer looked at: the farthest sharp work goes back to its light image
     const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && !f.focus && ((now - (f.at || 0) > 6000 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2) || (f.cur > TOP_HOLD && now - (f.at || 0) > 2500))).sort((a, z) => z.d - a.d);
     for (const f of back.slice(0, zon ? 4 : used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6 || f.cur > TOP_HOLD || (zon && f.zone !== vz)) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
-    const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * x.bpp / 1048576 <= (zon && x.zone === vz ? ZONE_MB : TIER_MB)) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
+    const ready = pendingFull.filter(x => x.full && !(x.shed && !x.focus) && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * x.bpp / 1048576 <= (zon && x.zone === vz ? ZONE_MB : TIER_MB)) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
     const f = ready[0] && (loading < LOADS || ready[0].focus) ? ready[0] : null;      // (the faced work does not wait for the others' downloads)
     if (f) {
       loading++; f.busy = true;
@@ -2028,11 +2038,12 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory: texMB,
+    deep: () => dzl.info(),      // the deep layer: on, the work, its level and long side, tiles, GPU uploads (texSubImage2D) and bytes, atlas MB
     chapel: () => (chapel ? chapel.info() : null), chapelTint: on => { if (chapel) chapel.tint(!!on); dirty = true; return !!chapel; },      // the Sistine room: visible, inside, each picture's level and size, MB held
     life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE }),
     water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),
     stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },
-    boostInfo: () => ({ boosted: boostOn, ratio: renderer.getPixelRatio(), base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip }),
+    boostInfo: () => ({ boosted: boostOn, ratio: renderer.getPixelRatio(), base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip, shedMB: Math.round(shedMB) }),
 
     textures(top = 25) {      // the texture memory by picture, biggest first: [mesh name, kind, w, h, MB] (what memory() adds up)
       const seen = new Set(), rows = [];

@@ -670,5 +670,5 @@ void main() { float u = mod(aV.z * uTime + aP.w * 9.0, 300.0) - 150.0;          
   }
   if (life) life.zones.push([POND.x, 0.5, POND.z, 16], [HX + 25, 6, HZ / 2, 32], [HX + 20, 45, HZ / 2, 45]);      // pond, the planting east of the glass, the birds' sky
   mark();
-  if (o.garden3d) import('./garden3d.js').then(m => m.addGarden3d({ THREE, scene, renderer, hazy, tint, phone, mark, P: { dist, Hs, clearPath, pondQ, sight, HX, HZ, ent, court: o.court } })).catch(e => console.warn('garden3d', e));
+  if (o.garden3d) import('./garden3d.js').then(m => m.addGarden3d({ THREE, scene, renderer, hazy, tint, phone, mark, P: { dist, Hs, clearPath, pondQ, sight, HX, HZ, ent } })).catch(e => console.warn('garden3d', e));
 }

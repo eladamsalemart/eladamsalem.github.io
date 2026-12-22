@@ -97,6 +97,7 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
     load, tile,
     small: url => { const [, e] = entry(url); return e && ((ktx && (e.v || []).some(v => v[0] === 768)) || e.fb) ? `${url}#768` : null; },
     near: url => { const [, e] = entry(url); return !!(ktx && e && (e.v || []).some(v => v[0] >= 1600)); },      // (a 2K copy of this work exists: its sharper tiers come compressed)
+    deep: url => { if (/[?&]nodz/.test(location.search)) return null; const [where, e] = entry(String(url || '').replace(/#\d+$/, '')); return e && e.z ? { base: at(where, e.z[0]), w: e.z[1], h: e.z[2], t: e.z[3], n: e.z[4], kmin: e.z[5] || 0 } : null; },      // (kmin: the finest level finished; a pyramid still being built offers only its coarser levels)      // (the work's tile pyramid, texopt/deepzoom.py)
     relief: (url, done) => { const [where, e] = entry(url); if (!ktx || !e || !e.r) return false; loadKtx(at(where, e.r), false).then(t => t && done(t)); return true; },
     bytes: t => (!t ? 0 : t.isCompressedTexture ? t.userData.bytes || 0 : t.image ? (t.image.width || 0) * (t.image.height || 0) * 4 * (t.generateMipmaps === false ? 1 : 1.34) : 0),
     on: !!ktx,

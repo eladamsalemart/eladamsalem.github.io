@@ -2215,7 +2215,6 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       const lx = rot ? 0.3 : 1.15, lz = rot ? 1.15 : 0.3; solids.push([x - lx, z - lz, x + lx, z - lz], [x + lx, z - lz, x + lx, z + lz], [x + lx, z + lz, x - lx, z + lz], [x - lx, z + lz, x - lx, z - lz]); } }
   // the public works (15.12, in the fountain's place: the owner found it 'an old computer game'): open scans of famous works from public places, at their real size, on their
   // pedestal (public3d.js); a tap opens the card (a hotspot through the statue, two crossed planes so it answers from any side); the plan lists them under Places
-  const water = [], court = [];                                                    // (the public works' settings: still water in the floor, the garden made dense behind them)
   for (const q of publicOf(PLAN, opts.publicWorks)) {
     const w = q.w, M = w.model, f = M.foot || [-0.3, -0.3, 0.3, 0.3], ped = w.pedestal, ext = w.water && w.water.from === 'mouth' ? 0.42 : 0;
     const pw = ped ? Math.max(0.6, f[2] - f[0] + 0.3) : f[2] - f[0], pd = ped ? Math.max(0.6, f[3] - f[1] + 0.3) : f[3] - f[1], T = (ped ? ped.h : 0) + M.dims_m[1], r = q.rot * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
@@ -2223,13 +2222,6 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     props.push({ kind: 'work3d', x: q.x, z: q.z, rot: r, h: T, plinth: { w: 0.001, d: 0.001, h: 0 }, work: w });
     const hx = pw / 2 + 0.25, z0 = -pd / 2 - 0.25, z1 = pd / 2 + ext + 0.25, C = [W(-hx, z0), W(hx, z0), W(hx, z1), W(-hx, z1)];
     for (let i = 0; i < 4; i++) solids.push([...C[i], ...C[(i + 1) % 4]]);
-    // the work's setting (look p07, the vision's "Sculpture under the sky"): a board-formed concrete wall behind it, or a still pool it sits at; both in the work's
-    // frame (public3d.js draws them in its group, so they move and turn with it). Here: where the visitor cannot walk, the water's rectangle for the floor's mirror
-    // (space.js hallMirror: the floor turns to dark water there and the reflection to a near mirror), and the garden's bed made dense behind it (garden3d.js)
-    const st = w.setting || {}, box = (x0, z0, x1, z1) => { const K = [W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)]; for (let i = 0; i < 4; i++) solids.push([...K[i], ...K[(i + 1) % 4]]); return K; };
-    if (st.wall) { const a = st.wall, zb = -pd / 2 - (a.gap || 0.3); court.push(box(-a.w / 2, zb - a.t, a.w / 2, zb)); }
-    if (st.pool) { const [x0, z0, x1, z1] = st.pool.rect, rim = st.pool.rim || 0.5; court.push(box(x0, z0, x1, z1));
-      const c = W((x0 + x1) / 2, (z0 + z1) / 2); water.push([+c[0].toFixed(3), +c[1].toFixed(3), +cs.toFixed(4), +(-sn).toFixed(4), +((x1 - x0) / 2 - rim).toFixed(3), +((z1 - z0) / 2 - rim).toFixed(3)]); }
     const he = opts.lang === 'he' && w.he, L = he ? { ...w, ...w.he } : w, span = Math.max(pw, pd) + 0.3;
     const card = { id: 'public-' + w.id, title: L.title, sub: [L.artist, L.year].filter(Boolean).join(', '), lang: he ? 'he' : 'en', kind: 'work',
       text: [...L.text, [L.material, (w.height_m ? `${w.height_m} ${he ? 'מ׳' : 'm'}` : ''), L.place].filter(Boolean).join(' · '), w.credit], enter: null,
@@ -2402,10 +2394,10 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   directory.unshift({ title: T('The Square'), kind: 'place', note: T('the heart of the museum'), at: PLAN.start.pos, look: PLAN.start.look });
   const spec = {
     version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 190, noSpots: true,
-    outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', garden3d: !(typeof location !== 'undefined' && /[?&]nogarden3d/.test(location.search)), sky: typeof location !== 'undefined' && /[?&]nohdri/.test(location.search) ? null : 'data/rooms/outside/sky/', hall: [HX, HZ], entrance: PLAN.entrance.at, ...(court.length ? { court } : {}) },
+    outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', garden3d: !(typeof location !== 'undefined' && /[?&]nogarden3d/.test(location.search)), sky: typeof location !== 'undefined' && /[?&]nohdri/.test(location.search) ? null : 'data/rooms/outside/sky/', hall: [HX, HZ], entrance: PLAN.entrance.at },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
-    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01, ...(water.length ? { water } : {}) }, floorPads, solids, directory, hotspots,
+    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,
     stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}), ...(chapels.length ? { chapels } : {}),
     start: { pos: PLAN.start.pos, look: PLAN.start.look },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
