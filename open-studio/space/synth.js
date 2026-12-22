@@ -1669,7 +1669,11 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       edge(0, 0, 0, 0.9, HX, 0.9); edge(0, HZ, 0, HZ - 0.9, HX, 0.9); edge(0, 0, 0.9, 0, 0.9, HZ); edge(HX, 0, HX - 0.9, 0, 0.9, HZ); }
     for (const { d, r } of houseList) { const px = (d.c[0] - d.o[0] * 2) * FP, pz = (d.c[1] - d.o[1] * 2) * FP, rad = 4.6 * FP, gr = y.createRadialGradient(px, pz, 0, px, pz, rad);      // each house's colour spills on the floor before its door
       gr.addColorStop(0, rgba(r.colour, 0.34)); gr.addColorStop(1, rgba(r.colour, 0)); y.fillStyle = gr; y.fillRect(px - rad, pz - rad, 2 * rad, 2 * rad); }
-    if (env.day > 0.12) {
+    // (vision-bake 22.12) before 15:30 the sun on the floor is Blender's (shell.js: sun-<key>, through the roof's real openings, the shadows of what stands in the way):
+    // the painted pools, streaks and cast shadows below stay out of the picture so the sun is never drawn twice; ?nolm (no baked light) paints them as before
+    const SUNBAKED = env.hour < 15.5 && !(globalThis.location && /[?&]nolm\b/.test(location.search));      // (from 15:30 the golden hour's low sun stays painted: shell.js sunKeyOf gives no key then)
+    if (env.day > 0.12 && SUNBAKED) { if (goldW > 0) { y.save(); y.globalCompositeOperation = 'multiply'; y.fillStyle = `rgb(${[0.6, 0.62, 0.7].map(v => Math.round(255 * (1 - goldW * (1 - v))))})`; y.fillRect(0, 0, fw, fh); y.restore(); } }      // (out of the low sun the hall is lit by the sky alone, as below)
+    else if (env.day > 0.12) {
       // golden hour (p10, 22.12: the vision's "At five, the sun lies down along the floor"): gw 0..1 over the afternoon's low warm sun (15:30-18:30 only). The sun is taken at its
       // real elevation (not held at 30 degrees), so the roof's pools slide far and stretch into long sharp streaks, the low sun comes in through the sunward glass and lies along
       // the floor, and everything standing (piers, houses, stands, plinths, the statues) throws its long, sharp-edged shadow across it. Painted once at load: no draw, no texture added.

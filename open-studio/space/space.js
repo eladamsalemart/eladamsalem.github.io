@@ -536,6 +536,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // the room's first frame (resolved a moment after it is on screen): the garden outside waits for it, so its painting never holds the first view back (first frame 22.12)
   let firstShown = null; const firstFrame = new Promise(r => { firstShown = r; });
   // the half-scale Sistine room's inside (spec.chapels, chapel.js): loaded after the first frame, drawn only when near or inside (its own portal test each frame)
+  if (shellLm && shellLm.upgrade) firstFrame.then(() => new Promise(r => setTimeout(r, 1200))).then(() => shellLm.upgrade(() => { dirty = true; })).catch(e => console.warn('shell sun', e));      // (the sun's sharp picture, after the first frame: vision-bake)
   let chapel = null; if (spec.chapels) firstFrame.then(() => import('./chapel.js')).then(m => m.addChapel({ THREE, scene, spec, renderer, camera, bytes: t => opt.bytes(t), mark: () => { dirty = true; } })).then(c => { chapel = c; dirty = true; }).catch(e => console.warn('chapel', e));
   if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; }, life, after: firstFrame })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
 
