@@ -85,10 +85,10 @@ jobs:
       - name: Every picture of the site's rooms and works
         id: make
         run: |
-          python3 /tmp/studio/studio/app/texopt/texopt.py site /tmp/studio/studio/app /tmp/texout --media media --cache /tmp/texcache --jobs 4
+          python3 /tmp/studio/studio/app/texopt/texopt.py site /tmp/studio/studio/app /tmp/texout --media media --cache /tmp/texcache --jobs 4 --budget-min 240
           cat /tmp/texout/data/tex.report.json | head -40
           echo "made=$(python3 -c "import json;print(json.load(open('/tmp/texout/data/tex.report.json'))['made_now'])")" >> "$GITHUB_OUTPUT"
-      - if: steps.make.outputs.made != '0'
+      - if: always() && steps.make.outputs.made != '0'
         uses: actions/cache/save@v4
         with:
           path: /tmp/texcache
