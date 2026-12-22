@@ -42,6 +42,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
           APPLE_P8: ${{ secrets.APPLE_P8 }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: python3 studio/supabase/settings.py ${{ inputs.do || 'apply' }}
       - name: Keep what is set now with the code
         run: |
