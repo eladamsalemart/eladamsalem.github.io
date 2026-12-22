@@ -2255,7 +2255,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   directory.unshift({ title: T('The Square'), kind: 'place', note: T('the heart of the museum'), at: PLAN.start.pos, look: PLAN.start.look });
   const spec = {
     version: 2, title: T('The Museum'), source: T('Open Studio museum'), virtual: true, ordered: true, far: 190, noSpots: true,
-    outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', hall: [HX, HZ], entrance: PLAN.entrance.at },
+    outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', garden3d: !(typeof location !== 'undefined' && /[?&]nogarden3d/.test(location.search)), sky: typeof location !== 'undefined' && /[?&]nohdri/.test(location.search) ? null : 'data/rooms/outside/sky/', hall: [HX, HZ], entrance: PLAN.entrance.at },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
     room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,

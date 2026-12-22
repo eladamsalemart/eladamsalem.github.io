@@ -11,10 +11,10 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
   return hash(ix, iy) * (1 - u) * (1 - v) + hash(ix + 1, iy) * u * (1 - v) + hash(ix, iy + 1) * (1 - u) * v + hash(ix + 1, iy + 1) * u * v; };
 const fbm = (x, y) => vnoise(x, y) * 0.6 + vnoise(x * 2.3 + 7, y * 2.3 - 3) * 0.3 + vnoise(x * 5.1 - 11, y * 5.1 + 5) * 0.1;
 
-export async function addTropics({ THREE, scene, o, env, hazeRGB, loadTex, mark, phone, renderer, life }) {
+export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadTex, mark, phone, renderer, life }) {
   const [CX, CZ] = o.centre, [HX, HZ] = o.hall, ent = o.entrance || [43, 53];
   const tint = new THREE.Color(...env.tint.map(v => Math.pow(v, 1.05)));
-  const haze = new THREE.Vector3(...hazeRGB.map(v => v / 255));
+  const haze = hazeVec || new THREE.Vector3(...hazeRGB.map(v => v / 255));      // (shared with outdoors.js, which sets it: the photographed sky retints it)
   // distance from the hall's footprint (0 on the glass, positive outside)
   const dist = (x, z) => { const dx = Math.max(-x, x - HX, 0), dz = Math.max(-z, z - HZ, 0); return Math.hypot(dx, dz); };
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -304,7 +304,9 @@ void main() {
   const r = rng(2024), clearPath = (px, pz) => pz > HZ && Math.abs(px - (ent[0] + ent[1]) / 2) < 5.6 && pz < HZ + 70;
   const pick = (d0, d1) => { for (let t = 0; t < 60; t++) { const px = -d1 + r() * (HX + 2 * d1), pz = -d1 + r() * (HZ + 2 * d1), d = dist(px, pz); if (d >= d0 && d <= d1) return [px, pz, d]; } return null; };
   const LEAF_OF = { fern: 'fern', fern2: 'fern', monstera: 'monstera', banana: 'banana', banana2: 'banana', shrub: 'philo', heli: 'heli' };
+  const G3 = o.garden3d ? 11.5 : 0;                       // (M11) the band nearer the glass than this is the real 3D bed's (garden3d.js): cards only beyond it
   const scatter = (kinds, n, d0, d1, dens, opt = {}) => {
+    if (G3 && d0 < G3) { if (d1 <= G3 + 1) return; n = Math.round(n * (d1 - G3) / (d1 - d0)); d0 = G3; }
     let placed = 0, tries = 0;
     while (placed < n && tries++ < n * 40) {
       const pp = pick(d0, d1); if (!pp) continue; const [px, pz] = pp; if (clearPath(px, pz) || pondQ(px, pz) < 1.35) continue;
@@ -586,4 +588,5 @@ void main() { float u = mod(aV.z * uTime + aP.w * 9.0, 300.0) - 150.0;          
   }
   if (life) life.zones.push([POND.x, 0.5, POND.z, 16], [HX + 25, 6, HZ / 2, 32], [HX + 20, 45, HZ / 2, 45]);      // pond, the planting east of the glass, the birds' sky
   mark();
+  if (o.garden3d) import('./garden3d.js').then(m => m.addGarden3d({ THREE, scene, renderer, hazy, tint, phone, mark, P: { dist, Hs, clearPath, pondQ, sight, HX, HZ, ent } })).catch(e => console.warn('garden3d', e));
 }

@@ -1,0 +1,20 @@
+{
+ "day": {
+  "src": "kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+  "sunU": 0.5947,
+  "sunEl": 48.2,
+  "exposure": 3.259
+ },
+ "golden": {
+  "src": "kloppenheim_06_puresky_4k.hdr",
+  "sunU": 0.6064,
+  "sunEl": 8.1,
+  "exposure": 0.8829
+ },
+ "night": {
+  "src": "qwantani_night_puresky_4k.hdr",
+  "sunU": 0.624,
+  "sunEl": 1.1,
+  "exposure": 0.0236
+ }
+}

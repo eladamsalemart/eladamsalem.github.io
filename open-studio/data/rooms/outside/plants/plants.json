@@ -1,0 +1,106 @@
+{
+ "fern_02": {
+  "src": "fern_02",
+  "tris": 3198,
+  "trisSrc": 4632,
+  "kb": 41,
+  "size": [
+   0.99,
+   0.43,
+   0.89
+  ],
+  "minY": -0.03,
+  "prims": 2,
+  "nodes": [
+   "fern_02_b",
+   "fern_02_c"
+  ]
+ },
+ "anthurium": {
+  "src": "anthurium_botany_01",
+  "tris": 5997,
+  "trisSrc": 31352,
+  "kb": 68,
+  "size": [
+   0.9,
+   0.5,
+   1.14
+  ],
+  "minY": -0.01,
+  "prims": 2,
+  "nodes": [
+   "anthurium_botany_01_a",
+   "anthurium_botany_01_b"
+  ]
+ },
+ "calathea_orbifolia": {
+  "src": "calathea_orbifolia_01",
+  "tris": 5999,
+  "trisSrc": 9350,
+  "kb": 60,
+  "size": [
+   0.6,
+   0.42,
+   0.56
+  ],
+  "minY": -0.01,
+  "prims": 2,
+  "nodes": [
+   "calathea_orbifolia_01_a",
+   "calathea_orbifolia_01_b"
+  ]
+ },
+ "shrub_03": {
+  "src": "shrub_03",
+  "tris": 4519,
+  "trisSrc": 4519,
+  "kb": 51,
+  "size": [
+   0.22,
+   0.4,
+   0.15
+  ],
+  "minY": 0,
+  "prims": 2,
+  "nodes": [
+   "shrub_03_a",
+   "shrub_03_b"
+  ]
+ },
+ "pachira_aquatica": {
+  "src": "pachira_aquatica_01",
+  "tris": 13751,
+  "trisSrc": 48656,
+  "kb": 182,
+  "size": [
+   1.11,
+   1.9,
+   1
+  ],
+  "minY": -0.02,
+  "prims": 4,
+  "nodes": [
+   "pachira_aquatica_01_bark_c",
+   "pachira_aquatica_01_bark_d",
+   "pachira_aquatica_01_leaves_c",
+   "pachira_aquatica_01_leaves_d"
+  ]
+ },
+ "atlas": {
+  "file": "atlas.ktx2",
+  "size": [
+   2048,
+   1024
+  ],
+  "cell": 512,
+  "cells": [
+   "fern_02:fern_02",
+   "anthurium_botany_01:anthurium_botany_01",
+   "calathea_orbifolia_01:calathea_orbifolia_01",
+   "shrub_03:shrub_03",
+   "pachira_aquatica_01:pachira_aquatica_01_bark",
+   "pachira_aquatica_01:pachira_aquatica_01_leaves"
+  ],
+  "kb": 274
+ }
+}

@@ -1643,7 +1643,117 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const add = t => { if (!t || seen.has(t) || !t.image) return; seen.add(t); b += opt.bytes(t); };
       scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) add(m[k]); if (m.uniforms) for (const u of Object.values(m.uniforms)) [].concat(u.value).forEach(v => v && v.isTexture && add(v)); } });
       renderer.info && scene.traverse(o => { if (o.isReflector && o.getRenderTarget) { const rt = o.getRenderTarget(); b += rt.width * rt.height * 4; } });
+      try { b += photo.bytes; } catch (e) { /* (before the photograph block is set up) */ }
       return Math.round(b / 1048576);
+  }
+  // M9 "standing still = photograph" (22.12, prototype at the hall's arrival stop): a Cycles cube panorama rendered from the stop's exact eye
+  // (design/museum-vision-1220/blender/scene.py view P0: faces in the app's axes, the same table as PHOTO_FACES), listed in data/photo/stops.json.
+  // Standing within r of a stop for 1 s glides the eye onto the stop's point (≤ r, ~0.8 s), then the photograph dissolves in over the live room (600 ms)
+  // around the camera (so looking around and pinching still work: the same camera draws it); the live works are drawn again on top, at their own
+  // sharpness; any step drops it (200 ms). Loaded after the first frame, only near a stop, by day only (the version closest to the visitor's hour);
+  // ?nophoto: off. Drawn in its own pass (photoScene): the floor mirror never sees it.
+  const PHOTO_FACES = [['px', [1, 0, 0], [0, 1, 0]], ['nx', [-1, 0, 0], [0, 1, 0]], ['pz', [0, 0, 1], [0, 1, 0]], ['nz', [0, 0, -1], [0, 1, 0]], ['py', [0, 1, 0], [0, 0, -1]], ['ny', [0, -1, 0], [0, 0, -1]]];
+  const WORKS_LAYER = 7, photoScene = new THREE.Scene();
+  const photo = { off: /[?&]nophoto/.test(location.search) || !spec.outdoors, stops: null, stop: null, ver: null, group: null, mats: [], bytes: 0, a: 0, p: 0, target: 0, state: 'idle', since: 0, last: new THREE.Vector3(1e9, 0, 0), eye: new THREE.Vector3(), loading: false, loadMs: 0, kb: 0, fmt: '', hold: null };
+  async function photoInit() {
+    if (photo.off) return;
+    const j = await fetch(new URL('../data/photo/stops.json', import.meta.url), { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (!j || !(j.stops || []).length) return;
+    photo.hour = (await import('./outdoors.js')).localHour(); photo.stops = j.stops;
+  }
+  async function photoLoad(s) {
+    const vs = (s.hours || []).filter(v => photo.hour >= v.from && photo.hour < v.to);
+    if (!vs.length) { photo.stop = s; return; }                                 // (night: no photograph, the live room)
+    const v = vs[0]; photo.loading = true; photo.stop = s; photo.ver = v; const t0 = performance.now();
+    let k = null;
+    try { const { sharedKtx2 } = await import('./texopt.js'); k = await sharedKtx2(renderer); const w = k.workerConfig || {}; if (!(w.astcSupported || w.etc2Supported || w.etc1Supported || w.bptcSupported || w.dxtSupported)) k = null; } catch (e) { k = null; }
+    const base = new URL('../' + v.dir, import.meta.url).href;
+    let kb = 0;
+    const one = n => new Promise(res => {
+      if (k) k.load(base + n + '.ktx2', t => { t.userData.bytes = (t.mipmaps || []).reduce((a, m) => a + (m.data ? m.data.byteLength : 0), 0); t.offset.set(0, 1); t.repeat.set(1, -1); res(t); }, undefined, () => res(null));     // (KTX2 rows run top-down: flipped by the map transform)
+      else new THREE.TextureLoader().load(base + n + '.webp', t => res(t), undefined, () => res(null));
+    });
+    const texs = await Promise.all(PHOTO_FACES.map(f => one(f[0])));
+    photo.loading = false;
+    if (texs.some(t => !t) || photo.stop !== s) { console.warn('photo: faces missing', base, texs.map(t => !!t)); texs.forEach(t => t && t.dispose()); return; }
+    const g = new THREE.Group(); photo.mats = []; photo.bytes = 0;
+    PHOTO_FACES.forEach(([, d, u], i) => {
+      const t = texs[i]; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+      photo.bytes += t.isCompressedTexture ? t.userData.bytes : t.image.width * t.image.height * 4;
+      const D = V(d), U = V(u), R = new THREE.Vector3().crossVectors(D, U);
+      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
+      q.matrixAutoUpdate = false; q.matrix.makeBasis(R, U, D.clone().negate()).setPosition(D); q.frustumCulled = false; q.renderOrder = 1e6;
+      g.add(q); photo.mats.push(m);
+    });
+    g.visible = false; photoScene.add(g); photo.group = g; photo.eye.fromArray(s.eye);
+    for (const t of texs) renderer.initTexture(t);                              // (up to the GPU now, not in the frame that dissolves)
+    photoWorks();
+    photo.loadMs = Math.round(performance.now() - t0); photo.fmt = k ? 'ktx2' : 'webp'; photo.since = performance.now();
+  }
+  // the works seen whole from the stop's eye (five rays each, nothing opaque in between) are the ones drawn live over the photograph;
+  // one partly hidden stays as the photograph has it (drawn over, it would show through the pier in front of it)
+  function photoWorks() {
+    const rc = new THREE.Raycaster(), E = photo.eye, occ = [], dir = new THREE.Vector3();
+    scene.traverse(o => { if (o.isMesh && o.visible && o.userData.kind !== 'work' && o.userData.kind !== 'workbody') occ.push(o); });
+    const solid = hit => { const m = Array.isArray(hit.object.material) ? hit.object.material[hit.face ? hit.face.materialIndex : 0] : hit.object.material; return m && m.visible !== false && !(m.transparent && m.opacity < 0.5) && !m.alphaTest; };
+    scene.traverse(o => { if (o.isLight) o.layers.enable(WORKS_LAYER); });      // (the works' pass needs every light of the room; the sun and sky come in late, after the first frame)
+    let n = 0; photo.why = [];
+    for (const p of pieces) {
+      const h = p.h; let ok = false;
+      if (h && h.axes && h.measured) {
+        const X = V(h.axes[0]), Y = V(h.axes[1]), c = V(h.centre), wM = h.measured[0] / 200 * 0.8, hM = h.measured[1] / 200 * 0.8;
+        const pts = [c, ...[[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => c.clone().addScaledVector(X, a * wM).addScaledVector(Y, b * hM))];
+        let by = null;
+        ok = pts.every(q => { dir.subVectors(q, E); const L = dir.length(); rc.set(E, dir.normalize()); rc.near = 0.05; rc.far = L - 0.06; const hit = rc.intersectObjects(occ, false).find(solid); if (hit) { const m = Array.isArray(hit.object.material) ? hit.object.material[hit.face ? hit.face.materialIndex : 0] : hit.object.material; by = [hit.object.userData.sname || hit.object.name || hit.object.userData.kind || hit.object.type, m.type, m.transparent, +(m.opacity || 0).toFixed(2), +hit.distance.toFixed(2), +L.toFixed(2)]; } return !hit; });
+        if (dir.set(c.x - E.x, 0, c.z - E.z).length() < 30) photo.why.push([h.work, ok, by]);
+      }
+      p.g.traverse(o => (ok ? o.layers.enable(WORKS_LAYER) : o.layers.disable(WORKS_LAYER))); if (ok) n++;
+    }
+    photo.works = n;
+  }
+  function photoDrop() {
+    if (!photo.group) return;
+    photo.group.traverse(o => { if (o.isMesh) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } });
+    photoScene.remove(photo.group); photo.group = null; photo.stop = null; photo.bytes = 0; photo.a = photo.p = photo.target = 0; photo.state = 'idle';
+  }
+  function photoTick(now, dt) {
+    let s = null, d = 1e9;
+    for (const q of photo.stops) { const e = Math.hypot(tPos.x - q.eye[0], tPos.z - q.eye[2]); if (e < d) { d = e; s = q; } }
+    if (s && d < 12 && !photo.loading && photo.stop !== s) { photoDrop(); photoLoad(s); }       // near a stop: its faces come (after the first frame)
+    if (photo.group && d > 25) photoDrop();
+    if (!photo.group || photo.stop !== s) return;
+    const moved = photo.last.distanceToSquared(tPos) > 1e-8; photo.last.copy(tPos);
+    const input = !!walkTo || Math.abs(joy.x) > 0.05 || Math.abs(joy.y) > 0.05 || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown'].some(c => keys.has(c));
+    const away = mode !== 'walk' || sitting || renderer.xr.isPresenting || root.classList.contains('planning');
+    if (photo.hold !== null) { photo.target = photo.hold ? 1 : 0; photo.state = photo.hold ? 'in' : 'idle'; }       // (inspect.photo(p): a test pins the dissolve at p, 0..1)
+    else if (photo.state === 'idle') {
+      if (moved || input || away || d > (s.r || 0.5)) photo.since = now;
+      else if (now - photo.since > 1000) { photo.state = 'glide'; tPos.copy(photo.eye); photo.last.copy(tPos); }      // (≤ 0.5 m onto the point the photograph was taken from)
+    } else if (input || away || tPos.distanceToSquared(photo.eye) > 1e-6) { photo.state = 'idle'; photo.target = 0; photo.since = now; }
+    else if (photo.state === 'glide' && pos.distanceToSquared(photo.eye) < 1e-6) { pos.copy(photo.eye); camera.position.copy(pos); photo.state = 'in'; photo.target = 1; photoWorks(); }
+    const ms = photo.target ? 600 : 200;
+    photo.p = photo.hold !== null ? photo.hold : Math.max(0, Math.min(1, photo.p + (photo.target ? 1 : -1) * dt * 1000 / ms));
+    const a = photo.p * photo.p * (3 - 2 * photo.p);
+    if (a !== photo.a) { photo.a = a; photo.mats.forEach(m => { m.opacity = a; }); dirty = true; }
+    photo.group.visible = a > 0.001;
+  }
+  if (!photo.off) firstFrame.then(photoInit);
+  // the room, then (while a photograph shows) the photograph around the eye and the live works again on top of it (same depth: they pass where they are seen)
+  // Fully in, the photograph IS the room: the live room is not drawn at all (draws: 6 faces + the works in view), only while it dissolves are both drawn.
+  function drawRoom() {
+    const on = !!photo.group && photo.group.visible, full = on && photo.a >= 0.999;
+    if (!full) renderer.render(scene, camera);
+    if (!on) return;
+    const I = renderer.info.render, c = full ? 0 : I.calls, tr = full ? 0 : I.triangles, ac = renderer.autoClear, lm = camera.layers.mask, bg = scene.background;
+    photo.group.position.copy(camera.position); photo.group.updateMatrixWorld(true);
+    renderer.autoClear = full; renderer.render(photoScene, camera); renderer.autoClear = false;
+    const c2 = I.calls; scene.background = null; camera.layers.set(WORKS_LAYER);
+    if (photo.tint) scene.overrideMaterial = photo.tint;      // (inspect.photoTint: the works pass in flat red, to see what it draws)
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    camera.layers.mask = lm; scene.background = bg; renderer.autoClear = ac;
+    I.calls += c + c2; I.triangles += tr;
   }
   // still-frame boost: the camera has stood still ~250 ms (walk stopped, or the tapped close view) -> ONE frame at the screen's real pixels (ratio up to 3).
   // The room draws nothing while still, so it costs nothing after; the first move drops back to the adaptive ratio (same camera and aspect: the pixels line up).
@@ -1764,6 +1874,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (person) person.traverse(o => { if (o.userData.billboard) { o.lookAt(camera.position.x, o.getWorldPosition(new THREE.Vector3()).y, camera.position.z); } });
     // nothing moved and nothing new to show: the last frame still stands (a phone keeps its battery)
     const still = !renderer.xr.isPresenting && pos.distanceToSquared(lastPos) < 1e-10 && look.distanceToSquared(lastLook) < 1e-10 && Math.abs(camera.fov - lastFov) < 1e-4;
+    if (photo.stops) photoTick(now, dt);
     lastPos.copy(pos); lastLook.copy(look); lastFov = camera.fov;
     if (chapel) chapel.update(now);      // (its portal test before the still-frame return: a turn toward its door must show it)
     serveTiers(now);        // (before the still-frame return: a visitor standing in front of a work is exactly when its sharp picture must come in)
@@ -1776,7 +1887,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       if (!water.ctl) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); }
       for (const z of life.zones) { lifeSphere.center.set(z[0], z[1], z[2]); lifeSphere.radius = z[3]; if (waterFr.intersectsSphere(lifeSphere)) { life.on = true; break; } }
     }
-    if (still && !dirty && !water.inView && !life.on && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { renderer.render(scene, camera); dirty = false; return; }
+    if (still && !dirty && !water.inView && !life.on && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { drawRoom(); dirty = false; return; }
     const waterOnly = still && !dirty;
     const wDue = water.inView && now - water.lastAt >= 1000 / WATER_FPS - 4, lDue = life.on && now - life.lastAt >= 1000 / LIFE_FPS - 4;
     if (waterOnly && !wDue && !lDue) return;
@@ -1801,7 +1912,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (mode === 'walk' && now > nextFocus) { focus(); nextFocus = now + 200; }
     if (ibrChoose && now > nextChoose) { ibrChoose(pos, new THREE.Vector3().subVectors(look, pos).normalize()); nextChoose = now + 700; }
     if (ibrNear) ibrNear(pos, new THREE.Vector3().subVectors(look, pos).normalize());
-    if (!root.classList.contains('planning')) { renderer.render(scene, camera); water.draws++; }   // the plan covers the room: do not draw it (battery)
+    if (!root.classList.contains('planning')) { drawRoom(); water.draws++; }   // the plan covers the room: do not draw it (battery)
     if (firstShown) { const f = firstShown; firstShown = null; requestAnimationFrame(() => setTimeout(f, 300)); }
     globalThis.osVitals?.frame(renderer);      // real-phone data (app.js): the first frame drawn, and the canvas to watch for a lost context
   }
@@ -1897,6 +2008,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
     eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
+    photoTint(on) { photo.tint = on ? new THREE.MeshBasicMaterial({ color: 0xff0000, toneMapped: false }) : null; dirty = true; return !!on; },
+    // the photograph stop (M9): its state, alpha, what it holds; photo(p) pins the dissolve at p (0..1) for a test (null: the visitor's own rule)
+    photo(hold) { if (hold !== undefined) { photo.hold = hold; if (hold === null) { photo.state = 'idle'; photo.target = 0; } dirty = true; } return { off: photo.off, stops: (photo.stops || []).length, stop: photo.stop && photo.stop.id, ver: photo.ver && photo.ver.dir, state: photo.state, a: +photo.a.toFixed(3), mb: +(photo.bytes / 1048576).toFixed(1), fmt: photo.fmt, loadMs: photo.loadMs, works: photo.works, why: photo.why, eye: photo.eye.toArray(), hour: photo.hour }; },
     // a picture of what the visitor sees, for a note sent from here (feedback): drawn once now, so the buffer is still full
     snapshot(q = 0.8) { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', q); },
     place(at, to) { setMode('walk'); goFree(); walkTo = null; pos.set(...at); tPos.set(...at); aimFrom(pos, V(to)); dirty = true; },

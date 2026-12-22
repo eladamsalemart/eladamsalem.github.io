@@ -25,6 +25,7 @@ export const tintHex = (hex, env) => { const c = [1, 3, 5].map(i => parseInt(hex
 export async function addOutdoors({ THREE, scene, spec, loadTex, mark, renderer, life, after }) {
   const o = spec.outdoors; if (!o) return;
   const env = envFor(o.hour), [CX, CZ] = o.centre, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const hazeVec = o.tropics ? new THREE.Vector3() : null;      // the garden's haze colour, shared with tropics.js (the photographed sky retints it)
   // --- the sky: one equirectangular picture, drawn for this hour (gradient, sun's glow, clouds by day; moon and stars by night)
   {
     const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
@@ -52,11 +53,28 @@ export async function addOutdoors({ THREE, scene, spec, loadTex, mark, renderer,
       x.restore();
     }
     const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+    // (M11) the photographed sky: three CC0 Poly Haven HDRIs, tone-mapped once to 2048 px JPGs (design/museum-sky/garden-1222/prep_sky.py):
+    // day, a low golden sun, night; the hour picks one or blends two. Drawn over the painted sky in the same canvas (no extra memory) after
+    // the first frame, each turned until its own sun stands where the visitor's clock puts it; the garden's haze takes the photo's horizon.
+    if (o.sky) Promise.resolve(after).then(async () => {
+      const meta = await (await fetch(o.sky + 'sky.json')).json();
+      const wN = clamp((env.night - 0.35) / 0.4, 0, 1), wG = (1 - wN) * clamp(env.warm * 1.6, 0, 1), wD = Math.max(0, 1 - wN - wG);
+      const use = [['day', wD], ['golden', wG], ['night', wN]].filter(q => q[1] > 0.03 && meta[q[0]]).sort((p, q) => q[1] - p[1]).slice(0, 2);
+      const imgs = await Promise.all(use.map(([n]) => new Promise((res, rej) => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(im); im.onerror = rej; im.src = o.sky + n + '.jpg'; })));
+      const uSun = at(env.az, 10)[0] / W;
+      use.forEach(([n, w], i) => { const dx = ((((uSun - meta[n].sunU) % 1) + 1) % 1) * W; x.globalAlpha = i === 0 ? 1 : w / (w + use[0][1]); x.drawImage(imgs[i], dx, 0, W, H); x.drawImage(imgs[i], dx - W, 0, W, H); });
+      x.globalAlpha = 1; t.dispose(); t.needsUpdate = true;      // (dispose: three keeps an equirect background as a cube made once; this drops that cube so it is made again from the photo)
+      if (hazeVec) { const d = x.getImageData(0, Math.round(H / 2 - 14), W, 8).data; let rr = 0, gg = 0, bb = 0; for (let i = 0; i < d.length; i += 4) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; } const n = d.length / 4;
+        hazeVec.lerp(new THREE.Vector3(rr / n / 255, gg / n / 255, bb / n / 255), 0.6); }
+      try { window.__sky = { use: use.map(([n, w]) => [n, +w.toFixed(2)]), hour: env.hour }; } catch (e) { /* no window */ }
+      mark();
+    }).catch(e => console.warn('sky', e));
   }
   // --- the tropical garden (ROADMAP 19): terrace, lawn, beds, instanced palms/bananas/ferns/vines; haze in the sky's own horizon colour
   if (o.tropics) {
     const hor = mix([22, 30, 54], [206, 222, 224], env.day), hz = mix(hor, [250, 160, 104], env.warm * 0.85);
-    Promise.resolve(after).then(() => import('./tropics.js')).then(m => m.addTropics({ THREE, scene, o, env, hazeRGB: hz.map(v => v * 0.97), loadTex, mark, renderer, life, phone: matchMedia('(pointer: coarse)').matches })).catch(e => console.warn('tropics', e));
+    hazeVec.set(...hz.map(v => v * 0.97 / 255));
+    Promise.resolve(after).then(() => import('./tropics.js')).then(m => m.addTropics({ THREE, scene, o, env, hazeRGB: hz.map(v => v * 0.97), hazeVec, loadTex, mark, renderer, life, phone: matchMedia('(pointer: coarse)').matches })).catch(e => console.warn('tropics', e));
   }
   // --- the tree line: a great ring of the panorama's real foliage (the sky cut out of it), darker and bluer at night, warm at sunset
   if (o.treeline && !o.tropics) loadTex(o.treeline).then(tx => {
