@@ -1644,6 +1644,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   // --- ONE building: a floor of pale terrazzo under one roof of soft light (96 x 72 m, 14 m high), glass all round; outside, a garden seen only through the glass.
   //     The roof's round openings are painted as soft, wide pools of light on the floor (gentle falloff, no hard edges) and slide with the visitor's hour.
   const lite = (x, w, h, k = 1) => { x.save(); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${tIn.map(v => Math.round(255 * Math.min(1, Math.pow(v, k))))})`; x.fillRect(0, 0, w, h); x.restore(); };
+  const goldW = env.hour >= 15.5 && env.hour <= 18.5 && env.day > 0.12 ? ((t => t * t * (3 - 2 * t))(Math.max(0, Math.min(1, (env.warm - 0.05) / 0.4)))) * Math.min(1, env.day * 1.6) : 0;      // (golden hour, p10 22.12: 0..1 over the afternoon's low warm sun, 15:30-18:30 only: the floor's low sun and long shadows, the roof's warm bounce)
   const sunA = Math.PI * (env.hour - 6.5) / 11, sunEl = Math.max(30, Math.min(70, 56 * Math.sin(Math.max(0, sunA)))) * Math.PI / 180;      // (a low sun is held at 30 degrees: the pools would leave the floor)
   {
     const g = canvas(256, 256), x = g.getContext('2d'); x.fillStyle = '#9fb27f'; x.fillRect(0, 0, 256, 256);
@@ -1669,24 +1670,52 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const { d, r } of houseList) { const px = (d.c[0] - d.o[0] * 2) * FP, pz = (d.c[1] - d.o[1] * 2) * FP, rad = 4.6 * FP, gr = y.createRadialGradient(px, pz, 0, px, pz, rad);      // each house's colour spills on the floor before its door
       gr.addColorStop(0, rgba(r.colour, 0.34)); gr.addColorStop(1, rgba(r.colour, 0)); y.fillStyle = gr; y.fillRect(px - rad, pz - rad, 2 * rad, 2 * rad); }
     if (env.day > 0.12) {
-      const sx = -Math.cos(sunA), sz = -Math.sin(sunA), shift = HH / Math.tan(sunEl), ang = Math.atan2(sz, sx), wp = Math.round(Math.min(1, env.warm * 1.2) * 100) / 100, a = 0.62 * env.day * (1 - 0.3 * wp);      // (wp: a low sun's pools are warm and long, and weaker: exposure-1222)
+      // golden hour (p10, 22.12: the vision's "At five, the sun lies down along the floor"): gw 0..1 over the afternoon's low warm sun (15:30-18:30 only). The sun is taken at its
+      // real elevation (not held at 30 degrees), so the roof's pools slide far and stretch into long sharp streaks, the low sun comes in through the sunward glass and lies along
+      // the floor, and everything standing (piers, houses, stands, plinths, the statues) throws its long, sharp-edged shadow across it. Painted once at load: no draw, no texture added.
+      const gw = goldW, elG = gw > 0 ? sunEl + (Math.max(6 * Math.PI / 180, env.elev * Math.PI / 180) - sunEl) * gw : sunEl;
+      const sx = -Math.cos(sunA), sz = -Math.sin(sunA), shift = HH / Math.tan(elG), ang = Math.atan2(sz, sx), wp = Math.round(Math.min(1, env.warm * 1.2) * 100) / 100, a = 0.62 * env.day * (1 - 0.3 * wp);      // (wp: a low sun's pools are warm and long, and weaker: exposure-1222)
       const pl = canvas(fw, fh), py = pl.getContext('2d'); py.globalCompositeOperation = 'lighter';
+      const stretch = 1 / Math.sqrt(Math.sin(sunEl)) + (Math.min(4, 1 / Math.sin(elG)) - 1 / Math.sqrt(Math.sin(sunEl))) * gw, edge = 0.6 + 0.3 * gw;      // (a low sun: an ellipse 1/sin(el) long, and a sharp rim)
       for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {
-        const big = (i + j) % 2 === 0, r = (big ? 1.05 : 0.6) * 2.1, cx = (2 + i * 4 + sx * shift) * FP, cz = (2 + j * 4 + sz * shift) * FP;
-        if (cx < -r * FP * 2 || cz < -r * FP * 2 || cx > fw + r * FP * 2 || cz > fh + r * FP * 2) continue;
-        py.save(); py.translate(cx, cz); py.rotate(ang); py.scale(1 / Math.sqrt(Math.sin(sunEl)), 1);
-        const gr = py.createRadialGradient(0, 0, 0, 0, 0, r * FP); gr.addColorStop(0, `rgba(255,${246 - wp * 50},${226 - wp * 96},${a})`); gr.addColorStop(0.6, `rgba(255,${244 - wp * 52},${222 - wp * 98},${a * 0.9})`); gr.addColorStop(1, `rgba(255,${240 - wp * 54},${215 - wp * 95},0)`);
+        const big = (i + j) % 2 === 0, r = (big ? 1.05 : 0.6) * 2.1 * (1 - 0.2 * gw), cx = (2 + i * 4 + sx * shift) * FP, cz = (2 + j * 4 + sz * shift) * FP, R = r * FP * stretch;
+        if (cx < -R * 2 || cz < -R * 2 || cx > fw + R * 2 || cz > fh + R * 2) continue;
+        py.save(); py.translate(cx, cz); py.rotate(ang); py.scale(stretch, 1);
+        const gr = py.createRadialGradient(0, 0, 0, 0, 0, r * FP); gr.addColorStop(0, `rgba(255,${246 - wp * 50},${226 - wp * 96},${a})`); gr.addColorStop(edge, `rgba(255,${244 - wp * 52},${222 - wp * 98},${a * 0.9})`); gr.addColorStop(1, `rgba(255,${240 - wp * 54},${215 - wp * 95},0)`);
         py.fillStyle = gr; py.fillRect(-r * FP, -r * FP, 2 * r * FP, 2 * r * FP); py.restore();
+      }
+      if (gw > 0) {      // the low sun through the glass on the sun's side: brightest at the glass, falling off across the hall (each wall by its share of the sun), the mullions' thin shadows in it
+        const sun = (x0, z0, x1, z1, k) => { if (k <= 0.02) return; const g = py.createLinearGradient(x0 * FP, z0 * FP, x1 * FP, z1 * FP), A = 0.8 * gw * k;      // (added to a floor darkened for the hour, below: the sun warm and bright, the floor out of it the sky's cool grey, never clipped to white)
+          for (const [t, f] of [[0, 1], [0.2, 0.9], [0.5, 0.72], [0.8, 0.55], [1, 0.45]]) g.addColorStop(t, `rgba(255,${Math.round(190 - 16 * t)},${Math.round(118 - 18 * t)},${(A * f).toFixed(3)})`);
+          py.fillStyle = g; py.fillRect(0, 0, fw, fh); };
+        const kx = Math.abs(sx) / (Math.abs(sx) + Math.abs(sz)), kz = 1 - kx, reach = HX;
+        if (sx > 0) sun(0, 0, reach, 0, kx); else sun(HX, 0, HX - reach, 0, kx);
+        if (sz > 0) sun(0, 0, 0, reach, kz); else sun(0, HZ, 0, HZ - reach, kz);
+        py.save(); py.globalCompositeOperation = 'destination-out'; py.strokeStyle = 'rgba(0,0,0,0.7)'; py.lineWidth = Math.max(1, 0.07 * FP);
+        const along = (wx, wz) => { py.beginPath(); py.moveTo(wx * FP, wz * FP); py.lineTo((wx + sx * 200) * FP, (wz + sz * 200) * FP); py.stroke(); };
+        if (kx > 0.02) for (let m = 1.9; m < HZ; m += 1.9) along(sx > 0 ? 0 : HX, m);
+        if (kz > 0.2) for (let m = 1.9; m < HX; m += 1.9) along(m, sz > 0 ? 0 : HZ);
+        py.restore();
       }
       // what stands in the sun's way keeps the light off the floor behind it: each house, pier and stand throws a soft shadow along the slant, cut out of the pools (the roof only lets the sun in through its openings, so the shadow shows only where there is light)
       { py.globalCompositeOperation = 'destination-out';
         const hull = pts => { pts = pts.slice().sort((p1, p2) => p1[0] - p2[0] || p1[1] - p2[1]); const cr = (o, p1, p2) => (p1[0] - o[0]) * (p2[1] - o[1]) - (p1[1] - o[1]) * (p2[0] - o[0]), lo = [], up = [];
           for (const q of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); } for (const q of pts.slice().reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
-        const cast = (pts, h) => { const d = h / Math.tan(sunEl), all = [...pts, ...pts.map(q => [q[0] + sx * d, q[1] + sz * d])], H = hull(all), mx = H.reduce((t, q) => t + q[0], 0) / H.length, mz = H.reduce((t, q) => t + q[1], 0) / H.length;
-          for (let k = 6; k >= 0; k--) { const g = k * 0.16; py.fillStyle = `rgba(0,0,0,${k === 0 ? 0.55 : 0.12})`; py.beginPath(); H.forEach((q, n) => { const dx = q[0] - mx, dz = q[1] - mz, Ld = Math.hypot(dx, dz) || 1, X = (q[0] + dx / Ld * g) * FP, Z = (q[1] + dz / Ld * g) * FP; n ? py.lineTo(X, Z) : py.moveTo(X, Z); }); py.closePath(); py.fill(); } };
+        const cast = (pts, h, top = 1) => { const d = h / Math.tan(elG), bx = pts.reduce((t, q) => t + q[0], 0) / pts.length, bz = pts.reduce((t, q) => t + q[1], 0) / pts.length,
+            all = [...pts, ...pts.map(q => [bx + (q[0] - bx) * top + sx * d, bz + (q[1] - bz) * top + sz * d])], H = hull(all), mx = H.reduce((t, q) => t + q[0], 0) / H.length, mz = H.reduce((t, q) => t + q[1], 0) / H.length;      // (top: a statue narrows upwards, its shadow with it)
+          for (let k = 6; k >= 0; k--) { const g = k * (0.16 - 0.12 * gw) /* (a low sun's shadow edge is sharp: a 1 m blur by day, ~0.25 m at five) */; py.fillStyle = `rgba(0,0,0,${k === 0 ? 0.55 : 0.12})`; py.beginPath(); H.forEach((q, n) => { const dx = q[0] - mx, dz = q[1] - mz, Ld = Math.hypot(dx, dz) || 1, X = (q[0] + dx / Ld * g) * FP, Z = (q[1] + dz / Ld * g) * FP; n ? py.lineTo(X, Z) : py.moveTo(X, Z); }); py.closePath(); py.fill(); } };
         for (const { d, k } of houseList) { const [c, o, Rr] = [d.c, d.o, d.r], q = (a, b) => [c[0] + Rr[0] * a + o[0] * b, c[1] + Rr[1] * a + o[1] * b]; cast([q(-4, 0), q(4, 0), q(4, 7.8), q(-4, 7.8)], CL.RH[k % 8]); }
         for (const [px, pz] of PLAN.piers) cast([[px - 0.7, pz - 0.7], [px + 0.7, pz - 0.7], [px + 0.7, pz + 0.7], [px - 0.7, pz + 0.7]], HH);
-        for (const st of PLAN.stands) { const a2 = st.rot * Math.PI / 180, c2 = [Math.cos(a2), Math.sin(a2)], n2 = [-c2[1], c2[0]], hh = st.len / 2; cast([[st.x - c2[0] * hh - n2[0] * 0.1, st.z - c2[1] * hh - n2[1] * 0.1], [st.x + c2[0] * hh - n2[0] * 0.1, st.z + c2[1] * hh - n2[1] * 0.1], [st.x + c2[0] * hh + n2[0] * 0.1, st.z + c2[1] * hh + n2[1] * 0.1], [st.x - c2[0] * hh + n2[0] * 0.1, st.z - c2[1] * hh + n2[1] * 0.1]], st.h); } }
+        for (const st of PLAN.stands) { const a2 = st.rot * Math.PI / 180, c2 = [Math.cos(a2), Math.sin(a2)], n2 = [-c2[1], c2[0]], hh = st.len / 2; cast([[st.x - c2[0] * hh - n2[0] * 0.1, st.z - c2[1] * hh - n2[1] * 0.1], [st.x + c2[0] * hh - n2[0] * 0.1, st.z + c2[1] * hh - n2[1] * 0.1], [st.x + c2[0] * hh + n2[0] * 0.1, st.z + c2[1] * hh + n2[1] * 0.1], [st.x - c2[0] * hh + n2[0] * 0.1, st.z - c2[1] * hh + n2[1] * 0.1]], st.h); }
+        if (gw > 0) {      // the plinths and the public works (statue on its pedestal) throw theirs too: at five they are the long shadows across the floor
+          for (const [ox, oz] of PLAN.objects) cast([[ox - 0.4, oz - 0.4], [ox + 0.4, oz - 0.4], [ox + 0.4, oz + 0.4], [ox - 0.4, oz + 0.4]], 1.1);
+          for (const q of publicOf(PLAN, opts.publicWorks)) { const M = q.w.model, f = M.foot || [-0.3, -0.3, 0.3, 0.3], ped = q.w.pedestal, ph = ped ? ped.h : 0, r = q.rot * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+            const box = (hx0, hz0, hx1, hz1) => [[hx0, hz0], [hx1, hz0], [hx1, hz1], [hx0, hz1]].map(([lx, lz]) => [q.x + lx * cs + lz * sn, q.z - lx * sn + lz * cs]);
+            const pw = Math.max(0.6, f[2] - f[0] + 0.3) / 2, pd = Math.max(0.6, f[3] - f[1] + 0.3) / 2;
+            if (ph > 0) cast(box(-pw, -pd, pw, pd), ph);
+            cast(box(f[0] * 0.8, f[1] * 0.8, f[2] * 0.8, f[3] * 0.8), ph + (M.dims_m ? M.dims_m[1] : 1.5), 0.55); } }
+      }
+      if (gw > 0) { y.save(); y.globalCompositeOperation = 'multiply'; y.fillStyle = `rgb(${[0.6, 0.62, 0.7].map(v => Math.round(255 * (1 - gw * (1 - v))))})`; y.fillRect(0, 0, fw, fh); y.restore(); }      // (out of the low sun the hall is lit by the sky alone: a little darker and cooler, so the sun reads)
       y.save(); y.globalCompositeOperation = 'lighter'; y.drawImage(pl, 0, 0); y.restore();
     }
     if (env.day <= 0.3) {                                           // by night only a faint cool glow under the roof's openings (exposure-1222: the warm 'lamp' pools read as sun in a moonlit hall)
@@ -1738,6 +1767,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       gw.addColorStop(0, `rgba(255,196,130,${(0.16 * NB).toFixed(3)})`); gw.addColorStop(1, 'rgba(255,196,130,0)'); y.fillStyle = gw; y.fillRect(hx - rr, hz - rr, 2 * rr, 2 * rr); }
     if (!night) { const side = (x0, z0, x1, z1) => { const g = y.createLinearGradient(x0 * FP, z0 * FP, x1 * FP, z1 * FP); g.addColorStop(0, 'rgba(236,232,224,0.42)'); g.addColorStop(1, 'rgba(236,232,224,0)'); y.fillStyle = g; y.fillRect(0, 0, fw, fh); };
       side(0, 0, 9, 0); side(HX, 0, HX - 9, 0); side(0, 0, 0, 9); side(0, HZ, 0, HZ - 9); }
+    if (goldW > 0) { y.save(); y.globalCompositeOperation = 'multiply'; y.fillStyle = `rgb(${[1, 0.9, 0.76].map(v => Math.round(255 * (1 - goldW * (1 - v))))})`; y.fillRect(0, 0, fw, fh); y.restore(); }      // (at five the soffit is lit by the bounce off a sunlit floor: warm)
     noise(y, fw, fh, 9000, 0.07);
     for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) {
       const r = ((i + j) % 2 === 0 ? 1.05 : 0.6) * 1.35 * FP, cx = (2 + i * 4) * FP, cz = (2 + j * 4) * FP, gr = y.createRadialGradient(cx, cz, 0, cx, cz, r);
@@ -1753,7 +1783,8 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       else {      // (by day, a real opening seen from below: sky blown out to near white with only a trace of blue at the rim, a crisp edge, a thin shade line where the roof's thickness meets it, and the soffit round it lit by the bounce)
         const g2 = y.createRadialGradient(cx, cz, r * 0.9, cx, cz, r * 2.2); g2.addColorStop(0, 'rgba(255,250,238,0.5)'); g2.addColorStop(0.35, 'rgba(255,248,235,0.16)'); g2.addColorStop(1, 'rgba(255,248,235,0)'); y.fillStyle = g2; y.fillRect(cx - r * 2.2, cz - r * 2.2, r * 4.4, r * 4.4);
         y.strokeStyle = 'rgba(96,88,78,0.30)'; y.lineWidth = Math.max(1.5, r * 0.07); y.beginPath(); y.arc(cx, cz, r * 1.01, 0, Math.PI * 2); y.stroke();
-        const g3 = y.createRadialGradient(cx, cz, 0, cx, cz, r); g3.addColorStop(0, 'rgba(253,254,255,1)'); g3.addColorStop(0.6, 'rgba(240,247,255,1)'); g3.addColorStop(0.9, 'rgba(208,228,249,1)'); g3.addColorStop(0.965, 'rgba(196,219,245,1)'); g3.addColorStop(1, 'rgba(196,219,245,0)'); y.fillStyle = g3; y.fillRect(cx - r, cz - r, 2 * r, 2 * r);
+        const g3 = y.createRadialGradient(cx, cz, 0, cx, cz, r); const sk = (c, a) => `rgba(${c.map((v, i) => Math.round(v + ([255, 238, 214][i] * (0.97 - 0.12 * a) - v) * goldW * 0.75))},${a < 1 ? 1 : 0})`;      // (the golden sky through the openings: warm and pale, a little deeper at the rim)
+        g3.addColorStop(0, sk([253, 254, 255], 0)); g3.addColorStop(0.6, sk([240, 247, 255], 0.6)); g3.addColorStop(0.9, sk([208, 228, 249], 0.9)); g3.addColorStop(0.965, sk([196, 219, 245], 0.965)); g3.addColorStop(1, sk([196, 219, 245], 1)); y.fillStyle = g3; y.fillRect(cx - r, cz - r, 2 * r, 2 * r);
       }
     }
     rect('hall-roof', 'ceiling', [0, 0], [HX, HZ], HH, false, jpg(c, 0.9));
