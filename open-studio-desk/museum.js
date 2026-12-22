@@ -93,7 +93,7 @@ export async function home(ctx) {
   const hasLive = rows => [...SL.values()].some(s => s.live);
   const SYm = await ctx.synth().catch(() => null);
   // ---- the building's plan (stage 2): spaces are added, removed and placed here; the description is written to the table museum_plan and the app builds whatever is valid ----
-  let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, selIt = null, bigBoard = false, view = null;      // view: the zoom of the plan ({ cx, cy, w } in metres; null = the whole building fits); selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
+  let PLAN = await api.plan().catch(() => null), selSp = null, placing = null, dragged = false, selIt = null, bigBoard = false, view = null;      // view: the zoom of the plan ({ cx, cy, w } in metres; null = the whole building fits); selIt: a coulisse ('st:<id>') or a pedestal ('ob:<n>') chosen on the plan; bigBoard: the plan fills the screen
   // the app hangs a slot only when it has a copy (content) or its slug is an exhibition the app knows (the Desk's demo shows from world.json are NOT made by the app), and only when the building has a house with that number
   const known = slug => !!slug && !HIDDEN.has('ex:' + slug) && (apps.some(x => x.slug === slug && x.src === 'virtual') || extras.some(x => x.slug === slug));
   const houseNos = () => SYm && SYm.planOf ? new Set(SYm.planOf(PLAN).spaces.filter(sp => sp.type === 'house').map(sp => sp.slot)) : null;
@@ -119,7 +119,9 @@ export async function home(ctx) {
   const planStep = async (from, to) => {                                         // undo (from = pHist) or redo (from = pFut)
     const prev = from.pop(); if (!prev) return toast('אין מה לבטל בתוכנית');
     try { to.push(PLAN || baseOf()); await writePlan(prev); selSp = null; selIt = null; draw(true); toast(from === pHist ? 'בוטל שינוי בתוכנית' : 'שוחזר שינוי בתוכנית'); } catch (e) { from.push(prev); to.pop(); fail(e); } };
-  const turnOf = sp => sp.type === 'house' ? { ...sp, dir: ((sp.dir || 0) + 90) % 360 } : { ...sp, dir: [-sp.dir[1], sp.dir[0]] };
+  // a quarter turn about the space's own middle, as a plan tool turns a shape (22.12: turned about its door, the 21 m Sistine room swung out of the building almost anywhere)
+  const turnOf = sp => { const F = footOf(sp), cx = F.reduce((t, q) => t + q[0], 0) / 4, cz = F.reduce((t, q) => t + q[1], 0) / 4, ox = sp.door[0] - cx, oz = sp.door[1] - cz, door = [snap(cx - oz), snap(cz + ox)];
+    return sp.type === 'house' ? { ...sp, door, dir: ((sp.dir || 0) + 90) % 360 } : { ...sp, door, dir: [-sp.dir[1], sp.dir[0]] }; };
   // ---- the hall's own furniture, drawn and arranged on the plan: coulisses (freestanding walls: x, z, length, angle, height; the works of an exhibition on their faces) and pedestals ([x, z, size, exhibition])
   const PED = { s: 0.3, m: 0.4, l: 0.6 }, PEDN = { s: 'קטן', m: 'בינוני', l: 'גדול' };
   const snap = v => Math.round(v * 4) / 4;
@@ -131,6 +133,7 @@ export async function home(ctx) {
     const F = itemFoot(kind, q), { w, d } = P.hall;
     if (F.some(([x, z]) => x < 0.3 || z < 0.3 || x > w - 0.3 || z > d - 0.3)) return 'חורג מהבניין';
     for (const o of P.spaces) if (sat(F, footOf(o, 0.2))) return 'על ' + nameOf(o);
+    for (const o of P.spaces) for (const g of (SYm.waysOf ? SYm.waysOf(o, P) : [])) if (sat(F, g.clear)) return 'מול פתח של ' + nameOf(o);
     if (P.pool && sat(F, rectPts(P.pool[0] - 0.5, P.pool[1] - 0.5, P.pool[2] + 0.5, P.pool[3] + 0.5))) return 'על הבריכה';
     for (const [x, z] of P.piers) if (sat(F, rectPts(x - 1, z - 1, x + 1, z + 1))) return 'על עמוד';
     if (sat(F, rectPts(P.entrance.at[0] - 1.5, d - 8, P.entrance.at[1] + 1.5, d))) return 'חוסם את הכניסה';
@@ -166,7 +169,8 @@ export async function home(ctx) {
       const cls = sp.type === 'section' ? 'b-s' : sp.tour ? 'b-r' : full ? 'b-h' : 'b-h b-e';
       const label = sp.type === 'section' ? (sp.name || (secOf(sp) || {}).title || 'אגף') : sp.name || (sp.tour ? (appOf(sp.tour) || { title: sp.tour }).title : String(sp.slot));
       const rot = sp.type === 'section' && Math.abs(sp.dir[1]) > Math.abs(sp.dir[0]) ? ` transform="rotate(-90 ${cx.toFixed(1)} ${cz.toFixed(1)})"` : '';
-      return `<g class="b-g${on ? ' on' : ''}" data-id="${esc(sp.id)}" tabindex="0" role="button" aria-label="${esc(nameOf(sp))}" aria-pressed="${on}"><polygon points="${pts}" class="${cls}"/>${c && full ? `<polygon points="${F.slice(0, 2).map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" class="b-door" style="stroke:${esc(c)}"/>` : ''}<text x="${cx.toFixed(1)}" y="${(cz + 1).toFixed(1)}" class="${sp.type === 'section' ? 'b-t' : sp.tour ? 'b-tr' : 'b-n'}"${rot}>${esc(label)}</text></g>`; }).join('');
+      const ways = (SYm.waysOf ? SYm.waysOf(sp, P) : []).map(g => { const u = [-g.n[1], g.n[0]], h = g.w / 2; return `<line x1="${(g.c[0] - u[0] * h).toFixed(2)}" y1="${(g.c[1] - u[1] * h).toFixed(2)}" x2="${(g.c[0] + u[0] * h).toFixed(2)}" y2="${(g.c[1] + u[1] * h).toFixed(2)}" class="b-way" data-way="${g.wall}"/>`; }).join('');      // (its other doorways: a gap in the outline, as an architect draws one)
+      return `<g class="b-g${on ? ' on' : ''}" data-id="${esc(sp.id)}" tabindex="0" role="button" aria-label="${esc(nameOf(sp))}" aria-pressed="${on}"><polygon points="${pts}" class="${cls}"/>${ways}${c && full ? `<polygon points="${F.slice(0, 2).map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" class="b-door" style="stroke:${esc(c)}"/>` : ''}<text x="${cx.toFixed(1)}" y="${(cz + 1).toFixed(1)}" class="${sp.type === 'section' ? 'b-t' : sp.tour ? 'b-tr' : 'b-n'}"${rot}>${esc(label)}</text></g>`; }).join('');
     const pool = P.pool ? `<rect x="${P.pool[0]}" y="${P.pool[1]}" width="${P.pool[2] - P.pool[0]}" height="${P.pool[3] - P.pool[1]}" rx="1" class="b-p"/>` : '';
     const piers = P.piers.map(([x, z]) => `<rect x="${x - 0.7}" y="${z - 0.7}" width="1.4" height="1.4" class="b-pier"/>`).join('');
     const items = P.stands.map(q => { const on = selIt === 'st:' + q.id, nm = q.show && q.show !== 'none' ? (showsInUse().find(x => x[0] === q.show) || [0, ''])[1] : '';
@@ -201,13 +205,25 @@ export async function home(ctx) {
         <p class="muted small" id="mp-err" style="color:#a03020"></p>
         <div class="dlg-b"><button class="btn" value="x">ביטול</button><button class="btn p" id="mp-go" value="go">המשך: בחירת מקום</button></div></form></dialog></section>`;
   };
+  // its doorways (22.12, the owner: several openings for big pavilions): the front is the way in; a big space (synth.js WAYS_M2) may open on up to two more walls,
+  //   each only where the floor in front of it is free (the same rule as a move: placeWhy)
+  const WAYN = { left: 'שמאל', right: 'ימין', back: 'אחורי' };
+  const waysOn = sp => (SYm.waysOf ? SYm.waysOf(sp, planNow()) : []).map(g => g.wall);
+  const waysCtl = sp => { const ok = SYm.wayWallsOf ? SYm.wayWallsOf(sp) : []; if (!ok.length) return '';
+    const on = waysOn(sp); return `<fieldset class="ways" id="pn-ways"><legend>פתחים <small>${1 + on.length} מתוך עד ${SYm.WAYS_MAX} · דלת ${SYm.WAY.w} × ${SYm.WAY.h} מ׳</small></legend>
+      <span class="way-b fixed" aria-disabled="true">קדמי · הכניסה</span>${ok.map(w => `<button type="button" class="way-b" data-way="${w}" aria-pressed="${on.includes(w)}">${WAYN[w]}</button>`).join('')}
+      <span class="muted small">שמאל וימין כפי שנכנסים בדלת הקדמית.${!Array.isArray(sp.ways) ? ' ברירת המחדל של המרחב.' : ''}</span></fieldset>`; };
+  const setWay = (sp, w) => { const on = waysOn(sp), next = on.includes(w) ? on.filter(x => x !== w) : [...on, w];
+    if (next.length > SYm.WAYS_MAX - 1) return toast(`עד ${SYm.WAYS_MAX} פתחים, כולל הכניסה`);
+    const t = { ...sp, ways: next }, why = whyNot(t, planNow()); if (why) return toast('אי אפשר: ' + why);
+    saveSpaces(`${nameOf(sp)}: ${1 + next.length} פתחים`, L => L.map(x => x.id === sp.id ? t : x), true); };
   // the side panel follows the selection: a pavilion's exhibition, an original space, or a themed wing
   const panel = () => {
     const sp = planNow() && planNow().spaces.find(s => s.id === selSp), it = planNow() && itemOf(planNow(), selIt);
     if (it) return itemPanel(it);
     if (sp && sp.type === 'section') { const sec = secOf(sp) || {}, bays = (sec.bays || []).length, works = (sec.bays || []).reduce((t, b) => t + (b.works || []).length, 0);
       return `<div class="ip-h"><div><span class="kind wing">אגף נושא · ${esc(sec.years || '')}</span><h2 dir="auto">${esc(nameOf(sp))}</h2></div><span class="chip ok">בבניין</span></div>
-        <p class="muted">${bays} מפרצים · ${works} עבודות. התוכן נבנה על ידי סוכן האוצר; כאן מחליטים אם האגף בבניין, איפה ולאיזה כיוון.</p>
+        <p class="muted">${bays ? `${bays} מפרצים · ${works} עבודות. ` : ''}התוכן נבנה על ידי סוכן האוצר; כאן מחליטים אם האגף בבניין, איפה ולאיזה כיוון. גרור אותו בתוכנית כדי להזיז.</p>${waysCtl(sp)}
         <div class="ip-acts"><button type="button" class="btn p wide" id="pn-walk">היכנס לאגף ↗</button><button type="button" class="btn wide" id="pn-move">הזז בתוכנית</button><button type="button" class="btn wide" id="pn-rot">סובב 90°</button><button type="button" class="btn q d wide" id="pn-del">הוצא מהבניין</button></div>`; }
     if (isTour(sp)) { const a = appOf(sp.tour) || { title: sp.tour };
       return `<div class="ip-h"><div><span class="kind">חלל מקורי · ביתן ${sp.slot}</span><h2 dir="auto">${esc(nameOf(sp))}</h2></div><span class="chip ok">בבניין</span></div>
@@ -445,7 +461,18 @@ export async function home(ctx) {
   function wireBase() {
     const svg = $('#mp-svg'); if (!svg) return;
     const pt = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(p.x), Math.round(p.y)]; };
-    $$('.b-g').forEach(g => { g.onclick = ev => { if (placing) return; ev.stopPropagation(); pickSp(g.dataset.id); }; g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickSp(g.dataset.id); } }; });
+    $$('.b-g').forEach(g => { g.onclick = ev => { if (placing) return; ev.stopPropagation(); if (dragged) { dragged = false; return; } pickSp(g.dataset.id); }; g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickSp(g.dataset.id); } }; });
+    // the selected space follows the pointer (a pavilion, a wing, the Sistine room): its outline green where it may stand, red with the reason where it may not; let go to place it
+    $$('.b-g.on').forEach(g => { g.onpointerdown = ev => { if (placing || ev.button) return; const P0 = planNow(), sp = P0.spaces.find(s => s.id === g.dataset.id); if (!sp) return;
+      ev.stopPropagation(); ev.preventDefault(); const svgP = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }, p0 = svgP(ev); let now = null, why = null;
+      try { g.setPointerCapture(ev.pointerId); } catch {}
+      g.onpointermove = e => { const p = svgP(e), dx = p[0] - p0[0], dz = p[1] - p0[1]; if (!now && Math.hypot(dx, dz) < 0.4) return;
+        now = { ...sp, door: [snap(sp.door[0] + dx), snap(sp.door[1] + dz)] }; why = whyNot(now, P0); g.style.opacity = '0.35';
+        $('#mp-ghost').innerHTML = `<polygon points="${footOf(now).map(q => q.join(',')).join(' ')}" class="${why ? 'b-bad' : 'b-ok'}"/><text x="${now.door[0].toFixed(1)}" y="${(now.door[1] - 1.2).toFixed(1)}" class="b-gw">${esc(why ? 'לא כאן: ' + why : 'אפשר')}</text>`; };
+      g.onpointerup = e => { g.onpointermove = g.onpointerup = null; try { g.releasePointerCapture(e.pointerId); } catch {} g.style.opacity = ''; $('#mp-ghost').innerHTML = '';
+        if (!now) return; dragged = true; setTimeout(() => { dragged = false; }, 80);
+        if (why) { toast('אי אפשר כאן: ' + why); return; } saveSpaces(`${nameOf(sp)} הוזז`, L => L.map(x => x.id === sp.id ? now : x), true); }; }; });
+    $$('#pn-ways [data-way]').forEach(b => { b.onclick = () => { const sp = planNow().spaces.find(s => s.id === selSp); if (sp) setWay(sp, b.dataset.way); }; });
     svg.addEventListener('click', () => { if (!placing && (selSp || selIt)) { selSp = null; selIt = null; draw(true); } });
     initZoom(svg); placeFloat();
     // the hall's coulisses and pedestals: pick, drag (snaps to a quarter metre), turn by the knob, edit by number

@@ -231,3 +231,8 @@ dialog.help{width:min(680px,94vw);max-height:90vh;overflow:auto}
 .pb.bad{background:#FDE9E6;border-color:#E3A59B}.pb.bad .pb-st i{background:#c0392b}
 .pb .pb-e{flex:1 0 100%;margin:0;padding:2px 0 4px;font-size:.85rem;color:#8a2417}
 .pb .pb-pr{all:unset;cursor:pointer;color:#8a2417;font-weight:600;text-decoration:underline;min-height:24px}
+/* a space's other doorways on the plan (22.12): a white gap in its outline; the openings control in the wing's panel */
+.mp-svg .b-way{stroke:#fffdf8;stroke-width:.9;stroke-linecap:butt;pointer-events:none}.mp-svg .b-g.on .b-way{stroke:#1f8a4c}.mp-svg .b-gw{font:600 1.6px system-ui,sans-serif;fill:#3a2f25;text-anchor:middle;pointer-events:none}
+.mp-svg .b-g.on{cursor:grab}
+.ways{border:1px solid #d9d2c3;border-radius:12px;padding:10px 12px;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ways legend{font-weight:600;padding:0 4px}.ways legend small{font-weight:400;color:#7a7266}
+.way-b{min-height:44px;min-width:64px;padding:0 14px;border-radius:10px;border:1px solid #cfc6b4;background:#fffdf8;font:inherit;cursor:pointer}.way-b[aria-pressed=true]{background:#1f8a4c;border-color:#1f8a4c;color:#fff}.way-b.fixed{display:inline-flex;align-items:center;background:#efeae0;color:#5f574b;cursor:default}

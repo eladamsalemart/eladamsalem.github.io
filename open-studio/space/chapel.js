@@ -29,8 +29,13 @@ export async function addChapel({ THREE, scene, spec, renderer, camera, bytes, m
 }
 
 async function build(THREE, scene, renderer, C, bytes, mark) {
-  const base = new URL('../' + C.base.replace(/\/?$/, '/'), import.meta.url).href;
+  const base = new URL((/^(\/|[a-z]+:)/i.test(C.base) ? '' : '../') + C.base.replace(/\/?$/, '/'), import.meta.url).href;      // (the Desk's preview hands it an absolute path: taken as it is)
   const L = C.len, W = C.w, HS = C.hs, HC = C.hc, A = W / 2, B = HC - HS, DW = C.door[0], DH = C.door[1], TH = C.th || 0.3, HO = HC + TH;
+  const WAYS = (C.ways || []).filter(g => (g.z === 1 || g.z === -1) && g.a - g.w / 2 > 0.5 && g.a + g.w / 2 < L - 0.5);      // (its side doorways, the plan's `ways`: z the side, a the middle along the axis)
+  // a long wall (inner at |z| = A, or the shell's outer face) as a shape in the plane's own x (the axis, mirrored on the +z side, which faces -z) with its doorways cut
+  const longShape = (side, mirror, w, x0, h, y0) => { const s = new THREE.Shape(); s.moveTo(x0, y0); s.lineTo(x0 + w, y0); s.lineTo(x0 + w, y0 + h); s.lineTo(x0, y0 + h); s.lineTo(x0, y0);
+    for (const g of WAYS.filter(q => q.z === side)) { const c = mirror ? -(g.a - L / 2) : g.a - L / 2, hp = new THREE.Path(); hp.moveTo(c - g.w / 2, y0 + 0.001); hp.lineTo(c - g.w / 2, y0 + g.h); hp.lineTo(c + g.w / 2, y0 + g.h); hp.lineTo(c + g.w / 2, y0 + 0.001); hp.lineTo(c - g.w / 2, y0 + 0.001); s.holes.push(hp); }
+    return s; };
   const ax = new THREE.Vector3(C.ax[0], 0, C.ax[1]), cr = new THREE.Vector3(C.cr[0], 0, C.cr[1]), frame = new THREE.Matrix4().makeBasis(ax, new THREE.Vector3(0, 1, 0), cr).setPosition(C.o[0], 0, C.o[1]);
   // --- the brick shell, seen from the hall: its four faces, the roof, the doorway's jambs and head, as ONE mesh (one draw wherever it is in view; the Square is near its
   //     draw budget, 22.12). Drawn first, before the room's pictures are even asked for, so the building stands as soon as the museum does.
@@ -38,7 +43,13 @@ async function build(THREE, scene, renderer, C, bytes, mark) {
   { const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js'), parts = [];
     const put = (geo, rotY, x, y, z, rotX = 0) => { geo.rotateX(rotX); geo.rotateY(rotY); geo.translate(x, y, z); parts.push(geo.index ? geo.toNonIndexed() : geo); };
     const face = (w, h) => { const q = new THREE.PlaneGeometry(w, h), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 2, uv.getY(i) * h / 2); return q; };      // (uv in 2 m: the stucco repeats at its true size)
-    put(face(L + 2 * TH, HO), 0, L / 2, HO / 2, A + TH); put(face(L + 2 * TH, HO), Math.PI, L / 2, HO / 2, -A - TH); put(face(W + 2 * TH, HO), -Math.PI / 2, -TH, HO / 2, 0);
+    for (const side of [1, -1]) { if (!WAYS.some(g => g.z === side)) { put(face(L + 2 * TH, HO), side > 0 ? 0 : Math.PI, L / 2, HO / 2, side * (A + TH)); continue; }
+      // (a face with doorways: mirrored like the plane it replaces, so its x is the axis; uv in 2 m)
+      const e = new THREE.ShapeGeometry(longShape(side, side < 0, L + 2 * TH, -(L / 2 + TH), HO, 0)), p = e.attributes.position, uv = e.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, p.getY(i) / 2);
+      put(e, side > 0 ? 0 : Math.PI, L / 2, 0, side * (A + TH)); }
+    for (const g of WAYS) { const zc = g.z * (A + TH / 2);      // (each side doorway's jambs and head, through the wall's whole depth)
+      put(face(TH, g.h), Math.PI / 2, g.a - g.w / 2, g.h / 2, zc); put(face(TH, g.h), -Math.PI / 2, g.a + g.w / 2, g.h / 2, zc); put(face(g.w, TH), 0, g.a, g.h, zc, Math.PI / 2); }
+    put(face(W + 2 * TH, HO), -Math.PI / 2, -TH, HO / 2, 0);
     put(face(L + 2 * TH, W + 2 * TH), 0, L / 2, HO, 0, -Math.PI / 2);
     { const s = new THREE.Shape(), WO = W / 2 + TH; s.moveTo(-WO, 0); s.lineTo(WO, 0); s.lineTo(WO, HO); s.lineTo(-WO, HO); s.lineTo(-WO, 0);
       const h = new THREE.Path(); h.moveTo(-DW / 2, 0); h.lineTo(-DW / 2, DH); h.lineTo(DW / 2, DH); h.lineTo(DW / 2, 0); h.lineTo(-DW / 2, 0); s.holes.push(h);
@@ -119,8 +130,10 @@ async function build(THREE, scene, renderer, C, bytes, mark) {
   };
   const plane = (w, h, rotY, at, m) => { const geo = new THREE.PlaneGeometry(w, h); const ms = new THREE.Mesh(geo, m); ms.rotation.y = rotY; ms.position.set(...at); g.add(ms); return ms; };
   const longTex = canvasTex(wallCanvas(L, HS, { windows: true }));
-  plane(L, HS, Math.PI, [L / 2, HS / 2, A], mat('#f2efe8')).material.map = longTex;     // (the side at +z; seen from inside)
-  plane(L, HS, 0, [L / 2, HS / 2, -A], mat('#f2efe8')).material.map = longTex;
+  for (const side of [1, -1]) { const at = [L / 2, HS / 2, side * A], rot = side > 0 ? Math.PI : 0;      // (the side at +z is turned to face in, so its shape is mirrored; a side with a doorway is the same plane with it cut)
+    if (!WAYS.some(g => g.z === side)) { plane(L, HS, rot, at, mat('#f2efe8')).material.map = longTex; continue; }
+    const geo = new THREE.ShapeGeometry(longShape(side, side > 0, L, -L / 2, HS, -HS / 2)), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + L / 2) / L, (p.getY(i) + HS / 2) / HS);
+    const m = new THREE.Mesh(geo, mat('#f2efe8')); m.material.map = longTex; m.rotation.y = rot; m.position.set(...at); m.name = 'chapel-wall-way'; g.add(m); }
   // the end walls: up to the springing, then the vault's own half-ellipse (the end lunette); the entrance wall has the door
   const endShape = door => { const s = new THREE.Shape(); s.moveTo(-A, 0); s.lineTo(A, 0); s.lineTo(A, HS); s.absellipse(0, HS, A, B, 0, Math.PI, false); s.lineTo(-A, 0);
     if (door) { const h = new THREE.Path(); h.moveTo(-DW / 2, 0.001); h.lineTo(-DW / 2, DH); h.lineTo(DW / 2, DH); h.lineTo(DW / 2, 0.001); h.lineTo(-DW / 2, 0.001); s.holes.push(h); } return s; };
@@ -174,13 +187,16 @@ async function build(THREE, scene, renderer, C, bytes, mark) {
   // --- portal culling and the levels ----------------------------------------------------------------------------------------------
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), doorBox = new THREE.Box3(), cl = new THREE.Vector3(), sph = new THREE.Sphere(), dir = new THREE.Vector3(), to = new THREE.Vector3();
   doorBox.setFromPoints([new THREE.Vector3(L, 0, -DW / 2), new THREE.Vector3(L + 0.35, DH, DW / 2)].map(v => v.applyMatrix4(g.matrix)));
+  const wayBox = WAYS.map(w => new THREE.Box3().setFromPoints([new THREE.Vector3(w.a - w.w / 2, 0, w.z * A), new THREE.Vector3(w.a + w.w / 2, w.h, w.z * (A + TH + 0.35))].map(v => v.applyMatrix4(g.matrix))));
   let seenAt = 0, lastServe = 0, inside = false, everSeen = false, focusIds = [];
   function update(cam, now) {
     cam.updateMatrixWorld(); cl.copy(cam.position).applyMatrix4(inv);
     inside = cl.x > -0.05 && cl.x < L + 0.05 && Math.abs(cl.z) < A + 0.05 && cl.y < HC;
     pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     const dDoor = Math.hypot(cl.x - L, cl.z), atDoor = cl.x > L - 0.1 && cl.x < L + 1.2 && Math.abs(cl.z) < DW / 2 + 0.6;
-    const vis = inside || atDoor || (cl.x > L + 0.5 && dDoor < DOOR_FAR && fr.intersectsBox(doorBox));      // (in front of the outer face, 0.3 m out: beside or behind it the doorway shows nothing of the inside)
+    // (the side doorways the same way: in one, or out in front of its face and within DOOR_FAR with it in view)
+    const atWay = WAYS.some((w, k) => { const out = w.z * cl.z; return (Math.abs(cl.x - w.a) < w.w / 2 + 0.6 && out > A - 0.1 && out < A + TH + 1.2) || (out > A + TH + 0.5 && Math.hypot(cl.x - w.a, out - A) < DOOR_FAR && fr.intersectsBox(wayBox[k])); });
+    const vis = inside || atDoor || atWay || (cl.x > L + 0.5 && dDoor < DOOR_FAR && fr.intersectsBox(doorBox));      // (in front of the outer face, 0.3 m out: beside or behind it the doorway shows nothing of the inside)
     if (vis !== g.visible) { g.visible = vis; mark(); }
     if (labelMesh) { const near = Math.hypot(cl.x - L, cl.z) < 25 && cl.x > L; if (near !== labelMesh.visible) { labelMesh.visible = near; mark(); } }      // (the label within reading distance only)
     if (vis) { seenAt = now; everSeen = true; }
@@ -211,7 +227,7 @@ async function build(THREE, scene, renderer, C, bytes, mark) {
   return {
     update,
     tint(on) { for (const it of items) it.mesh.material.color.set(on ? '#ff00ff' : it.tex ? '#ffffff' : it.base); g.traverse(o => { if (o.isMesh && !items.some(it => it.mesh === o)) o.material.color.set(on ? '#ff00ff' : '#f2efe8'); }); mark(); },
-    info: () => ({ layout: { o: C.o, ax: C.ax, cr: C.cr, len: L, w: W, hs: HS, hc: HC }, visible: g.visible, inside, mb: +held().toFixed(1), ktx: !!ktx, loads: { ...loads }, focus: focusIds,
+    info: () => ({ layout: { o: C.o, ax: C.ax, cr: C.cr, len: L, w: W, hs: HS, hc: HC, ways: WAYS }, visible: g.visible, inside, mb: +held().toFixed(1), ktx: !!ktx, loads: { ...loads }, focus: focusIds,
       items: items.map(it => [it.id, it.level, it.want, it.tex ? [it.tex.image.width, it.tex.image.height] : null, +(it.d || 0).toFixed(1)]) }),
   };
 }

@@ -2040,6 +2040,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory: texMB,
     deep: () => dzl.info(),      // the deep layer: on, the work, its level and long side, tiles, GPU uploads (texSubImage2D) and bytes, atlas MB
+    crossings: (a, b) => (spec.solids || []).filter(([cx, cz, dx, dz]) => { const [ax, az] = a, [bx, bz] = b, d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax), d3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx); return d1 * d2 < 0 && d3 * d4 < 0; }).length,      // the plan's wall lines a walk from a to b ([x, z]) would cross: 0 = a way through
+    wayDrops: () => spec.wingDrop || [],
     chapel: () => (chapel ? chapel.info() : null), chapelTint: on => { if (chapel) chapel.tint(!!on); dirty = true; return !!chapel; },      // the Sistine room: visible, inside, each picture's level and size, MB held
     life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE }),
     water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),

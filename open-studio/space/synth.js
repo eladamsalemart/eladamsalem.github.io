@@ -1414,13 +1414,20 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       slate: () => { const c = canvas(512, 512), x = c.getContext('2d'); x.fillStyle = '#5a5a58'; x.fillRect(0, 0, 512, 512); noise(x, 512, 512, 7000, 0.12); x.strokeStyle = 'rgba(20,20,20,0.3)'; for (let k = 0; k <= 512; k += 170) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, 512); x.stroke(); } return jpg(c, 0.88); },
     };
     let b0 = 0, prev = null; const sects = [];
+    // its other doorways (the plan's `ways`): a side one in the bay its place falls in (kept clear of the bay's text and its ends), the back one in the middle of the last bay
+    const WS = sec.ways || [], backWay = WS.some(g => g.wall === 'back'), totLen = bays.reduce((t, q) => t + q.len, 0);
     for (const [i, bay] of bays.entries()) {
-      const aL = bay.aL, aR = bay.aR, len = bay.len, h = bay.h, wtex = wallTex(bay.wall || '#efe9de', false), fTex = (finish[bay.floor] || finish.oak)(), b1 = b0 + len;
+      const aL = bay.aL, aR = bay.aR, len = bay.len, h = bay.h, wtex = wallTex(bay.wall || '#efe9de', false), fTex = (finish[bay.floor] || finish.oak)(), b1 = b0 + len, last = i === bays.length - 1;
+      const sideAt = nm => { const g = WS.find(q => q.wall === nm); if (!g) return null; const at = Math.min(Math.max(g.at, 0), totLen - 0.01); if (at < b0 || (at >= b1 && !last)) return null;
+        return Math.min(Math.max(at, b0 + 1.3), b1 - 1.3); };      // (b along the wing: from the front; where the plan has it, inside its bay)
+      const wL = sideAt('left'), wR = sideAt('right'), DWY = WAY.w, cut = b => [[b - DWY / 2, b + DWY / 2]];
       orect(`${sec.id}${i}-floor`, 'wall', P, R, o, aL, aR, b0, b1, 0.004, true, fTex);
       orect(`${sec.id}${i}-ceil`, 'ceiling', P, R, o, aL, aR, b0, b1, h, false, bay.sky ? sky : plain('#f5f2ec'));
-      const left = wall(`${sec.id}${i}-l`, ...P(aL, b0 + len / 2), R[0], R[1], len, { h, tex: wtex });
-      const right = wall(`${sec.id}${i}-r`, ...P(aR, b0 + len / 2), -R[0], -R[1], len, { h, tex: wtex });
-      for (const [nm, a, nx, nz] of [['l', aL - 0.3, -R[0], -R[1]], ['r', aR + 0.3, R[0], R[1]]]) wall(`${sec.id}${i}-sk${nm}`, ...P(a, b0 + len / 2), nx, nz, len, { h, tex: stoneTex, noSolid: true });
+      // (a wall's own s: the left wall runs with the walk (s = b - b0), the right against it (s = b1 - b); a doorway goes through the 30 cm to the stone skin, its jambs and head at that depth)
+      const left = wall(`${sec.id}${i}-l`, ...P(aL, b0 + len / 2), R[0], R[1], len, { h, tex: wtex, ...(wL != null ? { holes: cut(wL - b0), depth: 0.3 } : {}) });
+      const right = wall(`${sec.id}${i}-r`, ...P(aR, b0 + len / 2), -R[0], -R[1], len, { h, tex: wtex, ...(wR != null ? { holes: cut(b1 - wR), depth: 0.3 } : {}) });
+      const skL = len + (last && backWay ? 0.3 : 0);      // (with a back doorway the far wall's skin stands at the full 30 cm: the side skins run on to meet it)
+      for (const [nm, a, nx, nz, wb, sOf] of [['l', aL - 0.3, -R[0], -R[1], wL, b => b0 + skL - b], ['r', aR + 0.3, R[0], R[1], wR, b => b - b0]]) wall(`${sec.id}${i}-sk${nm}`, ...P(a, b0 + skL / 2), nx, nz, skL, { h, tex: stoneTex, noSolid: true, ...(wb != null ? { holes: cut(sOf(wb)) } : {}) });
       // the dividing wall at the end of this bay (or the facade, for the first): spans both bays, one opening
       const next = bays[i + 1];
       if (i === 0) {                                                       // the facade, with the way in and the title over it
@@ -1443,27 +1450,32 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
         void wide;
       } else {                                                             // the last bay: a closed far wall with what comes next
         const aC = (aL + aR) / 2, w = aR - aL;
-        const fw = wall(`${sec.id}-far`, ...P(aC, b1), -o[0], -o[1], w, { h, tex: wtex });
-        wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.03), o[0], o[1], w, { h, tex: stoneTex, noSolid: true });
+        const bg = WS.find(q => q.wall === 'back'), aW = bg ? Math.min(Math.max((bg.c[0] - dx) * R[0] + (bg.c[1] - dz) * R[1], aL + 1.3), aR - 1.3) : aC;      // (the back doorway where the plan has it, inside the last bay)
+        const fw = wall(`${sec.id}-far`, ...P(aC, b1), -o[0], -o[1], w, { h, tex: wtex, ...(backWay ? { holes: cut(aW - aL), depth: 0.3 } : {}) });
+        if (backWay) wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.3), o[0], o[1], w + 0.6, { h, tex: stoneTex, noSolid: true, holes: cut(aC + (w + 0.6) / 2 - aW) });      // (a way on into the hall: the far wall at the wing's 30 cm)
+        else wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.03), o[0], o[1], w, { h, tex: stoneTex, noSolid: true });
         if (sec.after) { const cv = canvas(640, 260), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 260); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top'; x.font = 'italic 600 40px Georgia, serif'; x.fillText('Next: ' + sec.after, 30, 40);
           x.font = '400 24px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; if (isHe) { x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(T('A new wing opens here.'), 610, 110); x.direction = 'inherit'; x.textAlign = 'left'; } else x.fillText('A new wing opens here.', 30, 110);
-          const c = fw.at(w / 2), u = [fw.n[1], 0, -fw.n[0]]; surfaces.push({ name: `${sec.id}-next`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + fw.n[0] * 0.012 - u[0] * 1.6, 2.7, c[1] + fw.n[1] * 0.012 - u[2] * 1.6], u, v: [0, -1, 0], size: [3.2, 1.3], normal: [fw.n[0], 0, fw.n[1]], openings: [] }); }
+          const c = fw.at(aW - aL), u = [fw.n[1], 0, -fw.n[0]]; surfaces.push({ name: `${sec.id}-next`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + fw.n[0] * 0.012 - u[0] * 1.6, backWay ? Math.min(h - 0.3, WAY.h + 0.25 + 1.3) : 2.7, c[1] + fw.n[1] * 0.012 - u[2] * 1.6], u, v: [0, -1, 0], size: [3.2, 1.3], normal: [fw.n[0], 0, fw.n[1]], openings: [] }); }      // (over the doorway when there is one)
       }
       // the bay's wall text, beside the way in, on the left wall
+      const ps = wL != null && wL - b0 - DWY / 2 < 1.9 + 0.8 + 0.3 ? wL - b0 + DWY / 2 + 1.1 : Math.min(1.9, len / 2);      // (beside the way in, or just past a doorway there)
       { const cv = canvas(640, 520), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 520); x.fillStyle = 'rgba(40,36,30,0.92)'; x.textBaseline = 'top'; x.font = 'italic 600 34px Georgia, serif'; x.fillText(String(bay.title).slice(0, 32), 30, 28);
         x.font = '400 20px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(bay.years || '', 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)';
         (String(bay.text || '').match(/.{1,46}(\s|$)/g) || []).slice(0, 10).forEach((ln, k) => x.fillText(ln.trim(), 30, 122 + k * 32));
-        const c = left.at(Math.min(1.9, len / 2)), n = left.n, u = [n[1], 0, -n[0]];
+        const c = left.at(ps), n = left.n, u = [n[1], 0, -n[0]];
         surfaces.push({ name: `${sec.id}${i}-text`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + n[0] * 0.012 - u[0] * 0.8, 2.5, c[1] + n[1] * 0.012 - u[2] * 0.8], u, v: [0, -1, 0], size: [1.6, 1.3], normal: [n[0], 0, n[1]], openings: [] }); }
       // paintings: along the left wall (from the way in) and the right wall, at their real size
-      const runs = [{ w: left, from: 3.6 }, { w: right, from: 0.6 }], ws = (bay.works || []).map(s => cr[s]).filter(Boolean);
+      // (a wall with a doorway hangs on either side of it, never across it)
+      const runsOf = (w, from, d) => d == null ? [{ w, from, to: len }] : [{ w, from, to: d - DWY / 2 - 0.15 }, { w, from: d + DWY / 2 + 0.05, to: len }].filter(q => q.to - q.from > 1.2);
+      const runs = [...runsOf(left, Math.max(3.6, ps + 1.1), wL != null ? wL - b0 : null), ...runsOf(right, 0.6, wR != null ? b1 - wR : null)], ws = (bay.works || []).map(s => cr[s]).filter(Boolean);
       const sized = [];
       for (const c of ws) {
         const a = (await sizeOf({ image: c.thumb }, src)).aspect || 1, long = Math.min(280, Math.max(...(c.size_cm || [70, 90]).map(Number).filter(v => v > 0)) || 90);
         sized.push({ c, w: (a >= 1 ? long : long * a) / 100, h: (a >= 1 ? long / a : long) / 100 });
       }
       const GAP = 0.55; let ri = 0; const bucket = runs.map(() => []);
-      for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].w.len - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
+      for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].to - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
         const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
         hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
@@ -1506,20 +1518,25 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
 //   spaces: [ { id, type: 'house', slot, door: [x, z], dir }                the room of Desk slot `slot` (8 x 6 m), its door at `door`, running `dir` degrees from it (0 east, 90 south, 270 north)
 //             { id, type: 'section', section, door: [x, z], dir: [ox, oz] } a history section (data/museum/sections.json, by id), attached at `door`, running `dir` (a unit vector)
 //             { id, type: ..., enabled: false }                            any space can be switched off (stage 2: add / remove a space on the Desk; the app already builds any valid plan) ]
+// where the Sistine room stands by default (22.12, the owner: "just place it", then he moves it on the Desk like any pavilion; design/museum-sky/sistine/PLACEMENT.md):
+//   a (the default): beside David and the Renaissance wing's door (door to the south); b: on the walk in from the entrance (door to the east, at the axis); c: off the Square by
+//   the sculptures (door to the north); n: the north wall, as first merged. ?chapel=a|b|c|n shows each; a plan the Desk saved with the Sistine in it decides, whatever this says.
+const CHAPEL_OPTS = { a: { door: [35, 61.5], dir: [0, -1] }, b: { door: [47.15, 54], dir: [-1, 0] }, c: { door: [63, 45], dir: [0, 1] }, n: { door: [48.25, 4.75], dir: [-1, 0] } };
+const CHAPEL_AT = CHAPEL_OPTS[typeof location !== 'undefined' && (/[?&]chapel=([abcn])\b/.exec(location.search + location.hash) || [])[1]] || CHAPEL_OPTS.a;
 export const SKY_PLAN = {
   version: 1,
   hall: { w: 96, d: 72, h: 14 }, entrance: { at: [43, 53] }, start: { pos: [48, 66.5], look: [48, 34] },
   pool: [40, 30, 60, 38], piers: [[29, 26], [70, 24], [29, 48], [70, 48], [48, 26], [48, 48]],
   stands: [{ id: 'pl-a', x: 38, z: 26.5, len: 4, rot: 12, h: 3.2 }, { id: 'pl-b', x: 62, z: 43, len: 4, rot: -20, h: 3.2 }, { id: 'pl-c', x: 44, z: 45.5, len: 3.6, rot: 6, h: 3.2 }],
-  objects: [[56, 46], [37, 43], [67, 33]],
+  objects: [[56, 46], [27.5, 40], [67, 33]],      // (the second pedestal moved from (37, 43) for the Sistine room, 22.12)
   spaces: [
     { id: 'house-1', type: 'house', slot: 1, door: [41, 21], dir: 270 }, { id: 'house-2', type: 'house', slot: 2, door: [52, 18.5], dir: 273 }, { id: 'house-3', type: 'house', slot: 3, door: [31, 19.5], dir: 268 },
     { id: 'house-4', type: 'house', slot: 4, door: [63, 20.5], dir: 272 }, { id: 'house-5', type: 'house', slot: 5, door: [78, 26], dir: 2 }, { id: 'house-6', type: 'house', slot: 6, door: [77.5, 44], dir: -3 },
-    { id: 'house-7', type: 'house', slot: 7, door: [32, 53], dir: 92 }, { id: 'house-8', type: 'house', slot: 8, door: [64, 54.5], dir: 88 },
+    { id: 'house-7', type: 'house', slot: 7, door: [21, 53], dir: 92 }, { id: 'house-8', type: 'house', slot: 8, door: [64, 54.5], dir: 88 },
     { id: 'ritual', type: 'house', slot: 57, tour: 'ritual', door: [79, 60], dir: 0 },
     { id: 'renaissance', type: 'section', section: 'renaissance', door: [14, 47], dir: [0, -1] },
     // the half-scale Sistine Chapel (22.12): its door in the middle of its east end, the room running west to the altar wall, as in Rome; foot: its outline [across0, across1, 0, length] in metres
-    { id: 'sistine', type: 'section', section: 'sistine', door: [48.25, 4.75], dir: [-1, 0], foot: [-3.65, 3.65, 0, 21.05] },
+    { id: 'sistine', type: 'section', section: 'sistine', ...CHAPEL_AT, foot: [-3.65, 3.65, 0, 21.05] },
   ],
 };
 // the public works standing in the hall: the plan's list (ids, a place of its own or the work's default place), or, with none in the plan, every default work at its place
@@ -1532,7 +1549,8 @@ export function planOf(p) {
   if (!p || typeof p !== 'object') return SKY_PLAN;
   const D = SKY_PLAN, h = p.hall || {}, hall = { w: num(h.w, 30, 220, D.hall.w), d: num(h.d, 30, 220, D.hall.d), h: num(h.h, 6, 30, D.hall.h) };
   const spaces = (Array.isArray(p.spaces) ? p.spaces : D.spaces).filter(sp => sp && sp.enabled !== false && (sp.type === 'house' ? Number.isInteger(sp.slot) && sp.slot >= 1 && sp.slot <= 64 && pt(sp.door) && typeof sp.dir === 'number'
-    : sp.type === 'section' ? typeof sp.section === 'string' && pt(sp.door) && pt(sp.dir) : false));
+    : sp.type === 'section' ? typeof sp.section === 'string' && pt(sp.door) && pt(sp.dir) : false))
+    .map(sp => 'ways' in sp && !Array.isArray(sp.ways) ? (({ ways, ...q }) => q)(sp) : Array.isArray(sp.ways) ? { ...sp, ways: [...new Set(sp.ways.filter(w => WAY_WALLS.includes(w)))].slice(0, WAYS_MAX - 1) } : sp);      // (ways: the space's other doorways, below)
   const P = { version: 1, hall, entrance: { at: Array.isArray(p.entrance && p.entrance.at) && p.entrance.at.length === 2 ? p.entrance.at : D.entrance.at },
     start: { pos: pt(p.start && p.start.pos, [hall.w / 2, hall.d - 5.5]), look: pt(p.start && p.start.look, [hall.w / 2, hall.d / 2]) },
     pool: p.pool === null ? null : (Array.isArray(p.pool) && p.pool.length === 4 && p.pool.every(v => typeof v === 'number') ? p.pool : D.pool),
@@ -1549,24 +1567,56 @@ export function planOf(p) {
 }
 // ONE rule for where a space may stand, shared by the Desk (it shows red and refuses) and tests. The app itself builds whatever planOf keeps, so the Desk is the gate.
 // a space's footprint on the floor: four corners (house: 8 x 6 m and its porch; history wing: a long chain of bays), `pad` metres larger than the walls
-export const placeFoot = (sp, pad = 0) => { const rad = d => d * Math.PI / 180, door = sp.door, o = sp.type === 'house' ? [Math.cos(rad(sp.dir)), Math.sin(rad(sp.dir))] : sp.dir, R = [-o[1], o[0]];
-  const [l0, l1, d0, d1] = sp.type === 'house' ? [-4.1, 4.1, -0.3, 7.9] : Array.isArray(sp.foot) && sp.foot.length === 4 ? sp.foot : [-5, 11, 0, 41], c = (a, b) => [door[0] + R[0] * a + o[0] * b, door[1] + R[1] * a + o[1] * b];
+// (a history wing with no foot of its own: the Renaissance wing's bays with their 30 cm walls, across -9.3..11.3 and 41.6 m deep; it was [-5, 11, 0, 41], which left its
+//  widest bays outside the rule, 22.12)
+const footDims = sp => sp.type === 'house' ? [-4.1, 4.1, -0.3, 7.9] : Array.isArray(sp.foot) && sp.foot.length === 4 ? sp.foot : [-9.3, 11.3, -0.3, 41.3];
+const axesOf = sp => { const o = sp.type === 'house' ? [Math.cos(sp.dir * Math.PI / 180), Math.sin(sp.dir * Math.PI / 180)] : sp.dir; return { o, R: [-o[1], o[0]], c: (a, b) => [sp.door[0] - o[1] * a + o[0] * b, sp.door[1] + o[0] * a + o[1] * b] }; };
+export const placeFoot = (sp, pad = 0) => { const [l0, l1, d0, d1] = footDims(sp), { c } = axesOf(sp);
   return [c(l0 - pad, d0 - pad), c(l1 + pad, d0 - pad), c(l1 + pad, d1 + pad), c(l0 - pad, d1 + pad)]; };
 export const placeSat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], nz = p[0] - q[0], pr = Q => Q.map(v => v[0] * nx + v[1] * nz), a = pr(A), b = pr(B);
     if (Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a)) return false; } return true; };
 export const placeRect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const PED_R = { s: 0.3, m: 0.4, l: 0.6 };
+const standRect = (s, half) => { const a = s.rot * Math.PI / 180, c = [Math.cos(a), Math.sin(a)], n = [-c[1], c[0]], h = s.len / 2;
+  return [[s.x - c[0] * h - n[0] * half, s.z - c[1] * h - n[1] * half], [s.x + c[0] * h - n[0] * half, s.z + c[1] * h - n[1] * half], [s.x + c[0] * h + n[0] * half, s.z + c[1] * h + n[1] * half], [s.x - c[0] * h + n[0] * half, s.z - c[1] * h + n[1] * half]]; };
+// several ways in (22.12, the owner: "let's have several openings for big pavilions"): a space of at least WAYS_M2 on the floor (today the history wings and the Sistine room;
+// a house is 8 x 6 m) may have a doorway on more walls than its front, WAYS_MAX in all. sp.ways: its other walls, in its own frame as seen walking in at the front door
+// ('left' | 'right' | 'back'); absent: the default of its kind, kept only where nothing stands in front of it; [] = the front alone. Each is M4's door, WAY.w x WAY.h,
+// through the wall's whole depth, with WAY.clear metres in front of it kept free by placeWhy (no opening is ever blocked). The Sistine's back is the altar wall: never cut.
+export const WAYS_M2 = 80, WAYS_MAX = 3, WAY = { w: 1.8, h: 2.7, clear: 1.6 }, WAY_WALLS = ['left', 'right', 'back'];
+const WAY_DEF = { sistine: ['right'], renaissance: ['back'] }, WAY_N = { left: 'בקיר השמאלי', right: 'בקיר הימני', back: 'בקיר האחורי' };
+export const wayWallsOf = sp => { const [l0, l1, d0, d1] = footDims(sp); return sp.type !== 'section' || (l1 - l0) * (d1 - d0) < WAYS_M2 ? [] : sp.section === 'sistine' ? ['left', 'right'] : WAY_WALLS; };
+// where each doorway is: `at` metres from the front along a side (the Sistine's in its fifth bay from the altar, under the fresco band), the back's across its whole width;
+// c: its middle on the outer face, n: outward, clear: the floor in front of it that stays free
+const wayGeom = (sp, wall) => { const [l0, l1, d0, d1] = footDims(sp), { o, R, c } = axesOf(sp), K = WAY.clear, hw = WAY.w / 2 + 0.4;
+  if (wall === 'back') return { wall, at: null, c: c((l0 + l1) / 2, d1), n: o, w: WAY.w, h: WAY.h, clear: [c(l0, d1), c(l1, d1), c(l1, d1 + K), c(l0, d1 + K)] };
+  const at = sp.section === 'sistine' ? 5.4 : (d0 + d1) / 2, e = wall === 'left' ? l0 : l1, s = wall === 'left' ? -1 : 1;
+  return { wall, at, c: c(e, at), n: [R[0] * s, R[1] * s], w: WAY.w, h: WAY.h, clear: [c(e, at - hw), c(e, at + hw), c(e + s * K, at + hw), c(e + s * K, at - hw)] }; };
+// what stands in front of a doorway (Hebrew, for the Desk), or null
+export const wayBlock = (g, sp, P) => { const Q = g.clear, { w, d } = P.hall;
+  if (Q.some(([x, z]) => x < 0.3 || z < 0.3 || x > w - 0.3 || z > d - 0.3)) return 'מול קיר הזכוכית';
+  for (const o of P.spaces) if (o.id !== sp.id && placeSat(Q, placeFoot(o))) return 'מול מרחב אחר';
+  if (P.pool && placeSat(Q, placeRect(P.pool[0] - 0.3, P.pool[1] - 0.3, P.pool[2] + 0.3, P.pool[3] + 0.3))) return 'מול הבריכה';
+  for (const [x, z] of P.piers) if (placeSat(Q, placeRect(x - 1, z - 1, x + 1, z + 1))) return 'מול עמוד';
+  for (const s of P.stands) if (placeSat(Q, standRect(s, 0.5))) return 'מול קוליסה';
+  for (const q of P.objects) { const h = (PED_R[q[2]] || 0.4) / 2 + 0.3; if (placeSat(Q, placeRect(q[0] - h, q[1] - h, q[0] + h, q[1] + h))) return 'מול פודיום'; }
+  return null; };
+// a space's other doorways as built: the ones the Desk set (it checked them), or its kind's default where nothing is in front of it (P given)
+export const waysOf = (sp, P) => { const ok = wayWallsOf(sp); if (!ok.length) return [];
+  const set = Array.isArray(sp.ways), L = [...new Set(set ? sp.ways : (WAY_DEF[sp.section] || []))].filter(w => ok.includes(w)).slice(0, WAYS_MAX - 1).map(w => wayGeom(sp, w));
+  return set || !P ? L : L.filter(g => !wayBlock(g, sp, P)); };
 export function placeWhy(sp, P) {                                                // null when the place is good, else what is in the way (Hebrew, for the Desk)
   const rad = d => d * Math.PI / 180, F = placeFoot(sp, 0.4), { w, d } = P.hall, sat = placeSat, rectPts = placeRect;
   if (F.some(([x, z]) => x < 0.6 || z < 0.6 || x > w - 0.6 || z > d - 0.6)) return 'חורג מהבניין';
   for (const o of P.spaces) if (o.id !== sp.id && sat(F, placeFoot(o))) return 'נוגע במרחב אחר';
   if (P.pool && sat(F, rectPts(P.pool[0] - 1, P.pool[1] - 1, P.pool[2] + 1, P.pool[3] + 1))) return 'על הבריכה';
   for (const [x, z] of P.piers) if (sat(F, rectPts(x - 1.5, z - 1.5, x + 1.5, z + 1.5))) return 'על עמוד';
-  for (const s of P.stands) { const a = rad(s.rot), c = [Math.cos(a), Math.sin(a)], n = [-c[1], c[0]], h = s.len / 2;
-    if (sat(F, [[s.x - c[0] * h - n[0] * 0.8, s.z - c[1] * h - n[1] * 0.8], [s.x + c[0] * h - n[0] * 0.8, s.z + c[1] * h - n[1] * 0.8], [s.x + c[0] * h + n[0] * 0.8, s.z + c[1] * h + n[1] * 0.8], [s.x - c[0] * h + n[0] * 0.8, s.z - c[1] * h + n[1] * 0.8]])) return 'על קוליסה'; }
+  for (const s of P.stands) if (sat(F, standRect(s, 0.8))) return 'על קוליסה';
   for (const q of P.objects) { const h = Math.max(0.5, (PED_R[q[2]] || 0.4) / 2 + 0.3); if (sat(F, rectPts(q[0] - h, q[1] - h, q[0] + h, q[1] + h))) return 'על פודיום'; }
   if (sat(F, rectPts(P.entrance.at[0] - 2, d - 9, P.entrance.at[1] + 2, d))) return 'חוסם את הכניסה';
   if (sat(F, rectPts(P.start.pos[0] - 3, P.start.pos[1] - 3, P.start.pos[0] + 3, P.start.pos[1] + 3))) return 'על נקודת ההגעה';
+  if (Array.isArray(sp.ways)) for (const g of waysOf(sp)) { const why = wayBlock(g, sp, P); if (why) return `הפתח ${WAY_N[g.wall]} ${why}`; }      // (its own doorways open onto free floor)
+  for (const o of P.spaces) if (o.id !== sp.id) for (const g of waysOf(o, P)) if (sat(F, g.clear)) return 'חוסם פתח של מרחב אחר';      // (and it stands in front of nobody's)
   return null; }
 export function skyLayout(plan = SKY_PLAN) {
   return planOf(plan).spaces.filter(sp => sp.type === 'house').map((sp, slot) => { const a = sp.dir * Math.PI / 180, o = [Math.cos(a), Math.sin(a)]; return { slot, j: slot % 8, c: sp.door, o, r: [-o[1], o[0]], id: sp.id, no: sp.slot }; });
@@ -2255,11 +2305,11 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const [g0, g1] = PLAN.entrance.at; gl('n', 0, 0, HX, 0, 0, 1, 0, HX); gl('e', HX, 0, HX, HZ, -1, 0, 0, HZ); gl('w', 0, 0, 0, HZ, 1, 0, 0, HZ); gl('s0', 0, HZ, HX, HZ, 0, -1, 0, g0); gl('s1', 0, HZ, HX, HZ, 0, -1, g1, HX);
     for (const [x, z] of PLAN.piers) for (const [nx, nz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const ux = -nz, uz = nx; arch(`pier${x}-${z}-${nx}${nz}`, 'pier', { origin: [x + nx * 0.72 - ux * 0.7, hh, z + nz * 0.72 - uz * 0.7], u: [ux, 0, uz], v: [0, -1, 0], size: [1.4, hh], normal: [nx, 0, nz] }); } }
   let endZ = 0;
-  const placed = (opts.sections || []).map(sec => { const sp = PLAN.spaces.find(q => q.type === 'section' && q.section === sec.id); return sp ? { ...sec, door: { x: sp.door[0], z: sp.door[1], o: sp.dir } } : null; }).filter(Boolean);
+  const placed = (opts.sections || []).map(sec => { const sp = PLAN.spaces.find(q => q.type === 'section' && q.section === sec.id); return sp ? { ...sec, door: { x: sp.door[0], z: sp.door[1], o: sp.dir }, ways: waysOf(sp, PLAN) } : null; }).filter(Boolean);      // (ways: its other doorways, the plan's rule)
   // the half-scale Sistine Chapel (22.12, the owner: half scale, from public-domain photographs): a closed brick box with one door in its east end,
   // drawn here like the museum's other walls (its outer faces, the door's jambs and head at the wall's depth, the roof, its label beside the door);
   // its inside (the vault and every fresco) is space/chapel.js, drawn only when near or inside (spec.chapels). Sizes: data/museum/sections.json.
-  const chapels = [];
+  const chapels = [], wingDrop = [];      // (wingDrop: a wing's works that found no wall to hang on: the check counts them)
   const chapelOf = sec => {
     const L = sec.len || 20.45, Wd = sec.w || 6.7, HS = sec.hs || 8, HC = sec.hc || 10.4, A = Wd / 2, TH = 0.3, HO = HC + TH, dw = sec.doorW || 1.8, dh = sec.doorH || 2.7;
     const o = sec.door.o, ax = [-o[0], -o[1]], cr = [-ax[1], ax[0]], O = [sec.door.x + o[0] * (TH + L), sec.door.z + o[1] * (TH + L)];
@@ -2267,9 +2317,14 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const cr2 = sec.credits || {}, tone = tintHex(tintHex('#b7a189', envIn), { tint: [1 - 0.5 * NB, 1 - 0.55 * NB, 1 - 0.6 * NB] });      // (night band: the chapel's brick unlit, behind the lit houses)
     // the brick shell (its four faces, the roof, the doorway's jambs and head) is ONE mesh drawn by chapel.js (one draw seen from the Square, 22.12: the Square is
     // near its draw budget); here only the plan's lines: the walker meets the outer faces from outside, the inner faces from inside, the jambs in the doorway
+    // its other doorways (the plan's `ways`, M4's door through the side wall's whole depth, in the fifth bay from the altar under the fresco band): 'left' of the walk in is +cr
+    const sideWays = (sec.ways || []).filter(g => g.wall === 'left' || g.wall === 'right').map(g => ({ z: g.wall === 'left' ? 1 : -1, a: TH + L - g.at, w: g.w, h: g.h }));
+    const run = (s2, x0, x1, cuts) => { let at = x0; for (const [f, t] of cuts.sort((p, q) => p[0] - q[0])) { if (f > at) solids.push([...Wp(at, s2), ...Wp(f, s2)]); at = Math.max(at, t); } if (x1 > at) solids.push([...Wp(at, s2), ...Wp(x1, s2)]); };
     for (const [a0, a1] of [[-A - TH, A + TH], [-A, A]]) { const e0 = a1 === A ? L : L + TH, w0 = a1 === A ? 0 : -TH, c = [Wp(w0, a1), Wp(e0, a1), Wp(e0, a0), Wp(w0, a0)], d0 = Wp(e0, dw / 2), d1 = Wp(e0, -dw / 2);
-      solids.push([...c[0], ...c[1]], [...c[2], ...c[3]], [...c[3], ...c[0]], [...c[1], ...d0], [...d1, ...c[2]]); }
+      const cuts = z => sideWays.filter(g => g.z === z).map(g => [g.a - g.w / 2, g.a + g.w / 2]);
+      run(a1, w0, e0, cuts(1)); run(a0, w0, e0, cuts(-1)); solids.push([...c[3], ...c[0]], [...c[1], ...d0], [...d1, ...c[2]]); }
     for (const z of [dw / 2, -dw / 2]) solids.push([...Wp(L, z), ...Wp(L + TH, z)]);
+    for (const g of sideWays) for (const a of [g.a - g.w / 2, g.a + g.w / 2]) solids.push([...Wp(a, g.z * A), ...Wp(a, g.z * (A + TH))]);      // (the side doorways' jambs)
     let label = null;
     const lines = Object.values(cr2).map(c => `${c.title}, ${c.artist}${c.year ? ', ' + c.year : ''}: ${c.file} (Wikimedia Commons, ${c.licence || 'public domain'})`);
     const about = T('A reconstruction at half the size of the chapel in the Vatican (40.9 x 13.4 m and 20.7 m high; here 20.5 x 6.7 m and 10.4 m), with public-domain photographs of its frescoes laid where they are painted.');
@@ -2295,7 +2350,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const c of Object.values(cr2)) if (/^w-[sn]\d$/.test(c.slug)) { const k = +c.slug[3], side = c.slug[2] === 's' ? 1 : -1, cc = (k + 0.5) * BAY, hw = (BAY - 0.3) / 2;
       card(c.slug, c, side > 0 ? W3(cc + hw, A - 0.02, 4.75) : W3(cc - hw, -A + 0.02, 4.75), side > 0 ? [-ax[0], 0, -ax[1]] : [ax[0], 0, ax[1]], [0, -1, 0], [2 * hw, 1.8], side > 0 ? [-cr[0], 0, -cr[1]] : [cr[0], 0, cr[1]], 12); }
     directory.push({ title: T('The Sistine Chapel'), kind: 'history', note: T('at half scale, from public-domain photographs'), at: Wp(L + TH + 4.5, 0), look: Wp(L / 2, 0) });
-    chapels.push({ id: sec.id, base: sec.folder, o: O, ax, cr, len: L, w: Wd, hs: HS, hc: HC, door: [dw, dh], th: TH, tone, label });
+    chapels.push({ id: sec.id, base: sec.folder, o: O, ax, cr, len: L, w: Wd, hs: HS, hc: HC, door: [dw, dh], th: TH, tone, label, ways: sideWays });
   };
   for (const sec of placed) {
     if (sec.kind === 'chapel') { chapelOf(sec); continue; }      // (the Sistine room: its own architecture, below)
@@ -2310,14 +2365,21 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       slate: () => { const c = canvas(512, 512), x = c.getContext('2d'); x.fillStyle = '#5a5a58'; x.fillRect(0, 0, 512, 512); noise(x, 512, 512, 7000, 0.12); x.strokeStyle = 'rgba(20,20,20,0.3)'; for (let k = 0; k <= 512; k += 170) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, 512); x.stroke(); } return jpg(c, 0.88); },
     };
     let b0 = 0, prev = null; const sects = [];
+    // its other doorways (the plan's `ways`): a side one in the bay its place falls in (kept clear of the bay's text and its ends), the back one in the middle of the last bay
+    const WS = sec.ways || [], backWay = WS.some(g => g.wall === 'back'), totLen = bays.reduce((t, q) => t + q.len, 0);
     for (const [i, bay] of bays.entries()) {
-      const aL = bay.aL, aR = bay.aR, len = bay.len, h = bay.h, wtex = wallTex(bay.wall || '#efe9de', false), fTex = (finish[bay.floor] || finish.oak)(), b1 = b0 + len;
+      const aL = bay.aL, aR = bay.aR, len = bay.len, h = bay.h, wtex = wallTex(bay.wall || '#efe9de', false), fTex = (finish[bay.floor] || finish.oak)(), b1 = b0 + len, last = i === bays.length - 1;
+      const sideAt = nm => { const g = WS.find(q => q.wall === nm); if (!g) return null; const at = Math.min(Math.max(g.at, 0), totLen - 0.01); if (at < b0 || (at >= b1 && !last)) return null;
+        return Math.min(Math.max(at, b0 + 1.3), b1 - 1.3); };      // (b along the wing: from the front; where the plan has it, inside its bay)
+      const wL = sideAt('left'), wR = sideAt('right'), DWY = WAY.w, cut = b => [[b - DWY / 2, b + DWY / 2]];
       orect(`${sec.id}${i}-floor`, 'wall', P, R, o, aL, aR, b0, b1, 0.004, true, fTex);
       surfaces[surfaces.length - 1].detail = bay.floor === 'oak' || !bay.floor ? { texture: OAK_TILE, m: 1.8, k: 1.3, mat: 1 } : { texture: FLOORC_TILE, m: 2, k: 1.2, mat: 1 }; surfaces[surfaces.length - 1].foot = bay.floor === 'oak' || !bay.floor ? 'oak' : 'concrete';      // (the wing's floors: oak's grain, or the fine mottle of cast stone, at true size)
       orect(`${sec.id}${i}-ceil`, 'ceiling', P, R, o, aL, aR, b0, b1, h, false, bay.sky ? sky : plain('#f5f2ec'));
-      const left = wall(`${sec.id}${i}-l`, ...P(aL, b0 + len / 2), R[0], R[1], len, { h, tex: wtex });
-      const right = wall(`${sec.id}${i}-r`, ...P(aR, b0 + len / 2), -R[0], -R[1], len, { h, tex: wtex });
-      for (const [nm, a, nx, nz] of [['l', aL - 0.3, -R[0], -R[1]], ['r', aR + 0.3, R[0], R[1]]]) wall(`${sec.id}${i}-sk${nm}`, ...P(a, b0 + len / 2), nx, nz, len, { h, tex: stoneTex, noSolid: true });
+      // (a wall's own s: the left wall runs with the walk (s = b - b0), the right against it (s = b1 - b); a doorway goes through the 30 cm to the stone skin, its jambs and head at that depth)
+      const left = wall(`${sec.id}${i}-l`, ...P(aL, b0 + len / 2), R[0], R[1], len, { h, tex: wtex, ...(wL != null ? { holes: cut(wL - b0), depth: 0.3 } : {}) });
+      const right = wall(`${sec.id}${i}-r`, ...P(aR, b0 + len / 2), -R[0], -R[1], len, { h, tex: wtex, ...(wR != null ? { holes: cut(b1 - wR), depth: 0.3 } : {}) });
+      const skL = len + (last && backWay ? 0.3 : 0);      // (with a back doorway the far wall's skin stands at the full 30 cm: the side skins run on to meet it)
+      for (const [nm, a, nx, nz, wb, sOf] of [['l', aL - 0.3, -R[0], -R[1], wL, b => b0 + skL - b], ['r', aR + 0.3, R[0], R[1], wR, b => b - b0]]) wall(`${sec.id}${i}-sk${nm}`, ...P(a, b0 + skL / 2), nx, nz, skL, { h, tex: stoneTex, noSolid: true, ...(wb != null ? { holes: cut(sOf(wb)) } : {}) });
       // the dividing wall at the end of this bay (or the facade, for the first): spans both bays, one opening
       const next = bays[i + 1];
       if (i === 0) {                                                       // the facade, with the way in and the title over it
@@ -2353,28 +2415,33 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
         void wide;
       } else {                                                             // the last bay: a closed far wall with what comes next
         const aC = (aL + aR) / 2, w = aR - aL;
-        const fw = wall(`${sec.id}-far`, ...P(aC, b1), -o[0], -o[1], w, { h, tex: wtex });
-        wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.03), o[0], o[1], w, { h, tex: stoneTex, noSolid: true });
+        const bg = WS.find(q => q.wall === 'back'), aW = bg ? Math.min(Math.max((bg.c[0] - dx) * R[0] + (bg.c[1] - dz) * R[1], aL + 1.3), aR - 1.3) : aC;      // (the back doorway where the plan has it, inside the last bay)
+        const fw = wall(`${sec.id}-far`, ...P(aC, b1), -o[0], -o[1], w, { h, tex: wtex, ...(backWay ? { holes: cut(aW - aL), depth: 0.3 } : {}) });
+        if (backWay) wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.3), o[0], o[1], w + 0.6, { h, tex: stoneTex, noSolid: true, holes: cut(aC + (w + 0.6) / 2 - aW) });      // (a way on into the hall: the far wall at the wing's 30 cm)
+        else wall(`${sec.id}-far-sk`, ...P(aC, b1 + 0.03), o[0], o[1], w, { h, tex: stoneTex, noSolid: true });
         if (sec.after) { const cv = canvas(640, 260), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 260); x.fillStyle = 'rgba(40,36,30,0.9)'; x.textBaseline = 'top'; x.font = 'italic 600 40px Georgia, serif'; x.fillText('Next: ' + sec.after, 30, 40);
           x.font = '400 24px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.6)'; if (isHe) { x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(T('A new wing opens here.'), 610, 110); x.direction = 'inherit'; x.textAlign = 'left'; } else x.fillText('A new wing opens here.', 30, 110);
-          const c = fw.at(w / 2), u = [fw.n[1], 0, -fw.n[0]]; surfaces.push({ name: `${sec.id}-next`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + fw.n[0] * 0.012 - u[0] * 1.6, 2.7, c[1] + fw.n[1] * 0.012 - u[2] * 1.6], u, v: [0, -1, 0], size: [3.2, 1.3], normal: [fw.n[0], 0, fw.n[1]], openings: [] }); }
+          const c = fw.at(aW - aL), u = [fw.n[1], 0, -fw.n[0]]; surfaces.push({ name: `${sec.id}-next`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + fw.n[0] * 0.012 - u[0] * 1.6, backWay ? Math.min(h - 0.3, WAY.h + 0.25 + 1.3) : 2.7, c[1] + fw.n[1] * 0.012 - u[2] * 1.6], u, v: [0, -1, 0], size: [3.2, 1.3], normal: [fw.n[0], 0, fw.n[1]], openings: [] }); }      // (over the doorway when there is one)
       }
       // the bay's wall text, beside the way in, on the left wall
+      const ps = wL != null && wL - b0 - DWY / 2 < 1.9 + 0.8 + 0.3 ? wL - b0 + DWY / 2 + 1.1 : Math.min(1.9, len / 2);      // (beside the way in, or just past a doorway there)
       { const cv = canvas(640, 520), x = cv.getContext('2d'); x.fillStyle = 'rgba(250,248,244,0.97)'; x.fillRect(0, 0, 640, 520); x.fillStyle = 'rgba(40,36,30,0.92)'; x.textBaseline = 'top'; x.font = 'italic 600 34px Georgia, serif'; x.fillText(String(bay.title).slice(0, 32), 30, 28);
         x.font = '400 20px Georgia, serif'; x.fillStyle = 'rgba(40,36,30,0.55)'; x.fillText(bay.years || '', 30, 78); x.fillStyle = 'rgba(40,36,30,0.9)';
         (String(bay.text || '').match(/.{1,46}(\s|$)/g) || []).slice(0, 10).forEach((ln, k) => x.fillText(ln.trim(), 30, 122 + k * 32));
-        const c = left.at(Math.min(1.9, len / 2)), n = left.n, u = [n[1], 0, -n[0]];
+        const c = left.at(ps), n = left.n, u = [n[1], 0, -n[0]];
         surfaces.push({ name: `${sec.id}${i}-text`, kind: 'wall', texture: jpg(cv, 0.92), origin: [c[0] + n[0] * 0.012 - u[0] * 0.8, 2.5, c[1] + n[1] * 0.012 - u[2] * 0.8], u, v: [0, -1, 0], size: [1.6, 1.3], normal: [n[0], 0, n[1]], openings: [] });
         hotspots.push({ id: `${sec.id}${i}-text`, title: bay.title, sub: bay.years || '', text: [String(bay.text || bay.title)], lang: 'en', kind: 'text', origin: [c[0] + n[0] * 0.012 - u[0] * 0.8, 2.5, c[1] + n[1] * 0.012 - u[2] * 0.8], u, v: [0, -1, 0], size: [1.6, 1.3], normal: [n[0], 0, n[1]], enter: null }); }
       // paintings: along the left wall (from the way in) and the right wall, at their real size
-      const runs = [{ w: left, from: 3.6 }, { w: right, from: 0.6 }], ws = (bay.works || []).map(s => cr[s]).filter(Boolean);
+      // (a wall with a doorway hangs on either side of it, never across it)
+      const runsOf = (w, from, d) => d == null ? [{ w, from, to: len }] : [{ w, from, to: d - DWY / 2 - 0.15 }, { w, from: d + DWY / 2 + 0.05, to: len }].filter(q => q.to - q.from > 1.2);
+      const runs = [...runsOf(left, Math.max(3.6, ps + 1.1), wL != null ? wL - b0 : null), ...runsOf(right, 0.6, wR != null ? b1 - wR : null)], ws = (bay.works || []).map(s => cr[s]).filter(Boolean);
       const sized = [];
       for (const c of ws) {
         const a = (await sizeOf({ image: c.thumb }, src)).aspect || 1, long = Math.min(280, Math.max(...(c.size_cm || [70, 90]).map(Number).filter(v => v > 0)) || 90);
         sized.push({ c, w: (a >= 1 ? long : long * a) / 100, h: (a >= 1 ? long / a : long) / 100 });
       }
       const GAP = 0.55; let ri = 0; const bucket = runs.map(() => []);
-      for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].w.len - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
+      for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].to - runs[ri].from - 0.5) ri++; if (ri >= runs.length) { wingDrop.push(s.c.slug); break; } bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
         const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
         hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
@@ -2405,7 +2472,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
     room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,
-    stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}), ...(chapels.length ? { chapels } : {}),
+    stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}), ...(chapels.length ? { chapels } : {}), ...(wingDrop.length ? { wingDrop } : {}),
     start: { pos: PLAN.start.pos, look: PLAN.start.look },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
   };
