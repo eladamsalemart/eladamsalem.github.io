@@ -237,7 +237,8 @@ export async function addWork({ THREE, renderer, root, p, water, mark, contact }
   const [fine, mid, far] = M.levels;
   const farMesh = await load(far, midD).catch(e => { console.warn('public model', w.id, e); return null; });
   let fineAsked = false;
-  load(mid, near).then(m => { if (!m) return;
+  // the middle level is drawn from 5+ m: no maps (its '.plain.glb' twin is the same mesh without the normal/ORM pair, 0.1-0.2 MB, not 0.4-1.2); only the finest, drawn within `near`, carries them (first frame 21.12)
+  load(mid.replace(/\.glb$/, '.plain.glb'), near).catch(() => load(mid, near)).then(m => { if (!m) return;
     // the finest level only when a visitor comes near (its first frame drawn close asks for it): a phone holds the near level of what it stands by
     m.onBeforeRender = (r, s, cam) => { if (fineAsked) return; const d = cam.getWorldPosition(new THREE.Vector3()).distanceTo(lod.getWorldPosition(new THREE.Vector3())); if (d < near) { fineAsked = true; load(fine, 0).catch(() => {}); } };
   }).catch(() => {});
