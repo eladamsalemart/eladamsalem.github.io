@@ -11,9 +11,20 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
   return hash(ix, iy) * (1 - u) * (1 - v) + hash(ix + 1, iy) * u * (1 - v) + hash(ix, iy + 1) * (1 - u) * v + hash(ix + 1, iy + 1) * u * v; };
 const fbm = (x, y) => vnoise(x, y) * 0.6 + vnoise(x * 2.3 + 7, y * 2.3 - 3) * 0.3 + vnoise(x * 5.1 - 11, y * 5.1 + 5) * 0.1;
 
+// the woods' atlas and its table (data/rooms/outside/woods): null when either is missing or the GPU has no compressed format (the old forest then)
+async function loadWoods(renderer) {
+  try {
+    const base = new URL('../data/rooms/outside/woods/', import.meta.url).href, meta = await (await fetch(base + 'woods.json')).json();
+    const k = await (await import('./texopt.js')).sharedKtx2(renderer), tex = await k.loadAsync(base + meta.atlas);
+    tex.userData.bytes = (tex.mipmaps || []).reduce((n, m) => n + (m.data ? m.data.byteLength : 0), 0); tex.userData.src = 'woods';
+    return { meta, tex };
+  } catch (e) { console.warn('woods', e); return null; }
+}
+
 export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadTex, mark, phone, renderer, life }) {
   const [CX, CZ] = o.centre, [HX, HZ] = o.hall, ent = o.entrance || [43, 53];
   const tint = new THREE.Color(...env.tint.map(v => Math.pow(v, 1.05)));
+  const WOODS = renderer && !/[?&]oldwoods/.test(location.search) ? loadWoods(renderer) : null;      // (fetched while the garden is laid out)
   const haze = hazeVec || new THREE.Vector3(...hazeRGB.map(v => v / 255));      // (shared with outdoors.js, which sets it: the photographed sky retints it)
   // distance from the hall's footprint (0 on the glass, positive outside)
   const dist = (x, z) => { const dx = Math.max(-x, x - HX, 0), dz = Math.max(-z, z - HZ, 0); return Math.hypot(dx, dz); };
@@ -318,20 +329,21 @@ void main() {
     }
   };
   const pc = phone ? 0.75 : 1;
+  const wd = WOODS && await WOODS;      // (look2) the real trees' impostors: when they are here, the far drawn cards and palms give their place to them
   scatter(['fern', 'fern2'], Math.round(170 * pc), 3.2, 26, 0.30, { seed: 1, s0: 1.0, s1: 1.9 });
   scatter(['fern', 'fern2', 'monstera', 'shrub'], Math.round(120 * pc), 4.4, 11, 0.12, { seed: 9, s0: 0.9, s1: 1.6 });   // a planted verge right behind the terrace (no bare lawn against the glass)
   scatter(['monstera'], Math.round(110 * pc), 3.4, 30, 0.32, { seed: 2, s0: 1.0, s1: 1.8 });
   scatter(['heli'], Math.round(50 * pc), 3.6, 40, 0.36, { seed: 3, s0: 1.0, s1: 1.8 });
   scatter(['shrub'], Math.round(130 * pc), 3.2, 55, 0.36, { seed: 4, s0: 1.2, s1: 2.4 });
   scatter(['banana', 'banana2'], Math.round(55 * pc), 6, 70, 0.45, { seed: 5, s0: 1.0, s1: 1.7 });
-  scatter(['fern', 'monstera', 'shrub'], Math.round(150 * pc), 30, 100, 0.36, { seed: 6, s0: 1.6, s1: 3.0 });
-  scatter(['banana', 'banana2', 'heli'], Math.round(60 * pc), 30, 100, 0.4, { seed: 7, s0: 1.3, s1: 2.2 });
+  if (!wd) scatter(['fern', 'monstera', 'shrub'], Math.round(150 * pc), 30, 100, 0.36, { seed: 6, s0: 1.6, s1: 3.0 });
+  if (!wd) scatter(['banana', 'banana2', 'heli'], Math.round(60 * pc), 30, 100, 0.4, { seed: 7, s0: 1.3, s1: 2.2 });
   { for (let n = 0, t = 0; n < Math.round(70 * pc) && t < 900; t++) { const a = r() * 6.28, q = 1.22 + r() * 0.9, px = POND.x + Math.cos(a) * POND.rx * q, pz = POND.z + Math.sin(a) * POND.rz * q; if (clearPath(px, pz) || dist(px, pz) < 3.4 || sight(px, pz) > 0.15) continue;
       const k = ['fern', 'fern2', 'heli', 'monstera', 'shrub'][Math.floor(r() * 5)]; lists[k].push([px, Hs(px, pz) - 0.05, pz, 0.9 + r() * 1.0, r() * 6.28, 0.85 + r() * 0.3, 0.9 + r() * 0.2, 0.8 + r() * 0.25]); n++; } }
   // palms: trunk + crown (two crossed side cards and one flat card seen from below) + sometimes a curtain of vines
-  const palms = []; { let placed = 0, tries = 0; const N = Math.round(62 * pc);
+  const palms = []; { let placed = 0, tries = 0; const N = Math.round(62 * pc * (wd ? 0.45 : 1));
     while (placed < N && tries++ < N * 60) {
-      const near = placed < N * 0.45, pp = pick(near ? 7 : 40, near ? 50 : 112); if (!pp) continue; const [px, pz] = pp; if (clearPath(px, pz) || pondQ(px, pz) < 1.5 || sight(px, pz) > 0.05) continue;
+      const near = wd || placed < N * 0.45, pp = pick(near ? 7 : 40, near ? 50 : 112); if (!pp) continue; const [px, pz] = pp; if (clearPath(px, pz) || pondQ(px, pz) < 1.5 || sight(px, pz) > 0.05) continue;
       if (fbm(px / 13 + 20, pz / 13) < 0.4) continue; if (palms.some(q => Math.hypot(q[0] - px, q[1] - pz) < (near ? 5 : 8))) continue;
       const h = (near ? 6 + r() * 8 : 12 + r() * 10), rad = 0.2 + h * 0.012, lx = (r() - 0.5) * 0.14, lz = (r() - 0.5) * 0.14; palms.push([px, pz, h, rad, lx, lz]); placed++;
     } }
@@ -372,7 +384,7 @@ void main() {
     instanced(geo, mat, barkL.map(b => [b[0], b[1], b[2], b[3], b[4], 1, 1, 1, b[5]]), (dm, b) => { dm.position.set(b[0], Hs(b[0], b[1]) - 0.15, b[1]); dm.rotation.set(b[8], 0, -b[4]); dm.scale.set(b[3], b[2], b[3]); });
   }
   // --- the forest beyond the garden: canopy trees (blender/tree_atlas.py) as crossed alpha cards in rings 45-150 m out; the haze takes them back layer by layer (the photo ring behind is only the far backdrop)
-  {
+  if (!wd) {      // (the old forest: drawn canopy cards, crowns and their impostor sheet; ?oldwoods, or no woods atlas)
     const tt = halve(await loadTex(o.tropics.replace('tropics.webp', 'trees.webp')));
     if (tt) {
       tt.anisotropy = 4; tt.generateMipmaps = true; tt.minFilter = THREE.LinearMipmapLinearFilter; tt.needsUpdate = true;
@@ -540,6 +552,76 @@ void main() {
         }
       }
     }
+  } else addWoods(wd);
+
+  // --- the woods (look2, 22.12; the owner: the garden must look like the vision, p09): real 3D trees and palms (Poly Haven CC0: the jacaranda, the pachira, the fern's fronds
+  // on palm and tree-fern trunks, an understory clump), rendered in Blender from 8 azimuths (design/museum-sky/garden-1222/woods.py + woods_pack.py) into ONE atlas
+  // (data/rooms/outside/woods: KTX2 UASTC, mipmaps). Each tree is one quad turned about the vertical toward the eye that crossfades the two nearest views; layered in depth
+  // from the 3D bed's edge (11.5 m) to 150 m: understory, tree ferns and palms in front, palms and small trees behind, canopy trees at the back. ONE draw, no CPU per frame.
+  // The hour: the trees take the garden's tint (warm at five, blue by night, never black: a moonlit floor) and its haze by distance.
+  function addWoods({ meta, tex }) {
+    const t0 = performance.now(), T = meta.types, NT = T.length, NV = meta.views, [AW, AH] = meta.size, [CWp, CHp] = meta.cell, G = meta.gutter || 0, ti = n => T.findIndex(t => t.name === n);
+    const rw = rng(4711), rows = [];
+    // bands (distance from the glass): what grows there, how many (a phone: 0.75), and the scale range
+    const BANDS = [
+      [11.5, 26, { under: 5, treefern: 4, palm: 3, pachira: 1 }, 260, [0.85, 1.2]],
+      [18, 55, { under: 3, palm: 4, palm2: 4, treefern: 2, pachira: 2, canopy: 2 }, 380, [0.95, 1.4]],
+      [45, 150, { canopy: 5, palm2: 3, palm: 1, pachira: 1 }, 420, [1.0, 1.5]],
+    ];
+    for (const [d0, d1, mix, n0, [s0, s1]] of BANDS) {
+      const bag = []; for (const [k, w] of Object.entries(mix)) { const i = ti(k); if (i >= 0) for (let j = 0; j < w; j++) bag.push(i); }
+      const n = Math.round(n0 * (phone ? 0.75 : 1));
+      for (let m = 0, t = 0; m < n && t < n * 40; t++) {
+        const pp = pick(d0, d1); if (!pp) continue; const [px, pz, d] = pp;
+        if (clearPath(px, pz) || pondQ(px, pz) < 1.6 || Math.abs(px - CX) > 150 || Math.abs(pz - CZ) > 150) continue;
+        const sg = sight(px, pz); if (sg > 0.1 && hash(px * 1.3, pz * 0.7) < 0.9 * sg + 0.1) continue;      // (the view to the pond stays open)
+        if (fbm(px / 23 + 31, pz / 23) < 0.2) continue;                                                      // (clearings: the woods are clumps, not a lawn of trees)
+        const k = bag[Math.floor(rw() * bag.length)], s = s0 + rw() * (s1 - s0), g = 0.86 + rw() * 0.24;
+        rows.push([px, Hs(px, pz) - 0.15, pz, s, k, Math.floor(rw() * NV), rw() < 0.5 ? -1 : 1, g, g * (0.96 + rw() * 0.08), g * (0.9 + rw() * 0.08)]); m++;
+      }
+    }
+    // their shadows on the lawn (painted once into the ground, as the old crowns did): a soft patch away from the sun
+    if (env.day > 0.05) { const gx = g.getContext('2d'), sx = -SUN.x / Math.max(SUN.y, 0.25), sz = -SUN.z / Math.max(SUN.y, 0.25);
+      for (const q of rows) { const t = T[q[4]], hc = t.tall * q[3] * 0.5, S = t.w * q[3] * 0.32, px = (q[0] + sx * hc * 0.6 - (CX - SPAN / 2)) / SPAN * MP, py = (q[2] + sz * hc * 0.6 - (CZ - SPAN / 2)) / SPAN * MP, rp = Math.max(2, S / SPAN * MP);
+        if (px < -rp || py < -rp || px > MP + rp || py > MP + rp) continue; const gr = gx.createRadialGradient(px, py, 0, px, py, rp); gr.addColorStop(0, `rgba(10,24,10,${0.3 * env.day})`); gr.addColorStop(1, 'rgba(10,24,10,0)'); gx.fillStyle = gr; gx.fillRect(px - rp, py - rp, 2 * rp, 2 * rp); }
+      macro.needsUpdate = true; }
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+    const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
+    const aP = new Float32Array(rows.length * 4), aI = new Float32Array(rows.length * 4), aC = new Float32Array(rows.length * 3), sz = new Float32Array(NT * 4);
+    rows.forEach((q, i) => { aP.set([q[0], q[1], q[2], q[3]], i * 4); aI.set([q[4], q[5], q[6], 0], i * 4); aC.set([q[7], q[8], q[9]], i * 3); });
+    T.forEach((t, i) => sz.set([t.w, t.h, t.y0, 0], i * 4));
+    quad.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); quad.setAttribute('aI', new THREE.InstancedBufferAttribute(aI, 4)); quad.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 3)); quad.instanceCount = rows.length;
+    // night: the garden's own tint is a deep blue; a floor of moonlight keeps the woods a readable, layered silhouette (never a black wall); dusk: warm
+    const nightK = env.night * (1 - env.day), lift = new THREE.Vector3(0.05, 0.075, 0.11).multiplyScalar(nightK);
+    const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false,
+      uniforms: { uMap: { value: tex }, uHaze: { value: haze }, uTint: { value: new THREE.Vector3(tint.r, tint.g, tint.b) }, uLift: { value: lift }, uSz: { value: sz }, uTime: uT, uIn: { value: new THREE.Vector4(G / CWp, G / CHp, 1 - 2 * G / CWp, 1 - 2 * G / CHp) } },
+      vertexShader: `uniform vec4 uSz[${NT}]; uniform vec4 uIn; uniform float uTime; attribute vec4 aP; attribute vec4 aI; attribute vec3 aC;
+varying vec2 vU0; varying vec2 vU1; varying float vBl; varying float vDist; varying vec3 vC; varying float vY;
+void main() {
+  int ti = int(aI.x + 0.5); vec4 S = uSz[ti]; float s = aP.w;
+  vec2 dh = normalize(cameraPosition.xz - aP.xz + vec2(1e-5)); vec3 rt = vec3(dh.y, 0.0, -dh.x);
+  float phi = atan(dh.x, dh.y) * aI.z;                                       // (the azimuth the eye sees the tree from; mirrored trees see their own mirror)
+  float f = fract(phi / 6.2831853 + 1.0) * ${NV}.0 + aI.y, f0 = floor(f); vBl = smoothstep(0.25, 0.75, f - f0);
+  float i0 = mod(f0, ${NV}.0), i1 = mod(f0 + 1.0, ${NV}.0);
+  float ux = aI.z > 0.0 ? position.x + 0.5 : 0.5 - position.x;
+  vec2 q = vec2(uIn.x + ux * uIn.z, uIn.y + (1.0 - position.y) * uIn.w);   // (the atlas's first row is its top: KTX2 is not flipped)
+  vU0 = vec2((i0 + q.x) / ${NV}.0, (aI.x + q.y) / ${NT}.0); vU1 = vec2((i1 + q.x) / ${NV}.0, (aI.x + q.y) / ${NT}.0);
+  float h = position.y * S.y * s, sway = sin(uTime * 0.6 + aP.x * 0.13 + aP.z * 0.07) * 0.018 * h * position.y;      // (a slow lean of the crown, a few cm a metre at the top)
+  vec3 wp = aP.xyz + rt * (position.x * S.x * s + sway) + vec3(0.0, S.z * s + h, 0.0);
+  vec4 mv = viewMatrix * vec4(wp, 1.0); vDist = length(mv.xyz); vC = aC; vY = S.z * s + h; gl_Position = projectionMatrix * mv;
+}`,
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uHaze; uniform vec3 uTint; uniform vec3 uLift; varying vec2 vU0; varying vec2 vU1; varying float vBl; varying float vDist; varying vec3 vC; varying float vY;
+void main() {
+  vec4 a = texture2D(uMap, vU0), b = texture2D(uMap, vU1), c = mix(a, b, vBl);
+  if (c.a < 0.5) discard;
+  vec3 col = c.rgb * vC * uTint * mix(0.55, 1.0, smoothstep(0.0, 2.5, vY)) + uLift * c.rgb / max(0.08, dot(c.rgb, vec3(0.33)));
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+  float hz = smoothstep(30.0, 240.0, vDist) * 0.62;
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, hz);
+}` });
+    const mesh = new THREE.Mesh(quad, mat); mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.userData.kind = 'outside'; mesh.userData.woods = true; scene.add(mesh);
+    window.__woods = { trees: rows.length, types: T.map(t => t.name), byType: T.map((t, i) => rows.filter(q => q[4] === i).length), atlas: [AW, AH], mb: +((tex.userData.bytes || (tex.mipmaps || []).reduce((n, m) => n + (m.data ? m.data.byteLength : 0), 0)) / 1048576).toFixed(2), ms: +(performance.now() - t0).toFixed(0) };
   }
   // ground mist: soft low sheets over the pond and the hollows (more of it at dawn, dusk and night), drifting a little in the wind
   {

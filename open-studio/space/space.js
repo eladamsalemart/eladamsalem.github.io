@@ -1770,12 +1770,12 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const fbMB = (w, h) => w * h * FB_BYTES / 1048576;
   function unboost() { boostOn = false; frameTimes.length = 0; renderer.setPixelRatio(boostBase); resize(); }
   function tryBoost(now) {
-    const cur = renderer.getPixelRatio(), tgt = Math.min(devicePixelRatio, BOOST_MAX);
-    if (tgt <= cur + 0.01) return false;
-    const r = root.getBoundingClientRect(), w = Math.round(r.width * tgt), h = Math.round(r.height * tgt), cw = renderer.domElement.width, ch = renderer.domElement.height;
-    if (w * h > Math.max(3.2e6, cw * ch)) { boostSkip = 'big'; return false; }
-    const extra = fbMB(w, h) - fbMB(cw, ch);
-    if (texMB() + fbMB(w, h) > BUDGET_MB) { boostSkip = 'memory +' + Math.round(extra) + ' MB'; return false; }
+    const cur = renderer.getPixelRatio(), r = root.getBoundingClientRect(), cw = renderer.domElement.width, ch = renderer.domElement.height, tm = texMB();
+    // (look2, 22.12) the screen's full ratio, or the largest step of 0.25 below it that still fits the budget: an iPhone (DPR 3) in the hall holds ~370 MB of pictures,
+    // so ratio 3 (+57 MB) never fitted and the standing visitor kept the walking frame; 2.5 (+25 MB) does
+    let tgt = Math.min(devicePixelRatio, BOOST_MAX), w = 0, h = 0;
+    for (; tgt > cur + 0.2; tgt -= 0.25) { w = Math.round(r.width * tgt); h = Math.round(r.height * tgt); if (w * h <= Math.max(3.2e6, cw * ch) && tm + fbMB(w, h) <= BUDGET_MB) break; }
+    if (tgt <= cur + 0.2) { boostSkip = tm + fbMB(Math.round(r.width * cur * 1.25), Math.round(r.height * cur * 1.25)) > BUDGET_MB ? 'memory ' + tm + ' MB' : 'big'; return false; }
     boostSkip = ''; boostBase = cur; boostOn = true; renderer.setPixelRatio(tgt); resize(); return true;
   }
   THREE.DefaultLoadingManager.onLoad = () => { dirty = true; };      // a texture arrived: show it
@@ -2032,7 +2032,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE }),
     water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),
     stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },
-    boostInfo: () => ({ boosted: boostOn, base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip }),
+    boostInfo: () => ({ boosted: boostOn, ratio: renderer.getPixelRatio(), base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip }),
 
     textures(top = 25) {      // the texture memory by picture, biggest first: [mesh name, kind, w, h, MB] (what memory() adds up)
       const seen = new Set(), rows = [];
