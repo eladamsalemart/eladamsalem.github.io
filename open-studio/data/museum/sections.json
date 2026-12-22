@@ -202,6 +202,21 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sistine",
+   "kind": "chapel",
+   "title": "The Sistine Chapel",
+   "years": "1477-1541",
+   "folder": "data/museum/sistine",
+   "len": 20.45,
+   "w": 6.7,
+   "hs": 8.0,
+   "hc": 10.4,
+   "doorW": 1.8,
+   "doorH": 2.7,
+   "bays": [],
+   "note": "A half-scale reconstruction from public-domain photographs (studio/design/museum-sky/sistine/)."
   }
  ]
 }

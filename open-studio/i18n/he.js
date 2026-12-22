@@ -670,4 +670,12 @@ export default {
   'Send the rest': 'לשלוח את השאר', '{n} files already arrived and are kept.': '{n} קבצים כבר הגיעו ונשמרו.',
   'Sent. We’ll make it in a few hours. You can leave this page.': 'נשלח. נכין אותו בתוך כמה שעות. אפשר לצאת מהעמוד.',
   'Drag to turn · pinch to zoom': 'גוררים כדי לסובב · צביטה להגדלה',
+  // the half-scale Sistine room (22.12, new)
+  'The Sistine Chapel': 'הקפלה הסיסטינית', 'at half scale · Rome, 1477-1541': 'בחצי גודל · רומא, 1477-1541', 'The Sistine Chapel, at half scale': 'הקפלה הסיסטינית, בחצי גודל',
+  'a reconstruction from public-domain photographs': 'שחזור מצילומים בנחלת הכלל', 'at half scale, from public-domain photographs': 'בחצי גודל, מצילומים בנחלת הכלל',
+  'Photographs: Wikimedia Commons, public domain.': 'הצילומים: ויקישיתוף, נחלת הכלל.', 'Photograph: {f}, Wikimedia Commons, public domain.': 'הצילום: {f}, ויקישיתוף, נחלת הכלל.',
+  'A reconstruction at half the size of the chapel in the Vatican (40.9 x 13.4 m and 20.7 m high; here 20.5 x 6.7 m and 10.4 m), with public-domain photographs of its frescoes laid where they are painted.': 'שחזור בחצי הגודל של הקפלה בוותיקן (40.9 על 13.4 מ׳ ובגובה 20.7 מ׳; כאן 20.5 על 6.7 מ׳ ו־10.4 מ׳), עם צילומים בנחלת הכלל של ציורי הקיר שלה, מונחים במקום שבו הם מצוירים.',
+  'The ceiling is one stitched photograph of the vault, with sharper photographs of its panels placed by their own features; the walls, windows, painted curtains and floor are drawn. Nothing here is generated.': 'התקרה היא צילום מחובר אחד של הקמרון, ועליו צילומים חדים יותר של הלוחות, שהונחו לפי הפרטים שלהם עצמם; הקירות, החלונות, הווילונות המצוירים והרצפה מצוירים. דבר כאן אינו נוצר בבינה מלאכותית.',
+  'Painted on the altar wall a generation after the ceiling; here at half its 13.7 x 12 m.': 'צויר על קיר המזבח דור אחרי התקרה; כאן בחצי מ־13.7 על 12 המטרים שלו.',
+  'Nine scenes from Genesis along the crown, prophets and sibyls on thrones, the ancestors of Christ above the windows; here at half its 40.9 x 13.4 m.': 'תשע סצנות מספר בראשית לאורך הרכס, נביאים וסיבילות על כסאות, אבות ישו מעל החלונות; כאן בחצי מ־40.9 על 13.4 המטרים שלה.',
 };

@@ -1,0 +1,848 @@
+{
+ "v": 1,
+ "canvas": [
+  7068,
+  16000
+ ],
+ "grid": [
+  3,
+  4
+ ],
+ "tiles": [
+  {
+   "r": 0,
+   "c": 0,
+   "avg": "654d3d",
+   "lv": {
+    "1024": {
+     "f": "ceil-r0c0.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 185
+    },
+    "2048": {
+     "f": "ceil-r0c0.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 581
+    },
+    "full": {
+     "f": "ceil-r0c0.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 1946
+    },
+    "jpg": "ceil-r0c0.jpg"
+   }
+  },
+  {
+   "r": 0,
+   "c": 1,
+   "avg": "6c5c48",
+   "lv": {
+    "1024": {
+     "f": "ceil-r0c1.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 188
+    },
+    "2048": {
+     "f": "ceil-r0c1.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 596
+    },
+    "full": {
+     "f": "ceil-r0c1.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2037
+    },
+    "jpg": "ceil-r0c1.jpg"
+   }
+  },
+  {
+   "r": 0,
+   "c": 2,
+   "avg": "665442",
+   "lv": {
+    "1024": {
+     "f": "ceil-r0c2.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 187
+    },
+    "2048": {
+     "f": "ceil-r0c2.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 590
+    },
+    "full": {
+     "f": "ceil-r0c2.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2006
+    },
+    "jpg": "ceil-r0c2.jpg"
+   }
+  },
+  {
+   "r": 1,
+   "c": 0,
+   "avg": "7d624b",
+   "lv": {
+    "1024": {
+     "f": "ceil-r1c0.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 196
+    },
+    "2048": {
+     "f": "ceil-r1c0.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 628
+    },
+    "full": {
+     "f": "ceil-r1c0.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2162
+    },
+    "jpg": "ceil-r1c0.jpg"
+   }
+  },
+  {
+   "r": 1,
+   "c": 1,
+   "avg": "876d56",
+   "lv": {
+    "1024": {
+     "f": "ceil-r1c1.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 200
+    },
+    "2048": {
+     "f": "ceil-r1c1.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 639
+    },
+    "full": {
+     "f": "ceil-r1c1.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2253
+    },
+    "jpg": "ceil-r1c1.jpg"
+   }
+  },
+  {
+   "r": 1,
+   "c": 2,
+   "avg": "7c654f",
+   "lv": {
+    "1024": {
+     "f": "ceil-r1c2.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 199
+    },
+    "2048": {
+     "f": "ceil-r1c2.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 633
+    },
+    "full": {
+     "f": "ceil-r1c2.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2150
+    },
+    "jpg": "ceil-r1c2.jpg"
+   }
+  },
+  {
+   "r": 2,
+   "c": 0,
+   "avg": "846a57",
+   "lv": {
+    "1024": {
+     "f": "ceil-r2c0.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 197
+    },
+    "2048": {
+     "f": "ceil-r2c0.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 623
+    },
+    "full": {
+     "f": "ceil-r2c0.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2115
+    },
+    "jpg": "ceil-r2c0.jpg"
+   }
+  },
+  {
+   "r": 2,
+   "c": 1,
+   "avg": "8c7060",
+   "lv": {
+    "1024": {
+     "f": "ceil-r2c1.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 190
+    },
+    "2048": {
+     "f": "ceil-r2c1.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 601
+    },
+    "full": {
+     "f": "ceil-r2c1.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2050
+    },
+    "jpg": "ceil-r2c1.jpg"
+   }
+  },
+  {
+   "r": 2,
+   "c": 2,
+   "avg": "806856",
+   "lv": {
+    "1024": {
+     "f": "ceil-r2c2.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 196
+    },
+    "2048": {
+     "f": "ceil-r2c2.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 623
+    },
+    "full": {
+     "f": "ceil-r2c2.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 2131
+    },
+    "jpg": "ceil-r2c2.jpg"
+   }
+  },
+  {
+   "r": 3,
+   "c": 0,
+   "avg": "634e42",
+   "lv": {
+    "1024": {
+     "f": "ceil-r3c0.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 185
+    },
+    "2048": {
+     "f": "ceil-r3c0.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 580
+    },
+    "full": {
+     "f": "ceil-r3c0.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 1930
+    },
+    "jpg": "ceil-r3c0.jpg"
+   }
+  },
+  {
+   "r": 3,
+   "c": 1,
+   "avg": "685547",
+   "lv": {
+    "1024": {
+     "f": "ceil-r3c1.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 184
+    },
+    "2048": {
+     "f": "ceil-r3c1.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 582
+    },
+    "full": {
+     "f": "ceil-r3c1.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 1958
+    },
+    "jpg": "ceil-r3c1.jpg"
+   }
+  },
+  {
+   "r": 3,
+   "c": 2,
+   "avg": "685549",
+   "lv": {
+    "1024": {
+     "f": "ceil-r3c2.1024.ktx2",
+     "w": 604,
+     "h": 1024,
+     "kb": 185
+    },
+    "2048": {
+     "f": "ceil-r3c2.2048.ktx2",
+     "w": 1208,
+     "h": 2048,
+     "kb": 580
+    },
+    "full": {
+     "f": "ceil-r3c2.full.ktx2",
+     "w": 2356,
+     "h": 4000,
+     "kb": 1975
+    },
+    "jpg": "ceil-r3c2.jpg"
+   }
+  }
+ ],
+ "panels": [
+  {
+   "id": "w-s0",
+   "wall": "south",
+   "bay": 0,
+   "file": "Pietro Perugino cat13d.jpg",
+   "title": "Moses's Journey into Egypt",
+   "artist": "Pietro Perugino",
+   "year": "1482",
+   "cm": [
+    350,
+    572
+   ],
+   "aspect": 1.6285,
+   "avg": "65625f",
+   "lv": {
+    "1024": {
+     "f": "w-s0.1024.ktx2",
+     "w": 1024,
+     "h": 628,
+     "kb": 206
+    },
+    "2048": {
+     "f": "w-s0.2048.ktx2",
+     "w": 1920,
+     "h": 1180,
+     "kb": 592
+    },
+    "jpg": "w-s0.jpg"
+   }
+  },
+  {
+   "id": "w-s1",
+   "wall": "south",
+   "bay": 1,
+   "file": "Eventos en la vida de Moisés (Botticelli).jpg",
+   "title": "The Trials of Moses",
+   "artist": "Sandro Botticelli",
+   "year": "1481-1482",
+   "cm": [
+    348,
+    558
+   ],
+   "aspect": 1.5956,
+   "avg": "7f7867",
+   "lv": {
+    "1024": {
+     "f": "w-s1.1024.ktx2",
+     "w": 1024,
+     "h": 640,
+     "kb": 209
+    },
+    "2048": {
+     "f": "w-s1.2048.ktx2",
+     "w": 2048,
+     "h": 1284,
+     "kb": 686
+    },
+    "jpg": "w-s1.jpg"
+   }
+  },
+  {
+   "id": "w-s2",
+   "wall": "south",
+   "bay": 2,
+   "file": "Cosimo Rosselli Attraversamento del Mar Rosso.jpg",
+   "title": "The Crossing of the Red Sea",
+   "artist": "Cosimo Rosselli (attr.)",
+   "year": "1481-1482",
+   "cm": [
+    350,
+    572
+   ],
+   "aspect": 1.6169,
+   "avg": "574c44",
+   "lv": {
+    "1024": {
+     "f": "w-s2.1024.ktx2",
+     "w": 1024,
+     "h": 632,
+     "kb": 198
+    },
+    "2048": {
+     "f": "w-s2.2048.ktx2",
+     "w": 1244,
+     "h": 768,
+     "kb": 268
+    },
+    "jpg": "w-s2.jpg"
+   }
+  },
+  {
+   "id": "w-s3",
+   "wall": "south",
+   "bay": 3,
+   "file": "Cosimo Rosselli le Tavole della Legge.jpg",
+   "title": "The Descent from Mount Sinai",
+   "artist": "Cosimo Rosselli",
+   "year": "1481-1482",
+   "cm": [
+    350,
+    572
+   ],
+   "aspect": 1.6818,
+   "avg": "504a42",
+   "lv": {
+    "1024": {
+     "f": "w-s3.1024.ktx2",
+     "w": 1024,
+     "h": 608,
+     "kb": 189
+    },
+    "2048": {
+     "f": "w-s3.2048.ktx2",
+     "w": 1296,
+     "h": 768,
+     "kb": 272
+    },
+    "jpg": "w-s3.jpg"
+   }
+  },
+  {
+   "id": "w-s4",
+   "wall": "south",
+   "bay": 4,
+   "file": "Sandro Botticelli 031.jpg",
+   "title": "The Punishment of Korah",
+   "artist": "Sandro Botticelli",
+   "year": "1481-1482",
+   "cm": [
+    348,
+    570
+   ],
+   "aspect": 1.6134,
+   "avg": "937967",
+   "lv": {
+    "1024": {
+     "f": "w-s4.1024.ktx2",
+     "w": 1024,
+     "h": 636,
+     "kb": 186
+    },
+    "2048": {
+     "f": "w-s4.2048.ktx2",
+     "w": 1920,
+     "h": 1192,
+     "kb": 523
+    },
+    "jpg": "w-s4.jpg"
+   }
+  },
+  {
+   "id": "w-s5",
+   "wall": "south",
+   "bay": 5,
+   "file": "Signorelli, Luca - Moses's Testament and Death - 1481-82.jpg",
+   "title": "The Testament and Death of Moses",
+   "artist": "Luca Signorelli",
+   "year": "1481-1482",
+   "cm": [
+    350,
+    572
+   ],
+   "aspect": 1.5789,
+   "avg": "5a524d",
+   "lv": {
+    "1024": {
+     "f": "w-s5.1024.ktx2",
+     "w": 1024,
+     "h": 648,
+     "kb": 213
+    },
+    "2048": {
+     "f": "w-s5.2048.ktx2",
+     "w": 1920,
+     "h": 1216,
+     "kb": 621
+    },
+    "jpg": "w-s5.jpg"
+   }
+  },
+  {
+   "id": "w-n0",
+   "wall": "north",
+   "bay": 0,
+   "file": "Pietro Perugino 037.jpg",
+   "title": "The Baptism of Christ",
+   "artist": "Pietro Perugino",
+   "year": "1482",
+   "cm": [
+    335,
+    540
+   ],
+   "aspect": 1.6134,
+   "avg": "806254",
+   "lv": {
+    "1024": {
+     "f": "w-n0.1024.ktx2",
+     "w": 1024,
+     "h": 636,
+     "kb": 194
+    },
+    "2048": {
+     "f": "w-n0.2048.ktx2",
+     "w": 1920,
+     "h": 1192,
+     "kb": 554
+    },
+    "jpg": "w-n0.jpg"
+   }
+  },
+  {
+   "id": "w-n1",
+   "wall": "north",
+   "bay": 1,
+   "file": "Tentaciones de Cristo (Botticelli).jpg",
+   "title": "The Temptations of Christ",
+   "artist": "Sandro Botticelli",
+   "year": "1481-1482",
+   "cm": [
+    345,
+    555
+   ],
+   "aspect": 1.6067,
+   "avg": "8b7e75",
+   "lv": {
+    "1024": {
+     "f": "w-n1.1024.ktx2",
+     "w": 1024,
+     "h": 636,
+     "kb": 208
+    },
+    "2048": {
+     "f": "w-n1.2048.ktx2",
+     "w": 1920,
+     "h": 1196,
+     "kb": 608
+    },
+    "jpg": "w-n1.jpg"
+   }
+  },
+  {
+   "id": "w-n2",
+   "wall": "north",
+   "bay": 2,
+   "file": "Domenico Ghirlandaio - Llamada a los primeros apóstoles (Capilla Sixtina, Roma, 1481-82).jpg",
+   "title": "The Calling of the First Apostles",
+   "artist": "Domenico Ghirlandaio",
+   "year": "1481-1482",
+   "cm": [
+    349,
+    570
+   ],
+   "aspect": 1.6717,
+   "avg": "463c39",
+   "lv": {
+    "1024": {
+     "f": "w-n2.1024.ktx2",
+     "w": 1024,
+     "h": 612,
+     "kb": 185
+    },
+    "2048": {
+     "f": "w-n2.2048.ktx2",
+     "w": 1648,
+     "h": 988,
+     "kb": 395
+    },
+    "jpg": "w-n2.jpg"
+   }
+  },
+  {
+   "id": "w-n4",
+   "wall": "north",
+   "bay": 4,
+   "file": "Pietro Perugino 034.jpg",
+   "title": "The Delivery of the Keys",
+   "artist": "Pietro Perugino",
+   "year": "1481-1482",
+   "cm": [
+    335,
+    550
+   ],
+   "aspect": 1.6438,
+   "avg": "866f65",
+   "lv": {
+    "1024": {
+     "f": "w-n4.1024.ktx2",
+     "w": 1024,
+     "h": 624,
+     "kb": 198
+    },
+    "2048": {
+     "f": "w-n4.2048.ktx2",
+     "w": 1920,
+     "h": 1168,
+     "kb": 570
+    },
+    "jpg": "w-n4.jpg"
+   }
+  },
+  {
+   "id": "w-n5",
+   "wall": "north",
+   "bay": 5,
+   "file": "Cosimo Rosselli Ultima cena.jpg",
+   "title": "The Last Supper",
+   "artist": "Cosimo Rosselli",
+   "year": "1481-1482",
+   "cm": [
+    349,
+    570
+   ],
+   "aspect": 1.4124,
+   "avg": "665f4c",
+   "lv": {
+    "1024": {
+     "f": "w-n5.1024.ktx2",
+     "w": 1024,
+     "h": 724,
+     "kb": 219
+    },
+    "2048": {
+     "f": "w-n5.2048.ktx2",
+     "w": 2000,
+     "h": 1416,
+     "kb": 702
+    },
+    "jpg": "w-n5.jpg"
+   }
+  },
+  {
+   "id": "judgment",
+   "file": "Last Judgement (Michelangelo).jpg",
+   "title": "The Last Judgment",
+   "artist": "Michelangelo",
+   "year": "1536-1541",
+   "cm": [
+    1370,
+    1200
+   ],
+   "wall": "altar",
+   "aspect": 0.908,
+   "avg": "7a7878",
+   "lv": {
+    "1024": {
+     "f": "judgment.1024.ktx2",
+     "w": 928,
+     "h": 1024,
+     "kb": 285
+    },
+    "2048": {
+     "f": "judgment.2048.ktx2",
+     "w": 1860,
+     "h": 2048,
+     "kb": 964
+    },
+    "4096": {
+     "f": "judgment.4096.ktx2",
+     "w": 3720,
+     "h": 4096,
+     "kb": 3622
+    },
+    "jpg": "judgment.jpg"
+   }
+  }
+ ],
+ "placed": [
+  {
+   "id": "light",
+   "inliers": 50,
+   "box": [
+    2423,
+    11701,
+    4823,
+    13592
+   ],
+   "srcPerCanvasPx": 1.12
+  },
+  {
+   "id": "sun-moon",
+   "inliers": 258,
+   "box": [
+    2281,
+    10525,
+    4778,
+    12296
+   ],
+   "srcPerCanvasPx": 1.43
+  },
+  {
+   "id": "waters",
+   "inliers": 90,
+   "box": [
+    2097,
+    9400,
+    5153,
+    11795
+   ],
+   "srcPerCanvasPx": 0.84
+  },
+  {
+   "id": "adam",
+   "inliers": 591,
+   "box": [
+    1497,
+    7727,
+    5957,
+    10850
+   ],
+   "srcPerCanvasPx": 1.69
+  },
+  {
+   "id": "eve",
+   "inliers": 60,
+   "box": [
+    3066,
+    7475,
+    3984,
+    8135
+   ],
+   "srcPerCanvasPx": 1.87
+  },
+  {
+   "id": "fall",
+   "inliers": 689,
+   "box": [
+    2259,
+    5698,
+    4849,
+    7485
+   ],
+   "srcPerCanvasPx": 1.54
+  },
+  {
+   "id": "sacrifice",
+   "inliers": 67,
+   "box": [
+    2375,
+    4635,
+    4652,
+    6163
+   ],
+   "srcPerCanvasPx": 0.86
+  },
+  {
+   "id": "deluge",
+   "inliers": 545,
+   "box": [
+    2213,
+    3246,
+    4817,
+    5132
+   ],
+   "srcPerCanvasPx": 1.75
+  },
+  {
+   "id": "drunkenness",
+   "inliers": 73,
+   "box": [
+    2446,
+    2133,
+    4718,
+    3927
+   ],
+   "srcPerCanvasPx": 0.99
+  },
+  {
+   "id": "daniel",
+   "inliers": 31,
+   "box": [
+    4588,
+    9610,
+    6532,
+    11375
+   ],
+   "srcPerCanvasPx": 1.84
+  },
+  {
+   "id": "delphic",
+   "inliers": 279,
+   "box": [
+    4044,
+    1352,
+    6670,
+    3665
+   ],
+   "srcPerCanvasPx": 1.59
+  },
+  {
+   "id": "erythraean",
+   "inliers": 27,
+   "box": [
+    687,
+    4507,
+    2597,
+    6028
+   ],
+   "srcPerCanvasPx": 1.51
+  },
+  {
+   "id": "libyan",
+   "inliers": 117,
+   "box": [
+    4253,
+    11843,
+    6926,
+    14293
+   ],
+   "srcPerCanvasPx": 1.71
+  },
+  {
+   "id": "ezekiel",
+   "inliers": 285,
+   "box": [
+    562,
+    7022,
+    2500,
+    8703
+   ],
+   "srcPerCanvasPx": 1.55
+  }
+ ]
+}

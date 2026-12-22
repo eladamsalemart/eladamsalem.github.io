@@ -533,6 +533,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   let compileMs = 0, uploadMs = 0;
   // the room's first frame (resolved a moment after it is on screen): the garden outside waits for it, so its painting never holds the first view back (first frame 22.12)
   let firstShown = null; const firstFrame = new Promise(r => { firstShown = r; });
+  // the half-scale Sistine room's inside (spec.chapels, chapel.js): loaded after the first frame, drawn only when near or inside (its own portal test each frame)
+  let chapel = null; if (spec.chapels) firstFrame.then(() => import('./chapel.js')).then(m => m.addChapel({ THREE, scene, spec, renderer, camera, bytes: t => opt.bytes(t), mark: () => { dirty = true; } })).then(c => { chapel = c; dirty = true; }).catch(e => console.warn('chapel', e));
   if (spec.outdoors) import('./outdoors.js').then(m => m.addOutdoors({ THREE, scene, spec, loadTex, renderer, mark: () => { dirty = true; }, life, after: firstFrame })).catch(e => console.warn('outdoors', e));      // (an open-air museum: the sky by the visitor's clock, real trees, street lamps)
 
   // through an opening: the wall's thickness, and a plain room beyond with the same floor
@@ -1763,6 +1765,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     // nothing moved and nothing new to show: the last frame still stands (a phone keeps its battery)
     const still = !renderer.xr.isPresenting && pos.distanceToSquared(lastPos) < 1e-10 && look.distanceToSquared(lastLook) < 1e-10 && Math.abs(camera.fov - lastFov) < 1e-4;
     lastPos.copy(pos); lastLook.copy(look); lastFov = camera.fov;
+    if (chapel) chapel.update(now);      // (its portal test before the still-frame return: a turn toward its door must show it)
     serveTiers(now);        // (before the still-frame return: a visitor standing in front of a work is exactly when its sharp picture must come in)
     if (!still && boostOn) unboost();
     if (still) { if (!stillSince) stillSince = now; } else stillSince = 0;
@@ -1905,6 +1908,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
     memory: texMB,
+    chapel: () => (chapel ? chapel.info() : null), chapelTint: on => { if (chapel) chapel.tint(!!on); dirty = true; return !!chapel; },      // the Sistine room: visible, inside, each picture's level and size, MB held
     life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE }),
     water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),
     stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },

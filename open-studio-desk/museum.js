@@ -351,10 +351,10 @@ export async function home(ctx) {
   };
   // a themed wing in or out of the building: in at its own place when it is free, else the owner picks a place on the plan
   const wingIn = id => { const sec = SECS.find(x => x.id === id), B = SYm.planOf(null).spaces.find(x => x.section === id), d0 = sec && sec.door ? { door: [sec.door.x, sec.door.z], dir: sec.door.o } : null;
-    const sp = { id, type: 'section', section: id, door: (B || d0 || { door: [14, 47] }).door, dir: (B || d0 || { dir: [0, -1] }).dir }, P = planNow();
-    if (!whyNot(sp, P)) return saveSpaces(`${sec ? sec.title : id} נכנס לבניין`, L => [...L, sp]);
+    const sp = { id, type: 'section', section: id, door: (B || d0 || { door: [14, 47] }).door, dir: (B || d0 || { dir: [0, -1] }).dir, ...(B && B.foot ? { foot: B.foot } : {}) }, P = planNow();      // (foot: a wing of its own shape, the Sistine room)
+    if (!whyNot(sp, P)) return saveSpaces(`${sec ? sec.title : id} נכנס לבניין`, L => [...L.filter(s => !(s.type === 'section' && s.section === id)), sp]);
     placing = { sp, label: `${sec ? sec.title : id}: המקום המקורי תפוס`, dirName: '' }; selSp = null; draw(true); $('#mx-canvas').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-  const wingOut = id => { const sp = planNow().spaces.find(s => s.type === 'section' && s.section === id); if (!sp) return; if (selSp === sp.id) selSp = null; saveSpaces(`${nameOf(sp)} יצא מהבניין`, L => L.filter(s => s.id !== sp.id)); };
+  const wingOut = id => { const sp = planNow().spaces.find(s => s.type === 'section' && s.section === id); if (!sp) return; if (selSp === sp.id) selSp = null; saveSpaces(`${nameOf(sp)} יצא מהבניין`, L => SYm.planOf(null).spaces.some(x => x.type === 'section' && x.section === id) ? L.map(s => s.id === sp.id ? { ...s, enabled: false } : s) : L.filter(s => s.id !== sp.id)); };      // (a wing of the base plan stays in the description, switched off: else the app would bring it back by itself)
   const pickSp = id => { selIt = null; selSp = selSp === id ? null : id; const sp = selSp && planNow().spaces.find(s => s.id === selSp); if (sp && sp.type === 'house' && !sp.tour) sel = sp.slot; draw(true); };
   function placeFloat() {                                                        // the floating tools sit just above the selected space
     const f = $('#mx-float'), g = selIt ? $('.b-it.on') : selSp && $(`.b-g[data-id="${CSS.escape(selSp)}"]`), cv = $('#mx-canvas'); if (!f || !g || !cv) return;
