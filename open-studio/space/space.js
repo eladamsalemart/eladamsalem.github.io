@@ -73,7 +73,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const aniso = renderer.capabilities.getMaxAnisotropy();
   // the pictures' phone-friendly copies (GPU-compressed KTX2 with mipmaps, 768 px from afar and full near; texopt.js), the original when there are none
   const opt = await (await import('./texopt.js')).texOpt({ THREE, renderer, src });
-  const loadTex = (url, color = true, edge = 0) => opt.load(url, color, edge);
+  const loadTex = (url, color = true, edge = 0, strict = false) => opt.load(url, color, edge, strict);
   const shellLm = await (await import('./shell.js')).shellLightmap({ THREE, renderer, hour: spec.outdoors && spec.outdoors.hour });      // (the shell's baked light, day only; null when there is none)
   const V = a => new THREE.Vector3(...a);
   // soft light for the few modelled surfaces (inside openings); everything else carries the photos' light
@@ -872,7 +872,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const edges = canvasEdges(bw, bh, dM, h.sides, null);
       edges.forEach(e => e.position.set(bx, by, 0));
       g.add(face, body, ...edges); box = face;
-      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges: [], title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1 });
+      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges: [], title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1 });
     } else if (h.flat) {        // letters set on the wall (the wall text): a sheet with no body, the wall showing through where it has no ground
       tex.colorSpace = THREE.SRGBColorSpace;
       box = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.01, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -882,7 +882,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       box.userData.kind = 'work';
       const edges = canvasEdges(wM, hM, dM, h.sides, tex);
       g.add(box, ...edges);
-      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1 });
+      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1 });
     }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw + Math.min(0.08, 0.15 * Math.min(bw, bh)), bh + Math.min(0.1, 0.18 * Math.min(bw, bh))), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sh.position.set(bx + Math.min(0.012, 0.03 * bw), by - Math.min(0.03, 0.06 * bh), -dM / 2 - 0.002);   // just off the wall, never in it
@@ -1678,23 +1678,23 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       used += opt.bytes(f.fullTex || f.small) / 1048576;      // (what it really holds: a compressed picture a quarter or less)
     }
     // the picture a work is served is the largest tier that fits what is left of the budget (a bigger one only waits for room it will never have: it would stay at the light picture)
-    for (const f of pendingFull) if (!f.focus && f.want > f.cur * 1.05 && TIERS.includes(f.want)) { let i = TIERS.indexOf(f.want); const left = (zon && f.zone === vz ? ZONE_MB : TIER_MB) - used; while (i > 0 && f.want * f.want * Math.min(1, f.ar || 1) * 5.36 / 1048576 > left && TIERS[i - 1] > f.cur * 1.05) f.want = TIERS[--i]; }
+    for (const f of pendingFull) if (!f.focus && f.want > f.cur * 1.05 && TIERS.includes(f.want)) { let i = TIERS.indexOf(f.want); const left = (zon && f.zone === vz ? ZONE_MB : TIER_MB) - used; while (i > 0 && f.want * f.want * Math.min(1, f.ar || 1) * f.bpp / 1048576 > left && TIERS[i - 1] > f.cur * 1.05) f.want = TIERS[--i]; }
     // over the budget, or no longer looked at: the farthest sharp work goes back to its light image
     const back = pendingFull.filter(f => f.fullTex && f.reach < 1e8 && !f.focus && ((now - (f.at || 0) > 6000 && (f.want === 0 || f.want * 1.4 <= f.cur) && f.d > 2) || (f.cur > TOP_HOLD && now - (f.at || 0) > 2500))).sort((a, z) => z.d - a.d);
     for (const f of back.slice(0, zon ? 4 : used > TIER_MB ? 3 : 1)) if (used > TIER_MB || f.d > 6 || f.cur > TOP_HOLD || (zon && f.zone !== vz)) { setFront(f, f.small); f.fullTex.dispose(); f.fullTex = null; f.cur = Math.max(f.small.image.width, f.small.image.height); f.top = false; f.usedMid = false; f.tries = 0; f.retryAt = now + 6000; }      // (back to the light picture: every way up is open again when the visitor returns)
-    const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * 5.36 / 1048576 <= (zon && x.zone === vz ? ZONE_MB : TIER_MB)) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
+    const ready = pendingFull.filter(x => x.full && !(x.tries >= 3) && now >= (x.retryAt || 0) && (x.focus || x.reach >= 1e8 || used + x.want * x.want * Math.min(1, x.ar || 1) * x.bpp / 1048576 <= (zon && x.zone === vz ? ZONE_MB : TIER_MB)) && !x.busy && !x.top && (x.want > x.cur * 1.05 || x.defer) && !(x.usedMid && x.want <= 1280) && (x.reach >= 1e8 || x.want > 0)).sort((a, z) => (z.focus - a.focus) || a.d - z.d);
     const f = ready[0] && (loading < LOADS || ready[0].focus) ? ready[0] : null;      // (the faced work does not wait for the others' downloads)
     if (f) {
       loading++; f.busy = true;
-      const srcU = f.mid && !f.usedMid && f.want <= 1280 ? f.mid : f.full;      // (the 1200 px picture serves the middle tiers; the large scan only the sharpest)
-      (f.reach >= 1e8 ? loadRetry([f.first || f.full]) : Promise.race([loadTex(srcU), new Promise(r => setTimeout(() => r(null), 9000))])).then(t => {      // (a sharper picture is optional: one try and a time limit, so a missing or slow file never holds the line)
+      const srcU = f.mid && !f.usedMid && f.want <= 1280 && f.bpp > 2 ? f.mid : f.full;      // (the 1200 px picture serves the middle tiers; the large scan only the sharpest)
+      (f.reach >= 1e8 ? loadRetry([f.first || f.full]) : Promise.race([loadTex(srcU, true, f.bpp < 2 ? (f.focus && f.cur >= 1500 ? f.want : Math.min(f.want, 2048)) : 0, f.bpp < 2), new Promise(r => setTimeout(() => r(null), f.bpp < 2 ? 45000 : 9000))])).then(t => {      // (a sharper picture is optional: one try and a time limit, so a missing or slow file never holds the line)
         loading--; f.busy = false;
-        if (!t) { if (srcU === f.full && f.mid) { f.full = f.mid; f.mid = null; } else { f.tries = (f.tries || 0) + 1; f.retryAt = performance.now() + 6000 * f.tries; } return; }      // (a slow or failed download is tried again, up to three times, a little later)      // (no large scan: the 1200 px picture becomes the best there is)
+        if (!t) { if (f.bpp < 2) { f.tries = (f.tries || 0) + 1; f.retryAt = performance.now() + 4000 * f.tries; return; } if (srcU === f.full && f.mid) { f.full = f.mid; f.mid = null; } else { f.tries = (f.tries || 0) + 1; f.retryAt = performance.now() + 6000 * f.tries; } return; }      // (a slow or failed download is tried again, up to three times, a little later)      // (no large scan: the 1200 px picture becomes the best there is)
         if (!t.isCompressedTexture) t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
         if (f.defer) { const u = f.defer; f.defer = null; f.first = null; if (t.isCompressedTexture) opt.relief(u, r => { f.front.normalMap = r; f.front.needsUpdate = true; dirty = true; }); else { f.front.normalMap = reliefFrom(t.image); f.front.needsUpdate = true; } f.front.normalScale.set(0.2, 0.2); }      // (a work that waited for the first frame: its relief too)
         if (f.reach >= 1e8) { f.small = t; f.reach = 0; f.cur = Math.max(t.image.width, t.image.height); f.ar = t.image.height / t.image.width; setFront(f, t); return; }     // a work that had only its plain tone
         const nat = Math.max(t.image.naturalWidth || t.image.width, t.image.naturalHeight || t.image.height);
-        if (srcU === f.mid) f.usedMid = true; else if (nat <= f.want * 1.05) f.top = true;      // (the largest picture there is: no further upgrade to try)
+        if (srcU === f.mid) f.usedMid = true; else if (t.isCompressedTexture ? t.userData.top : nat <= f.want * 1.05) f.top = true;      // (the largest picture there is: no further upgrade to try)
         const tex = shrinkTo(t, f.want > TIERS[TIERS.length - 1] ? NATIVE : f.want >= TIERS[TIERS.length - 1] ? TOP_HOLD : f.want >= 1536 ? TIERS[TIERS.length - 1] : Math.max(f.want, 1024));      // (up close, the sharpest tier: the original at its own size, up to 2048 px)
         if (f.fullTex) f.fullTex.dispose();
         f.fullTex = tex; f.at = performance.now(); f.cur = Math.max(tex.image.width, tex.image.height); setFront(f, tex); dirty = true; logTier(f, tex);

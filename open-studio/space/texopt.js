@@ -73,15 +73,16 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
     res(t);
   }, undefined, () => res(null)));
 
-  async function load(url, color = true, edge = 0) {
+  // strict (a work's sharper tier): the smallest copy that holds `edge` px (or the whole picture when it is smaller); when the server has not made that one yet (its budgeted run resumes weekly) the largest copy it has, if that is 1500+ px, marked `top` so it is asked for once, never in a loop; else the original loads
+  async function load(url, color = true, edge = 0, strict = false) {
     if (!url) return null;
     edge = edge || hint(url);
     const bare = String(url).replace(/#\d+$/, '');
     const [where, e] = entry(bare);
     if (e) {
-      const vs = e.v || [], v = (edge && vs.find(x => x[0] >= edge)) || vs[vs.length - 1];
-      const fullAsked = !edge && v && v[0] < Math.max(e.w, e.h);      // (the whole picture asked for (a work up close, a room on a computer): no copy is as large, so the original)
-      if (ktx && v && !fullAsked) { const t = await loadKtx(at(where, v[1]), color); if (t) return t; }
+      const vs = e.v || [], top = Math.max(e.w, e.h), need = Math.min(edge, top) * 0.98, v = strict ? (vs.find(x => x[0] >= need) || (vs.length && vs[vs.length - 1][0] >= 1500 ? vs[vs.length - 1] : null)) : (edge && vs.find(x => x[0] >= edge)) || vs[vs.length - 1];
+      const fullAsked = !strict && !edge && v && v[0] < top;      // (the whole picture asked for (a work up close, a room on a computer): no copy is as large, so the original)
+      if (ktx && v && !fullAsked) { const t = await loadKtx(at(where, v[1]), color); if (t) { t.userData.top = v[0] >= top * 0.98 || (strict && v === vs[vs.length - 1]); return t; } }      // (userData.top: the largest picture there is)
       if (edge && edge <= 768 && e.fb) { const t = await loadPlain(at(where, e.fb), color); if (t) return t; }
     }
     return loadPlain(src(bare), color);
@@ -95,6 +96,7 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
   return {
     load, tile,
     small: url => { const [, e] = entry(url); return e && ((ktx && (e.v || []).some(v => v[0] === 768)) || e.fb) ? `${url}#768` : null; },
+    near: url => { const [, e] = entry(url); return !!(ktx && e && (e.v || []).some(v => v[0] >= 1600)); },      // (a 2K copy of this work exists: its sharper tiers come compressed)
     relief: (url, done) => { const [where, e] = entry(url); if (!ktx || !e || !e.r) return false; loadKtx(at(where, e.r), false).then(t => t && done(t)); return true; },
     bytes: t => (!t ? 0 : t.isCompressedTexture ? t.userData.bytes || 0 : t.image ? (t.image.width || 0) * (t.image.height || 0) * 4 * (t.generateMipmaps === false ? 1 : 1.34) : 0),
     on: !!ktx,
