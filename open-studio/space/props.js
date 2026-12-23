@@ -33,6 +33,14 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water, noma
   };
   const cyl = (rt, rb, h, n = 24, m = stone) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, n), m);
   const box = (w, h, d, m = stone) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  // a maquette is dozens of small parts (columns, steps, ribs): merged to ONE mesh per material once it is built, so it draws in 1-3 calls, not 20-40 (the Square's budget, 23.12)
+  const mergeStatic = (root) => {
+    root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), by = new Map(), gone = [];
+    root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return; const g = o.geometry.clone(); (g.index ? g : g).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); if (!g.index) { g.dispose(); return; } for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n); (by.get(o.material) || by.set(o.material, []).get(o.material)).push(g); gone.push(o); });
+    const out = []; for (const [mat, geos] of by) { const mg = mergeGeometries(geos, false); geos.forEach(q => q.dispose()); if (!mg) { out.forEach(q => q[1].dispose()); return; } out.push([mat, mg]); }      // (a part that can't merge: keep them all as they were)
+    for (const o of gone) { o.removeFromParent(); o.geometry.dispose(); }
+    for (const [mat, mg] of out) root.add(new THREE.Mesh(mg, mat));
+  };
   const add = (g, o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
   // a ring of columns
   const ring = (g, n, r, h, cr, y0) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; add(g, cyl(cr, cr * 1.1, h, 10), Math.cos(a) * r, y0 + h / 2, Math.sin(a) * r); } };
@@ -98,7 +106,7 @@ export async function addProps({ THREE, scene, spec, mark, renderer, water, noma
     if (p.label) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), new THREE.MeshBasicMaterial({ map: plateTex(p.label), toneMapped: false })); pt.position.set(pl.w / 2 - 0.2, pl.h * 0.78, pl.d / 2 + 0.004); root.add(pt); }
     const holder = new THREE.Group(); holder.position.y = pl.h; root.add(holder);
     if (p.kind === 'work3d') { import('./public3d.js').then(m => m.addWork({ THREE, renderer, root, p, water, mark, contact })).catch(e => console.warn('public work', e)); }      // (a scanned public work at its real size: public3d.js)
-    else if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m, (lx, lz, w, d, mg, k) => { const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0); contact.add({ x: p.x + lx * c + lz * sn, z: p.z - lx * sn + lz * c, w, d, rot: p.rot || 0, m: mg, k }); }); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); holder.add(m); }
+    else if (MODELS[p.kind]) { const m = new THREE.Group(); MODELS[p.kind](m, (lx, lz, w, d, mg, k) => { const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0); contact.add({ x: p.x + lx * c + lz * sn, z: p.z - lx * sn + lz * c, w, d, rot: p.rot || 0, m: mg, k }); }); const bb = new THREE.Box3().setFromObject(m), s = (p.h || 0.5) / Math.max(bb.max.y - bb.min.y, 0.01); m.scale.setScalar(s); mergeStatic(m); holder.add(m); }
     else if (p.kind === 'glb' && p.url && loader) {
       // a sculpture in distance levels (12k, 40k, 100k faces: blender/sculpture_lod.py): the small one at once, the finer ones as they arrive;
       // a phone keeps to 12k + 40k. All levels share one fit, so they swap in place; the marble is shaded per vertex (veins, a darker underside).

@@ -28,6 +28,11 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadT
   const haze = hazeVec || new THREE.Vector3(...hazeRGB.map(v => v / 255));      // (shared with outdoors.js, which sets it: the photographed sky retints it)
   // distance from the hall's footprint (0 on the glass, positive outside)
   const dist = (x, z) => { const dx = Math.max(-x, x - HX, 0), dz = Math.max(-z, z - HZ, 0); return Math.hypot(dx, dz); };
+  // the path from the way in (garden-1223, p09): straight across the court, then it narrows and winds away into the woods; ONE line read by the land,
+  // the ground's painting, the ground's shader (the same formula in GLSL below), and everything that keeps off it (clearPath: plants, the 3D bed, the woods)
+  const PC = (ent[0] + ent[1]) / 2, sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const pathX = z => { const dz = z - HZ; return PC + 4.5 * sstep(10, 34, dz) * Math.sin(dz * 0.11 - 1.1); };
+  const pathW = z => 3.6 - 1.7 * sstep(5, 20, z - HZ);
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
   // --- the wind: slow gusts travelling over the garden, a quicker flutter per plant; a vertex moves by aBend (metres, grows toward the tip), up/down and a little sideways
@@ -76,11 +81,24 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadT
   float mm = smoothstep(0.30, 0.70, sin(q.x * 0.11 + 1.3) * sin(q.y * 0.093 + 0.4) * 0.5 + 0.5);
   vec3 cA = texture2D(uDetail, q / 3.1).rgb, cB = texture2D(uDetail, mat2(0.8, 0.6, -0.6, 0.8) * q / 2.3 + 0.37).rgb, fi = texture2D(uDetail, q / 0.8).rgb;
   vec3 dd = mix(cA, cB, mm) * 0.55 + fi * 0.45;
-  float pw = abs(q.x - uPath.x), pk = q.y > uPath.y ? clamp(1.0 - (pw - 3.6) / 1.4, 0.0, 1.0) * clamp(1.0 - (q.y - uPath.y - 70.0) / 30.0, 0.0, 1.0) : 0.0;
+  float pz0 = q.y - uPath.y, pcx = uPath.x + 4.5 * smoothstep(10.0, 34.0, pz0) * sin(pz0 * 0.11 - 1.1), phw = 3.6 - 1.7 * smoothstep(5.0, 20.0, pz0), pe = 1.4 - 0.6 * smoothstep(5.0, 20.0, pz0);
+  float pw = abs(q.x - pcx), pk = pz0 > 0.0 ? clamp(1.0 - (pw - phw) / pe, 0.0, 1.0) * clamp(1.0 - (pz0 - 70.0) / 30.0, 0.0, 1.0) : 0.0;
   pk = smoothstep(0.40, 0.60, pk + (cA.g - 0.5) * 0.7 * step(0.001, pk) * (1.0 - pk * 0.5));
   vec3 gt = texture2D(uGravel, q / 1.5).rgb * 0.6 + texture2D(uGravel, q / 0.42).rgb * 0.4;
-  vec3 det = mix(dd * 2.05, gt * 2.0, pk);
+  vec3 det = dd * 2.05; float wet = 0.0;
+  if (pk > 0.001) {      // (only the path's own pixels pay for the stones)
+    vec2 sp = q / 0.85, ci = floor(sp), fp = fract(sp); float f1 = 8.0, f2 = 8.0; vec2 id = ci;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), h = fract(sin(vec2(dot(ci + o, vec2(127.1, 311.7)), dot(ci + o, vec2(269.5, 183.3)))) * 43758.5453);
+      vec2 dv = o + 0.15 + 0.7 * h - fp; float dl = dot(dv, dv); if (dl < f1) { f2 = f1; f1 = dl; id = ci + o; } else if (dl < f2) f2 = dl; }
+    float joint = smoothstep(0.02, 0.10, sqrt(f2) - sqrt(f1)), tone = 0.78 + 0.34 * fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+    float grain = dot(gt, vec3(0.333)) * 2.0;
+    vec3 stone = vec3(tone, tone * 0.985, tone * 0.95) * mix(1.0, grain, 0.55);
+    stone = mix(vec3(0.30, 0.36, 0.22), stone, joint);                     // (moss and soil in the joints)
+    wet = joint * smoothstep(0.35, 0.65, texture2D(uDetail, q / 9.0).g + (fract(sin(dot(id, vec2(7.13, 3.71))) * 9631.7) - 0.5) * 0.5);
+    det = mix(det, stone * 2.0 * (1.0 - 0.22 * wet), pk); wet *= pk;
+  }
   diffuseColor.rgb *= mix(vec3(1.0), det, 0.25 + 0.75 * k);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uHaze * 0.9, wet * 0.30 * smoothstep(3.0, 26.0, vDist));      // (a wet stone holds the sky at a grazing look)
 }` : ''))
         .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>' + (opts.tree ? '\ndiffuseColor.rgb *= vec3(1.0 + 0.06 * vHue, 1.0 + 0.02 * vHue, 1.0 - 0.08 * vHue); diffuseColor.rgb += uSunK * 0.12 * smoothstep(0.7, 1.1, vAO) * vec3(0.55, 0.50, 0.20) + uSunK * vRim * 0.26 * (0.4 + diffuseColor.g) * vec3(0.62, 0.55, 0.22);' : ''))
         .replace('#include <dithering_fragment>', 'float hz = smoothstep(uNear, uFar, vDist) * 0.88;\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, hz);\n#include <dithering_fragment>');
@@ -96,7 +114,7 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadT
   const sight = (px, pz) => { const u = clamp(1 - Math.max(0, px - 112) / 6, 0, 1) * clamp((px - 92) / 3, 0, 1), hw = 6 + clamp((px - 96) / 16, 0, 1) * 8, w = clamp(1 - (Math.abs(pz - POND.z) - hw) / 5, 0, 1); return u * w; };
   const pondQ = (px, pz) => Math.hypot((px - POND.x) / POND.rx, (pz - POND.z) / POND.rz);
   const heightRaw = (px, pz) => {
-    const d = dist(px, pz), q = pondQ(px, pz), pw = Math.abs(px - (ent[0] + ent[1]) / 2), flat = pz > HZ ? clamp((pw - 5) / 9, 0, 1) : 1;
+    const d = dist(px, pz), q = pondQ(px, pz), pw = Math.abs(px - pathX(pz)), flat = pz > HZ ? clamp((pw - pathW(pz) - 1.4) / 9, 0, 1) : 1;
     const m = clamp((fbm(px / 23 + 3, pz / 23 - 8) - 0.40) * 2.2, 0, 1), amp = clamp((d - 7) / 34, 0, 1) * 5.2;
     const bank = q < 1.3 ? -0.7 + 1.1 * clamp((q - 0.7) / 0.6, 0, 1) : 0.4 * clamp(1 - (q - 1.3) / 1.2, 0, 1);
     return m * amp * flat * clamp((q - 1.3) / 1.6, 0, 1) * (1 - 0.92 * sight(px, pz)) + bank;
@@ -122,9 +140,9 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadT
       const n3 = fbm(wx / 1.7 + 11, wz / 1.7), n4 = fbm(wx / 7 - 20, wz / 7 + 9), tuft = 0.80 + n3 * 0.46, dry = clamp((n4 - 0.52) * 4.5, 0, 1) * 0.55;
       let r = (48 + n * 30 + n2 * 12) * tuft + dry * 44, gg = (92 + n * 40 + n2 * 16) * tuft + dry * 18, b = (30 + n * 14) * tuft - dry * 6;
       r = r * (1 - bed) + (46 + n2 * 14) * bed; gg = gg * (1 - bed) + (50 + n2 * 14) * bed; b = b * (1 - bed) + (34 + n2 * 8) * bed;
-      // the path from the way in: pale stone fading into the lawn, 8 m wide
-      const pw = Math.abs(wx - (ent[0] + ent[1]) / 2), pk = wz > HZ ? clamp(1 - (pw + (n3 - 0.5) * 1.9 - 3.6) / 1.4, 0, 1) * clamp(1 - (wz - HZ - 70) / 30, 0, 1) : 0;
-      const pv = (n3 - 0.5) * 46 + n2 * 20; r = r * (1 - pk) + (150 + pv) * pk; gg = gg * (1 - pk) + (146 + pv) * pk; b = b * (1 - pk) + (132 + pv) * pk;
+      // the path from the way in: grey stone flags (drawn in the shader) fading into the lawn, 7 m wide across the court, 4 m where it winds into the woods
+      const pw = Math.abs(wx - pathX(wz)), pe = 1.4 - 0.6 * sstep(5, 20, wz - HZ), pk = wz > HZ ? clamp(1 - (pw + (n3 - 0.5) * 1.6 * pe - pathW(wz)) / pe, 0, 1) * clamp(1 - (wz - HZ - 70) / 30, 0, 1) : 0;
+      const pv = (n3 - 0.5) * 30 + n2 * 14; r = r * (1 - pk) + (118 + pv) * pk; gg = gg * (1 - pk) + (117 + pv) * pk; b = b * (1 - pk) + (110 + pv) * pk;
       // wet mud round the pond, then the light of a low sun on the mounds (a slope facing it is lighter, the lee side darker)
       const mq = pondQ(wx, wz), mud = clamp((1.6 - mq) / 0.5, 0, 1) * (0.6 + n2 * 0.4); r = r * (1 - mud) + (62 + n2 * 22) * mud; gg = gg * (1 - mud) + (52 + n2 * 18) * mud; b = b * (1 - mud) + (36 + n2 * 10) * mud;
       const sl = clamp((HsRaw(wx - 1.6, wz - 1.6) - HsRaw(wx + 1.6, wz + 1.6)) * 0.2, -0.4, 0.4) + 1; r *= sl; gg *= sl; b *= sl;
@@ -312,7 +330,7 @@ void main() {
   const lists = {}; for (const k in KINDS) lists[k] = [];
   const barkL = [];                                     // palm trunks: x, z, height, radius, lean x, lean z
   // placement: clumps by noise; nothing on the terrace or the entrance path; ferns, monstera, ginger and shrubs close to the glass, bananas and palms further out
-  const r = rng(2024), clearPath = (px, pz) => pz > HZ && Math.abs(px - (ent[0] + ent[1]) / 2) < 5.6 && pz < HZ + 70;
+  const r = rng(2024), clearPath = (px, pz) => pz > HZ && pz < HZ + 70 && Math.abs(px - pathX(pz)) < pathW(pz) + 2.0;
   const pick = (d0, d1) => { for (let t = 0; t < 60; t++) { const px = -d1 + r() * (HX + 2 * d1), pz = -d1 + r() * (HZ + 2 * d1), d = dist(px, pz); if (d >= d0 && d <= d1) return [px, pz, d]; } return null; };
   const LEAF_OF = { fern: 'fern', fern2: 'fern', monstera: 'monstera', banana: 'banana', banana2: 'banana', shrub: 'philo', heli: 'heli' };
   const G3 = o.garden3d ? 11.5 : 0;                       // (M11) the band nearer the glass than this is the real 3D bed's (garden3d.js): cards only beyond it
@@ -622,6 +640,75 @@ void main() {
 }` });
     const mesh = new THREE.Mesh(quad, mat); mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.userData.kind = 'outside'; mesh.userData.woods = true; scene.add(mesh);
     window.__woods = { trees: rows.length, types: T.map(t => t.name), byType: T.map((t, i) => rows.filter(q => q[4] === i).length), atlas: [AW, AH], mb: +((tex.userData.bytes || (tex.mipmaps || []).reduce((n, m) => n + (m.data ? m.data.byteLength : 0), 0)) / 1048576).toFixed(2), ms: +(performance.now() - t0).toFixed(0) };
+  }
+  // light in the woods (garden-1223, p09: "light shafts through trees"): soft sun shafts falling through the canopy by day (warmer and longer at
+  // five), and low lights set into the path's edge by night (G2). ONE instanced mesh each (one draw), additive, no texture, no CPU per frame:
+  // a shaft is a quad turned about its own axis toward the eye; it shows most when the visitor looks toward the sun, and fades out near the
+  // eye (never a card to walk into). Behind the glass only: they stand between the bed's back and the woods (9-34 m out) and along the path.
+  const light = { shafts: 0, lamps: 0 }; const lightMeshes = [];      // (the proof hides them by hand: garden-1223/shafts_proof.cjs)
+  {
+    const rl = rng(1223), lp = (d0, d1) => { for (let t = 0; t < 80; t++) { const px = -d1 + rl() * (HX + 2 * d1), pz = -d1 + rl() * (HZ + 2 * d1), d = dist(px, pz); if (d >= d0 && d <= d1) return [px, pz, d]; } return null; };
+    const sunK = clamp((env.day - 0.12) / 0.5, 0, 1) * (1 - 0.6 * env.night);
+    if (sunK > 0.02 && !/[?&]noshafts/.test(location.search)) {
+      const el = clamp(env.elev, 28, 62) * Math.PI / 180, sh = new THREE.Vector2(SUN.x, SUN.z).normalize(), axis = new THREE.Vector3(sh.x * Math.cos(el), Math.sin(el), sh.y * Math.cos(el));
+      const rows = [], N = phone ? 22 : 34;
+      for (let n = 0, t = 0; n < N && t < 600; t++) {
+        let pp; if (n < 9) { const z = HZ + 16 + rl() * 40; pp = [pathX(z) + (rl() - 0.5) * 7, z]; } else pp = lp(9, 34);
+        if (!pp || pondQ(pp[0], pp[1]) < 1.6) continue;
+        rows.push([pp[0], Hs(pp[0], pp[1]) - 0.3, pp[1], 18 + rl() * 10, 0.5 + rl() * 1.3, rl() * 6.283]); n++;
+      }
+      const g = new THREE.InstancedBufferGeometry(); g.instanceCount = rows.length;
+      g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(q => [q[0], q[1], q[2], q[3]])), 4));
+      g.setAttribute('aW', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(q => [q[4], q[5]])), 2));
+      const warm = clamp(env.warm, 0, 1), colr = new THREE.Vector3(1.0, 0.95 - 0.2 * warm, 0.82 - 0.36 * warm).multiplyScalar((0.42 + 0.12 * warm) * sunK);
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+        uniforms: { uAxis: { value: axis }, uCol: { value: colr }, uTime: uT, uHaze: { value: haze } },
+        vertexShader: `uniform vec3 uAxis; attribute vec4 aP; attribute vec2 aW; varying vec2 vUV; varying float vK; varying float vPh;
+void main() {
+  vec3 mid = aP.xyz + uAxis * aP.w * 0.5, sd = normalize(cross(uAxis, cameraPosition - mid));
+  vec3 wp = aP.xyz + uAxis * (position.y * aP.w) + sd * position.x * aW.x * (0.7 + 0.5 * position.y);
+  vec4 mv = viewMatrix * vec4(wp, 1.0); float d = length(mv.xyz);
+  vUV = position.xy; vPh = aW.y;
+  vK = smoothstep(5.0, 12.0, d) * (1.0 - smoothstep(60.0, 110.0, d)) * (0.45 + 0.55 * pow(max(dot(normalize(wp - cameraPosition), uAxis), 0.0), 2.0));
+  gl_Position = projectionMatrix * mv;
+}`,
+        fragmentShader: `uniform vec3 uCol; uniform float uTime; varying vec2 vUV; varying float vK; varying float vPh;
+void main() {
+  float x = vUV.x, y = vUV.y, a = pow(1.0 - x * x, 3.0) * smoothstep(0.0, 0.4, y) * (1.0 - smoothstep(0.7, 1.0, y));
+  a *= 0.7 + 0.3 * sin(uTime * 0.09 + vPh + y * 3.0);      // (a shaft slowly breathes as the leaves above it move)
+  gl_FragColor = vec4(uCol * a * vK, 1.0);
+}` });
+      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 4; m.userData.kind = 'outside'; m.userData.shafts = true; m.name = 'garden:shafts'; scene.add(m); lightMeshes.push(m);
+      light.shafts = rows.length; light.sunK = +sunK.toFixed(2);
+    }
+    // night: a low light every ~6.5 m in the path's edge, a little glow on the stone and a pool of warm light round it (both on the ground: nothing floats)
+    const lampK = clamp(env.lamps, 0, 1) * clamp(env.night * 1.4, 0, 1);
+    if (lampK > 0.05) {
+      const rows = []; for (let dz = 3.5, s = 1; dz < 68; dz += 6.5, s = -s) { const z = HZ + dz, x = pathX(z) + s * (pathW(z) + 0.25); rows.push(x, Hs(x, z) + 0.03, z, s); }
+      const n = rows.length / 4, g = new THREE.InstancedBufferGeometry(); g.instanceCount = n;
+      // two quads: 0-3 the pool lying on the ground (4.6 m), 4-7 the glow of the light itself, standing, turned to the eye (0.5 m, its foot on the ground)
+      g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 2, 1, -1, 2, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+      g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(rows), 4));
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2,
+        uniforms: { uK: { value: lampK } },
+        vertexShader: `attribute vec4 aP; varying vec2 vUV; varying float vG; varying float vD;
+void main() {
+  vec3 wp; vG = position.z; vUV = position.xy;
+  if (position.z < 0.5) wp = aP.xyz + vec3(position.x * 2.3, 0.0, position.y * 2.3);
+  else { vec2 dh = normalize(cameraPosition.xz - aP.xz + vec2(1e-5)); wp = aP.xyz + vec3(dh.y, 0.0, -dh.x) * position.x * 0.22 + vec3(0.0, position.y * 0.18, 0.0); vUV.y -= 0.6; }
+  vec4 mv = viewMatrix * vec4(wp, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv;
+}`,
+        fragmentShader: `uniform float uK; varying vec2 vUV; varying float vG; varying float vD;
+void main() {
+  float r = length(vUV), a = vG < 0.5 ? pow(max(1.0 - r, 0.0), 1.7) * 0.85 : pow(max(1.0 - r, 0.0), 3.0) * 1.6;
+  gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * a * uK * (1.0 - smoothstep(55.0, 95.0, vD)), 1.0);
+}` });
+      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 4; m.userData.kind = 'outside'; m.userData.pathLights = true; m.name = 'garden:pathlights'; scene.add(m); lightMeshes.push(m);
+      light.lamps = n; light.lampK = +lampK.toFixed(2);
+    }
+    light.env = { day: +env.day.toFixed(2), night: +env.night.toFixed(2), warm: +env.warm.toFixed(2), lamps: +(env.lamps || 0).toFixed(2), elev: +env.elev.toFixed(1) };
+    try { window.__gardenLight = light; window.__gardenLightMeshes = lightMeshes; } catch (e) { /* no window */ }
   }
   // ground mist: soft low sheets over the pond and the hollows (more of it at dawn, dusk and night), drifting a little in the wind
   {

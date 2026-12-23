@@ -1,0 +1,7 @@
+{
+  "note": "M9 photograph stops (prototype 22.12): Cycles cube panoramas from the stop's exact eye (design/museum-vision-1220/blender/scene.py views P0, P0g; still/encode.py). from/to: the visitor's hours it shows; night has none (the live room).",
+  "stops": [
+    { "id": "hall-arrival", "eye": [48, 1.6, 66.5], "r": 0.5,
+      "hours": [ { "from": 6.5, "to": 15.5, "hour": 13, "dir": "data/photo/hall/13/" }, { "from": 15.5, "to": 17.5, "hour": 16.6, "dir": "data/photo/hall/16.6/" } ] }
+  ]
+}
