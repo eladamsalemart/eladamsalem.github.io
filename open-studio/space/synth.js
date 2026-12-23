@@ -2501,7 +2501,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     outdoors: { hour: env.hour, centre: [CX, CZ], lamps: [], treeline: 'data/rooms/outside/treeline.webp', treeRadius: 120, treeHeight: 46, tropics: 'data/rooms/outside/tropics.webp', garden3d: !(typeof location !== 'undefined' && /[?&]nogarden3d/.test(location.search)), sky: typeof location !== 'undefined' && /[?&]nohdri/.test(location.search) ? null : 'data/rooms/outside/sky/', hall: [HX, HZ], entrance: PLAN.entrance.at },
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
-    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01 }, floorPads, solids, directory, hotspots,
+    room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01, ...(goldW > 0 ? { polish: +goldW.toFixed(3) } : {}) }, floorPads, solids, directory, hotspots,
     stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}), ...(chapels.length ? { chapels } : {}), ...(wingDrop.length ? { wingDrop } : {}),
     start: { pos: PLAN.start.pos, look: PLAN.start.look },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),

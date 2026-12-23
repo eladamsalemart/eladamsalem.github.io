@@ -9,7 +9,7 @@ Made by `studio/app/space/rooms/material_tiles.py` (the first five by `detail_ti
 
 | tile | source (Poly Haven, CC0 1.0) | used for | true scale (m per tile) |
 |---|---|---|---|
-| terrazzo | `terrazzo_tiles` | the hall's terrazzo floor | 4.8 (8 x 8 tiles of 0.6 m with their joints; chips ~2 cm) |
+| terrazzo | drawn by `material_tiles.py` `honed()` (no source picture) | the hall's honed floor | 4.8 (8 x 8 slabs of 0.6 m, faint joints; sparse speckle 6-26 mm) |
 | concrete-pier | `concrete_floor_03` | the hall's concrete piers (brushed grain, pores) | 1.6 |
 | concrete-floor | `smooth_concrete_floor` | the houses' concrete floors, thresholds, the wing's stone/slate/marble floors | 2.0 |
 | oak | `oak_veneer_01` | the houses' and the wing's oak floors (grain over the painted boards) | 1.8 |

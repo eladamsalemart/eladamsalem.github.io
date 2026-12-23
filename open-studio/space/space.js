@@ -302,7 +302,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // and the first taps never wait for the second pass), drawn at 0.4 of the screen, redrawn every third frame while moving and not at all while still; the quality ladder below can switch it off.
   let hallMirrorCtl = null;
   function hallMirror(fm, s) {
-    const [rNear, rLow] = spec.mirrorSurface.reflect || [0.15, 0.5], my = spec.mirrorSurface.y ?? 0.01, prev = fm.material.onBeforeCompile;
+    const polish = Math.min(1, Math.max(0, +spec.mirrorSurface.polish || 0));      // (golden hour: the low sun shows the floor's polish, a clearer reflection that its grain breaks up less; its colour and light are untouched)
+    const [rN, rL] = spec.mirrorSurface.reflect || [0.15, 0.5], rNear = rN + 0.14 * polish, rLow = rL + 0.14 * polish, my = spec.mirrorSurface.y ?? 0.01, prev = fm.material.onBeforeCompile;
     const mU = { value: 0 }, alphaOn = v => { mU.value = v ? 1 : 0; fm.material.transparent = v; };       // (an opaque pass must write alpha 1: a smaller alpha would show through the canvas as white)
     fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow;
     fm.material.onBeforeCompile = sh => {
@@ -313,7 +314,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
          float fres = clamp(pow(1.0 - facing, 5.0) / 0.328, 0.0, 1.35);                 // Schlick, scaled so that 0.2 (11.5 degrees above the floor) is 1: (1 - 0.2)^5 = 0.328
          float gloss = 0.6 + 0.55 * mNz(vWorldP.xz * 0.5) + 0.25 * (mNz(vWorldP.xz * 17.0) - 0.5);      // the polish wears unevenly (patches of ~2 m) and the chips are rougher than the matrix
          #ifdef USE_MAP
-         { float hp = dot(texture2D(map, vMapUv).rgb - texture2D(map, vMapUv, 4.0).rgb, vec3(0.3, 0.59, 0.11)); gloss *= clamp(1.0 - 2.4 * hp, 0.45, 1.5); }      // the floor's own grain (its chips) breaks the reflection up
+         { float hp = dot(texture2D(map, vMapUv).rgb - texture2D(map, vMapUv, 4.0).rgb, vec3(0.3, 0.59, 0.11)); gloss *= clamp(1.0 - ${(2.4 - 1.4 * polish).toFixed(2)} * hp, 0.45, 1.5); }      // the floor's own grain (its chips) breaks the reflection up
          #endif
          float edge = min(min(vWorldP.x - ${R.x0.toFixed(2)}, ${R.x1.toFixed(2)} - vWorldP.x), min(vWorldP.z - ${R.z0.toFixed(2)}, ${R.z1.toFixed(2)} - vWorldP.z));
          float str = clamp(mix(${rNear.toFixed(3)}, ${rLow.toFixed(3)}, fres) * gloss * smoothstep(0.0, 0.4, edge), 0.0, 0.75);
