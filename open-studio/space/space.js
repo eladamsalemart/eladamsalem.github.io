@@ -745,6 +745,26 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     x.putImageData(out, 0, 0);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
   }
+  // (mem-1223) a phone holds a work's varnish relief only while the visitor is near it: 58 of them were 75 MB (uncompressed) and are seen as a sheen at 0.2 strength
+  // within a few metres. Far, the work wears one shared 1x1 flat normal (the same shader: no recompile) and its own relief is disposed; near, it is made again (at most 2 a
+  // pass). Not on a computer (its budget is larger). ?norelieflod: the old rule, for comparing.
+  const RELIEF_LOD = matchMedia('(pointer: coarse)').matches && !/[?&]norelieflod/.test(location.search), RELIEF_NEAR = 9, RELIEF_FAR = 14;
+  let flatN = null; const flatNormal = () => flatN || (flatN = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; })());
+  function reliefArm(front, img, url, now) {      // img: the picture to draw it from (null: a compressed one, made on the server: url)
+    front.normalScale.set(0.2, 0.2);
+    const R = front.userData.rel = { img, url, on: false, gen: 0, tex: null };
+    if (!RELIEF_LOD || now) reliefWake(front); else front.normalMap = flatNormal();
+  }
+  function reliefWake(front) {
+    const R = front.userData.rel; if (!R || R.on) return false; R.on = true; const g = ++R.gen;
+    if (R.img) { const i = R.img(); if (!i) { R.on = false; return false; } R.tex = reliefFrom(i); front.normalMap = R.tex; front.needsUpdate = true; return true; }
+    if (!opt.relief(R.url, t => { if (!R.on || g !== R.gen) { t.dispose(); return; } R.tex = t; front.normalMap = t; front.needsUpdate = true; dirty = true; })) R.on = false;
+    return true;
+  }
+  function reliefSleep(front) {
+    const R = front.userData.rel; if (!R || !R.on) return; R.on = false; R.gen++;
+    if (R.tex) { R.tex.dispose(); R.tex = null; } front.normalMap = flatNormal();
+  }
 
   // a canvas's edge: the fabric round its stretcher (raw linen, primed white, or the painting carried round,
   // as the photos showed it), its threads where one comes close enough to see them, a few millimetres of
@@ -849,7 +869,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     g.matrix.makeBasis(X, Y, Z).setPosition(c);
     // front: no diffuse light of its own (that is the measured light), only a faint varnish sheen from the spots
     const front = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, roughness: 0.42, metalness: 0, toneMapped: false });
-    if (got) { if (!tex.isCompressedTexture) front.normalMap = reliefFrom(tex.image); else opt.relief(h.image, t => { front.normalMap = t; front.needsUpdate = true; dirty = true; }); front.normalScale.set(0.2, 0.2); }      // (a compressed picture can't be read back: its relief was made on the server)
+    if (got) reliefArm(front, tex.isCompressedTexture ? null : () => tex.image, h.image, false);      // (for a work that has no sharper picture to wait for, it is woken at once below)      // (a compressed picture can't be read back: its relief was made on the server)
     // up close (more than one screen pixel to each pixel of the image) the image's own detail is brought out
     // a little, as the eye sees paint up close: a gentle sharpening of what is there, nothing added. And the
     // measured light, when there is one.
@@ -897,7 +917,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const edges = canvasEdges(bw, bh, dM, h.sides, null);
       edges.forEach(e => e.position.set(bx, by, 0));
       g.add(face, body, ...edges); box = face;
-      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges: [], title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) });
+      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges: [], title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) }); else if (front.userData.rel) reliefWake(front);
     } else if (h.flat) {        // letters set on the wall (the wall text): a sheet with no body, the wall showing through where it has no ground
       tex.colorSpace = THREE.SRGBColorSpace;
       box = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.01, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -907,7 +927,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       box.userData.kind = 'work';
       const edges = canvasEdges(wM, hM, dM, h.sides, tex);
       g.add(box, ...edges);
-      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) });
+      if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) }); else if (front.userData.rel) reliefWake(front);
     }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw + Math.min(0.08, 0.15 * Math.min(bw, bh)), bh + Math.min(0.1, 0.18 * Math.min(bw, bh))), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sh.position.set(bx + Math.min(0.012, 0.03 * bw), by - Math.min(0.03, 0.06 * bh), -dM / 2 - 0.002);   // just off the wall, never in it
@@ -1814,7 +1834,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   if (pendingFull.length && now > nextFull) {
     nextFull = now + 300;
     let dir = new THREE.Vector3().subVectors(look, pos).normalize(), tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, pxW = Math.round(renderer.domElement.width * (boostOn ? boostBase / renderer.getPixelRatio() : 1)); if (!boostOff && !/[?&]walkpx/.test(location.search)) pxW = Math.max(pxW, Math.round(root.getBoundingClientRect().width * Math.min(devicePixelRatio, BOOST_MAX)));      // (sized for the sharpest frame this screen draws, the still one at its real pixels: sized for the walking canvas a work held 0.67 texel to a pixel when the camera stopped)
-    let used = 0;
+    let used = 0, reliefWoken = 0;
     if (zones === null && pendingFull.length) zoneInit();
     const zon = ZONE_ON && zones ? zones : null; let vz = -1;
     if (zon) { let bd = 1e9; zon.forEach((z, j) => { const dd = Math.hypot(pos.x - z.x, pos.z - z.z); if (dd <= z.r && dd < bd) { bd = dd; vz = j; } }); curZone = vz; }
@@ -1827,6 +1847,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       f.d = d; f.want = !seen ? 0 : d > TIER_FAR ? 0 : TIERS.find(t => t >= need) || (f.focus && need > TIERS[TIERS.length - 1] ? NATIVE : TIERS[TIERS.length - 1]);      // (zoomed in on the faced work past the top tier: its source at its own size, up to NATIVE)
       if (zon) { if (f.zone === vz) { if (f.want) f.want = Math.max(f.want, ZONE_MIN); } else if (!f.focus) f.want = 0; }      // (inside: the highest tier; outside: only the light picture)
       used += opt.bytes(f.fullTex || f.small) / 1048576;      // (what it really holds: a compressed picture a quarter or less)
+      { const R = RELIEF_LOD && f.front.userData.rel; if (R) { if (d < RELIEF_NEAR) { if (!R.on && reliefWoken < 2 && reliefWake(f.front)) reliefWoken++; } else if (d > RELIEF_FAR) reliefSleep(f.front); } }
     }
     dzl.update(faced ? pendingFull.find(x => x.focus) : null, camera, pxW / camera.aspect, now, () => { dirty = true; });      // (the work in focus: its tiles in view, at the screen's pixels)
     // the picture a work is served is the largest tier that fits what is left of the budget (a bigger one only waits for room it will never have: it would stay at the light picture)
@@ -1843,7 +1864,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         loading--; f.busy = false;
         if (!t) { if (f.bpp < 2) { f.tries = (f.tries || 0) + 1; f.retryAt = performance.now() + 4000 * f.tries; return; } if (srcU === f.full && f.mid) { f.full = f.mid; f.mid = null; } else { f.tries = (f.tries || 0) + 1; f.retryAt = performance.now() + 6000 * f.tries; } return; }      // (a slow or failed download is tried again, up to three times, a little later)      // (no large scan: the 1200 px picture becomes the best there is)
         if (!t.isCompressedTexture) t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
-        if (f.defer) { const u = f.defer; f.defer = null; f.first = null; if (t.isCompressedTexture) opt.relief(u, r => { f.front.normalMap = r; f.front.needsUpdate = true; dirty = true; }); else { f.front.normalMap = reliefFrom(t.image); f.front.needsUpdate = true; } f.front.normalScale.set(0.2, 0.2); }      // (a work that waited for the first frame: its relief too)
+        if (f.defer) { const u = f.defer; f.defer = null; f.first = null; reliefArm(f.front, t.isCompressedTexture ? null : () => (f.fullTex || f.small || t).image, u, !RELIEF_LOD || f.d < RELIEF_NEAR); }      // (a work that waited for the first frame: its relief too)
         if (f.reach >= 1e8) { f.small = t; f.reach = 0; f.cur = Math.max(t.image.width, t.image.height); f.ar = t.image.height / t.image.width; setFront(f, t); return; }     // a work that had only its plain tone
         const nat = Math.max(t.image.naturalWidth || t.image.width, t.image.naturalHeight || t.image.height);
         if (srcU === f.mid) f.usedMid = true; else if (t.isCompressedTexture ? t.userData.top : nat <= f.want * 1.05) f.top = true;      // (the largest picture there is: no further upgrade to try)
