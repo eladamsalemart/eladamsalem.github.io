@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "sources": [
   {
    "source": "haifa-museum",
@@ -31,7 +31,7 @@
    "place": "petach-tikva-museum-of-art",
    "url": "https://www.petachtikvamuseum.com/he/",
    "browser": "TimeoutError",
-   "status": "nothing found",
+   "status": "unreachable",
    "shows": 0,
    "events": 0
   },
@@ -525,7 +525,7 @@
    "place": "moby-museums-of-bat-yam",
    "url": "https://moby.org.il/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: TimeoutError",
    "shows": 0,
    "events": 0
   },
@@ -651,8 +651,8 @@
    "place": "rosenfeld-gallery",
    "url": "https://rg.co.il",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
+   "status": "unreachable: TimeoutError",
+   "shows": 0,
    "events": 0
   },
   {
@@ -768,16 +768,17 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 115,
+   "messages": 122,
    "matched": 7,
-   "unmatched": 10,
+   "unmatched": 12,
    "open_call_mail": 9,
    "unmatched_senders": {
-    "prtfl.co.il": 4,
+    "prtfl.co.il": 5,
     "5675537.brevosend.com": 3,
     "resartis.org": 1,
     "return-email.com": 1,
-    "arsny.com": 1
+    "arsny.com": 1,
+    "eladamsalem.com": 1
    },
    "shows": 2,
    "events": 0
@@ -791,8 +792,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 16,
-   "seconds": 865,
+   "calls": 20,
+   "seconds": 1280,
    "status": "ok"
   },
   {
@@ -800,7 +801,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 11
+   "events": 9
   }
  ]
 }
