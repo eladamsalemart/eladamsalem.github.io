@@ -57,7 +57,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const water = { ctl: null, inView: false, draws: 0, ticks: 0, lastAt: 0 }, WATER_FPS = +(/[?&]waterfps=(\d+)/.exec(location.search) || [0, 10])[1] || 10, waterSphere = new THREE.Sphere(), waterFr = new THREE.Frustum(), waterM = new THREE.Matrix4();
   // life (11): the pond's ripples, the trees' sway and the birds run on the shader clock; a still room draws one frame at LIFE_FPS only while one of its zones (registered by tropics.js
   // after the first frames) is on screen, not under reduced motion, not on a hidden page, and not after the camera has stood still LIFE_IDLE ms (a phone keeps cool)
-  const life = { zones: [], on: false, lastAt: 0, draws: 0 }, LIFE_FPS = +(/[?&]lifefps=(\d+)/.exec(location.search) || [0, 15])[1] || 15, LIFE_IDLE = 12000, lifeOff = /[?&]nolife/.test(location.search), lifeSphere = new THREE.Sphere();
+  const life = { zones: [], on: false, lastAt: 0, draws: 0, hold: null }, LIFE_FPS = +(/[?&]lifefps=(\d+)/.exec(location.search) || [0, 15])[1] || 15, LIFE_IDLE = 12000, lifeOff = /[?&]nolife/.test(location.search), lifeSphere = new THREE.Sphere();
   let ibrReady = () => true;                                   // (every photo in place: for the inspection)
   let ibrChoose = null, ibrNear = null, ibrLeaveOut = null;                           // with many photos (a video's frames): pick the nearest
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -392,13 +392,15 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   surfaces.forEach((s, i) => {
     if (glassWalls.has(s.name)) return;
     if (s.kind === 'reveal') { const r = planeMesh(s, room(new THREE.MeshBasicMaterial({ map: texs[i], toneMapped: false, side: s.cull ? THREE.FrontSide : THREE.DoubleSide }))); if (s.tone) r.material.color.setRGB(...s.tone, THREE.SRGBColorSpace); r.userData.kind = 'reveal'; scene.add(r); return; }
-    if (s.glass) { const gm = planeMesh(s, new THREE.MeshBasicMaterial({ map: texs[i], transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), s.openings || [], 0); gm.renderOrder = 4; gm.userData.kind = 'glass'; if (s.batch) { (batches[s.batch] = batches[s.batch] || { mat: gm.material, geos: [] }).geos.push(gm.geometry); return; } scene.add(gm); return; }      // (a glass wall: its mullions and a faint sheen, you see through the rest)
+    if (s.glass) { const gm = planeMesh(s, new THREE.MeshBasicMaterial({ map: texs[i], transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), s.openings || [], 0); gm.renderOrder = 4; gm.userData.kind = 'glass'; if (s.batch) { const b = (batches[s.batch] = batches[s.batch] || { mat: gm.material, geos: [], over: [] }); b.geos.push(gm.geometry); b.over.push(s.over || null); return; } scene.add(gm); return; }      // (a glass wall: its mullions and a faint sheen, you see through the rest)
     if (s.kind === 'wall' || s.kind === 'ceiling') {
       const masks = s.kind === 'wall' ? ((spec.blocks || {})[s.name] || []) : [];
       const m = planeMesh(s, expose(enhance(room(new THREE.MeshBasicMaterial({ map: texs[i], color: texs[i] ? 0xffffff : wallColor, toneMapped: false, side: THREE.DoubleSide })), texs[i], s.kind === 'wall' ? 0 : 2, s.size, masks, '', s.stand ? 0.3 : 1, detailOf(s.detail), poolsOf(s), edgeOf(s), extraOf(s)), s.ev), s.openings || [], /^pier/.test(s.name || '') ? 0.004 : s.kind === 'wall' && !s.stand ? 0.03 : 0);
+      // (a tour's own floor keeps its own baked light, padFloor below: the shell's map on it moved its uv into the atlas and the tour's light was read there, 23.12: the floor of a
+      //  house built from a tour went 25 % dark by night)
       if (s.tone) m.material.color.setRGB(...s.tone, THREE.SRGBColorSpace);      // (s.tone: the light a surface stands in, synth.js: a house's plaster warm from within by night)
-      if (shellLm && !s.noLm && shellLm.apply(m, s.name) && s.lmK >= 0) m.material.lightMapIntensity *= s.lmK;      // (s.lmK: the baked light's share on this surface at this hour, synth.js: the hall floor's pools fade by night)
-      m.userData.kind = s.kind; if (s.stand) m.userData.stand = s.stand; scene.add(m); if (lazyBy.has(i)) lazyBy.get(i).mesh = m;
+      if (shellLm && !s.noLm && !(lights[i] && (spec.floorPads || []).some(q => q.name === s.name)) && shellLm.apply(m, s.name, s.size) && s.lmK >= 0) m.material.lightMapIntensity *= s.lmK;      // (s.lmK: the baked light's share on this surface at this hour, synth.js: the hall floor's pools fade by night)
+      m.userData.kind = s.kind; m.userData.surf = s.name; if (s.stand) m.userData.stand = s.stand; scene.add(m); if (lazyBy.has(i)) lazyBy.get(i).mesh = m;
       if (spec.mirrorSurface && s.name === spec.mirrorSurface.name) hallMirror(m, s);
       { const pad = (spec.floorPads || []).find(q => q.name === s.name); if (pad) padFloor(m, s, i, pad); }
       for (const o of s.openings || []) addOpening(s, o);
@@ -417,7 +419,9 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   });
   if (Object.keys(batches).length) {
     const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
-    for (const b of Object.values(batches)) { const g = mergeGeometries(b.geos, false); if (!g) continue; const bm = new THREE.Mesh(g, b.mat); bm.renderOrder = 4; bm.userData.kind = 'glass'; scene.add(bm); b.geos.forEach(x => x.dispose()); }
+    // (a night pool on a wall that took the houses' baked inside is in that bake already, shell.js: its painted copy stays out)
+    const baked = new Set(); scene.traverse(o => { if (o.isMesh && o.userData.lm === 'inside' && o.userData.surf) baked.add(o.userData.surf); });
+    for (const b of Object.values(batches)) { b.geos = b.geos.filter((x, j) => !(b.over[j] && baked.has(b.over[j])) || (x.dispose(), false)); if (!b.geos.length) continue; const g = mergeGeometries(b.geos, false); if (!g) continue; const bm = new THREE.Mesh(g, b.mat); bm.renderOrder = 4; bm.userData.kind = 'glass'; scene.add(bm); b.geos.forEach(x => x.dispose()); }
   }
 
   // wall labels (M8): synth.js packed them into one picture per room; ONE mesh, one draw, no plaster grain over the type
@@ -1925,7 +1929,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     water.inView = false;
     if (water.ctl && !reduce) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); waterSphere.center.set(water.ctl.x, water.ctl.y, water.ctl.z); waterSphere.radius = water.ctl.r; water.inView = waterFr.intersectsSphere(waterSphere); }
     life.on = false;
-    if (life.zones.length && !lifeOff && !reduce && !document.hidden && water.draws > 20 && !root.classList.contains('planning') && !(still && stillSince && now - stillSince > LIFE_IDLE)) {
+    if (life.zones.length && !lifeOff && life.hold == null && !reduce && !document.hidden && water.draws > 20 && !root.classList.contains('planning') && !(still && stillSince && now - stillSince > LIFE_IDLE)) {
       if (!water.ctl) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); }
       for (const z of life.zones) { lifeSphere.center.set(z[0], z[1], z[2]); lifeSphere.radius = z[3]; if (waterFr.intersectsSphere(lifeSphere)) { life.on = true; break; } }
     }
@@ -1934,7 +1938,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const wDue = water.inView && now - water.lastAt >= 1000 / WATER_FPS - 4, lDue = life.on && now - life.lastAt >= 1000 / LIFE_FPS - 4;
     if (waterOnly && !wDue && !lDue) return;
     if (lDue) { life.lastAt = now; life.draws++; }
-    if (water.inView && (wDue || !waterOnly)) { water.ctl.update(now / 1000); water.lastAt = now; }
+    if (water.inView && (wDue || !waterOnly)) { water.ctl.update(life.hold != null ? life.hold : now / 1000); water.lastAt = now; }
     // the hang editor's plan covers the room: nothing to draw behind it (it is drawn again the moment the plan closes)
     if (root.classList.contains('planning')) { dirty = true; return; }
     dirty = false;
@@ -2049,6 +2053,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     heavy: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; if (n > 2000) o.push([m.userData.kind || m.name || m.type, Math.round(n), m.visible]); } }); return o.sort((a, b) => b[1] - a[1]).slice(0, 12); },
     exposure: on => { if (on !== undefined) { for (const [u, ev] of exposed) u.value = on ? ev : 1; dirty = true; } return { surfaces: exposed.length, on: exposed.length ? exposed[0][0].value !== 1 : false }; },      // (the hall's exposure curve: off/on in one session, for the pixel proof)
     lightmap: on => shellLm ? (on === undefined ? shellLm.info() : (shellLm.set(!!on), dirty = true, shellLm.info())) : null,      // (no argument: what the shell's baked light holds; true/false: put it on or off, for comparing in one session)
+    lightmapInside: v => (shellLm && shellLm.inside ? (v !== undefined && (dirty = true), shellLm.inside(v)) : null),      // (the houses' baked inside by night: on/off, and the rects it could not lay)
     pads: () => padList, hallMirror: () => hallMirrorCtl,
     lazy: (force) => { if (force !== undefined) { lazyForce = !!force; lazyTick(); } return lazyList.map(L => ({ name: L.s.name, held: !!L.real, loading: L.busy, mb: L.real ? +(opt.bytes(L.real) / 1048576).toFixed(2) : 0 })); },      // (the interiors built on demand: which are held; lazy(true) loads every one, for a shot of the whole building)
     zones: () => ({ on: ZONE_ON, list: zones || [], visitor: curZone, of: pendingFull.map(f => f.zone) }),
@@ -2074,7 +2079,8 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     crossings: (a, b) => (spec.solids || []).filter(([cx, cz, dx, dz]) => { const [ax, az] = a, [bx, bz] = b, d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax), d3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx); return d1 * d2 < 0 && d3 * d4 < 0; }).length,      // the plan's wall lines a walk from a to b ([x, z]) would cross: 0 = a way through
     wayDrops: () => spec.wingDrop || [],
     chapel: () => (chapel ? chapel.info() : null), chapelTint: on => { if (chapel) chapel.tint(!!on); dirty = true; return !!chapel; },      // the Sistine room: visible, inside, each picture's level and size, MB held
-    life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE }),
+    life: () => ({ zones: life.zones.length, on: life.on, draws: life.draws, fps: LIFE_FPS, idleMs: LIFE_IDLE, hold: life.hold }),
+    holdLife(t) { life.hold = t == null || t === false ? null : +t; dirty = true; return life.hold; },      // (a test that compares two frames: the wind, the birds and the water stand at the clock t, seconds; null: they move again)
     water: () => ({ on: !!water.ctl, inView: water.inView, draws: water.draws, ticks: water.ticks, fps: WATER_FPS }),
     stillBoost(on) { boostOff = !on; if (!on && boostOn) unboost(); dirty = true; return { on, boosted: boostOn }; },
     boostInfo: () => ({ boosted: boostOn, ratio: renderer.getPixelRatio(), base: boostBase, off: boostOff, canvas: [renderer.domElement.width, renderer.domElement.height], skipped: boostSkip, shedMB: Math.round(shedMB) }),

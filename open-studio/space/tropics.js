@@ -721,7 +721,7 @@ void main() {
     const im = new THREE.InstancedMesh(g, mm, rows.length); rows.forEach((rw, i) => { dummy.position.set(rw[0], rw[1], rw[2]); dummy.rotation.set(0, r() * 6.28, 0); dummy.scale.set(rw[3], 1, rw[3] * 0.7); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
     im.frustumCulled = false; im.renderOrder = 3; im.userData.kind = 'outside'; im.userData.mist = true; scene.add(im);
   }
-  { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const tick = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); tick.frustumCulled = false; tick.onBeforeRender = () => { uT.value = performance.now() / 1000; }; scene.add(tick); }   // the wind's clock
+  { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const tick = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); tick.frustumCulled = false; tick.onBeforeRender = () => { uT.value = life && life.hold != null ? life.hold : performance.now() / 1000; }; scene.add(tick); }   // the wind's clock
   // the pond's mirror: ONE cube map drawn from just above the water at load (the hour is fixed for a visit), the pond itself left out; the shader only samples it
   if (pondRef && renderer) {
     const t0 = performance.now(), size = phone ? 256 : 512;

@@ -2252,10 +2252,15 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     const kc = canvas(128, 128), kx = kc.getContext('2d'), kg = kx.createRadialGradient(64, 56, 0, 64, 60, 64);
     kg.addColorStop(0, `rgba(255,214,150,${(0.55 * NB).toFixed(3)})`); kg.addColorStop(0.55, `rgba(255,200,130,${(0.3 * NB).toFixed(3)})`); kg.addColorStop(1, 'rgba(255,190,120,0)'); kx.fillStyle = kg; kx.fillRect(0, 0, 128, 128);
     const spot = kc.toDataURL('image/png'); let n = 0;
+    // (23.12: in a house the pool is baked with its inside, shell_bake.py LM_INSIDE=1, a warm spot on every work: s.over names the wall a pool lies on, and space.js leaves
+    //  the painted pool out wherever shell.js lays the baked inside on that wall; a wall the Desk changed since the bake keeps its painted pool)
+    const hung = surfaces.filter(q => q.kind === 'wall' && /^o\d+-/.test(q.name) && !/^o\d+-(skin|text)/.test(q.name) && q.u && q.normal && Math.abs(q.normal[1]) < 0.5);
+    const overOf = (c, N) => { for (const q of hung) { const d = [c[0] - q.origin[0], c[1] - q.origin[1], c[2] - q.origin[2]], a = d[0] * q.u[0] + d[2] * q.u[2], h = d[0] * q.normal[0] + d[2] * q.normal[2];
+      if (Math.abs(h) < 0.15 && N[0] * q.normal[0] + N[2] * q.normal[2] > 0.9 && a > -0.05 && a < q.size[0] + 0.05 && d[1] < 0.05 && d[1] > -q.size[1] - 0.05) return q.name; } return null; };
     for (const w of works) { const [U, Up, N] = w.axes || []; if (!U || !N || Math.abs((Up || [0, 1, 0])[1]) < 0.9 || !w.size) continue;
-      const sw = w.size[0] / 100 + 1.1, sh = w.size[1] / 100 + 1.3, c = w.centre, back = 0.025;
+      const sw = w.size[0] / 100 + 1.1, sh = w.size[1] / 100 + 1.3, c = w.centre, back = 0.025, over = overOf(c, N);
       surfaces.push({ name: `nightspot${n++}`, kind: 'wall', glass: true, batch: 'nightspot', texture: spot, origin: [c[0] - U[0] * sw / 2 - N[0] * back, c[1] + 0.15 + sh / 2, c[2] - U[2] * sw / 2 - N[2] * back],
-        u: [U[0], 0, U[2]], v: [0, -1, 0], size: [sw, sh], normal: [N[0], 0, N[2]], openings: [] }); }
+        u: [U[0], 0, U[2]], v: [0, -1, 0], size: [sw, sh], normal: [N[0], 0, N[2]], openings: [], ...(over ? { over } : {}) }); }
   }      // (the night floor's light is all in its picture: space.js leaves the baked map off it)
 
   // --- on the plaza: three freestanding walls at their own angles, the first work of each exhibition on their faces (the name beside it);

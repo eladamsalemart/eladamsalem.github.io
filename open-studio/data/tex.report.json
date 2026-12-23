@@ -1,7 +1,7 @@
 {
  "images": 388,
  "listed": 392,
- "made_now": 51,
+ "made_now": 2,
  "remaining": 0,
  "fails": [
   "data/museum/renaissance/works/giotto-lamentation-s.jpg: 480px uastc: psnr 37.65 dE 0.828 shift 0.105",
@@ -9,5 +9,5 @@
   "media/works/img-5877-1780926453069.jpg: 768px uastc: psnr 37.81 dE 0.636 shift 0.089",
   "media/works/nature-of-man-1780926065258.jpg: 768px uastc: psnr 36.76 dE 0.756 shift 0.206"
  ],
- "seconds": 276
+ "seconds": 1
 }
