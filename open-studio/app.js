@@ -38,8 +38,10 @@ async function loadData() {
   try { community = JSON.parse(localStorage.getItem('os-community') || 'null'); } catch {}
   return { settings, works, exhibitions, objects, cv, studio, spaces, thumbs, world, virtual, community };
 }
+// (the fresh answer, as a promise: the museum waits for it before it hangs its houses, see enterStreet)
+let communityFresh = null;
 function freshCommunity(d) {
-  communityData().then(c => {
+  return communityFresh = communityData().then(c => {
     const was = JSON.stringify(d.community || { artists: [], works: [], shows: [] }), now = JSON.stringify(c);
     try { localStorage.setItem('os-community', now); } catch {}
     if (now === was) return;
@@ -1564,7 +1566,8 @@ const museumPoster = {
 };
 async function enterStreet() {
   museumPoster.to(0.22, 4000);                                    // (the museum's data and code)
-  const get = t => fetch(DB + t, { headers: { apikey: DB_KEY }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined }).then(r => r.ok ? r.json() : []);
+  // (8 s, not 3: on a cold phone these few bytes queue behind the app's first downloads, and a plan given up on built the museum from the base plan, not the Desk's, 23.12)
+  const get = t => fetch(DB + t, { headers: { apikey: DB_KEY }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined }).then(r => r.ok ? r.json() : []);
   const qs = new URLSearchParams(location.search);
   // every request the museum needs before its first frame starts now, together (a cold 4G phone paid a round trip for each, one after another): the Desk's slots (asked for afresh: the database lets through only live ones inside their dates), colours, the plan (asked ONCE) and the history sections
   const pSlots = liveSlots(), pColours = get('museum_colours?select=slug,colour').catch(() => []),
@@ -1574,9 +1577,13 @@ async function enterStreet() {
   const synth = await import('./space/synth.js');
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
   museumPoster.to(0.55, 14000);                                   // (the halls, the houses and their walls drawn)
+  const slots = await pSlots;
+  // the Desk's houses name the artists' shows (Nana's) and obey what the owner hid (app_hidden): both come with the community data, which a first visit
+  //   doesn't have yet and a returning phone has only as it was last time. Wait for the fresh answer (a few kB, asked since the app opened), at most 8 s,
+  //   or the museum hangs whatever had arrived by then: a cold phone lost Nana's house and showed the two hidden ones (23.12)
+  if (communityFresh) await Promise.race([communityFresh, new Promise(r => setTimeout(r, 8000))]);
   const shows = synth.streetShows(M), thumb = w => w.thumb || M.thumbs[w.image] || w.image;
   const set = (M.virtualColours || {}), over = {};
-  const slots = await pSlots;
   for (const r of await pColours) over[r.slug] = r.colour;
   let rooms;
   if (slots.length) {
