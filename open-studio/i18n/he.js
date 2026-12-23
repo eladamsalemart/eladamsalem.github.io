@@ -502,6 +502,7 @@ export default {
   'Hang the works': 'תליית העבודות', 'bar|Add': 'להוסיף', 'bar|work': 'עבודה', 'bar|Plinth': 'פדסטל', 'bar|floor': 'רצפה', 'bar|Wall': 'קיר', 'bar|standing': 'עומד',
   'bar|Arrange': 'לסדר', 'bar|line · gaps': 'קו · מרווחים', 'bar|Undo': 'לבטל', 'bar|last': 'אחרון',
   'Drag a work to a wall. Drag standing walls and plinths, turn a wall by its ends. Then walk in.': 'גוררים עבודה לקיר. גוררים קירות עומדים ופדסטלים, ומסובבים קיר מהקצוות. ואז נכנסים.',
+  'Footsteps on': 'צלילי צעדים פועלים', 'Footsteps off': 'צלילי צעדים כבויים',
   'Plan of the room': 'תוכנית החדר', 'Zoom in': 'להגדיל', 'Zoom out': 'להקטין', 'Plan': 'תוכנית', 'Nudge the work by 5 cm': 'להזיז את העבודה ב־5 ס״מ',
   '5 cm left': '5 ס״מ שמאלה', '5 cm right': '5 ס״מ ימינה', '5 cm up': '5 ס״מ למעלה', '5 cm down': '5 ס״מ למטה', 'Narrower': 'צר יותר', 'Wider': 'רחב יותר', 'Turn 45 degrees': 'לסובב ב־45 מעלות', 'Turn': 'לסובב',
   // ===== Stage 2: the first-run tour (tour.js) and the studio's server messages (studio-cloud.js, the import and Instagram functions) =====

@@ -1,13 +1,14 @@
 // Footsteps (ROADMAP M6, 22.12): quiet steps while the visitor walks, a different one per floor (stone/terrazzo, oak, concrete, gravel outside).
 // Silent until the first gesture (iOS only lets audio start inside one); the samples (data/museum/steps, 12 KB) are fetched after that, so they never
 // compete with the first frame. A mute button sits in the top row. No samples, no sound: every failure is silent.
+import { t as T } from '../i18n/i18n.js';
 const KINDS = ['stone', 'oak', 'concrete', 'gravel'], STRIDE = 0.72, GAIN = 0.16;
 
 export function makeSteps({ root, floorAt, base }) {
   const st = { ctx: null, bufs: {}, muted: false, acc: 0, n: 0, last: '', played: 0 };
   try { st.muted = localStorage.getItem('osMuteSteps') !== '0'; /* off until the visitor turns them on (synthesised samples: owner to approve) */ } catch (e) { /* private mode */ }
   const btn = root.querySelector('.sv-mute');
-  const paint = () => { if (!btn) return; btn.setAttribute('aria-pressed', String(st.muted)); const t = st.muted ? 'Footsteps off' : 'Footsteps on'; btn.title = t; btn.setAttribute('aria-label', t); btn.dataset.on = st.muted ? '0' : '1'; };
+  const paint = () => { if (!btn) return; btn.setAttribute('aria-pressed', String(st.muted)); const t = st.muted ? T('Footsteps off') : T('Footsteps on'); btn.title = t; btn.setAttribute('aria-label', t); btn.dataset.on = st.muted ? '0' : '1'; };
   if (btn) { btn.onclick = () => { st.muted = !st.muted; try { localStorage.setItem('osMuteSteps', st.muted ? '1' : '0'); } catch (e) { /* */ } paint(); unlock(); }; paint(); }
   function load() {
     if (st.loading || !st.ctx) return; st.loading = true;
