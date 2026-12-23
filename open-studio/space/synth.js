@@ -1522,10 +1522,13 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
 //   the sculptures (door to the north); n: the north wall, as first merged. ?chapel=a|b|c|n shows each; a plan the Desk saved with the Sistine in it decides, whatever this says.
 const CHAPEL_OPTS = { a: { door: [35, 61.5], dir: [0, -1] }, b: { door: [47.15, 54], dir: [-1, 0] }, c: { door: [63, 45], dir: [0, 1] }, n: { door: [48.25, 4.75], dir: [-1, 0] } };
 const CHAPEL_AT = CHAPEL_OPTS[typeof location !== 'undefined' && (/[?&]chapel=([abcn])\b/.exec(location.search + location.hash) || [])[1]] || CHAPEL_OPTS.a;
+// the pool in the Square is off (23.12, the owner, note 79: on his phone the water was black with blue patches; a replacement is still to be chosen): the floor runs on where it stood,
+// with no basin, no walls to walk round, no benches about it and nothing of it baked. ?pool brings the old one back.
+const POOL_ON = typeof location !== 'undefined' && /[?&]pool\b/.test(location.search + location.hash);
 export const SKY_PLAN = {
   version: 1,
   hall: { w: 96, d: 72, h: 14 }, entrance: { at: [43, 53] }, start: { pos: [48, 66.5], look: [48, 34] },
-  pool: [40, 30, 60, 38], piers: [[29, 26], [70, 24], [29, 48], [70, 48], [48, 26], [48, 48]],
+  pool: POOL_ON ? [40, 30, 60, 38] : null, piers: [[29, 26], [70, 24], [29, 48], [70, 48], [48, 26], [48, 48]],
   stands: [{ id: 'pl-a', x: 38, z: 26.5, len: 4, rot: 12, h: 3.2 }, { id: 'pl-b', x: 62, z: 43, len: 4, rot: -20, h: 3.2 }, { id: 'pl-c', x: 44, z: 45.5, len: 3.6, rot: 6, h: 3.2 }],
   objects: [[56, 46], [27.5, 40], [67, 33]],      // (the second pedestal moved from (37, 43) for the Sistine room, 22.12)
   spaces: [
@@ -1552,7 +1555,7 @@ export function planOf(p) {
     .map(sp => 'ways' in sp && !Array.isArray(sp.ways) ? (({ ways, ...q }) => q)(sp) : Array.isArray(sp.ways) ? { ...sp, ways: [...new Set(sp.ways.filter(w => WAY_WALLS.includes(w)))].slice(0, WAYS_MAX - 1) } : sp);      // (ways: the space's other doorways, below)
   const P = { version: 1, hall, entrance: { at: Array.isArray(p.entrance && p.entrance.at) && p.entrance.at.length === 2 ? p.entrance.at : D.entrance.at },
     start: { pos: pt(p.start && p.start.pos, [hall.w / 2, hall.d - 5.5]), look: pt(p.start && p.start.look, [hall.w / 2, hall.d / 2]) },
-    pool: p.pool === null ? null : (Array.isArray(p.pool) && p.pool.length === 4 && p.pool.every(v => typeof v === 'number') ? p.pool : D.pool),
+    pool: !POOL_ON || p.pool === null ? null : (Array.isArray(p.pool) && p.pool.length === 4 && p.pool.every(v => typeof v === 'number') ? p.pool : D.pool),
     piers: (Array.isArray(p.piers) ? p.piers : D.piers).filter(q => pt(q)), stands: (Array.isArray(p.stands) ? p.stands : D.stands).filter(q => q && [q.x, q.z, q.len, q.rot, q.h].every(v => typeof v === 'number' && isFinite(v)) && q.len >= 0.5 && q.len <= 14 && q.h >= 1 && q.h <= 8).slice(0, 24).map((q, i) => ({ ...q, id: typeof q.id === 'string' && q.id ? q.id : 'st-' + i })),
     objects: (Array.isArray(p.objects) ? p.objects : D.objects).filter(q => Array.isArray(q) && q.length >= 2 && pt(q.slice(0, 2))).slice(0, 24), spaces,
     ...(Array.isArray(p.public) ? { public: p.public.filter(q => q && typeof q.id === 'string' && q.id).slice(0, 24).map(q => ({ id: q.id, ...(typeof q.x === 'number' && isFinite(q.x) && typeof q.z === 'number' && isFinite(q.z) ? { x: q.x, z: q.z } : {}), ...(typeof q.rot === 'number' && isFinite(q.rot) ? { rot: q.rot } : {}) })) } : {}) };

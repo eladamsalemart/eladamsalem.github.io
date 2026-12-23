@@ -59,10 +59,10 @@
  ],
  "soft": {
   "hour": 13.0,
-  "samples": 160
+  "samples": 256
  },
  "vis": {
-  "samples": 16
+  "samples": 32
  },
  "works": {
   "porcellino": {
