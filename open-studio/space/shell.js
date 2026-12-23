@@ -13,6 +13,10 @@
 // hour as before). The visitor's hour picks ONE key (two pools never blend into a ghost);
 // it is added to the soft light at load: a 1024 copy at once (sun-<key>-lo, 8 px a metre on the floor), the sharp one (man.sun.hq px, 24 px a metre) once the first frame is on screen.
 // synth.js leaves its painted pools out of the floor's picture when this is on (SUNBAKED), so the sun is never drawn twice.
+// The houses by night (VISION-PLAN 1 (c), 22.12: p11, pale plaster lit warm from within): man.inside is a small atlas of its own (lm-inside-night, shell_bake.py LM_INSIDE=1) for the
+// houses' inside walls, floors and ceilings, baked under a warm lamp in every ceiling, each kind held at a median of 1 (the painted rooms' exposure and synth.js's warm tone stay;
+// what the bake adds is where the light falls: bright under the lamp, the corners and the floor's edges in shade). Laid on by night only, at the night's share (1.0 by day: none).
+// (OFF by default since 23.12, behind ?lmInside: inside_night.cjs failed 2/9 (the frame not settled; the contrast fell in house o2); the statues' bake stays on.)
 const APP = new URL('../', import.meta.url);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // the weights of the three bakes by the hour (the same sun as outdoors.js envFor: elevation 52 sin over 6:30-17:30, dusk below it): night follows the sun below the horizon, golden follows the warm low sun of the afternoon
@@ -41,6 +45,7 @@ export async function shellLightmap({ THREE, renderer, hour }) {
     if (!man || !man.rects || !man.file) return null;
     const w = lmWeights(hour), load = f => new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = new URL(f + '.webp', dir).href; });
     const key = man.soft ? sunKeyOf(man.sun, hour, w) : null, sunA = 1 - w.night;
+    const IN = man.inside && man.inside.rects && /[?&]lmInside\b/.test(location.search) ? man.inside : null, inW = IN ? w.night : 0, inP = inW > 0.004 ? load(IN.file) : Promise.resolve(null);      // (the houses' inside by night: asked for with the rest)
     const want = ['day', 'golden', 'night'].filter(k => k === 'day' || w[k] > 0.004), ims = await Promise.all([...want.map(k => load('lm-' + k)), key ? load('sun-' + key.key + '-lo') : null]);
     if (!ims[0]) return null;
     let tex, soft = null;
@@ -60,13 +65,22 @@ export async function shellLightmap({ THREE, renderer, hour }) {
     const dress = t => { t.needsUpdate = true; t.colorSpace = THREE.NoColorSpace; t.channel = 1; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; return t; };
     dress(tex); let size = man.size, upgraded = false;
+    // the houses' inside by night: one more small picture, mixed towards 1.0 (no change) by the night's share, held only by night
+    let inTex = null;
+    { const im = await inP; if (im) { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+      x.fillStyle = 'rgb(128,128,128)'; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = inW; x.drawImage(im, 0, 0); inTex = dress(new THREE.CanvasTexture(c)); } }
     // (three's basic material adds lightMap * intensity / PI to the 1.0 ambient: a pi * scale intensity reads the stored value 1:1; the file keeps 0..scale2 as 0..1)
     const intensity = Math.PI * (man.scale2 || 2);
-    let n = 0, on = true; const held = [], fg = new Set([...((man.groups || {}).skin || []), ...((man.groups || {}).stand || [])]);
+    // (a house's rooms follow the Desk: its inside rect is laid only on a surface of the size it was baked at, its plane's two sides within 6 % + 5 cm; else the room keeps its painted light)
+    const sizeOk = (mesh, sz) => { if (!sz) return false; const g = mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); const d = g.boundingBox.getSize(new THREE.Vector3()).toArray().sort((a, b) => b - a), e = [...sz].sort((a, b) => b - a);
+      return Math.abs(d[0] - e[0]) <= 0.06 * e[0] + 0.05 && Math.abs(d[1] - e[1]) <= 0.06 * e[1] + 0.05; };
+    let n = 0, nIn = 0, on = true; const held = [], heldIn = [], fg = new Set([...((man.groups || {}).skin || []), ...((man.groups || {}).stand || [])]);
     return {
       apply(mesh, name) {
-        const r = man.rects[name], g = mesh.geometry, uv = g && g.attributes.uv1, m = mesh.material;
+        const r0 = man.rects[name], ri = !r0 && inTex && IN.rects[name] && sizeOk(mesh, IN.sizes && IN.sizes[name]) ? IN.rects[name] : null, r = r0 || ri, g = mesh.geometry, uv = g && g.attributes.uv1, m = mesh.material;
         if (!r || !uv || !m || Array.isArray(m)) return false;
+        if (ri) { for (let i = 0; i < uv.count; i++) uv.setXY(i, r[0] + uv.getX(i) * (r[2] - r[0]), r[1] + uv.getY(i) * (r[3] - r[1]));
+          uv.needsUpdate = true; m.lightMap = inTex; m.lightMapIntensity = Math.PI * (IN.scale2 || 2); m.needsUpdate = true; mesh.userData.lm = 'inside'; heldIn.push(m); nIn++; return true; }
         for (let i = 0; i < uv.count; i++) uv.setXY(i, r[0] + uv.getX(i) * (r[2] - r[0]), r[1] + uv.getY(i) * (r[3] - r[1]));
         // a skin or a stand face is a wall seen from both sides: the baked light is the OUTSIDE's (sky and bounce on the plaster), and in a pavilion built from a tour the inside is the tour's own wall,
         // painted in the tour's light, so the back face keeps the plain ambient (it read 10-28 % brighter than its tour with the lightmap on it, 21.12)
@@ -78,7 +92,8 @@ export async function shellLightmap({ THREE, renderer, hour }) {
         uv.needsUpdate = true; m.lightMap = tex; m.lightMapIntensity = intensity; m.needsUpdate = true; mesh.userData.lm = true; held.push(m); n++;
         return true;
       },
-      set(v) { on = !!v; for (const m of held) { m.lightMap = on ? tex : null; m.needsUpdate = true; } },
+      set(v) { on = !!v; for (const m of held) { m.lightMap = on ? tex : null; m.needsUpdate = true; } for (const m of heldIn) { m.lightMap = on ? inTex : null; m.needsUpdate = true; } },
+      inside: v => { if (v !== undefined) for (const m of heldIn) { m.lightMap = v ? inTex : null; m.needsUpdate = true; } return { on: !!(heldIn[0] && heldIn[0].lightMap), share: +inW.toFixed(3), meshes: nIn, size: inTex ? inTex.image.width : 0 }; },
       // the sharp sun, once the first frame is on screen: the soft light drawn up to the sun's size (it is soft: nothing is lost) and the sun added, then swapped in for the
       // 1024 one (same atlas, same uv: only the picture changes; no shader is rebuilt). The canvas is let go once the GPU holds the picture.
       async upgrade(done) {
@@ -93,7 +108,7 @@ export async function shellLightmap({ THREE, renderer, hour }) {
         tex.dispose(); tex = t2; soft = null; size = N; if (done) done();
         return true;
       },
-      info: () => ({ on, size, sun: key ? key.key : null, hq: size > man.size, hour: man.hour, weights: lmWeights(hour), strength: man.strength, meshes: n, mb: Math.round(size * size * 4 * 1.34 / 1048576 * 10) / 10 }),
+      info: () => ({ on, size, sun: key ? key.key : null, hq: size > man.size, hour: man.hour, weights: lmWeights(hour), strength: man.strength, meshes: n, inside: nIn, mb: Math.round((size * size + (inTex ? inTex.image.width * inTex.image.height : 0)) * 4 * 1.34 / 1048576 * 10) / 10 }),
     };
   } catch (e) { console.warn('shell lightmap: none', e); return null; }
 }

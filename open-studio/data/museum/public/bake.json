@@ -1,0 +1,125 @@
+{
+ "v": 1,
+ "_": "Made by design/museum-sky/blender/statue_bake.py (Cycles, in the shell bake's scene): per vertex soft/2, d09, d11, d13 | d15, g17, night, 0.",
+ "keys": [
+  {
+   "key": "d09",
+   "dir": [
+    0.6062,
+    0.5972,
+    0.5252
+   ],
+   "ch": 1
+  },
+  {
+   "key": "d11",
+   "dir": [
+    0.1667,
+    0.8063,
+    0.5676
+   ],
+   "ch": 2
+  },
+  {
+   "key": "d13",
+   "dir": [
+    -0.1667,
+    0.8063,
+    0.5676
+   ],
+   "ch": 3
+  },
+  {
+   "key": "d15",
+   "dir": [
+    -0.6062,
+    0.5972,
+    0.5252
+   ],
+   "ch": 4
+  },
+  {
+   "key": "g17",
+   "dir": [
+    -0.8572,
+    0.5,
+    0.1232
+   ],
+   "ch": 5
+  },
+  {
+   "key": "night",
+   "dir": [
+    0.2501,
+    0.9205,
+    0.3002
+   ],
+   "ch": 6
+  }
+ ],
+ "soft": {
+  "hour": 13.0,
+  "samples": 160
+ },
+ "vis": {
+  "samples": 16
+ },
+ "works": {
+  "porcellino": {
+   "porcellino-60k.glb": {
+    "n": 32896,
+    "file": "porcellino-60k.lm.bin"
+   },
+   "porcellino-20k.plain.glb": {
+    "n": 9974,
+    "file": "porcellino-20k.plain.lm.bin"
+   },
+   "porcellino-6k.glb": {
+    "n": 2974,
+    "file": "porcellino-6k.lm.bin"
+   }
+  },
+  "david": {
+   "david-90k.glb": {
+    "n": 48148,
+    "file": "david-90k.lm.bin"
+   },
+   "david-30k.plain.glb": {
+    "n": 14868,
+    "file": "david-30k.plain.lm.bin"
+   },
+   "david-8k.glb": {
+    "n": 3868,
+    "file": "david-8k.lm.bin"
+   }
+  },
+  "thinker": {
+   "thinker-70k.glb": {
+    "n": 37646,
+    "file": "thinker-70k.lm.bin"
+   },
+   "thinker-24k.plain.glb": {
+    "n": 11973,
+    "file": "thinker-24k.plain.lm.bin"
+   },
+   "thinker-6k.glb": {
+    "n": 2973,
+    "file": "thinker-6k.lm.bin"
+   }
+  },
+  "wallace": {
+   "wallace-50k.glb": {
+    "n": 34412,
+    "file": "wallace-50k.lm.bin"
+   },
+   "wallace-16k.plain.glb": {
+    "n": 14007,
+    "file": "wallace-16k.plain.lm.bin"
+   },
+   "wallace-5k.glb": {
+    "n": 5398,
+    "file": "wallace-5k.lm.bin"
+   }
+  }
+ }
+}

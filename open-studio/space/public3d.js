@@ -25,7 +25,9 @@ function kit(THREE, renderer) {
   const grain = new THREE.CanvasTexture(sc); grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.colorSpace = THREE.SRGBColorSpace;
   const dc = document.createElement('canvas'); dc.width = dc.height = 64; const d = dc.getContext('2d'), dg = d.createRadialGradient(32, 32, 4, 32, 32, 32); dg.addColorStop(0, 'rgba(0,0,0,0.5)'); dg.addColorStop(0.55, 'rgba(0,0,0,0.22)'); dg.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = dg; d.fillRect(0, 0, 64, 64);
   const shadow = new THREE.CanvasTexture(dc); shadow.colorSpace = THREE.SRGBColorSpace;
-  return shared = { env, grain, shadow, flow: flowNormal(THREE), loader: null };
+    const bake = new URLSearchParams(location.search).has('nobake') ? Promise.resolve(null)
+    : Promise.race([fetch('data/museum/public/bake.json').then(r => (r.ok ? r.json() : null)).catch(() => null), new Promise(r => setTimeout(() => r(null), 4000))]);
+  return shared = { env, grain, shadow, flow: flowNormal(THREE), loader: null, bake };
 }
 
 // (a grade on the baked colour: marble a little warmer and less white, as weathered stone (cooler since look p08: the key light warms it); the Thinker's bronze browner, less copper; the painted iron the near-black green of a street fountain)
@@ -57,23 +59,41 @@ MAPCOL.verdigris = MAPCOL.bronze + ' diffuseColor.rgb = mix( diffuseColor.rgb, v
 // the same direction as the floor's pools of light (synth.js hands it in, p.key), modelling the form: wrapped diffuse (wider for marble: light goes into the stone),
 // a GGX highlight from the material's own roughness/metalness, held by the scan's occlusion (the ORM map's R near, the vertex colours far). Computed in the statues'
 // own shader (no three.js light: the hall's other materials stay as they are; no draw, no shadow map); one view-space direction for all, set before a statue draws.
-const KEY = { dir: { value: null }, col: { value: null }, world: null };
+const KEY = { dir: { value: null }, col: { value: null }, world: null, selA: { value: null }, selB: { value: null }, vis0: { value: 1 }, softK: { value: 1 } };
+// The statues' baked light (VISION-PLAN 1 (b), 22.12): design/museum-sky/blender/statue_bake.py bakes, in Cycles and in the shell bake's own scene (the roof with its openings, the
+// piers, the pedestals), two things into every vertex of every level: `soft` (the sky and the bounce, as a ratio to the hall's hemisphere light the app already gives it) and the
+// sun's visibility along the key light at each sun key (and the night's light from above). Nothing is lit twice: the hemisphere's (and the environment's) light is MULTIPLIED by
+// soft, the key light by the visibility of the key it is snapped to (the bake's direction nearest synth.js's sun of the hour, as shell.js's sunKeyOf picks the floor's pools).
+// Data: data/museum/public/bake.json + <level>.lm.bin (8 bytes a vertex, in the glb's order: soft/2, d09, d11, d13 | d15, g17, night, 0); two vertex attributes, no texture,
+// no draw. ?nobake draws them as before.
+const LMV = 'attribute vec4 lmA; attribute vec4 lmB; uniform vec4 uSelA; uniform vec4 uSelB; uniform float uVis0; varying float vLmSoft; varying float vLmVis;\n';
+const LMF = 'varying float vLmSoft; varying float vLmVis; uniform float uSoftK;\n';
 if (typeof window !== 'undefined') window.__statueKey = KEY;      // (tests/statue_key.cjs tints it to prove it lights the statues)
 const keyFrag = (finish, tex) => `{ vec3 kN = normalize( normal ), kL = normalize( uKeyDir ), kV = normalize( vViewPosition ), kH = normalize( kL + kV );
   float kd = dot( kN, kL ), kw = ${finish === 'marble' ? '0.45' : '0.2'}, ndl = clamp( ( kd + kw ) / ( 1.0 + kw ), 0.0, 1.0 ), ndr = clamp( kd, 0.0, 1.0 );
   float kr = clamp( roughnessFactor, 0.12, 1.0 ), a2 = kr * kr * kr * kr, nh = clamp( dot( kN, kH ), 0.0, 1.0 ), dd = nh * nh * ( a2 - 1.0 ) + 1.0, D = min( a2 / ( 3.14159 * dd * dd ), 24.0 );
   vec3 F0 = mix( vec3( 0.04 ), diffuseColor.rgb, metalnessFactor ), F = F0 + ( 1.0 - F0 ) * pow( 1.0 - clamp( dot( kH, kV ), 0.0, 1.0 ), 5.0 );
   float kAO = KAO;
+#ifdef LMBAKE
+  kAO *= vLmVis;
+#endif
   outgoingLight += uKeyCol * ${finish === 'marble' ? '0.8' : '1.0'} * kAO * ( diffuseColor.rgb * ( 1.0 - metalnessFactor ) * ndl + F * D * ndr * 0.25 ); }
 #include <opaque_fragment>`.replace('KAO', tex ? 'clamp( pm.r * 1.2, 0.0, 1.0 )' : '1.0');
-function statueMat(THREE, env, finish, tex) {
+function statueMat(THREE, env, finish, tex, baked) {
   const F = { bronze: { metalness: 0.55, roughness: 0.5, envMapIntensity: 1.15 }, verdigris: { metalness: 0.62, roughness: 0.4, envMapIntensity: 1.2 },
     marble: { metalness: 0, roughness: 0.8, envMapIntensity: 0.07 }, painted: { metalness: 0.08, roughness: 0.42, envMapIntensity: 0.6 } }[finish] || {};
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, ...F });
-  if (!KEY.world) { KEY.world = new THREE.Vector3(0.35, 0.8, 0.45).normalize(); KEY.dir.value = KEY.world.clone(); KEY.col.value = new THREE.Color(0, 0, 0); }
+  if (!KEY.world) { KEY.world = new THREE.Vector3(0.35, 0.8, 0.45).normalize(); KEY.dir.value = KEY.world.clone(); KEY.col.value = new THREE.Color(0, 0, 0); KEY.selA.value = new THREE.Vector4(); KEY.selB.value = new THREE.Vector4(); }
   if (tex) { m.normalMap = tex.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = tex.roughnessMap; m.roughness = 1; m.metalness = finish === 'bronze' || finish === 'verdigris' ? 0.5 : 1; if (finish === 'verdigris') { m.envMapIntensity = 0.85; m.roughness = 0.58; /* (p08 round 3: ~0.35-0.45 over the planes: warm highlights from the key) */ } m.normalScale.set(1, 1); if (finish === 'marble') m.aoMapIntensity = 1.6; }      // (marble: the folds' occlusion deeper, p08 round 2)
+  if (baked) m.defines = { LMBAKE: '' };
   m.onBeforeCompile = sh => {
     sh.uniforms.uKeyDir = KEY.dir; sh.uniforms.uKeyCol = KEY.col;
+    if (baked) {
+      Object.assign(sh.uniforms, { uSelA: KEY.selA, uSelB: KEY.selB, uVis0: KEY.vis0, uSoftK: KEY.softK });
+      sh.vertexShader = sh.vertexShader.replace('void main() {', LMV + 'void main() {\n vLmSoft = lmA.x * 2.0; vLmVis = clamp( dot( lmA, uSelA ) + dot( lmB, uSelB ) + uVis0, 0.0, 1.0 );');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', LMF + 'void main() {')      // (the ambient as baked: after three's own occlusion, before the key is added)
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n { float lS = mix( 1.0, vLmSoft, uSoftK ); reflectedLight.indirectDiffuse *= lS; reflectedLight.indirectSpecular *= mix( 1.0, lS, 0.6 ); }');
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', 'uniform vec3 uKeyDir; uniform vec3 uKeyCol;\nvoid main() {')
       .replace('#include <opaque_fragment>', keyFrag(finish, tex))
@@ -84,7 +104,7 @@ function statueMat(THREE, env, finish, tex) {
       .replace('#include <metalnessmap_fragment>', tex ? ( finish === 'marble' ? 'float metalnessFactor = 0.0;' : 'float metalnessFactor = mix( metalness * pm.b, 1.0, pol );' ) : 'float metalnessFactor = mix( metalness, 1.0, pol );');
     if (finish === 'marble') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', tex ? SSS.replace('sc * 0.28', 'sc * 0.28 * ( 0.55 + 1.5 * ( 1.0 - pm.b ) )') : SSS);
   };
-  m.customProgramCacheKey = () => 'public3d-key-' + finish + (tex ? '-maps' : '');
+  m.customProgramCacheKey = () => 'public3d-key-' + finish + (tex ? '-maps' : '') + (baked ? '-lm' : '');
   return m;
 }
 
@@ -256,9 +276,21 @@ export async function addWork({ THREE, renderer, root, p, water, mark, contact }
   const H = (M.dims_m || [1, w.height_m, 1])[1], dz = w.dais && !ped ? w.dais : null, T = ph + H - (dz ? dz.sink - dz.h : 0), lod = new THREE.LOD(); lod.position.set(-cx, ph + (dz ? dz.h - dz.sink : 0), -cz); g.add(lod);
   if (dz) dais(THREE, K, K.U, g, dz.r, dz.h);
   const near = Math.max(5, 2.4 * T), midD = Math.max(14, 5 * T), mat = statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish);
-  if (p.key && KEY.from !== JSON.stringify(p.key)) { KEY.from = JSON.stringify(p.key); KEY.world.set(...p.key.dir).normalize(); KEY.col.value.setRGB(...p.key.col); }      // (the sun of the hour, synth.js: one for every statue, set when it changes)
+  const BK = await K.bake, BW = BK && BK.works && BK.works[w.id];
+  if (p.key && KEY.from !== JSON.stringify(p.key)) { KEY.from = JSON.stringify(p.key); KEY.world.set(...p.key.dir).normalize(); KEY.col.value.setRGB(...p.key.col);      // (the sun of the hour, synth.js: one for every statue, set when it changes)
+    const sel = [0, 0, 0, 0, 0, 0, 0, 0]; let best = null, bd = 0.9;
+    for (const k of (BK && BK.keys) || []) { const d = new THREE.Vector3(...k.dir).normalize().dot(KEY.world); if (d > bd) { bd = d; best = k; } }
+    if (best) { sel[best.ch] = 1; KEY.world.set(...best.dir).normalize(); }      // (the key from the baked sun's own direction: its shadow and its light agree, as the floor's pools do)
+    KEY.selA.value = new THREE.Vector4(...sel.slice(0, 4)); KEY.selB.value = new THREE.Vector4(...sel.slice(4)); KEY.vis0.value = best ? 0 : 1; KEY.snap = best ? best.key : null; }
   const keyView = cam => KEY.dir.value.copy(KEY.world).transformDirection(cam.matrixWorldInverse);
-  const maps = {}, load = (file, dist) => K.loader.loadAsync(M.dir + file).then(gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh) { o.onBeforeRender = (r, s, cam) => keyView(cam); const t = o.material && o.material.normalMap ? o.material : null; o.material = t ? (maps[dist] = maps[dist] || statueMat(THREE, K.env, M.patina === 'verdigris' ? 'verdigris' : M.finish, t)) : mat; mesh = mesh || o; } }); gl.scene.userData.kind = 'public'; lod.addLevel(gl.scene, dist); mark(); return mesh; });
+  // a level's baked light (statue_bake.py): its 8 bytes a vertex, fetched beside the glb; only if it was baked for this very file (the vertex count agrees)
+  const lmOf = file => { const e = BW && BW[file]; return e ? fetch(M.dir + e.file).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b && b.byteLength === e.n * 8 ? new Uint8Array(b) : null)).catch(() => null) : Promise.resolve(null); };
+  const fin = M.patina === 'verdigris' ? 'verdigris' : M.finish, matL = {};
+  const maps = {}, load = (file, dist) => Promise.all([K.loader.loadAsync(M.dir + file), lmOf(file)]).then(([gl, lm]) => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh) { o.onBeforeRender = (r, s, cam) => keyView(cam); const t = o.material && o.material.normalMap ? o.material : null;
+    const g = o.geometry, ok = lm && g.attributes.position.count * 8 === lm.length;
+    if (ok) { const ib = new THREE.InterleavedBuffer(lm, 8); g.setAttribute('lmA', new THREE.InterleavedBufferAttribute(ib, 4, 0, true)); g.setAttribute('lmB', new THREE.InterleavedBufferAttribute(ib, 4, 4, true)); o.userData.lm = file; }
+    (KEY.levels = KEY.levels || []).push([w.id, file, dist, !!ok]);
+    o.material = t ? (ok ? (matL['m' + dist] = matL['m' + dist] || statueMat(THREE, K.env, fin, t, true)) : (maps[dist] = maps[dist] || statueMat(THREE, K.env, fin, t))) : ok ? (matL.plain = matL.plain || statueMat(THREE, K.env, fin, null, true)) : mat; mesh = mesh || o; } }); gl.scene.userData.kind = 'public'; lod.addLevel(gl.scene, dist); mark(); return mesh; });
   const [fine, mid, far] = M.levels;
   const farMesh = await load(far, midD).catch(e => { console.warn('public model', w.id, e); return null; });
   let fineAsked = false;
