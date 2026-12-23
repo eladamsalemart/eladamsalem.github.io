@@ -197,6 +197,9 @@ export async function sizeOf(work, src) {
     const err = a ? Math.abs((w / h) / a - 1) : (w >= h ? 0 : 1);
     if (!best || err < best.err) best = { w, h, err };
   }
+  // the picture keeps its photograph's proportions: the long side as typed in cm, the other from the photo (a size typed for a differently cropped photo,
+  //   Nana's Sunflower 60 x 65 for a 0.77 picture, stretched it 20% on every wall it hung on: the baked room, the drawn rooms and the museum, 22.12 note 74)
+  if (a && best.err > 0.005) return best.w >= best.h ? { w: best.w, h: best.w / a, aspect: a, typed: [best.w, best.h] } : { w: best.h * a, h: best.h, aspect: a, typed: [best.w, best.h] };
   return { w: best.w, h: best.h, aspect: a || best.w / best.h };
 }
 
@@ -636,7 +639,7 @@ export async function buildRoom(design, src) {
     return {
       id: p.work.id, work: p.work.title, image: p.work.id === WALL_TEXT ? textUrl : p.work.image, imageSmall: p.work.imageSmall, size: [p.w, p.h], measured: [p.w, p.h],
       centre: [ox + ux * p.a + N[0] * off, p.y, oz + uz * p.a + N[2] * off], axes: [p.wall.u, [0, 1, 0], N], depth: flat ? 0.002 : DEPTH, ...(flat ? { flat: true } : {}),
-      light: workLight, lightScale: 1, ...(p.guessed ? { guessed: true } : {}),
+      light: workLight, lightScale: 1, ...(p.guessed ? { guessed: true } : {}), ...(flat ? {} : frameOf(p.work)),
     };
   });
   const floorReflect = R.floorReflect || (R.floor === 'oak' ? [0.03, 0.12] : R.floor === 'stone' ? [0.08, 0.34] : [0.06, 0.26]);
@@ -770,18 +773,14 @@ const takeLabels = Q => {
     for (const { l, x, y } of a.q) g.drawImage(l.c, x, y);
     return { url: jpg(c, 0.93), w: AW, h: H, quads: a.q.map(({ l, x, y }) => ({ o: [l.o[0] - l.u[0] * l.w / 2, l.top, l.o[1] - l.u[1] * l.w / 2], u: l.u, n: l.n, w: l.w, h: l.h, r: [x, y, l.c.width, l.c.height] })) }; });
 };
-// --- frames and glass (M5): a work's frame by its period and medium (space.js builds the profile: ONE mesh for the room) ---------------------------------
-//   gilt: an old master (before 1850; on paper: oak); oak: 1850-1945 (on paper: a thin black strip); a thin black strip for contemporary work on paper, white for the rest.
-//   A work on paper (a print, a photograph, a drawing) hangs behind glass. A fresco hangs frameless. work.frame ('none' | 'gilt' | 'oak' | 'black' | 'white') overrides.
+// --- frames and glass (M5; opt-in since 22.12, owner #75) ---------------------------------------------------------------------------------------------
+//   A work hangs BARE, like a contemporary gallery, unless its artist chose a frame: work.frame = { kind: 'none' | 'black' | 'white' | 'oak' | 'gilt' | 'box', glass: bool }
+//   (a plain string 'gilt' is read as { kind: 'gilt' }). Museum works (public domain) keep no frame unless the Desk sets one on the work. space.js builds the profile: ONE mesh for the room.
+const FRAME_KINDS = ['black', 'white', 'oak', 'gilt', 'box'];
 const frameOf = w => {
-  if (!w) return {};
-  const med = String(w.medium || ''), y0 = /(\d{3,4})/.exec(String(w.year || '')), y = y0 ? +y0[1] : 0, per = String(w.period || '');
-  if (/fresco|mural/i.test(med) || w.frame === 'none') return {};
-  const paper = /paper|photo|print|drawing|\bink\b|watercolo|gouache|pastel|lithograph|etching|engrav|collage|charcoal|graphite|digital|נייר|צילום|הדפס|רישום/i.test(med) && !/canvas|panel|\boil\b|בד/i.test(med);
-  const old = (y && y < 1850) || /proto|renaiss|baroque|rococo|mannerist|gothic|medieval|byzantine|neoclass/i.test(per);
-  let kind = old ? (paper ? 'oak' : 'gilt') : (y && y < 1945) ? (paper ? 'black' : 'oak') : (paper || !y ? 'black' : 'white');
-  if (['gilt', 'oak', 'black', 'white'].includes(w.frame)) kind = w.frame;
-  return { frame: kind, ...(paper ? { glass: true } : {}) };
+  const f = w && w.frame; if (!f) return {};
+  const o = typeof f === 'string' ? { kind: f } : f, kind = FRAME_KINDS.includes(o.kind) ? o.kind : null;
+  return { ...(kind ? { frame: kind } : {}), ...(o.glass ? { glass: true } : {}) };
 };
 // terrazzo up close, as a grey tile that repeats without a seam (mean 128: it only lightens and darkens the floor's own colour):
 // marble chips of 2-14 mm in white, grey and near-black set in a fine cement, a soft cloud of polishing, a few pores.
@@ -1478,7 +1477,7 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
       for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].to - runs[ri].from - 0.5) ri++; if (ri >= runs.length) break; bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
         const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
-        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
+        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, frame: c.frame, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
         at += wm + GAP; } });
       // sculpture and maquettes
       for (const p of bay.props || []) { const q = P(p.a, b0 + p.b), pl = p.plinth || { w: 0.7, d: 0.7, h: 1.0 };
@@ -1659,6 +1658,20 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   const NB = (h => h >= 18.5 || h < 5 ? 1 : h >= 18 ? (h - 18) / 0.5 : h < 6 ? 6 - h : 0)(((env.hour % 24) + 24) % 24) * env.night;
   const nightDoors = []; let nightFloor = null;
   const nightSkin = hex => NB > 0 ? tintHex(hex, { tint: [1 - 0.26 * NB, 1 - 0.37 * NB, 1 - 0.52 * NB] }) : hex;      // (a house's outer plaster by night: warm stone in the lamps' wash, as p11's houses (round 2: the grey of round 1 read unlit))
+  // the pavilions as tall volumes (vision p13, OPTIONS for the owner, 22.12; ?pav=A|B|C, the default unchanged): the outer plaster stands higher than the room
+  //   inside (the rooms, their ceilings, works and doors as they are) and thicker, so every way in is a deep reveal. A: all 6.8 m, 0.6 m walls; B: 7 / 5.2 / 9 m by
+  //   house; C: A with a top band and warm plaster washed by the roof's light. outH(i, h): the outer height of house i over a room h high.
+  const PAV = (typeof location !== 'undefined' && (location.search.match(/[?&]pav=([ABC0])/) || [])[1]) || 'D', PAV0 = PAV === '0';      // (D, the default since the owner's pick 22.12: B's heights with C's band, plaster and washes; ?pav=0 the old low boxes)
+  const outH = (i, h) => PAV0 ? h : Math.max(h + 0.5, PAV === 'B' || PAV === 'D' ? [7, 5.2, 9][i % 3] : 6.8), PAV_WT = PAV0 ? 0.22 : 0.6, PAV_SAND = PAV === 'C' || PAV === 'D';
+  const washTex = hex => { const c = canvas(128, 512), x = c.getContext('2d'); x.fillStyle = hex; x.fillRect(0, 0, 128, 512);
+    const t = x.createLinearGradient(0, 0, 0, 300); t.addColorStop(0, 'rgba(255,246,228,0.34)'); t.addColorStop(1, 'rgba(255,246,228,0)'); x.fillStyle = t; x.fillRect(0, 0, 128, 300);
+    for (const [cx, w, a] of [[30, 34, 0.16], [92, 46, 0.12]]) { const g = x.createRadialGradient(cx, 0, 2, cx, 0, 380); g.addColorStop(0, `rgba(255,248,232,${a})`); g.addColorStop(1, 'rgba(255,248,232,0)'); x.save(); x.translate(cx, 0); x.scale(w / 190, 1); x.translate(-cx, 0); x.fillStyle = g; x.fillRect(cx - 190, 0, 380, 420); x.restore(); }
+    const m = x.createLinearGradient(0, 300, 0, 512); m.addColorStop(0, 'rgba(90,66,40,0)'); m.addColorStop(1, 'rgba(90,66,40,0.16)'); x.fillStyle = m; x.fillRect(0, 300, 128, 212);
+    noise(x, 128, 512, 1400, 0.05); return jpg(c, 0.9); };
+  const corniceTex = (() => { const c = canvas(8, 64), x = c.getContext('2d'), [br, bg, bb] = (h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)))(nightSkin(tintHex('#fffaf0', { tint: tIn })));      // (an unlit overlay: its light follows the hour as the plaster does, golden at 17, dark and warm by night)
+    x.fillStyle = `rgba(${br},${bg},${bb},0.32)`; x.fillRect(0, 0, 8, 44); x.fillStyle = `rgba(${br},${bg},${bb},0.5)`; x.fillRect(0, 0, 8, 3);
+    const g = x.createLinearGradient(0, 44, 0, 64); g.addColorStop(0, 'rgba(50,38,26,0.55)'); g.addColorStop(1, 'rgba(50,38,26,0)'); x.fillStyle = g; x.fillRect(0, 44, 8, 20); return c.toDataURL('image/png'); })();
+  const P13 = ['#dcc3a0', '#d6bb96', '#e0c9a8', '#d9bf9b'];      // (C: the p13 pavilions' warm sand plaster)
   const MOON = (() => { const [sx, sz] = PLAN.start.pos, [lx, lz] = PLAN.start.look, L = Math.hypot(lx - sx, lz - sz) || 1, fx = (lx - sx) / L, fz = (lz - sz) / L;      // (the moon: in the big opening about 24 m ahead of where the visitor comes in, a little to the right)
     let best = null; for (let i = 0; i < HX / 4; i++) for (let j = 0; j < HZ / 4; j++) { if ((i + j) % 2) continue; const x = 2 + i * 4, z = 2 + j * 4, a = (x - sx) * fx + (z - sz) * fz, b = (x - sx) * -fz + (z - sz) * fx, e = Math.abs(a - 24) + Math.abs(b - 3);
       if (!best || e < best[2]) best = [x, z, e]; } return best; })();       // each house's way in and its front face, for the night's lamps: { c: door centre, o: into the house, R: along the face, faces: [{ p0, u, len, n, h, holes }] }
@@ -1956,7 +1969,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   //     building (plaster skin, a door with depth, the text beside it); stepping through the door is stepping into the original design.
   //     r.original = { design } (an artist's virtual room, built by buildRoom) | { spec } or { tour: url } (a photographed real space), base: path prefix for data/ files
   const buildOriginal = async (i, d, r, ft, col) => {
-    const sp = await originalSpec(r.original, src), rm = sp.room, H = rm.height || 3.6, { o, c, r: R } = d, WT = 0.22, DW = 1.5;
+    const sp = await originalSpec(r.original, src), rm = sp.room, H = rm.height || 3.6, OH = outH(i, H), { o, c, r: R } = d, WT = PAV_WT, DW = 1.5;
     const virt = !!sp.surfaces.find(s => s.name === 'wall-x1' && (s.openings || []).length);
     // the door wall of the original and where its door is (local x/z), then the frame: local inward direction -> the pavilion's `o`
     let n, dc, dw = DW, dh = 2.6, ways = null, dws = null;          // ways: every opening of the door wall that is a way in (local centre, width, height); dws: the door wall and its openings
@@ -1991,12 +2004,25 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       if (w && w.size[0] >= 6) {
         const L = w.size[0], nb = Math.max(3, Math.round(L / 2)), gh = Math.min(w.size[1] - 0.4, 3.5), PO = 0.05, cuts = (w.openings || []).map(q => [q.from, q.to, q.height]).sort((a, b) => a[0] - b[0]), panes = [];
         for (let k = 1; k < nb - 1; k++) { let a = k * L / nb + PO, b = (k + 1) * L / nb - PO;
-          for (const [f, t, dh2] of cuts) if (t > a && f < b) { if (f > a + 0.3) panes.push([a, f, 0, gh]); panes.push([Math.max(a, f), Math.min(b, t), dh2, gh]); a = Math.min(b, t); }
+          for (const [f, t, dh2] of cuts) if (t > a && f < b) { if (f - PO > a + 0.3) panes.push([a, f - PO, 0, gh]); if (gh - dh2 > 2 * PO + 0.2) panes.push([Math.max(a, f), Math.min(b, t), dh2 + 2 * PO, gh]); a = Math.min(b, t) + PO; }      // (a mullion and a transom bar between the door and the panes: two holes that touch triangulate into a stray wedge across the door, 22.12 note 76/77)
           if (b > a + 0.3) panes.push([a, b, 0, gh]); }
         glazed = { panes, h: gh, door: cuts.length ? [cuts[0][0], cuts[0][1]] : null }; gw = w; if (!dws) dws = { s: w, ops: w.openings };
         const cv = canvas(L * 100, w.size[1] * 100), x = cv.getContext('2d'); x.fillStyle = '#1c1e20'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#e9e6df';
         x.fillRect(0, 0, L / nb * 100, cv.height); x.fillRect((nb - 1) * L / nb * 100, 0, L / nb * 100, cv.height); w.texture = jpg(cv, 0.9); delete w.maxPx;
-        (w.openings = w.openings || []).push(...panes.map(([f, t, sl, hh]) => ({ from: f, to: t, height: hh, sill: sl, arch: false, depth: 0.1, through: true, bare: true }))); } }
+        (w.openings = w.openings || []).push(...panes.map(([f, t, sl, hh]) => ({ from: f, to: t, height: hh, sill: sl, arch: false, depth: 0.1, through: true, bare: true })));
+        // the panes hold glass (the owner, 22.12 note 76: "the glass walls aren't visible, it looks open"): a faint cool wash, a sheen at the head and the foot and two soft
+        //   diagonal reflections, in the panes only (the door stays open), midway between the room's wall and the plaster skin, seen from both sides
+        { const S2 = 40, WH = w.size[1], gc = canvas(Math.round(L * S2), Math.round(WH * S2)), y = gc.getContext('2d');
+          for (const [f, t, sl, hh] of panes) { const X0 = f * S2, X1 = t * S2, Y0 = (WH - hh) * S2, Y1 = (WH - sl) * S2, pw = X1 - X0, ph = Y1 - Y0;
+            y.fillStyle = 'rgba(178,204,216,0.3)'; y.fillRect(X0, Y0, pw, ph);
+            let g = y.createLinearGradient(0, Y0, 0, Y0 + ph * 0.35); g.addColorStop(0, 'rgba(240,248,252,0.2)'); g.addColorStop(1, 'rgba(240,248,252,0)'); y.fillStyle = g; y.fillRect(X0, Y0, pw, ph * 0.35);
+            g = y.createLinearGradient(0, Y1 - ph * 0.2, 0, Y1); g.addColorStop(0, 'rgba(220,214,200,0)'); g.addColorStop(1, 'rgba(220,214,200,0.14)'); y.fillStyle = g; y.fillRect(X0, Y1 - ph * 0.2, pw, ph * 0.2);
+            y.save(); y.beginPath(); y.rect(X0, Y0, pw, ph); y.clip();
+            for (const [k, al] of [[0.22, 0.42], [0.6, 0.26]]) { const bx = X0 + pw * k, bw = Math.max(8, pw * 0.22), lean = ph * 0.35; g = y.createLinearGradient(bx, 0, bx + bw, 0);
+              g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${al})`); g.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = g;
+              y.beginPath(); y.moveTo(bx + lean, Y0); y.lineTo(bx + bw + lean, Y0); y.lineTo(bx + bw, Y1); y.lineTo(bx, Y1); y.closePath(); y.fill(); }
+            y.restore(); y.fillStyle = 'rgba(255,255,255,0.4)'; y.fillRect(X0, Y0, pw, 2); y.fillRect(X0, Y0, 2, ph); y.fillStyle = 'rgba(40,52,58,0.3)'; y.fillRect(X0, Y1 - 2, pw, 2); y.fillRect(X1 - 2, Y0, 2, ph); }
+          sp.surfaces.push({ name: w.name + '-glass', kind: 'wall', glass: true, texture: gc.toDataURL('image/png'), origin: [w.origin[0] - w.normal[0] * 0.11, w.origin[1], w.origin[2] - w.normal[2] * 0.11], u: w.u, v: w.v, size: [L, WH], normal: w.normal, openings: [] }); } } }
     // the artist's own stand that stands in the way in (in the tour the door was only a picture of glass; here it is the way in): slid sideways, with its works, to clear the door
     if (glazed) for (const st of sp.stands || []) { const hl = st.len / 2, d0 = (glazed.door || [0, 0]);
       if (st.rot % 180 !== 0 || st.z > 3.6 || !glazed.door || st.x + hl < glazed.door[0] - 0.3 || st.x - hl > glazed.door[1] + 0.3) continue;
@@ -2021,7 +2047,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     for (const [ax, az, bx, bz] of sp.solids || []) { const a = W(ax, az), b = W(bx, bz); solids.push([a[0], a[1], b[0], b[1]]); }
     // the room's four walls as solids (a gap at the door) and its plaster skin 0.22 m outside them, with the same opening
     const x0 = rm.x0, x1 = rm.x1, z0 = rm.z0, z1 = rm.z1, sides = [[[x0, z0], [x1, z0], [0, -1]], [[x1, z0], [x1, z1], [1, 0]], [[x1, z1], [x0, z1], [0, 1]], [[x0, z1], [x0, z0], [-1, 0]]];
-    const skin = wallTex(nightSkin(ft), false);
+    const skin = PAV_SAND ? washTex(nightSkin(P13[i % 4])) : wallTex(nightSkin(ft), false);
     sides.forEach(([a, b, out], k) => {
       const A = W(a[0], a[1]), B = W(b[0], b[1]), L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
       const isDoor = Math.abs(out[0] * n[0] + out[1] * n[1] + 1) < 0.01, nv = V([out[0], 0, out[1]]);
@@ -2029,12 +2055,15 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       let shapes = [];
       if (isDoor) { shapes = (ways || [{ c: dc, w: dw, h: dh }]).map(g => { const Dw = W(g.c[0], g.c[1]), s = (Dw[0] - A[0]) * ux + (Dw[1] - A[1]) * uz; return { h: [s - g.w / 2 + WT, s + g.w / 2 + WT, 0, g.h], arch: !!g.arch, rise: g.rise }; }).sort((p, q) => p.h[0] - q.h[0]); holes = shapes.map(x => x.h); }
       if (glazed && isDoor) shapes = shapes.concat(glazed.panes.map(([f, t, sl, hh]) => { const P0 = W(gw.origin[0] + gw.u[0] * f, gw.origin[2] + gw.u[2] * f), P1 = W(gw.origin[0] + gw.u[0] * t, gw.origin[2] + gw.u[2] * t), s0 = (P0[0] - A[0]) * ux + (P0[1] - A[1]) * uz, s1 = (P1[0] - A[0]) * ux + (P1[1] - A[1]) * uz;
-        return { h: [Math.min(s0, s1) + WT, Math.max(s0, s1) + WT, sl, hh], arch: false }; }));
+        return { h: [Math.min(s0, s1) + WT, Math.max(s0, s1) + WT, sl, hh], arch: false, pane: true }; }));
       let at = 0; for (const [f, t] of [...holes.map(h => [h[0] - WT, h[1] - WT]), [L, L]].sort((p, q) => p[0] - q[0])) { if (f > at + 0.01) solids.push([A[0] + ux * at, A[1] + uz * at, A[0] + ux * f, A[1] + uz * f]); at = Math.max(at, t); }
-      wall(`${pre}skin${k}`, (A[0] + B[0]) / 2 + nv[0] * WT, (A[1] + B[1]) / 2 + nv[2] * WT, nv[0], nv[2], L + 2 * WT, { h: H, tex: skin, holes: holes.map(h => [L - h[1], L - h[0], h[2], h[3]]), noSolid: true });
+      wall(`${pre}skin${k}`, (A[0] + B[0]) / 2 + nv[0] * WT, (A[1] + B[1]) / 2 + nv[2] * WT, nv[0], nv[2], L + 2 * WT, { h: OH, tex: skin, holes: holes.map(h => [L - h[1], L - h[0], h[2], h[3]]), noSolid: true });
       // (no plaster-grain layer here: next to the tour's smooth plaster it read noisy, with a seam where its tile repeated; the lead's review, 23.11)
-      if (shapes.length) surfaces[surfaces.length - 1].openings = shapes.map(x => ({ from: L + 2 * WT - x.h[1], to: L + 2 * WT - x.h[0], height: x.h[3], sill: x.h[2] || 0, arch: x.arch, rise: x.rise, depth: WT + 0.03, through: true, bare: !x.arch }));
+      if (shapes.length) surfaces[surfaces.length - 1].openings = shapes.map(x => ({ from: L + 2 * WT - x.h[1], to: L + 2 * WT - x.h[0], height: x.h[3], sill: x.h[2] || 0, arch: x.arch, rise: x.rise, depth: WT + 0.03, through: true, bare: !x.arch, ...(x.pane ? { pane: true } : {}) }));
       if (isDoor && NB > 0) nightDoors.push({ i, c, o, face: surfaces[surfaces.length - 1] });      // (the night's lamps wash this face: nightLamps, below)
+      if (!PAV0) { const S0 = [A[0] - ux * WT + nv[0] * WT, A[1] - uz * WT + nv[2] * WT], LL = L + 2 * WT; let at = 0;      // (a thick wall: the visitor stops at its outer face, not at the room's wall inside it)
+        for (const [f, t] of [...holes.map(h => [h[0], h[1]]), [LL, LL]].sort((p, q) => p[0] - q[0])) { if (f > at + 0.01) solids.push([S0[0] + ux * at, S0[1] + uz * at, S0[0] + ux * f, S0[1] + uz * f]); at = Math.max(at, t); }
+        if (PAV_SAND) surfaces.push({ name: `${pre}cornice${k}`, kind: 'wall', glass: true, batch: 'cornice', texture: corniceTex, origin: [S0[0] + nv[0] * 0.012, OH, S0[1] + nv[2] * 0.012], u: [ux, 0, uz], v: [0, -1, 0], size: [LL, 0.42], normal: [nv[0], 0, nv[2]], openings: [] }); }
     });
     // a recessed shadow gap at the foot and a dark line under the top, like every house
     directory.push({ title: r.title, kind: 'room', note: T('{n} works', { n: (sp.works || []).length }), at: [c[0] - o[0] * 5.4, c[1] - o[1] * 5.4], look: Dp });
@@ -2192,18 +2221,19 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       noise(fx, 32, 128, 260, 0.08); return fc.toDataURL('image/png'); });
     for (const { face: f, i: hi } of nightDoors) {
       const [len, h] = f.size, U = f.u, N = f.normal, O = f.origin, at = a => [O[0] + U[0] * a + N[0] * 0.016, O[2] + U[2] * a + N[2] * 0.016], ang = Math.atan2(U[2], U[0]);
-      const holes = (f.openings || []).filter(q => !q.sill).map(q => [q.from, q.to]).sort((p, q) => p[0] - q[0]), runs = []; let a0 = 0;
+      const holes = (f.openings || []).filter(q => !q.sill).map(q => [q.from, q.to]).sort((p, q) => p[0] - q[0]), doors = (f.openings || []).filter(q => !q.sill && !q.pane).map(q => [q.from, q.to]), runs = []; let a0 = 0;
       for (const [fr, to] of [...holes, [len, len]]) { if (fr - a0 > 1.4) runs.push([a0, fr]); a0 = Math.max(a0, to); }
       for (const [r0, r1] of runs) { const L = r1 - r0, k = L > 4.6 ? 2 : 1;
         for (let j = 0; j < k; j++) { const a = r0 + L * (j + 0.5) / k, W = Math.min(2.6, L / k * 0.95), H = Math.min(h, 3.8), p = at(a - W / 2);
           surfaces.push({ name: `nightwash${n++}`, kind: 'wall', glass: true, batch: 'nightwash', texture: scallop, origin: [p[0], H, p[1]], u: U, v: [0, -1, 0], size: [W, H], normal: N, openings: [] });
           const q = at(a); pool(q[0] + N[0] * 0.5, q[1] + N[2] * 0.5, 1.5, 0.9, ang, 0.34 * NB); } }
-      for (const op of (f.openings || []).filter(q => !q.sill)) { const p = at(op.from), d = (op.depth || 0.1) * 0.5 + 0.016;
+      for (const op of (f.openings || []).filter(q => !q.sill && !q.pane)) {      // (doors only: a glazed house's panes are windows, no door frame or doorway glow round them)
+        const p = at(op.from), d = (op.depth || 0.1) * 0.5 + 0.016;
         const FT = 0.3, w = op.to - op.from, pf = at(op.from - FT), k = (hi || 0) % 2;      // (the frame: a band FT wide round the opening, a hair in front of the skin, cut to the opening's own shape, so it hides nothing of the way in)
         surfaces.push({ name: `nightframe${n++}`, kind: 'wall', glass: true, batch: `nightframe${k}`, texture: FRAMES[k], origin: [pf[0] + N[0] * 0.008, op.height + FT, pf[1] + N[2] * 0.008], u: U, v: [0, -1, 0], size: [w + 2 * FT, op.height + FT + 0.02], normal: N,
-          openings: [{ from: FT, to: FT + w, height: op.height + 0.02, sill: 0.02, arch: op.arch, rise: op.rise }] });
+          openings: [{ from: FT, to: FT + w, height: op.height + 0.02, sill: 0.02, arch: op.arch, rise: op.rise, through: true, bare: true }] });
         surfaces.push({ name: `nightdoor${n++}`, kind: 'wall', glass: true, batch: 'nightdoor', texture: doorGlow, origin: [p[0] - N[0] * d, op.height, p[1] - N[2] * d], u: U, v: [0, -1, 0], size: [op.to - op.from, op.height], normal: N, openings: [] }); }
-      for (const [fr, to] of holes) { const m = (fr + to) / 2, w = to - fr, q = at(m);      // the way in: its light spilling out, a fan that widens and fades over ~4 m
+      for (const [fr, to] of doors) { const m = (fr + to) / 2, w = to - fr, q = at(m);      // the way in: its light spilling out, a fan that widens and fades over ~4 m
         if (!y) continue; y.save(); y.translate(q[0] * FP, q[1] * FP); y.rotate(Math.atan2(N[2], N[0])); const g = y.createLinearGradient(0, 0, 4.2 * FP, 0);
         g.addColorStop(0, `rgba(255,196,128,${(0.5 * NB).toFixed(3)})`); g.addColorStop(0.35, `rgba(255,184,112,${(0.24 * NB).toFixed(3)})`); g.addColorStop(1, 'rgba(255,176,104,0)'); y.fillStyle = g;
         y.beginPath(); y.moveTo(0, -w / 2 * FP); y.lineTo(4.2 * FP, -(w / 2 + 1.5) * FP); y.lineTo(4.2 * FP, (w / 2 + 1.5) * FP); y.lineTo(0, w / 2 * FP); y.closePath(); y.fill(); y.restore(); }
@@ -2444,7 +2474,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
       for (const s of sized) { while (ri < runs.length && bucket[ri].reduce((t, q) => t + q.w + GAP, 0) + s.w > runs[ri].to - runs[ri].from - 0.5) ri++; if (ri >= runs.length) { wingDrop.push(s.c.slug); break; } bucket[ri].push(s); }
       bucket.forEach((items, k) => { let at = runs[k].from + 0.3; for (const s of items) {
         const wm = s.w, hm = s.h, c = s.c, y = Math.min(Math.max(1.45, hm / 2 + 0.5), h - hm / 2 - 0.45), run = runs[k].w, ac = at + wm / 2;
-        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
+        hangAt({ slug: c.slug, id: c.slug, title: c.title, image: c.image, thumb: c.thumb, full: c.full, year: c.year, medium: c.medium, period: c.period, frame: c.frame, credit: c.collection }, wm, hm, run.at(ac), run.n, y, { side: 1, lines: [c.title, [c.artist, c.year].filter(Boolean).join(', '), c.medium || '', String(c.licence || '').split(' (')[0]].filter(Boolean) });
         at += wm + GAP; } });
       // sculpture and maquettes
       for (const p of bay.props || []) { const q = P(p.a, b0 + p.b), pl = p.plinth || { w: 0.7, d: 0.7, h: 1.0 };

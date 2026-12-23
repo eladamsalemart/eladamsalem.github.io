@@ -680,7 +680,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   }); };
   buildKeepOut();
   const plinthList = [];                              // (set below, once drawn: a visitor does not walk through one)
-  const ops = surfaces.filter(s => s.kind === 'wall').flatMap(s => (s.openings || []).filter(o => !o.through).map(o => ({ s, o })));
+  const ops = surfaces.filter(s => s.kind === 'wall' && !s.glass).flatMap(s => (s.openings || []).filter(o => !o.through).map(o => ({ s, o })));      // (a translucent overlay, a night frame or a glow, is never a recess to stand in: the night frames' openings held the visitor at every house door by night, 22.12 notes 77/78)
   const parts = spec.partitions || [];                // walls inside the room, with a doorway: no walking through them elsewhere
   function clampStand(p, from) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -912,7 +912,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw + Math.min(0.08, 0.15 * Math.min(bw, bh)), bh + Math.min(0.1, 0.18 * Math.min(bw, bh))), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     sh.position.set(bx + Math.min(0.012, 0.03 * bw), by - Math.min(0.03, 0.06 * bh), -dM / 2 - 0.002);   // just off the wall, never in it
     sh.userData.kind = 'shadow'; scene.add(g); g.updateMatrixWorld(true);
-    if (h.frame && !h.flat && !h.core && !editor) frameOf.push({ m: g.matrixWorld.clone(), w: wM, h: hM, d: dM, kind: h.frame, glass: !!h.glass });      // (the hang editor moves works: no frames there; see the frames block below)
+    if ((h.frame || h.glass) && !h.flat && !h.core && !editor) frameOf.push({ m: g.matrixWorld.clone(), w: wM, h: hM, d: dM, kind: h.frame || 'none', glass: !!h.glass });      // (the hang editor moves works: no frames there; see the frames block below)
     if (!h.flat) { if (editor) g.add(sh); else shadowOf.push({ m: g.matrixWorld.clone(), bx, by, bw, bh, z: -dM / 2 - 0.003 }); }      // (the hang editor moves works: their shadows travel with them; everywhere else all shadows are one mesh)
     // a spot above and in front of the work: it only makes the sheen (the light itself is measured)
     const centre = V(h.centre);
@@ -948,7 +948,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       gilt:  { f: 0.08, c: [0.80, 0.62, 0.26], hi: 0.30, p: [[0, 0], [0, 0.005], [0.009, 0.018], [0.018, 0.012], [0.03, 0.026], [0.052, 0.033], [0.066, 0.024], [0.074, 0.03], [0.08, 0.014], [0.08, -1]] },
       oak:   { f: 0.036, c: [0.62, 0.43, 0.24], hi: 0.08, p: [[0, 0], [0, 0.004], [0.005, 0.014], [0.028, 0.018], [0.036, 0.008], [0.036, -1]] },
       black: { f: 0.018, c: [0.09, 0.09, 0.09], hi: 0.12, p: [[0, 0], [0, 0.004], [0.002, 0.017], [0.016, 0.017], [0.018, 0.012], [0.018, -1]] },
-      white: { f: 0.02, c: [0.93, 0.92, 0.89], hi: 0.0, p: [[0, 0], [0, 0.004], [0.002, 0.017], [0.018, 0.017], [0.02, 0.012], [0.02, -1]] } };
+      white: { f: 0.02, c: [0.93, 0.92, 0.89], hi: 0.0, p: [[0, 0], [0, 0.004], [0.002, 0.017], [0.018, 0.017], [0.02, 0.012], [0.02, -1]] },
+      // a box frame (opt-in): the work sits inside a deep oak box with a 14 mm shadow gap (the first two profile segments are drawn dark)
+      none:  { f: 0.01, c: [0, 0, 0], hi: 0, p: [] },       // (glass only)
+      box:   { f: 0.05, c: [0.66, 0.5, 0.33], hi: 0.04, dark: 2, p: [[0, -0.004], [0.014, -0.004], [0.014, 0.036], [0.05, 0.036], [0.05, -1]] } };
     const LIGHT = new THREE.Vector3(-0.25, 0.55, 0.8).normalize(), SIDES = [[0, 1], [-1, 0], [0, -1], [1, 0]];       // (top, left, bottom, right: the in-plane outward direction)
     const pos = [], col = [], idx = [], gp = [], gn = [], gi = [], P = new THREE.Vector3(), Nv = new THREE.Vector3(), tmp = new THREE.Color();
     for (const q of frameOf) {
@@ -963,7 +966,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
           const at = (cX, cY, s, z) => P.set(cX * (hw + s), cY * (hh + s), front + z).applyMatrix4(q.m);
           Nv.set(dx * ns, dy * ns, nz); Nv.transformDirection(q.m);
           const lit = Math.max(-0.2, Nv.dot(LIGHT)) , shade = 0.5 + 0.62 * lit + (nz > 0.7 ? pr.hi : 0) * (0.4 + 0.6 * Math.max(0, lit));
-          tmp.setRGB(pr.c[0], pr.c[1], pr.c[2], THREE.SRGBColorSpace).multiplyScalar(Math.max(0.12, shade));
+          tmp.setRGB(pr.c[0], pr.c[1], pr.c[2], THREE.SRGBColorSpace).multiplyScalar(Math.max(0.12, shade) * (j < (pr.dark || 0) ? 0.22 : 1));
           const base = pos.length / 3;
           for (const [cX, cY, s, z] of [[cx, cy, s0, z0], [nx, ny, s0, z0], [nx, ny, s1, z1], [cx, cy, s1, z1]]) { at(cX, cY, s, z); pos.push(P.x, P.y, P.z); col.push(tmp.r, tmp.g, tmp.b); }
           idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -2002,6 +2005,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     walkTo(at, to) { goFree(); pos.set(...at); look.set(...to); tPos.copy(pos); tLook.copy(look); dirty = true; },      // stand there, looking there, with the room running (the tiers follow)
     tiers: () => pendingFull.map(f => ({ title: f.title, cur: f.cur, want: f.want, d: +(f.d || 0).toFixed(1), full: f.full, tries: f.tries || 0 })),
     stand: p => clampStand(V(p)).toArray(),                 // where a visitor can actually stand
+    walk: (from, to, step = 0.05) => { const a = V(from).setY(EYE), b = V(to).setY(EYE), d = b.clone().sub(a), n = Math.ceil(d.length() / step); let p = a.clone(); for (let k = 1; k <= n; k++) { const was = p.clone(); p = clampStand(was.clone().addScaledVector(d, 1 / n).setY(EYE), was); } return p.toArray(); }, directory: () => spec.directory || [], solids: () => spec.solids || [], glass: () => { const o = []; scene.traverse(m => { if (m.isMesh && m.userData.kind === 'glass' && m.userData.sname) o.push({ name: m.userData.sname, visible: m.visible, opacity: m.material.opacity, map: !!m.material.map }); }); return o; },      // (walk a straight line as the joystick does, step by step through clampStand: where the visitor ends up; tests/museum_doors.cjs)
     failed,                                                  // works whose image never arrived
     ready: () => ibrReady(),                                 // the photos all in place on the room
     // each work as drawn now: its image's size (0: none), and whether it is in the scene and visible

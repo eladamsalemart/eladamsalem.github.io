@@ -120,6 +120,13 @@ body.sh-open{overflow:hidden}
 .kd-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}.kd-row::-webkit-scrollbar{display:none}
 .kd-c{position:relative;flex:none}.kd-c input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
 .kd-c span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--edge);font:600 16px var(--sans);color:var(--ink);background:var(--paper)}
+.fr .kd-row{flex-wrap:wrap;overflow:visible;margin-inline:0;padding-inline:0;margin-bottom:8px}
+.fr-pv{display:grid;place-items:center;height:156px;margin:0 0 10px;border-radius:6px;background:#e7e4dc;box-shadow:inset 0 0 0 1px rgba(27,26,23,.08)}
+.fr-w{position:relative;display:block;line-height:0;max-width:60%;box-shadow:0 2px 6px rgba(27,26,23,.25);transition:padding .18s,border-width .18s}.fr-w img{display:block;max-width:100%;max-height:112px;width:auto;height:auto}
+.fr-black{border:4px solid #151515}.fr-white{border:4px solid #f1efe9}.fr-oak{border:8px solid #a0703f;border-image:linear-gradient(135deg,#b88552,#8a5c32) 1}.fr-gilt{border:11px solid #c9a24a;border-image:linear-gradient(135deg,#e6c46c,#a57d2a 45%,#dcb85a) 1;box-shadow:inset 0 0 0 2px #7a5a1c,0 2px 6px rgba(27,26,23,.25)}
+.fr-box{border:11px solid #a97f53;padding:5px;background:#1b1916}
+.fr-w.gl::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.34),rgba(255,255,255,0) 42%,rgba(255,255,255,.14) 78%);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.fr-w{transition:none}}
 .kd-c input:checked+span{background:var(--ink);color:var(--wall);border-color:var(--ink)}.kd-c input:focus-visible+span{outline:3px solid var(--dot);outline-offset:2px}
 .wk-prev{display:grid;grid-template-columns:132px auto;gap:14px;align-items:center;justify-items:start}.wk-pv{width:132px;height:132px;box-sizing:border-box;padding:6px;background:var(--card);border-radius:3px;overflow:hidden;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(27,26,23,.08)}.wk-pv img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;box-shadow:0 1px 4px rgba(27,26,23,.28)}
 .ed-toast{display:flex;gap:14px;align-items:center;white-space:normal;width:max-content;max-width:min(88vw,380px);line-height:1.35;overflow-wrap:anywhere}.ed-toast button{min-height:44px;padding:0 6px;background:none;border:0;color:var(--wall);font:700 16px var(--sans);text-decoration:underline;cursor:pointer}
@@ -723,6 +730,14 @@ export function mount(c) {
   const defaults = () => { try { return JSON.parse(localStorage.getItem(DEF) || '{}') || {}; } catch { return {}; } };
   const remember = w => { try { localStorage.setItem(DEF, JSON.stringify({ kind: w.category || '', year: w.year || '', medium: w.medium || '', width: w.width || '', height: w.height || '' })); } catch {} };
   const kindChips = cur => `<fieldset class="kd"><legend>${T('Kind')}</legend><div class="kd-row">${KINDS.map(k => `<label class="kd-c"><input type="radio" name="kind" value="${k}" ${cur === k ? 'checked' : ''}><span>${T(k, null, 'kind')}</span></label>`).join('')}</div></fieldset>`;
+  // frames (opt-in, owner #75): a work hangs bare unless the artist chooses one; the choice rides on the work as { kind, glass } and the 3D rooms read it
+  const FRAMES = [['none', 'No frame'], ['black', 'Thin black'], ['white', 'Thin white'], ['oak', 'Natural oak'], ['gilt', 'Gilt'], ['box', 'Box frame']];
+  const frameOf = w => { const f = w && w.frame; return !f ? { kind: 'none', glass: false } : typeof f === 'string' ? { kind: f, glass: false } : { kind: f.kind || 'none', glass: !!f.glass }; };
+  const frameBlock = w => { const f = frameOf(w); return `<fieldset class="kd fr"><legend>${T('Frame')}</legend>
+      <div class="fr-pv" aria-hidden="true"><span class="fr-w fr-${f.kind}${f.glass ? ' gl' : ''}"><img src="${esc(w.thumb || w.image || '')}" alt=""></span></div>
+      <div class="kd-row">${FRAMES.map(([k, l]) => `<label class="kd-c"><input type="radio" name="frame" value="${k}" ${f.kind === k ? 'checked' : ''}><span>${T(l)}</span></label>`).join('')}</div>
+      <div class="kd-row"><label class="kd-c"><input type="checkbox" name="glass" ${f.glass ? 'checked' : ''}><span>${T('Under glass')}</span></label></div>
+      <p class="m small">${T('Works hang bare unless you choose a frame.')}</p></fieldset>`; };
   const mediumList = () => `<datalist id="mediums">${[...new Set([...['Oil on canvas', 'Acrylic on canvas', 'Oil on paper', 'Watercolour on paper', 'Ink on paper', 'Charcoal on paper', 'Ceramic', 'Bronze', 'Mixed media'].map(m => T(m, null, 'medium')), ...S.works.map(w => w.medium).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
 
   // a photo is decoded once and made twice (the page's size and a small one): in an account they wait as object URLs
@@ -854,6 +869,7 @@ export function mount(c) {
       ${kindChips(w.category)}
       <div class="st-row yr"><label>${T('Year')}<input name="year" inputmode="numeric" maxlength="4" value="${esc(w.year)}" autocomplete="off"></label><label>${T('Medium')}<input name="medium" list="mediums" placeholder="${T('e.g. Oil on canvas')}" value="${esc(w.medium)}" autocomplete="off"></label></div>${mediumList()}
       <fieldset><legend>${T('Size, in centimetres')}</legend><div class="st-row three"><label>${T('Width')}<input name="width" inputmode="decimal" value="${esc(w.width)}"></label><label>${T('Height')}<input name="height" inputmode="decimal" value="${esc(w.height)}"></label><label>${T('Depth')}<input name="depth" inputmode="decimal" placeholder="${T('Optional')}" value="${esc(w.depth)}"></label></div></fieldset>
+      ${frameBlock(w)}
       <div id="m3box" hidden></div><p class="err m small" role="alert"></p></form>`, (b, close) => {
       const f = b.querySelector('#wkForm'), img = f.querySelector('.wk-pv img'), chk = f.querySelector('.chk');
       let meta = w.check;
@@ -863,6 +879,7 @@ export function mount(c) {
       const m3 = f.querySelector('#m3box');
       const draw3 = () => { const k = f.querySelector('[name=kind]:checked'); m3.hidden = !is3d({ ...w, category: k ? k.value : w.category }); m3.innerHTML = m3.hidden ? '' : m3Block(w); wire3(m3, f, w, draw3); };
       f.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', draw3)); draw3();
+      const fw = f.querySelector('.fr-w'), drawFrame = () => { fw.className = 'fr-w fr-' + f.frame.value + (f.glass.checked ? ' gl' : ''); }; f.querySelectorAll('[name=frame],[name=glass]').forEach(i => i.addEventListener('change', drawFrame));
       if (retake) { const mk = m3.querySelector('[data-m3make]'); if (mk) mk.click(); }
       const pick = pickerFor(false, async files => {
         const file = files[0]; if (!file) return;
@@ -877,7 +894,8 @@ export function mount(c) {
       f.onsubmit = e => {
         e.preventDefault();
         const dd = new FormData(f), n = { title: dd.get('title').trim() || T('Untitled'), year: String(dd.get('year') || '').trim(), medium: dd.get('medium').trim(), category: dd.get('kind') || '',
-          width: +dd.get('width') || '', height: +dd.get('height') || '', depth: +dd.get('depth') || '' };
+          width: +dd.get('width') || '', height: +dd.get('height') || '', depth: +dd.get('depth') || '',
+          frame: dd.get('frame') === 'none' && !dd.get('glass') ? null : { kind: dd.get('frame') || 'none', glass: !!dd.get('glass') } };
         if (pending) Object.assign(n, { image: pending.image, thumb: pending.thumb, check: pending.check });
         Object.assign(old, n); remember(old); commit(); close(); drawWorks(); refreshCard();
       };

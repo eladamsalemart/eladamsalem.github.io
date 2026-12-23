@@ -90,7 +90,7 @@ function buildModel(d) {
     return {
       i, slug: uniq(slugify(`${w.title}-${w.year}`)), title: (w.title || 'Untitled').trim(), year: String(w.year || ''),
       medium: cap(firstLine) || w.tech || '', pairs, size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '',
-      image: w.image, artist,
+      image: w.image, artist, ...(w.frame ? { frame: w.frame } : {}),
     };
   });
   // newest first, keeping the editor's order inside a year
@@ -174,7 +174,7 @@ function addCommunity(m, c, uniq, seen) {
     m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, kind: w.kind || 'work', category: w.category || '',
       size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true,
       width: +w.width || 0, height: +w.height || 0, depth: +w.depth || 0,
-      ...(w.model_path && w.model_status === 'done' ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}) });
+      ...(w.model_path && w.model_status === 'done' ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}) });
     if (w.thumb) m.thumbs[w.image] = w.thumb;
   }
   // their exhibitions' works, now that the works are known

@@ -409,7 +409,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     // each offered work as drawn now, in the shape space.js's inspect.works() gives (health.cjs reads both): one that has
     // no wall (or whose picture has not come) is listed with visible false / image [0, 0], so it is counted, not skipped
     works: () => list.map((w, i) => { const p = pieces[i], t = p && p.map, im = t && (t.isCompressedTexture ? (t.mipmaps && t.mipmaps[0]) : t.image); let vis = !!p; for (let o = p && p.pic; o; o = o.parent) vis = vis && o.visible;
-      return { title: w.title, image: [im && im.width || 0, im && im.height || 0], visible: vis, inScene: !!p && !!p.group.parent }; }),
+      return { title: w.title, cm: p ? [p.size.w, p.size.h] : null, image: [im && im.width || 0, im && im.height || 0], visible: vis, inScene: !!p && !!p.group.parent }; }),
   };
   window.__baked = hooks;
   return { close: stop, inspect: { baked: hooks, works: hooks.works } };

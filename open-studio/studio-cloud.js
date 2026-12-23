@@ -20,7 +20,7 @@ export async function session() {
   return data.session ? { c, user: data.session.user, token: data.session.access_token } : null;
 }
 
-const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', placement: r.placement || null,
+const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', placement: r.placement || null, frame: r.frame || null,
   image: r.image, thumb: r.thumb || r.image, source: r.source || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
 const rowToShow = r => ({ id: r.id, title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, text: r.text || '', status: r.status, note: r.note || '', slug: r.slug, onview: !!r.on_view, ord: r.art_ord ?? null,
   works: (r.works || []).map(w => w.id), plinths: r.plinths || [],
@@ -132,6 +132,7 @@ async function push(S) {
       depth: +w.depth || null, image: w.image, thumb: w.thumb || null, source: w.source || null, position: i, kind: w.kind === 'object' ? 'object' : 'work', category: w.category || null };
     // (the model and its status are the pipeline's, or the model's own save below; only a placement the artist set goes with the row, so an account before the 3D columns still saves)
     if (w.placement) row.placement = w.placement;
+    { const pw = was.works.find(x => x.id === w.id); if (w.frame || (pw && pw.frame)) row.frame = w.frame || null; }
     const { error } = await c.from('works').upsert(row);
     if (error) throw error;
   }
@@ -144,7 +145,7 @@ async function push(S) {
     if (prev && JSON.stringify(prev) === JSON.stringify(v) && !(v.works || []).some(id => touched.has(id))) continue;
     const works = v.works.map(id => S.works.find(w => w.id === id)).filter(Boolean)
       .map(w => ({ id: w.id, title: w.title, image: w.image, thumb: w.thumb, width: +w.width || null, height: +w.height || null, depth: +w.depth || null, year: w.year, medium: w.medium, category: w.category || '', kind: w.kind === 'object' || w.modelPath ? 'object' : 'work',
-        ...(w.modelPath ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}),
+        ...(w.modelPath ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}),
         ...((v.placements || {})[w.id] || {}) }));
     const row = { id: v.id, owner_id: user.id, kind: 'artist', title: v.title || 'Untitled', room: v.room, paint: v.paint || null,
       centre: +v.centre || 150, text: v.text || null, works, plinths: v.plinths || [], slug: v.slug || null, on_view: !!v.onview, art_ord: v.ord ?? null };

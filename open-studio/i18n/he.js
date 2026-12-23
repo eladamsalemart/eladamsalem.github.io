@@ -408,6 +408,7 @@ export default {
   '1 work added': 'עבודה אחת נוספה', '{n} works added': '{n} עבודות נוספו', 'Add to my page': 'להוסיף לעמוד שלי',
   'Choose photos of your work (JPEG, PNG or HEIC).': 'בוחרים צילומים של עבודות (JPEG‏, PNG או HEIC).', 'Forty at a time: the rest after.': 'עד ארבעים בכל פעם: את השאר אחר כך.',
   'About you': 'עליך', 'Painter': 'ציור', 'Done': 'סיום', 'Edit work': 'עריכת עבודה', 'Photo of {title}': 'צילום של {title}',
+  'Frame': 'מסגרת', 'No frame': 'בלי מסגרת', 'Thin black': 'שחורה דקה', 'Thin white': 'לבנה דקה', 'Natural oak': 'אלון טבעי', 'Gilt': 'מוזהבת', 'Box frame': 'מסגרת קופסה', 'Under glass': 'מאחורי זכוכית', 'Works hang bare unless you choose a frame.': 'עבודות תלויות בלי מסגרת, אלא אם בחרת אחת.',
   'Size, in centimetres': 'מידות, בסנטימטרים', 'Width': 'רוחב', 'Height': 'גובה', 'Depth': 'עומק', 'Optional': 'לא חובה',
   'Preparing the photo…': 'מכינים את הצילום…', 'This file couldn’t be read as an image.': 'אי אפשר לקרוא את הקובץ הזה כתמונה.', '“{title}” deleted': '״{title}״ נמחקה',
   'Your CV': 'קורות חיים', 'Born': 'שנת לידה', 'Place of birth': 'מקום לידה', 'Haifa, Israel': 'חיפה, ישראל', 'Lives and works in': 'מקום מגורים ועבודה', 'Tel Aviv, Israel': 'תל אביב, ישראל',
