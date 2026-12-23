@@ -55,10 +55,11 @@ export function fitSlots(slotsJson, doorWall, n) {
 // ?baked=<name> names the room; plain ?baked takes the show's own room, else the first template that has (or can make) a slot for every work.
 export async function bakedSpec(virtual, n = 0) {
   n = Math.min(n, +(/[?&]bakedn=(\d+)/.exec(location.search) || [])[1] || n);      // (?bakedn=N: the first N works only, for a room check)
-  const explicit = bakedName(virtual.room), names = [explicit, ...BAKED_DEFAULT].filter((x, i, a) => x && /^[\w-]+$/.test(x) && a.indexOf(x) === i);
-  if (!explicit) return null;
-  if (!/[?&]baked=[^&#]/.test(location.search)) for (let i = names.length - 1; i >= 0; i--) if (!BAKED_DEFAULT.includes(names[i])) names.splice(i, 1);   // visitors: only the rooms that passed the critic
-  if (/[?&]baked=[^&#]/.test(location.search)) names.splice(1);                 // ?baked=vault names ONE room: it opens that one or the synth room, never another bake
+  // the artist's own room is never swapped for a bake (owner notes 74 and 80, 23.12: Nana's glass pavilion opened as a white cube, with none of
+  // its walls or walking). Visitors get a bake only of the very room the show names; every other room is drawn (synth.js), as in the museum.
+  const name1 = bakedName(virtual.room), asked = /[?&]baked=[^&#]/.test(location.search);      // (?baked=vault names one room)
+  if (!name1 || !/^[\w-]+$/.test(name1) || !(asked || BAKED_DEFAULT.includes(name1))) return null;
+  const names = [name1];
   for (const name of names) {
     const [sj, st] = await Promise.all([`${name}/slots.json`, `${name}/stops.json`].map(u => fetch(new URL(u, TEMPLATES)).then(r => r.ok ? r.json() : null).catch(() => null)));
     if (!sj) continue; if (!fitSlots(sj, st && st.door && st.door.wall, n)) continue;
@@ -71,6 +72,7 @@ const CSS = `
 .bk canvas{touch-action:none;outline:none}
 .bk .bk-cap{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:10px 18px 11px;border-radius:16px;background:rgba(24,20,16,.66);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-align:center;pointer-events:none;transition:opacity .5s;opacity:0;color:#fff}
 .bk .sv-x{min-height:44px;min-width:44px;padding:0 16px}
+.bk .sv-card{display:none}.bk:not(.walk) .sv-card{display:grid}.bk.walk .bk-cap{bottom:calc(146px + env(safe-area-inset-bottom,0px))}.bk:not(.walk) .bk-cap{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .bk .bk-cap.on{opacity:1}.bk .bk-cap b{display:block;font:600 17px/1.25 var(--sans,system-ui);letter-spacing:.01em}.bk .bk-cap span{display:block;font:13px/1.35 var(--sans,system-ui);opacity:.92;margin-top:2px}
 .bk-z{--wall:#EFE9DD;--paper:#F6F1E7;--ink:#1B1A17;--muted:#5E594F;--line:#CFC7B6;--dot:#2F6B4F;--ease:cubic-bezier(.32,.72,0,1);position:absolute;inset:0;z-index:5;visibility:hidden;background:rgba(246,241,231,0);transition:background .5s var(--ease);color:var(--ink)}
 .bk-z.on{visibility:visible}.bk-z.bg{background:var(--wall)}
@@ -112,8 +114,11 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
 
   if (!document.getElementById('bk-css')) { const st = document.createElement('style'); st.id = 'bk-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div');
-  root.className = 'sv bk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${spec.title}, 3D space`);
+  root.className = 'sv bk walk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${spec.title}, 3D space`);
   root.innerHTML = `<div class="sv-top"><button type="button" class="sv-x">← Exit</button><div class="sv-t"><b></b><span></span></div></div>
+    <div class="sv-modes seg" role="group" aria-label="${T('Move by')}"><button type="button" data-mode="walk" aria-pressed="true">${T('Walk', null, 'mode')}</button><button type="button" data-mode="works" aria-pressed="false">${T('Works', null, 'mode')}</button></div>
+    <div class="sv-joy" role="application" aria-label="${T('Walk: drag the knob to move')}"><i></i></div>
+    <div class="sv-card"><div class="sv-nav"><button type="button" class="sv-prev" aria-label="${T('Previous')}">←</button><span class="sv-count"></span><button type="button" class="sv-next" aria-label="${T('Next')}">→</button></div></div>
     <div class="bk-cap" role="status"><b></b><span></span></div>
     <div class="bk-z" aria-hidden="true"><div class="osd"></div><div class="ghost" hidden><img alt=""></div>
       <button type="button" class="x" aria-label="${T('Close')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
@@ -204,7 +209,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   // the room is drawn as soon as it is loaded; each work comes onto its wall when its picture has arrived (worksReady: all of them)
   const worksReady = Promise.all(hung.map(async (w, i) => {
     const slot = slots[i], n = new THREE.Vector3(...slot.normal).normalize(), c = new THREE.Vector3(...slot.centre);
-    const s = await sizeOf(w, src), k = Math.min(slot.max[0] * 100 / s.w, slot.max[1] * 100 / s.h), pw = s.w * k / 100, ph = s.h * k / 100;
+    const s = await sizeOf(w, src), k = Math.min(1, slot.max[0] * 100 / s.w, slot.max[1] * 100 / s.h), pw = s.w * k / 100, ph = s.h * k / 100;
     const [map, mask] = await Promise.all([tex.load(src(w.image), true, 768), loadMask(new URL(slot.mask, base).href)]);
     if (dead) return;
     if (map) { map.anisotropy = aniso; const im = map.image; stats.workTexPx += map.isCompressedTexture ? (map.mipmaps?.[0]?.width || 0) * (map.mipmaps?.[0]?.height || 0) : ((im && im.width) || 0) * ((im && im.height) || 0); }
@@ -299,14 +304,18 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     pts.set(e.pointerId, e); dirty = true; if (down.moved > 6) caption('');
   });
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function goWork(i) {
+    const p = pieces[i]; if (!p) return;
+    focus = i; sharpen(i); glideTo(standOf(p), new THREE.Vector3(p.centre.x, Math.min(p.centre.y, 1.45), p.centre.z), 1.6);
+    caption(p.w.title, [byline(p.w), dims(p), 'tap again to look closer'].filter(Boolean).join(' · '));
+  }
   function tap(cx, cy) {
     const r = el.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); rc.setFromCamera(ndc, camera);
     const hit = rc.intersectObjects(pieces.filter(Boolean).map(p => p.pic), false)[0];
     if (hit) {
       const i = hit.object.userData.piece, p = pieces[i], tgt = standOf(p);
       if (focus === i && pos.distanceTo(tgt) < 0.7) { openZoom(i); return; }           // already stood before it: look closer
-      focus = i; sharpen(i); glideTo(tgt, new THREE.Vector3(p.centre.x, Math.min(p.centre.y, 1.45), p.centre.z), 1.6);
-      caption(p.w.title, [byline(p.w), dims(p), 'tap again to look closer'].filter(Boolean).join(' · ')); return;
+      goWork(i); return;
     }
     const dir = rc.ray.direction; if (dir.y >= -0.01) return;
     const k = -rc.ray.origin.y / dir.y, tgt = clampTarget(rc.ray.origin.clone().addScaledVector(dir, k)), dist = tgt.distanceTo(pos);
@@ -315,6 +324,29 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   }
   function up(e) { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (down && down.moved < 7 && performance.now() - down.t < 450) tap(e.clientX, e.clientY); down = null; }
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+
+  // ---- Walk / Works and the joystick, the drawn rooms' own controls (space.js): up and down walk, left and right step sideways
+  const joy = { x: 0, y: 0 }, pad = $('.sv-joy'), knob = pad.querySelector('i'), WALK = 1.6;
+  let joyId = null, at = -1, walked = 0;
+  const joyMove = e => { const r = pad.getBoundingClientRect(), rad = r.width / 2; let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * rad * 0.6}px, ${y * rad * 0.6}px)`; };
+  pad.addEventListener('pointerdown', e => { joyId = e.pointerId; pad.setPointerCapture(e.pointerId); glide.on = false; focus = -1; walked = performance.now(); caption(''); joyMove(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('pointerup', joyEnd); pad.addEventListener('pointercancel', joyEnd);
+  function stepJoy(now) {
+    const dt = Math.min(0.1, (now - walked) / 1000); walked = now;
+    if (Math.abs(joy.x) < 0.05 && Math.abs(joy.y) < 0.05) return;
+    const s = Math.sin(yaw), c = Math.cos(yaw), f = -joy.y * WALK * dt, side = joy.x * WALK * dt;
+    pos.copy(clampTarget(new THREE.Vector3(pos.x - s * f + c * side, EYE, pos.z - c * f - s * side))); dirty = true;
+  }
+  const hungAt = () => pieces.map((p, i) => (p ? i : -1)).filter(i => i >= 0);
+  function show(step) {
+    const l = hungAt(); if (!l.length) return; at = (at + step + l.length) % l.length;
+    $('.sv-count').textContent = `${at + 1} / ${l.length}`; goWork(l[at]);
+  }
+  const setMode = m => { root.classList.toggle('walk', m === 'walk'); root.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === m)); };
+  root.querySelectorAll('[data-mode]').forEach(x => x.onclick = () => { setMode(x.dataset.mode); if (x.dataset.mode === 'works') { at = -1; show(1); } else { focus = -1; caption(''); } });
+  $('.sv-prev').onclick = () => show(-1); $('.sv-next').onclick = () => show(1);
 
   // ---- deep zoom (proof C): the painting lifts off the wall and becomes the viewer's picture
   const Z = $('.bk-z'), osdEl = Z.querySelector('.osd'), ghost = Z.querySelector('.ghost'), gimg = ghost.querySelector('img'), card = Z.querySelector('.card'), hint = card.querySelector('.hint');
@@ -378,6 +410,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   const dbg = q.has('debug') ? Object.assign(document.createElement('div'), { className: 'dbg' }) : null; if (dbg) { dbg.style.cssText = 'position:absolute;top:104px;left:10px;font:11px monospace;color:#fff;background:rgba(0,0,0,.5);padding:3px 6px;border-radius:4px;pointer-events:none'; root.append(dbg); }
   const frames = { n: 0, ms: 0, last: 0, first: 0 };
   renderer.setAnimationLoop(now => {
+    if (joyId != null) stepJoy(now);
     if (glide.on) { const k = Math.min(1, (now - glide.t0) / glide.d); glide.step(k); dirty = true; if (k >= 1) { glide.on = false; if (glide.then) glide.then(); } }
     let ringOn = false; if (ring.userData.t0) { const a = (now - ring.userData.t0) / 900; ring.material.opacity = a < 1 ? 0.85 * (1 - a) : 0; ring.scale.setScalar(1 + a * .8); ringOn = a < 1; if (!ringOn) ring.userData.t0 = 0; }
     if (!dirty && !ringOn) return; dirty = false;
