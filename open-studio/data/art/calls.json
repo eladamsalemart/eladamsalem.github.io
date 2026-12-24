@@ -1,73 +1,7 @@
 {
- "updated": "2026-12-23T10:04:02+00:00",
- "read": "2026-12-23",
+ "updated": "2026-12-24T10:14:39+00:00",
+ "read": "2026-12-24",
  "calls": [
-  {
-   "kind": "project",
-   "title": "Christmas & Celebration",
-   "link": "https://curatorspace.com/opportunities/detail/christmas--celebration/11395",
-   "source": "mail",
-   "sources": [
-    "mail"
-   ],
-   "deadline": "2026-12-23",
-   "country": "Georgia",
-   "city": "Tbilisi",
-   "lat": null,
-   "lng": null,
-   "approx": false,
-   "fee": null,
-   "organiser": null,
-   "place_id": null,
-   "opens": null,
-   "relay": null,
-   "id": "5ded581273",
-   "seen": "2026-12-16"
-  },
-  {
-   "kind": "project",
-   "title": "Emerging Weaver – Paid Creative Development Opportunity",
-   "link": "https://curatorspace.com/opportunities/detail/lasting-threads-farfield-mill-textile-competition/11379",
-   "source": "mail",
-   "sources": [
-    "mail"
-   ],
-   "deadline": "2026-12-23",
-   "country": "United Kingdom",
-   "city": "Sedbergh",
-   "lat": null,
-   "lng": null,
-   "approx": false,
-   "fee": null,
-   "organiser": null,
-   "place_id": null,
-   "opens": null,
-   "relay": null,
-   "id": "77658a7ec2",
-   "seen": "2026-12-16"
-  },
-  {
-   "kind": "project",
-   "title": "Loneliness",
-   "link": "https://curatorspace.com/opportunities/detail/loneliness/11398",
-   "source": "mail",
-   "sources": [
-    "mail"
-   ],
-   "deadline": "2026-12-23",
-   "country": "Georgia",
-   "city": "Tbilisi",
-   "lat": null,
-   "lng": null,
-   "approx": false,
-   "fee": null,
-   "organiser": null,
-   "place_id": null,
-   "opens": null,
-   "relay": null,
-   "id": "8614b81e7c",
-   "seen": "2026-12-16"
-  },
   {
    "kind": "residency",
    "title": "PIGPRINTS: Printmaking Residency in Milan",
@@ -258,11 +192,6 @@
      "label": "2027-05-02",
      "deadline": "2027-05-02",
      "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-24/"
-    },
-    {
-     "label": "2027-05-24",
-     "deadline": "2027-05-24",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-23/"
     }
    ],
    "seen": "2026-12-22"
@@ -548,11 +477,6 @@
      "label": "2027-05-03",
      "deadline": "2027-05-03",
      "link": "https://resartis.org/open-call/belgrade-art-studio-residency-35/"
-    },
-    {
-     "label": "2027-05-17",
-     "deadline": "2027-05-17",
-     "link": "https://resartis.org/open-call/belgrade-art-studio-residency-34/"
     }
    ],
    "seen": "2026-12-22"
@@ -747,26 +671,70 @@
    "seen": "2026-12-22"
   },
   {
-   "kind": "residency",
-   "title": "OPEN CALL I MÉXICO CITY Art Week Season Residency l March-April 2027",
-   "link": "https://resartis.org/open-call/open-call-winter-season-2027-mexico-city/",
-   "source": "resartis",
+   "kind": "project",
+   "title": "Life/ Death",
+   "link": "https://curatorspace.com/opportunities/detail/life-death/11386",
+   "source": "mail",
    "sources": [
-    "resartis"
+    "mail"
    ],
    "deadline": "2026-12-28",
-   "country": "Mexico",
-   "lat": 19.4,
-   "lng": -99.1,
-   "approx": true,
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
    "organiser": null,
    "place_id": null,
-   "city": null,
    "opens": null,
-   "fee": null,
    "relay": null,
-   "id": "cbaad00ff2",
-   "seen": "2026-12-22"
+   "id": "95d2f0acc7",
+   "seen": "2026-12-24"
+  },
+  {
+   "kind": "project",
+   "title": "Remembrance",
+   "link": "https://curatorspace.com/opportunities/detail/remembrance/11385",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-28",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "7d8a61b36b",
+   "seen": "2026-12-24"
+  },
+  {
+   "kind": "project",
+   "title": "Sculpture/ Special Edition",
+   "link": "https://curatorspace.com/opportunities/detail/sculpture-special-edition/11399",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-28",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "a2eddc4b65",
+   "seen": "2026-12-24"
   },
   {
    "kind": "residency",
@@ -855,6 +823,50 @@
    "relay": null,
    "id": "5845f909bb",
    "seen": "2026-12-22"
+  },
+  {
+   "kind": "group",
+   "title": "Call for artists: Showcase Your Work in a Physical Exhibition",
+   "link": "https://curatorspace.com/opportunities/detail/call-for-artists-showcase-your-work-in-a-physical-exhibition/11216",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-29",
+   "country": "United Kingdom",
+   "city": "London",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "9bbb6a080f",
+   "seen": "2026-12-24"
+  },
+  {
+   "kind": "project",
+   "title": "Faces",
+   "link": "https://curatorspace.com/opportunities/detail/faces/11387",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-29",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "e1410ce1ea",
+   "seen": "2026-12-24"
   },
   {
    "kind": "curatorial",
@@ -1020,6 +1032,28 @@
    "seen": "2026-12-23"
   },
   {
+   "kind": "project",
+   "title": "The Artist Signature",
+   "link": "https://curatorspace.com/opportunities/detail/the-artist-signature/11384",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-29",
+   "country": "Georgia",
+   "city": "Tbilisi",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "1b148964b4",
+   "seen": "2026-12-24"
+  },
+  {
    "kind": "residency",
    "title": "Arteventura I ecologic artist’s residence in the Spanish inland I open call 2027",
    "link": "https://resartis.org/open-call/arteventura-i-ecologic-artists-residence-in-the-spanish-inland-i-open-call-2027/",
@@ -1040,6 +1074,28 @@
    "relay": null,
    "id": "8f7a97f7ab",
    "seen": "2026-12-22"
+  },
+  {
+   "kind": "project",
+   "title": "Artists Around Wetherby 2027 Open Studios Open Call",
+   "link": "https://curatorspace.com/opportunities/detail/artists-around-wetherby--open-studios-open-call/11363",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2026-12-30",
+   "country": "United Kingdom",
+   "city": "Wetherby",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "3eb396945a",
+   "seen": "2026-12-24"
   },
   {
    "kind": "residency",
@@ -1436,6 +1492,28 @@
    "relay": null,
    "id": "5c7e41a9a6",
    "seen": "2026-12-23"
+  },
+  {
+   "kind": "residency",
+   "title": "4-DAY INTENSIVE EMBROIDERY RESIDENCY & WORKSHOP IN ATHENS",
+   "link": "https://resartis.org/open-call/4-day-intensive-embroidery-residency-workshop-in-athens-2/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Greece",
+   "lat": 38.0,
+   "lng": 23.7,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "674db82ba8",
+   "seen": "2026-12-24"
   },
   {
    "kind": "residency",
@@ -2143,6 +2221,28 @@
   },
   {
    "kind": "residency",
+   "title": "THE ROAD TO ELEFSINA – 4-day artist residency on the Mysteries of art in Athens & Elefsina",
+   "link": "https://resartis.org/open-call/the-road-to-elefsina-8-day-intensive-artist-residency-on-the-mysteries-of-art-in-athens-elefsina-2/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Greece",
+   "lat": 38.0,
+   "lng": 23.7,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "6fb5ce9d3a",
+   "seen": "2026-12-24"
+  },
+  {
+   "kind": "residency",
    "title": "The Åland archipelago guest artist residence",
    "link": "https://resartis.org/open-call/the-aland-archipelago-guest-artist-residence-2/",
    "source": "resartis",
@@ -2293,6 +2393,28 @@
    "fee": null,
    "relay": null,
    "id": "fd8279585e",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "OPEN CALL I MÉXICO CITY Art Week Season Residency l March-April 2027",
+   "link": "https://resartis.org/open-call/open-call-winter-season-2027-mexico-city/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-01",
+   "country": "Mexico",
+   "lat": 19.4,
+   "lng": -99.1,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "cbaad00ff2",
    "seen": "2026-12-22"
   },
   {
@@ -2666,6 +2788,28 @@
   },
   {
    "kind": "residency",
+   "title": "Rural Creative Coliving in Northern Portugal in 2027 (year-round application)",
+   "link": "https://resartis.org/open-call/rural-creative-coliving-in-northern-portugal-year-round-application/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-05",
+   "country": "Portugal",
+   "lat": 38.7,
+   "lng": -9.1,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "f5ee61bb4f",
+   "seen": "2026-12-24"
+  },
+  {
+   "kind": "residency",
    "title": "Summer 2027 Residency – FULL FELLOWSHIP AWARD",
    "link": "https://resartis.org/open-call/summer-2027-residency-full-fellowship-award/",
    "source": "resartis",
@@ -2729,6 +2873,28 @@
    "relay": null,
    "id": "ae391399b4",
    "seen": "2026-12-22"
+  },
+  {
+   "kind": "project",
+   "title": "Clock it, Challenge it, Change it - Commission",
+   "link": "https://curatorspace.com/opportunities/detail/clock-it-challenge-it-change-it---commission/11468",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2027-01-07",
+   "country": "United Kingdom",
+   "city": "Belfast, Antrim",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "00e130c7c0",
+   "seen": "2026-12-24"
   },
   {
    "kind": "residency",
@@ -2974,6 +3140,28 @@
    "relay": null,
    "id": "7ba7093b0c",
    "seen": "2026-12-22"
+  },
+  {
+   "kind": "prize",
+   "title": "TOP ART of the year",
+   "link": "https://curatorspace.com/opportunities/detail/top-art-of-the-year/11460",
+   "source": "mail",
+   "sources": [
+    "mail"
+   ],
+   "deadline": "2027-01-10",
+   "country": null,
+   "city": null,
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "fee": null,
+   "organiser": null,
+   "place_id": null,
+   "opens": null,
+   "relay": null,
+   "id": "1164d76c99",
+   "seen": "2026-12-24"
   },
   {
    "kind": "residency",
@@ -5847,28 +6035,6 @@
     "resartis"
    ],
    "deadline": "2027-05-15",
-   "country": "France",
-   "lat": 46.6,
-   "lng": 2.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "fc4d516457",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "Noite Branca — Art & Culture Part One | 7 Sept – 13 Sept 2027",
-   "link": "https://resartis.org/open-call/noite-branca-art-culture-part-one-7-sept-13-sept-2027/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2027-05-30",
    "country": null,
    "lat": null,
    "lng": null,
@@ -5879,7 +6045,7 @@
    "opens": null,
    "fee": null,
    "relay": null,
-   "id": "9117e6dcad",
+   "id": "fc4d516457",
    "seen": "2026-12-22"
   }
  ]

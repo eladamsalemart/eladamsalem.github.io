@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "sources": [
   {
    "source": "haifa-museum",
@@ -23,17 +23,17 @@
    "place": "negev-museum-of-art",
    "url": "https://www.negev-museum.org.il/",
    "status": "ok",
-   "shows": 3,
+   "shows": 2,
    "events": 0
   },
   {
    "source": "petach-tikva",
    "place": "petach-tikva-museum-of-art",
    "url": "https://www.petachtikvamuseum.com/he/",
-   "browser": "TimeoutError",
-   "status": "unreachable",
+   "read": "browser",
+   "status": "ok",
    "shows": 0,
-   "events": 0
+   "events": 1
   },
   {
    "source": "artists-house-tlv",
@@ -328,7 +328,7 @@
    "url": "http://www.dvirgallery.com",
    "auto": true,
    "status": "ok",
-   "shows": 2,
+   "shows": 4,
    "events": 0
   },
   {
@@ -525,7 +525,7 @@
    "place": "moby-museums-of-bat-yam",
    "url": "https://moby.org.il/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -651,8 +651,8 @@
    "place": "rosenfeld-gallery",
    "url": "https://rg.co.il",
    "auto": true,
-   "status": "unreachable: TimeoutError",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -768,10 +768,10 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 122,
-   "matched": 7,
+   "messages": 125,
+   "matched": 9,
    "unmatched": 12,
-   "open_call_mail": 9,
+   "open_call_mail": 10,
    "unmatched_senders": {
     "prtfl.co.il": 5,
     "5675537.brevosend.com": 3,
@@ -792,8 +792,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 20,
-   "seconds": 1280,
+   "calls": 21,
+   "seconds": 1802,
    "status": "ok"
   },
   {
@@ -801,7 +801,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 9
+   "events": 8
   }
  ]
 }
