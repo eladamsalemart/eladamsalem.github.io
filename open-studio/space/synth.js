@@ -713,6 +713,18 @@ export async function suggestColour(urls, src, fallbackHue = 30) {
 export const slugHue = slug => { let h = 7; for (const c of String(slug)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
 // the exhibitions that hang in the street: the virtual rooms and the online shows that have works
+// where the doorways of a house that holds an original design are, for the Desk's plan: b metres to the right of the house's door
+// (walking in), w wide. The same choice as buildOriginal in the sky museum: change one, change both.
+export async function houseDoors(o, src = u => u) {
+  const sp = o.design ? (await buildRoom(o.design, src)).spec : o.spec || await (await fetch(o.tour)).json();
+  const virt = o.design && sp.surfaces.find(s => s.name === 'wall-x1' && (s.openings || []).length);
+  if (virt) return [{ b: 0, w: virt.openings[0].to - virt.openings[0].from }];
+  const walkable = op => !(op.sill > 0.05) && op.height >= 2.1 && op.to - op.from >= 0.9;
+  const dr = sp.surfaces.filter(q => q.kind === 'wall').flatMap(q => (q.openings || []).filter(walkable).map(op => ({ s: q, op })))
+    .sort((a, b) => (b.op.arch ? 1 : 0) - (a.op.arch ? 1 : 0) || (b.op.to - b.op.from) - (a.op.to - a.op.from))[0];
+  if (!dr) return [{ b: 0, w: 1.5 }];
+  const { s, op } = dr, at = q => { const m = (q.from + q.to) / 2; return [s.origin[0] + s.u[0] * m, s.origin[2] + s.u[2] * m]; }, dc = at(op), t = [-s.normal[2], s.normal[0]];
+  return s.openings.filter(walkable).map(q => { const g = at(q); return { b: (g[0] - dc[0]) * t[0] + (g[1] - dc[1]) * t[1], w: q.to - q.from }; }); }
 export const streetShows = M => M.exhibitions.filter(e => (e.virtual || e.kind === 'online') && (e.works || []).length >= 3).slice(0, 8);
 
 // proportions after the approved spec (street_spec.py, concept 6): a street 7 m wide and 5 m high, rooms 3.8 m high, doors 3.2 x 3.3 m, thresholds 1.8 m deep

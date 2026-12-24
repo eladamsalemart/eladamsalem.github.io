@@ -112,7 +112,10 @@ export async function home(ctx) {
   const whyNot = (sp, P) => SYm.placeWhy(sp, P);                                 // null when the place is good, else what is in the way (Hebrew)
   const nameOf = sp => sp.name ? sp.name : sp.type === 'section' ? (secOf(sp) ? secOf(sp).title : 'אגף היסטוריה') : sp.tour ? `חלל מקורי: ${sp.tour}` : `ביתן ${sp.slot}`;
   const baseOf = () => JSON.parse(JSON.stringify(SYm.planOf(null)));
-  const writePlan = async next => { await api.savePlan(next); PLAN = next; };
+  const writePlan = async next => { try { await api.savePlan(next); } catch (e) { if (!e.stale) throw e; if (!await keepMine()) { location.reload(); await new Promise(() => {}); } await api.savePlan(next, true); } PLAN = next; };
+  const keepMine = () => new Promise(res => { let d = $('#stale'); if (!d) { d = document.createElement('dialog'); d.id = 'stale'; d.className = 'dlg'; document.body.append(d); }
+    d.innerHTML = `<form method="dialog"><h2>התוכנית השתנתה מאז שהדף נטען</h2><p>שמירה עכשיו תדרוס את הגרסה החדשה יותר.</p><div class="dlg-b"><button class="btn" value="mine">שמור את שלי</button><span class="grow"></span><button class="btn p" value="new" autofocus>טען את הגרסה החדשה</button></div></form>`;
+    d.returnValue = ''; d.onclose = () => res(d.returnValue === 'mine'); d.showModal(); });
   const saveSpaces = async (label, edit, keep) => {                              // edit(spaces) -> the new list; the plan keeps its own history (buttons and Ctrl+Z when the plan is in use)
     const P = planNow(), prev = PLAN, next = { ...JSON.parse(JSON.stringify(P)), spaces: edit(JSON.parse(JSON.stringify(P.spaces))) };
     try { await writePlan(next); pHist.push(prev || baseOf()); pFut.length = 0; if (pHist.length > 40) pHist.shift(); if (!keep) selSp = null; draw(true); toast(label, () => planStep(pHist, pFut)); return true; } catch (e) { fail(e); return false; } };
@@ -159,6 +162,24 @@ export async function home(ctx) {
   const faceArt = q => ['a', 'b'].map(f => { const L = faceList(q, f), n = L.length, s = Math.min(1.1, q.len / Math.max(n, 1) * 0.85), sg = f === 'a' ? 1 : -1;
     return L.map((w, i) => `<image href="${esc(w.thumb || w.image)}" x="${(((i + 0.5) / n - 0.5) * q.len - s / 2).toFixed(2)}" y="${sg > 0 ? 0.35 : (-0.35 - s).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" preserveAspectRatio="xMidYMid meet" class="b-fa"/>`).join(''); }).join('');
   const faceTags = q => [['א׳', 2.3], ['ב׳', -2.3]].map(([t, y]) => `<g transform="translate(0 ${y}) rotate(${-q.rot})" class="b-ft"><circle r="0.6"/><text y="0.3">${t}</text></g>`).join('');
+  // ---- the doors, unmistakable: a gap in the outline, the free floor in front, an arrow in, "כניסה" (the owner, 24.12)
+  const DOORS = {};
+  const slotShow = sp => { if (sp.type !== 'house') return null; if (sp.tour) return appOf(sp.tour); const r = SL.get(sp.slot); return r && r.app_slug ? appOf(r.app_slug) : null; };
+  const houseName = sp => { const r = sp.tour ? null : SL.get(sp.slot), a = slotShow(sp), e = r && r.exhibition_id && exOf(r.exhibition_id); return (e && e.title) || (a && a.title) || (r && (r.exhibition_id || r.app_slug)) || (sp.tour || 'ריק'); };
+  const doorsOf = (sp, P) => {
+    const o = sp.type === 'house' ? [Math.cos(rad(sp.dir || 0)), Math.sin(rad(sp.dir || 0))] : sp.dir, R = [-o[1], o[0]], F = footOf(sp), d0 = (F[0][0] - sp.door[0]) * o[0] + (F[0][1] - sp.door[1]) * o[1];
+    const a = slotShow(sp), og = a && a.original;
+    if (og && SYm.houseDoors && !(a.slug in DOORS)) { DOORS[a.slug] = null; SYm.houseDoors(og).then(d => { DOORS[a.slug] = d; if ($('#mp-svg') && !dragged) draw(true); }).catch(() => {}); }
+    const front = (og && DOORS[a.slug]) || [{ b: 0, w: sp.type === 'house' ? 1.8 : (secOf(sp) || {}).doorW || 1.8 }];
+    const mk = (c, n, w) => { const u = [-n[1], n[0]], h = w / 2, p = (s, k) => [c[0] + u[0] * s + n[0] * k, c[1] + u[1] * s + n[1] * k]; return { c, n, w, p, clear: [p(-h, 0.05), p(h, 0.05), p(h, 1.6), p(-h, 1.6)] }; };
+    return [...front.map(g => mk([sp.door[0] + o[0] * d0 + R[0] * g.b, sp.door[1] + o[1] * d0 + R[1] * g.b], [-o[0], -o[1]], g.w)), ...(SYm.waysOf ? SYm.waysOf(sp, P) : []).map(g => mk(g.c, g.n, g.w))]; };
+  const xy = q => q.map(v => v.toFixed(2)).join(',');
+  const doorMarks = (sp, P) => doorsOf(sp, P).map(g => `<g class="b-dm"><polygon points="${g.clear.map(xy).join(' ')}" class="b-wedge"/><line x1="${g.p(-g.w / 2, 0)[0]}" y1="${g.p(-g.w / 2, 0)[1]}" x2="${g.p(g.w / 2, 0)[0]}" y2="${g.p(g.w / 2, 0)[1]}" class="b-gap"/>${[-1, 1].map(s => `<line x1="${g.p(s * g.w / 2, -0.55)[0]}" y1="${g.p(s * g.w / 2, -0.55)[1]}" x2="${g.p(s * g.w / 2, 0.55)[0]}" y2="${g.p(s * g.w / 2, 0.55)[1]}" class="b-jamb"/>`).join('')}<path d="M${xy(g.p(0, 2.5))}L${xy(g.p(0, 0.5))}M${xy(g.p(-0.6, 1.1))}L${xy(g.p(0, 0.4))}L${xy(g.p(0.6, 1.1))}" class="b-arrow"/><text x="${g.p(0, 3.4)[0].toFixed(2)}" y="${(g.p(0, 3.4)[1] + 0.6).toFixed(2)}" class="b-dt">כניסה</text></g>`).join('');
+  const warnOf = (sp, P) => { const out = [];
+    if (SYm.wayBlock && doorsOf(sp, P).some(g => SYm.wayBlock(g, sp, P))) out.push('הפתח חסום');
+    const s = P.start, l = Math.hypot(s.look[0] - s.pos[0], s.look[1] - s.pos[1]) || 1, v = [(s.look[0] - s.pos[0]) / l, (s.look[1] - s.pos[1]) / l], q = (a, b) => [s.pos[0] + v[0] * a - v[1] * b, s.pos[1] + v[1] * a + v[0] * b];
+    if (sat(footOf(sp), [q(0, -3), q(12, -3), q(12, 3), q(0, 3)])) out.push('עומד מול הכניסה');
+    return out; };
   const svgPlan = () => {
     const P = planNow(); if (!P) return '';
     const W = P.hall.w, D = P.hall.d;
@@ -170,15 +191,19 @@ export async function home(ctx) {
       const label = sp.type === 'section' ? (sp.name || (secOf(sp) || {}).title || 'אגף') : sp.name || (sp.tour ? (appOf(sp.tour) || { title: sp.tour }).title : String(sp.slot));
       const rot = sp.type === 'section' && Math.abs(sp.dir[1]) > Math.abs(sp.dir[0]) ? ` transform="rotate(-90 ${cx.toFixed(1)} ${cz.toFixed(1)})"` : '';
       const ways = (SYm.waysOf ? SYm.waysOf(sp, P) : []).map(g => { const u = [-g.n[1], g.n[0]], h = g.w / 2; return `<line x1="${(g.c[0] - u[0] * h).toFixed(2)}" y1="${(g.c[1] - u[1] * h).toFixed(2)}" x2="${(g.c[0] + u[0] * h).toFixed(2)}" y2="${(g.c[1] + u[1] * h).toFixed(2)}" class="b-way" data-way="${g.wall}"/>`; }).join('');      // (its other doorways: a gap in the outline, as an architect draws one)
-      return `<g class="b-g${on ? ' on' : ''}" data-id="${esc(sp.id)}" tabindex="0" role="button" aria-label="${esc(nameOf(sp))}" aria-pressed="${on}"><polygon points="${pts}" class="${cls}"/>${ways}${c && full ? `<polygon points="${F.slice(0, 2).map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" class="b-door" style="stroke:${esc(c)}"/>` : ''}<text x="${cx.toFixed(1)}" y="${(cz + 1).toFixed(1)}" class="${sp.type === 'section' ? 'b-t' : sp.tour ? 'b-tr' : 'b-n'}"${rot}>${esc(label)}</text></g>`; }).join('');
+      return `<g class="b-g${on ? ' on' : ''}" data-id="${esc(sp.id)}" tabindex="0" role="button" aria-label="${esc(nameOf(sp))}" aria-pressed="${on}"><polygon points="${pts}" class="${cls}"/>${ways}<text x="${cx.toFixed(1)}" y="${(cz + (sp.type === 'house' ? -0.4 : 1)).toFixed(1)}" class="${sp.type === 'section' ? 'b-t' : sp.tour ? 'b-tr' : 'b-n'}"${rot}>${esc(label)}</text>${sp.type === 'house' && !sp.tour ? `<text x="${cx.toFixed(1)}" y="${(cz + 2.1).toFixed(1)}" class="b-nm">${esc(houseName(sp).slice(0, 18))}</text>` : ''}</g>`; }).join('');
+    const marks = P.spaces.map(sp => doorMarks(sp, P)).join('');
+    const warns = P.spaces.map(sp => { const F = footOf(sp), cx = F.reduce((t, q) => t + q[0], 0) / 4, cz = F.reduce((t, q) => t + q[1], 0) / 4; return warnOf(sp, P).map((w, i) => `<text x="${cx.toFixed(1)}" y="${(cz + 4.2 + i * 2).toFixed(1)}" class="b-warn" direction="rtl">${w}</text>`).join(''); }).join('');
+    const S = P.start, ang = Math.atan2(S.look[1] - S.pos[1], S.look[0] - S.pos[0]) * 180 / Math.PI;
+    const me = `<g class="b-me" transform="translate(${S.pos[0]} ${S.pos[1]})"><g transform="rotate(${ang.toFixed(0)})"><path d="M1.1 0H3.6M2.8 -0.6L3.7 0L2.8 0.6" class="b-arrow"/><ellipse rx="0.5" ry="0.95"/></g><circle r="0.45"/></g>`;
     const pool = P.pool ? `<rect x="${P.pool[0]}" y="${P.pool[1]}" width="${P.pool[2] - P.pool[0]}" height="${P.pool[3] - P.pool[1]}" rx="1" class="b-p"/>` : '';
     const piers = P.piers.map(([x, z]) => `<rect x="${x - 0.7}" y="${z - 0.7}" width="1.4" height="1.4" class="b-pier"/>`).join('');
     const items = P.stands.map(q => { const on = selIt === 'st:' + q.id, nm = q.show && q.show !== 'none' ? (showsInUse().find(x => x[0] === q.show) || [0, ''])[1] : '';
         return `<g class="b-it b-st${on ? ' on' : ''}" data-it="st:${esc(q.id)}" transform="translate(${q.x} ${q.z}) rotate(${q.rot})" tabindex="0" role="button" aria-label="קוליסה, אורך ${q.len} מ׳"><rect x="${-q.len / 2 - 0.3}" y="-1.1" width="${q.len + 0.6}" height="2.2" class="b-hit"/><rect x="${-q.len / 2}" y="-0.25" width="${q.len}" height="0.5" class="b-stb"/>${faceArt(q)}${on ? `<circle cx="${q.len / 2}" cy="0" r="0.5" class="b-knob" data-knob="1"/><rect x="${-q.len / 2 - 0.35}" y="-0.35" width="0.7" height="0.7" class="b-knob b-len" data-knob="len"/>${faceTags(q)}` : ''}${nm ? `<text x="0" y="-0.7" class="b-itt" transform="rotate(${-q.rot})">${esc(nm.slice(0, 16))}</text>` : ''}</g>`; }).join('')
       + P.objects.map((q, k) => { const w = Math.max(0.8, PED[q[2]] || 0.4) , on = selIt === 'ob:' + k;
         return `<g class="b-it b-pd${on ? ' on' : ''}" data-it="ob:${k}" transform="translate(${q[0]} ${q[1]})" tabindex="0" role="button" aria-label="פדסטל ${PEDN[q[2]] || 'בינוני'}"><rect x="-1" y="-1" width="2" height="2" class="b-hit"/><rect x="${-w / 2}" y="${-w / 2}" width="${w}" height="${w}" class="b-pdb"/>${q[4] && q[4].thumb ? `<image href="${esc(q[4].thumb)}" x="${-w / 2 + 0.08}" y="${-w / 2 + 0.08}" width="${w - 0.16}" height="${w - 0.16}" preserveAspectRatio="xMidYMid meet" class="b-fa"/>` : q[3] === 'none' ? '' : '<circle r="0.18" class="b-pdd"/>'}</g>`; }).join('');
-    const ent = `<rect x="${P.entrance.at[0]}" y="${D - 0.6}" width="${P.entrance.at[1] - P.entrance.at[0]}" height="1.2" class="b-ent"/><text x="${(P.entrance.at[0] + P.entrance.at[1]) / 2}" y="${D - 1.6}" class="b-et">כניסה</text>`;
-    return `<svg viewBox="-2 -2 ${W + 4} ${D + 4}" class="mp-svg${placing ? ' placing' : ''}" id="mp-svg" role="group" aria-label="תוכנית הבניין: ${P.spaces.length} מרחבים" dir="ltr"><rect x="0" y="0" width="${W}" height="${D}" class="b-hall"/><g class="b-grid1">${grid1.join('')}</g><g class="b-grid">${grid.join('')}</g>${pool}${piers}${ent}${shapes}${items}<g id="mp-ghost"></g></svg>`;
+    const ent = `<rect x="${P.entrance.at[0]}" y="${D - 0.6}" width="${P.entrance.at[1] - P.entrance.at[0]}" height="1.2" class="b-ent"/><path d="M${(P.entrance.at[0] + P.entrance.at[1]) / 2} ${D + 1.6}V${D - 1.2}m-0.7 0.8l0.7 -0.9l0.7 0.9" class="b-arrow"/><text x="${(P.entrance.at[0] + P.entrance.at[1]) / 2}" y="${D - 2}" class="b-et">כניסה למוזיאון</text>`;
+    return `<svg viewBox="-2 -2 ${W + 4} ${D + 4}" class="mp-svg${placing ? ' placing' : ''}" id="mp-svg" role="group" aria-label="תוכנית הבניין: ${P.spaces.length} מרחבים" dir="ltr"><rect x="0" y="0" width="${W}" height="${D}" class="b-hall"/><g class="b-grid1">${grid1.join('')}</g><g class="b-grid">${grid.join('')}</g>${pool}${piers}${ent}${shapes}${items}${marks}${me}${warns}<g id="mp-ghost"></g></svg>`;
   };
   const studio = () => {
     const P = planNow(); if (!P) return '';
@@ -468,7 +493,7 @@ export async function home(ctx) {
       try { g.setPointerCapture(ev.pointerId); } catch {}
       g.onpointermove = e => { const p = svgP(e), dx = p[0] - p0[0], dz = p[1] - p0[1]; if (!now && Math.hypot(dx, dz) < 0.4) return;
         now = { ...sp, door: [snap(sp.door[0] + dx), snap(sp.door[1] + dz)] }; why = whyNot(now, P0); g.style.opacity = '0.35';
-        $('#mp-ghost').innerHTML = `<polygon points="${footOf(now).map(q => q.join(',')).join(' ')}" class="${why ? 'b-bad' : 'b-ok'}"/><text x="${now.door[0].toFixed(1)}" y="${(now.door[1] - 1.2).toFixed(1)}" class="b-gw">${esc(why ? 'לא כאן: ' + why : 'אפשר')}</text>`; };
+        $('#mp-ghost').innerHTML = `<polygon points="${footOf(now).map(q => q.join(',')).join(' ')}" class="${why ? 'b-bad' : 'b-ok'}"/><text x="${now.door[0].toFixed(1)}" y="${(now.door[1] - 1.2).toFixed(1)}" class="b-gw">${esc(why ? 'לא כאן: ' + why : 'אפשר')}</text>` + doorMarks(now, P0); };
       g.onpointerup = e => { g.onpointermove = g.onpointerup = null; try { g.releasePointerCapture(e.pointerId); } catch {} g.style.opacity = ''; $('#mp-ghost').innerHTML = '';
         if (!now) return; dragged = true; setTimeout(() => { dragged = false; }, 80);
         if (why) { toast('אי אפשר כאן: ' + why); return; } saveSpaces(`${nameOf(sp)} הוזז`, L => L.map(x => x.id === sp.id ? now : x), true); }; }; });
@@ -561,7 +586,7 @@ export async function home(ctx) {
     on('#mp-cancel', () => { placing = null; draw(true); });
     if (placing) {
       const ghostOf = e => { const sp = { ...placing.sp, door: pt(e) }; return { sp, why: whyNot(sp, planNow()) }; };
-      svg.onpointermove = e => { const { sp, why } = ghostOf(e); $('#mp-ghost').innerHTML = `<polygon points="${footOf(sp).map(q => q.join(',')).join(' ')}" class="${why ? 'b-bad' : 'b-ok'}"/>`; $('#mp-why').textContent = why ? 'לא כאן: ' + why : (placing.move ? `אפשר: הדלת מ־(${placing.sp.door[0]}, ${placing.sp.door[1]}) אל (${sp.door[0]}, ${sp.door[1]})` : 'אפשר'); };
+      svg.onpointermove = e => { const { sp, why } = ghostOf(e); $('#mp-ghost').innerHTML = doorMarks(sp, planNow()) + `<polygon points="${footOf(sp).map(q => q.join(',')).join(' ')}" class="${why ? 'b-bad' : 'b-ok'}"/>`; $('#mp-why').textContent = why ? 'לא כאן: ' + why : (placing.move ? `אפשר: הדלת מ־(${placing.sp.door[0]}, ${placing.sp.door[1]}) אל (${sp.door[0]}, ${sp.door[1]})` : 'אפשר'); };
       svg.onclick = e => { e.stopPropagation(); const { sp, why } = ghostOf(e); if (why) { toast('אי אפשר כאן: ' + why); return; } const mv = placing.move; placing = null; if (mv) saveSpaces(`${nameOf(sp)} הוזז`, L => L.map(x => x.id === sp.id ? sp : x), true); else saveSpaces(`${nameOf(sp)} נוסף לבניין`, L => [...L, sp]); };
     }
   }

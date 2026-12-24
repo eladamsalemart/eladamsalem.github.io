@@ -236,3 +236,12 @@ dialog.help{width:min(680px,94vw);max-height:90vh;overflow:auto}
 .mp-svg .b-g.on{cursor:grab}
 .ways{border:1px solid #d9d2c3;border-radius:12px;padding:10px 12px;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ways legend{font-weight:600;padding:0 4px}.ways legend small{font-weight:400;color:#7a7266}
 .way-b{min-height:44px;min-width:64px;padding:0 14px;border-radius:10px;border:1px solid #cfc6b4;background:#fffdf8;font:inherit;cursor:pointer}.way-b[aria-pressed=true]{background:#1f8a4c;border-color:#1f8a4c;color:#fff}.way-b.fixed{display:inline-flex;align-items:center;background:#efeae0;color:#5f574b;cursor:default}
+
+/* the doors on the plan (24.12) */
+.mp-svg .b-dm,.mp-svg .b-me,.mp-svg .b-warn,.mp-svg .b-nm{pointer-events:none}
+.mp-svg .b-wedge{fill:rgba(47,107,79,.2);stroke:#2F6B4F;stroke-width:.08;stroke-dasharray:.4 .3}
+.mp-svg .b-gap{stroke:#fbfaf7;stroke-width:1.1;stroke-linecap:butt}.mp-svg .b-jamb{stroke:#1D1C19;stroke-width:.35}
+.mp-svg .b-arrow{fill:none;stroke:#2F6B4F;stroke-width:.4;stroke-linecap:round;stroke-linejoin:round}
+.mp-svg .b-dt,.mp-svg .b-nm,.mp-svg .b-warn{text-anchor:middle;paint-order:stroke;stroke:#fbfaf7;stroke-width:.5;stroke-linejoin:round;pointer-events:none}
+.mp-svg .b-dt{font:700 1.6px var(--sans);fill:#2F6B4F}.mp-svg .b-nm{font:600 1.8px var(--sans);fill:#1D1C19}.mp-svg .b-warn{font:700 1.8px var(--sans);fill:#b3261e}
+.mp-svg .b-me circle{fill:#1D1C19}.mp-svg .b-me ellipse{fill:#2F6B4F}

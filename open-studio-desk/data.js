@@ -35,11 +35,11 @@ const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !A
 const slotSig = r => stable(SLOT_COLS.map(c => c === 'live' ? !!r[c] : (r[c] ?? null)));
 const blankSlot = slot => ({ slot, exhibition_id: null, app_slug: null, live: false, from_date: null, to_date: null, colour: null, content: null, published_at: null });
 function draftLayer(io) {
-  let D = null, rev = 0, L = null, Lt = 0, err = null, hook = null;   // the draft row; rev counts the writes (the Desk asks for the state only when it changed); L the live side, kept 30 s (the bar must answer at once); err the last failed write, until one succeeds
-  const draft = async () => D || (D = (await io.readDraft()) || { plan: null, slots: null, published_at: null });
+  let D = null, base = null, rev = 0, L = null, Lt = 0, err = null, hook = null;   // the draft row; rev counts the writes (the Desk asks for the state only when it changed); L the live side, kept 30 s (the bar must answer at once); err the last failed write, until one succeeds
+  const draft = async () => { if (!D) { if (base === null) base = await io.stamp(); D = (await io.readDraft()) || { plan: null, slots: null, published_at: null }; } return D; };
   const note = () => { try { hook && hook(); } catch {} };
   const live = async force => (force || !L || Date.now() - Lt > 30000) ? (L = await io.readLive(), Lt = Date.now(), L) : L;
-  const guard = async f => { try { const r = await f(); rev++; err = null; note(); return r; } catch (e) { D = null; err = (e && e.message) || String(e); note(); throw e; } };
+  const guard = async f => { try { const r = await f(); base = await io.stamp().catch(() => null); rev++; err = null; note(); return r; } catch (e) { D = null; err = (e && e.message) || String(e); note(); throw e; } };
   const slotsOfDraft = async d => d.slots || (d.slots = jclone((await live()).slots));
   return {
     on: f => { hook = f; }, err: () => err,
@@ -52,7 +52,10 @@ function draftLayer(io) {
       Object.assign(s, jclone(patch)); s.updated_at = new Date().toISOString();
       await io.writeDraft({ slots: rows }); return jclone(s); }),
     clearSlot: slot => guard(async () => { const d = await draft(), rows = await slotsOfDraft(d); d.slots = rows.filter(q => q.slot !== slot); await io.writeDraft({ slots: d.slots }); }),
-    savePlan: plan => guard(async () => { const d = await draft(); d.plan = jclone(plan); await io.writeDraft({ plan: d.plan }); }),
+    // a page left open must not put an old plan back over a newer one (24.12): refused unless nothing was written since this page read it, or forced
+    savePlan: async (plan, force) => {
+      await draft(); if (!force && base !== null && await io.stamp() !== base) throw Object.assign(new Error('התוכנית השתנתה ממקום אחר מאז שהדף נטען'), { stale: true });
+      return guard(async () => { const d = await draft(); d.plan = jclone(plan); await io.writeDraft({ plan: d.plan }); }); },
     // does the draft differ from what is live: which slots, and whether the building's plan
     async state() {
       const d = await draft(), l = await live(), out = { has: !!(d.plan || d.slots), planChanged: false, slots: [], published_at: d.published_at || l.at || null };
@@ -74,6 +77,8 @@ function draftLayer(io) {
 const realMu = draftLayer({
   async readDraft() { const c = await client(), { data, error } = await c.from('museum_draft').select('plan,slots,published_at').eq('key', MUKEY).maybeSingle(); if (error) throw error; return data; },
   async writeDraft(part) { const c = await client(); ok(await c.from('museum_draft').upsert({ key: MUKEY, ...part, updated_at: new Date().toISOString() })); },
+  async stamp() { const c = await client(), [d, p] = await Promise.all([c.from('museum_draft').select('updated_at').eq('key', MUKEY).maybeSingle(), c.from('museum_plan').select('updated_at').eq('key', MUKEY).maybeSingle()]);
+    return ((ok(d) || {}).updated_at || '') + '|' + ((ok(p) || {}).updated_at || ''); },
   async readLive() { const c = await client(), [s, p] = await Promise.all([c.from('museum_slots').select('*').order('slot'), c.from('museum_plan').select('plan,updated_at').eq('key', MUKEY).maybeSingle()]);
     return { slots: ok(s), plan: (ok(p) || {}).plan || null, at: (ok(p) || {}).updated_at || null }; },
   async writeLivePlan(plan) { const c = await client(); ok(await c.from('museum_plan').upsert({ key: MUKEY, plan, updated_at: new Date().toISOString() })); },
@@ -157,7 +162,7 @@ const real = {
   async deleteExhibition(id) { const c = await client(); ok(await c.from('museum_exhibitions').delete().eq('id', id)); },
   // the museum's slots and plan are a DRAFT (see draftLayer above): the Desk writes the draft, "publish" copies it to what visitors read
   slots: () => realMu.slots(), saveSlot: (slot, patch) => realMu.saveSlot(slot, patch), clearSlot: slot => realMu.clearSlot(slot),
-  plan: () => realMu.plan(), savePlan: plan => realMu.savePlan(plan),
+  plan: () => realMu.plan(), savePlan: (plan, force) => realMu.savePlan(plan, force),
   draftState: () => realMu.state(), draftError: () => realMu.err(), onDraft: f => realMu.on(f), museumRev: () => realMu.rev(), publishMuseum: () => realMu.publish(), revertMuseum: () => realMu.revert(),
   // the curator's colour for each exhibition's threshold in the museum street (public read; only an admin writes: RLS)
   async streetColours() { const c = await client(); return Object.fromEntries(ok(await c.from('museum_colours').select('slug,colour')).map(r => [r.slug, r.colour])); },
@@ -242,10 +247,11 @@ const mockWork = () => mockW || (mockW = (() => { const t = n => new Date(Date.n
     { id: 'w1', title: 'לאחד את חלון העריכה של התערוכות', details: 'היום יש שני מסכים לאותו דבר.', priority: 1, status: 'in_progress', area: 'museum', created_at: t(30), updated_at: t(2), created_by: 'owner', seen_by_lead_at: t(20) },
     { id: 'w2', title: 'סיור תלת-ממד לתערוכה החדשה', details: '', priority: 2, status: 'planned', area: 'tours', created_at: t(50), updated_at: t(40), created_by: 'owner', seen_by_lead_at: null }],
     notes: [{ id: 'n1', item_id: 'w1', author: 'owner', body: 'חשוב שזה יעבוד גם בטלפון.', created_at: t(29) }, { id: 'n2', item_id: 'w1', author: 'lead', body: 'ראיתי. מתחיל מהמסך המשותף ואבדוק בטלפון לפני שאסגור.', created_at: t(20) }] }; })());
-let mockDraft = null, mockLiveAt = null;
+let mockDraft = null, mockLiveAt = null, mockN = 0;
 const mockMu = draftLayer({
   async readDraft() { await wait(); return jclone(mockDraft); },
-  async writeDraft(part) { await wait(60); mockDraft = { plan: null, slots: null, published_at: null, ...(mockDraft || {}), ...jclone(part) }; },
+  async stamp() { return String(mockN) + '|' + (window.__deskElsewhere || 0); },      // (__deskElsewhere: a test's "saved somewhere else")
+  async writeDraft(part) { await wait(60); mockN++; mockDraft = { plan: null, slots: null, published_at: null, ...(mockDraft || {}), ...jclone(part) }; },
   async readLive() { await wait(); return { slots: jclone((await museum()).slots), plan: jclone(mockPlan), at: mockLiveAt }; },
   async writeLivePlan(plan) { mockPlan = jclone(plan); mockLiveAt = new Date().toISOString(); },
   async writeLiveSlots(rows) { (await museum()).slots = jclone(rows); },
@@ -290,7 +296,7 @@ const mock = {
   },
   async deleteExhibition(id) { const m = await museum(); m.ex = m.ex.filter(x => x.id !== id); m.slots.forEach(s => { if (s.exhibition_id === id) s.exhibition_id = null; }); },
   slots: () => mockMu.slots(), saveSlot: (slot, patch) => mockMu.saveSlot(slot, patch), clearSlot: slot => mockMu.clearSlot(slot),
-  plan: () => mockMu.plan(), savePlan: plan => mockMu.savePlan(plan),
+  plan: () => mockMu.plan(), savePlan: (plan, force) => mockMu.savePlan(plan, force),
   draftState: () => mockMu.state(), draftError: () => mockMu.err(), onDraft: f => mockMu.on(f), museumRev: () => mockMu.rev(), publishMuseum: () => mockMu.publish(), revertMuseum: () => mockMu.revert(),
   async streetColours() { await wait(); return { ...(mockStreet || (mockStreet = {})) }; },
   async setStreetColour(slug, colour) { await wait(); mockStreet = mockStreet || {}; if (colour) mockStreet[slug] = colour; else delete mockStreet[slug]; },
