@@ -304,7 +304,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   function hallMirror(fm, s) {
     const polish = Math.min(1, Math.max(0, +spec.mirrorSurface.polish || 0));      // (golden hour: the low sun shows the floor's polish, a clearer reflection that its grain breaks up less; its colour and light are untouched)
     const [rN, rL] = spec.mirrorSurface.reflect || [0.15, 0.5], rNear = rN + 0.14 * polish, rLow = rL + 0.14 * polish, my = spec.mirrorSurface.y ?? 0.01, prev = fm.material.onBeforeCompile;
-    const mU = { value: 0 }, alphaOn = v => { mU.value = v ? 1 : 0; fm.material.transparent = v; };       // (an opaque pass must write alpha 1: a smaller alpha would show through the canvas as white)
+    const mU = { value: 0 }, alphaOn = v => { mU.value = v; fm.material.transparent = v > 0; };       // (an opaque pass must write alpha 1: a smaller alpha would show through the canvas as white)
     fm.material.customProgramCacheKey = () => (prev ? 'hq-mirror2' : 'mirror2') + rNear + '_' + rLow;
     fm.material.onBeforeCompile = sh => {
       if (prev) prev(sh); sh.uniforms.mirrorOn = mU;
@@ -337,14 +337,21 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
              base /= 8.0;`);
         } }
       mirror.userData.kind = 'mirror'; mirror.rotation.x = -Math.PI / 2; mirror.position.set((R.x0 + R.x1) / 2, my, (R.z0 + R.z1) / 2); scene.add(mirror);
-      const draw = mirror.onBeforeRender, every = COARSE ? 6 : 3; let lastKey = '', frame = 0, stale = false;
+      const draw = mirror.onBeforeRender, every = COARSE ? 6 : 3; let lastKey = '', frame = 0, stale = false, fresh = false;
       mirror.onBeforeRender = (...a) => {
+        if (!ctl.isOn && frame > 0) return;      // (fading out: the picture it has is enough, the walk gets the time back at once)
+        if (fresh) { fresh = false; frame = 0; lastKey = ''; }      // (coming back: a reflection of where the visitor stands now, never the one it left with)
         // moving: every 3rd frame (every 6th on a phone); a still camera draws once more if frames were skipped, so the held picture is a fresh reflection (before the still-frame boost)
         const cam = a[2], key = cam.matrixWorld.elements.join(',') + cam.fov; if (key === lastKey && frame > 0) { if (!stale) return; } else { lastKey = key; if (++frame % every !== 1 && frame > 3) { stale = true; return; } } stale = false;
         fm.visible = false; draw.apply(mirror, a); fm.visible = true; };
-      alphaOn(true);
-      hallMirrorCtl = { isOn: true, tint(rgb) { mirror.material.uniforms.color.value.setRGB(...rgb); dirty = true; }, set(v) { this.isOn = v; mirror.visible = v; alphaOn(v); dirty = true; } };
-      dirty = true;
+      // want(v): the visitor's own rule (frame()): the reflection fades in or out over ~0.4 s, never a pop. set(v): put on or off at once and held there, for a check (set(null): back to the rule)
+      const put = v => { mirror.visible = v > 0; alphaOn(v); dirty = true; };
+      const ctl = { isOn: false, pin: null, level: () => mU.value, tint(rgb) { mirror.material.uniforms.color.value.setRGB(...rgb); dirty = true; },
+        set(v) { this.pin = v === null ? null : !!v; if (v === null) return; if (v && !this.isOn) fresh = true; this.isOn = !!v; put(v ? 1 : 0); },
+        want(v) { if (this.pin !== null || v === this.isOn) return; if (v) fresh = true; this.isOn = v; },
+        now() { fresh = true; },      // (the next frame draws the reflection, whatever was skipped)
+        step(dt) { const to = this.isOn ? 1 : 0; if (mU.value === to) return false; const d = dt / 0.4; put(to ? Math.min(1, mU.value + d) : Math.max(0, mU.value - d)); return mU.value !== to; } };
+      put(0); hallMirrorCtl = ctl;
     }, 3500);
   }
   const padList = [];
@@ -1792,9 +1799,12 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   // The browser's own MSAA buffer comes with the canvas (about 36 B/px: 4 resolve + 4x4 colour + 4x4 depth/stencil): 1179x2556 = 3.01 M px ~ 103 MB against 46 MB at ratio 2
   // (+57 MB); skipped when the textures plus that buffer would pass the 460 MB budget.
   const FB_BYTES = 36, BUDGET_MB = 460, BOOST_MAX = 3;
-  let shedMB = 0, boostOn = false, boostBase = 1, boostOff = /[?&]noboost/.test(location.search), boostSkip = '', stillSince = 0;
+  let shedMB = 0, boostOn = false, boostBase = 1, boostOff = /[?&]noboost/.test(location.search), boostSkip = '', stillSince = 0, boostRetry = 0, boostCheck = 0;
+  // what the visitor's own rule (frame()) knows: the display's real beat, measured on ticks that drew nothing (60 Hz, 120, or 30 in Low Power Mode); whether a walk can carry the
+  // floor's reflection, and when it may try again (each failed try waits twice as long, so nothing flaps); the same for the walking resolution; what one boosted frame costs
+  const pace = { beat: 1 / 60, idle: [], drew: true, walkMirror: true, mirrorAt: 0, mirrorWait: 8000, upAt: 0, upWait: 4000, raised: false, cost: 0, cpu: 0, n: 0 };
   const fbMB = (w, h) => w * h * FB_BYTES / 1048576;
-  function unboost() { boostOn = false; frameTimes.length = 0; renderer.setPixelRatio(boostBase); resize(); for (const f of pendingFull) f.shed = false; }
+  function unboost() { boostOn = false; pace.cost = pace.n = 0; frameTimes.length = 0; renderer.setPixelRatio(boostBase); resize(); for (const f of pendingFull) f.shed = false; }
   // the sharp pictures of the works nobody faces go back to their light picture, farthest first, until `mb` is free (they come back once the visitor moves on)
   function shed(mb) {
     let freed = 0;
@@ -1815,6 +1825,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     for (; tgt > cur + 0.2; tgt -= 0.25) { w = Math.round(r.width * tgt); h = Math.round(r.height * tgt); if (w * h <= Math.max(3.2e6, cw * ch) && tm + fbMB(w, h) <= BUDGET_MB) break; }
     if (tgt <= cur + 0.2) { boostSkip = tm + fbMB(Math.round(r.width * cur * 1.25), Math.round(r.height * cur * 1.25)) > BUDGET_MB ? 'memory ' + tm + ' MB' : 'big'; return false; }
     boostSkip = ''; boostBase = cur; boostOn = true; renderer.setPixelRatio(tgt); resize(); return true;
+  }
+  // pictures that arrived after the boost count too: over the budget, the far ones give way, else the ratio takes a step down
+  function holdBudget(now) {
+    const over = texMB() + fbMB(renderer.domElement.width, renderer.domElement.height) - BUDGET_MB; if (over <= 0 || shed(over) >= over) return;
+    boostOn = false; renderer.setPixelRatio(boostBase); if (!tryBoost(now)) resize();
   }
   THREE.DefaultLoadingManager.onLoad = () => { dirty = true; };      // a texture arrived: show it
   // the sharper pictures that arrived (title, px, metres away, and whether the graphics memory has it after the next frames): ?tierlog prints them
@@ -1883,7 +1898,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   function frame(now) {
     if (!running) return;
     water.ticks++;
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    const raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now;
+    if (!pace.drew) { pace.idle.push(raw); if (pace.idle.length === 30) { const m = pace.idle.sort((a, b) => a - b)[7]; pace.beat = Math.min(1 / 30, Math.max(1 / 120, m)); pace.idle.length = 0; } }
+    else if (boostOn && pace.n++ > 0) { const c = Math.max(pace.cpu, raw > pace.beat * 1.5 ? Math.min(raw, 0.3) : 0); pace.cost = pace.n === 2 ? c : pace.cost * 0.7 + c * 0.3; }      // (a boosted frame that made the next tick late cost that much; the first one, which makes the bigger canvas, is not counted)
+    pace.drew = false;
     if (card3d) { card3d.frame(dt, now); return; }       // (a sculpture's card is open: the room rests, the statue turns)
     if (free) {
       const turn = (keys.has('arrowleft') || keys.has('q') ? 1 : 0) - (keys.has('arrowright') || keys.has('e') ? 1 : 0);
@@ -1925,7 +1943,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (chapel) chapel.update(now);      // (its portal test before the still-frame return: a turn toward its door must show it)
     serveTiers(now);        // (before the still-frame return: a visitor standing in front of a work is exactly when its sharp picture must come in)
     if (!still && boostOn) unboost();
-    if (still) { if (!stillSince) stillSince = now; } else stillSince = 0;
+    if (still) { if (!stillSince) stillSince = now; } else { stillSince = 0; boostRetry = 0; }
+    const held = still && now - stillSince > 250;
+    // the floor's reflection: standing still it always comes back, whatever the phone (one more pass, then nothing is drawn); walking it stays only while the frames keep the display's beat
+    let fading = false;
+    if (hallMirrorCtl) { if (held) hallMirrorCtl.want(true); else if (!still) hallMirrorCtl.want(pace.walkMirror); fading = hallMirrorCtl.step(Math.min(raw, 0.2)); }
     water.inView = false;
     if (water.ctl && !reduce) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); waterSphere.center.set(water.ctl.x, water.ctl.y, water.ctl.z); waterSphere.radius = water.ctl.r; water.inView = waterFr.intersectsSphere(waterSphere); }
     life.on = false;
@@ -1933,9 +1955,15 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       if (!water.ctl) { camera.updateMatrixWorld(); waterM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); waterFr.setFromProjectionMatrix(waterM); }
       for (const z of life.zones) { lifeSphere.center.set(z[0], z[1], z[2]); lifeSphere.radius = z[3]; if (waterFr.intersectsSphere(lifeSphere)) { life.on = true; break; } }
     }
-    if (still && !dirty && !water.inView && !life.on && !boostOn && !boostOff && stillSince && now - stillSince > 250 && !root.classList.contains('planning') && tryBoost(now)) { drawRoom(); dirty = false; return; }
+    // (the garden's sway and the Porcellino's water do not hold the boost back: they go on inside it, slower, below)
+    if (held && !dirty && !fading && !boostOn && !boostOff && now >= boostRetry && !root.classList.contains('planning')) { if (tryBoost(now)) { const t0 = performance.now(); drawRoom(); pace.cpu = (performance.now() - t0) / 1000; pace.drew = true; dirty = false; return; } boostRetry = now + 1000; }
+    if (boostOn && dirty && now > boostCheck) { boostCheck = now + 1000; holdBudget(now); }
     const waterOnly = still && !dirty;
-    const wDue = water.inView && now - water.lastAt >= 1000 / WATER_FPS - 4, lDue = life.on && now - life.lastAt >= 1000 / LIFE_FPS - 4;
+    // at the boosted ratio what moves is drawn 6 (water) and 8 (leaves) times a second, at most an eighth of the time (no heat); a phone that could not give even 4 holds the picture still,
+    // and so does water too far away to be seen moving (under ~12% of half the screen's height)
+    const gap = boostOn ? pace.cost * 8000 : 0, hold = gap > 250 && pace.n > 4, every = fps => Math.max(1000 / fps, gap) - 4;
+    const wFar = boostOn && water.inView && water.ctl.r / (Math.max(0.1, camera.position.distanceTo(waterSphere.center)) * Math.tan(camera.fov * Math.PI / 360)) < 0.12;
+    const wDue = water.inView && !hold && !wFar && now - water.lastAt >= every(boostOn ? Math.min(6, WATER_FPS) : WATER_FPS), lDue = life.on && !hold && now - life.lastAt >= every(boostOn ? Math.min(8, LIFE_FPS) : LIFE_FPS);
     if (waterOnly && !wDue && !lDue) return;
     if (lDue) { life.lastAt = now; life.draws++; }
     if (water.inView && (wDue || !waterOnly)) { water.ctl.update(life.hold != null ? life.hold : now / 1000); water.lastAt = now; }
@@ -1943,22 +1971,26 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (root.classList.contains('planning')) { dirty = true; return; }
     dirty = false;
     // a phone that can't keep up draws at a lower resolution rather than stutter
-    if (!waterOnly) { frameTimes.push(dt); if (frameTimes.length > 40) frameTimes.shift(); }      // (a water-only frame is slow on purpose: it must not trip the resolution adaptation)
-    // a phone reacts faster for the reflection (the dominant cost): 8 frames averaging over 40 ms drop it, instead of 40 frames over 28 ms
-    if (COARSE && frameTimes.length >= 8 && now > nextAdapt && !boostOn && hallMirrorCtl && hallMirrorCtl.isOn && frameTimes.slice(-8).reduce((a, b) => a + b) / 8 > 0.04) { hallMirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }
-    if (frameTimes.length === 40 && now > nextAdapt) {
+    // (only a moving visitor's frames count: a still one's are slow on purpose or busy with pictures arriving, and lowering the resolution there helps nobody)
+    if (!still) { frameTimes.push(dt); if (frameTimes.length > 40) frameTimes.shift(); }
+    // slow and fast are measured against the display's own beat: at 60 Hz no frame is ever under 16 ms, so "under 12 ms" never came and what was dropped never returned (23.12)
+    const SLOW = Math.min(0.048, Math.max(0.028, pace.beat * 1.7)), STALL = Math.min(0.049, Math.max(0.04, pace.beat * 2.4)), FAST = pace.beat * 1.12 + 0.0005;
+    const dropMirror = () => { pace.walkMirror = false; pace.mirrorAt = now + pace.mirrorWait; pace.mirrorWait = Math.min(120000, pace.mirrorWait * 2); frameTimes.length = 0; };
+    // a phone reacts faster for the reflection (the dominant cost): 8 frames averaging over 40 ms let it go until the visitor stands, instead of 40 frames over 28 ms
+    if (COARSE && !still && frameTimes.length >= 8 && now > nextAdapt && hallMirrorCtl && pace.walkMirror && frameTimes.slice(-8).reduce((a, b) => a + b) / 8 > STALL) { dropMirror(); nextAdapt = now + 1500; }
+    if (!still && frameTimes.length === 40 && now > nextAdapt) {
       const avg = frameTimes.reduce((a, b) => a + b) / 40, pr = renderer.getPixelRatio();
-      if (boostOn) { /* held still frame: no adaptation */ } else if (avg > 0.028 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); nextAdapt = now + 1500; frameTimes.length = 0; }
-      else if (avg > 0.028 && pr <= 1 && hallMirrorCtl && hallMirrorCtl.isOn) { hallMirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }
-      else if (avg > 0.028 && pr <= 1 && mirrorCtl && mirrorCtl.isOn) { mirrorCtl.set(false); nextAdapt = now + 4000; frameTimes.length = 0; }      // (already at the lowest resolution: the reflection goes next)
-      else if (avg < 0.014 && pr < maxRatio) { renderer.setPixelRatio(Math.min(maxRatio, pr + 0.25)); resize(); nextAdapt = now + 4000; frameTimes.length = 0; }
-      else if (avg < 0.012 && pr >= maxRatio && mirrorCtl && !mirrorCtl.isOn) { mirrorCtl.set(true); nextAdapt = now + 8000; frameTimes.length = 0; }
-      else if (avg < 0.012 && pr >= maxRatio && hallMirrorCtl && !hallMirrorCtl.isOn) { hallMirrorCtl.set(true); nextAdapt = now + 8000; frameTimes.length = 0; }
+      if (avg > SLOW && pr > 1) { if (pace.raised) { pace.upWait = Math.min(120000, pace.upWait * 2); pace.raised = false; } pace.upAt = now + pace.upWait; renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); nextAdapt = now + 1500; frameTimes.length = 0; }
+      else if (avg > SLOW && hallMirrorCtl && pace.walkMirror) { dropMirror(); nextAdapt = now + 4000; }
+      else if (avg > SLOW && mirrorCtl && mirrorCtl.isOn) { mirrorCtl.set(false); pace.mirrorAt = now + pace.mirrorWait; pace.mirrorWait = Math.min(120000, pace.mirrorWait * 2); nextAdapt = now + 4000; frameTimes.length = 0; }      // (already at the lowest resolution: the reflection goes next)
+      else if (avg < FAST && pr < maxRatio) { if (now > pace.upAt) { pace.raised = true; renderer.setPixelRatio(Math.min(maxRatio, pr + 0.25)); resize(); nextAdapt = now + 4000; frameTimes.length = 0; } }
+      else if (avg < FAST && now > pace.mirrorAt && mirrorCtl && !mirrorCtl.isOn) { mirrorCtl.set(true); nextAdapt = now + 4000; frameTimes.length = 0; }
+      else if (avg < FAST && now > pace.mirrorAt && hallMirrorCtl && !pace.walkMirror) { pace.walkMirror = true; nextAdapt = now + 1500; frameTimes.length = 0; }
     }
     if (mode === 'walk' && now > nextFocus) { focus(); nextFocus = now + 200; }
     if (ibrChoose && now > nextChoose) { ibrChoose(pos, new THREE.Vector3().subVectors(look, pos).normalize()); nextChoose = now + 700; }
     if (ibrNear) ibrNear(pos, new THREE.Vector3().subVectors(look, pos).normalize());
-    if (!root.classList.contains('planning')) { drawRoom(); water.draws++; }   // the plan covers the room: do not draw it (battery)
+    if (!root.classList.contains('planning')) { const t0 = performance.now(); drawRoom(); pace.cpu = (performance.now() - t0) / 1000; pace.drew = true; water.draws++; }   // the plan covers the room: do not draw it (battery)
     if (firstShown) { const f = firstShown; firstShown = null; requestAnimationFrame(() => setTimeout(f, 300)); }
     globalThis.osVitals?.frame(renderer);      // real-phone data (app.js): the first frame drawn, and the canvas to watch for a lost context
   }
@@ -2059,7 +2091,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     zones: () => ({ on: ZONE_ON, list: zones || [], visitor: curZone, of: pendingFull.map(f => f.zone) }),
     tiersFull: () => pendingFull.map(f => ({ title: f.title, full: String(f.full || '').replace(/#\d+$/, ''), mid: f.mid })),      // (each work's largest picture, for the texel check)
     tiers: () => pendingFull.map(f => [f.title, f.cur, f.want || 0, +(f.d || 0).toFixed(1), !!f.fullTex, f.tries || 0, !!f.top, !!f.busy]),      // (each work's sharpness: title, px held, px wanted, metres away, sharp copy in, failed, largest reached, loading)
-    eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(!!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
+    eco: () => ({ pixelRatio: renderer.getPixelRatio(), mirror: hallMirrorCtl ? hallMirrorCtl.isOn : mirrorCtl ? mirrorCtl.isOn : null, level: hallMirrorCtl ? hallMirrorCtl.level() : null, walkMirror: pace.walkMirror, beatMs: +(pace.beat * 1000).toFixed(1), costMs: Math.round(pace.cost * 1000), still: !!stillSince }), setMirror: v => { if (hallMirrorCtl) hallMirrorCtl.set(v === null ? null : !!v); else if (mirrorCtl) mirrorCtl.set(!!v); },
     where() { return { pos: pos.toArray(), look: look.toArray(), fov: camera.fov }; },
     photoTint(on) { photo.tint = on ? new THREE.MeshBasicMaterial({ color: 0xff0000, toneMapped: false }) : null; dirty = true; return !!on; },
     // the photograph stop (M9): its state, alpha, what it holds; photo(p) pins the dissolve at p (0..1) for a test (null: the visitor's own rule)
@@ -2129,6 +2161,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         const was = o.material;
         swapped.push([o, was, m]); o.material = Array.isArray(was) ? was.map(x => x.visible === false ? x : m) : m;
       });
+      if (hallMirrorCtl && hallMirrorCtl.isOn) hallMirrorCtl.now();
       renderer.render(scene, camera);
       const png = renderer.domElement.toDataURL('image/png');
       for (const [o, was, m] of swapped) { if (was === 'v') o.visible = true; else { m.dispose(); o.material = was; } }
