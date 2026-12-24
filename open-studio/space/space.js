@@ -707,7 +707,12 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         if (out > -MARGIN) return base.clone().addScaledVector(U, a).addScaledVector(N, -d).setY(p.y);
       }
     }
-    if (!inRoom(p)) { p.x = clamp(p.x, R.x0 + MARGIN, R.x1 - MARGIN); p.z = clamp(p.z, R.z0 + MARGIN, R.z1 - MARGIN); }
+    // out of the room only where the plan says one may walk (spec.outwalk: the way out of the entrance, the path, the garden chapel): else back to the nearest of these
+    if (!inRoom(p)) {
+      let best = null;
+      for (const [x0, z0, x1, z1] of [[R.x0, R.z0, R.x1, R.z1], ...(spec.outwalk || [])]) { const qx = clamp(p.x, x0 + MARGIN, x1 - MARGIN), qz = clamp(p.z, z0 + MARGIN, z1 - MARGIN), d = Math.hypot(p.x - qx, p.z - qz); if (!best || d < best[2]) best = [qx, qz, d]; }
+      p.x = best[0]; p.z = best[1];
+    }
     // walls of a museum street (spec.solids: [x0, z0, x1, z1] lines): not through, pushed back out of
     for (const [ax, az, bx, bz] of spec.solids || []) {
       const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -1518,6 +1523,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     if (sitting) { standUp(); dropHint(); return; }      // (a tap while seated stands up)
     if (tapBench(ray.ray)) { dropHint(); return; }
     const hit = ray.intersectObjects([...pieces.map(p => p.mesh), ...(floorMesh ? [floorMesh] : []), ...HOT.map(h => h.mesh)]).find(x => { const q = HOT.find(c => c.mesh === x.object); return !q || cardOk(q.spec, x, true); });
+    if (!hit && spec.outwalk && ray.ray.direction.y < -0.02) {      // (a tap on the ground outside, where one may walk)
+      const t = -ray.ray.origin.y / ray.ray.direction.y, q = ray.ray.origin.clone().addScaledVector(ray.ray.direction, t);
+      if (t < 30 && spec.outwalk.some(([x0, z0, x1, z1]) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1)) { dropHint(); setMode('walk'); show(); walkTo = clampStand(q.setY(EYE), pos); return; }
+    }
     if (!hit) return;
     dropHint();
     { const h = HOT.find(q => q.mesh === hit.object); if (h) { openHot(h.spec); return; } }

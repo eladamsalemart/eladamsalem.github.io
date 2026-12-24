@@ -1529,11 +1529,9 @@ export async function buildCluster(rooms, src, thumbOf = w => w.image, opts = {}
 //   spaces: [ { id, type: 'house', slot, door: [x, z], dir }                the room of Desk slot `slot` (8 x 6 m), its door at `door`, running `dir` degrees from it (0 east, 90 south, 270 north)
 //             { id, type: 'section', section, door: [x, z], dir: [ox, oz] } a history section (data/museum/sections.json, by id), attached at `door`, running `dir` (a unit vector)
 //             { id, type: ..., enabled: false }                            any space can be switched off (stage 2: add / remove a space on the Desk; the app already builds any valid plan) ]
-// where the Sistine room stands by default (22.12, the owner: "just place it", then he moves it on the Desk like any pavilion; design/museum-sky/sistine/PLACEMENT.md):
-//   a (the default): beside David and the Renaissance wing's door (door to the south); b: on the walk in from the entrance (door to the east, at the axis); c: off the Square by
-//   the sculptures (door to the north); n: the north wall, as first merged. ?chapel=a|b|c|n shows each; a plan the Desk saved with the Sistine in it decides, whatever this says.
-const CHAPEL_OPTS = { a: { door: [35, 61.5], dir: [0, -1] }, b: { door: [47.15, 54], dir: [-1, 0] }, c: { door: [63, 45], dir: [0, 1] }, n: { door: [48.25, 4.75], dir: [-1, 0] } };
-const CHAPEL_AT = CHAPEL_OPTS[typeof location !== 'undefined' && (/[?&]chapel=([abcn])\b/.exec(location.search + location.hash) || [])[1]] || CHAPEL_OPTS.a;
+// the chapel is OFF for visitors (24.12, the owner: out of the museum until it is finished; work on it goes on behind ?chapel)
+const CHAPEL_ON = typeof location !== 'undefined' && /[?&]chapel\b/.test(location.search + location.hash);
+// (the Sistine is no space of the hall since 25.12: it is the chapel in the garden, built from sections.json by buildMuseumSky whatever a saved plan holds)
 // the pool in the Square is off (23.12, the owner, note 79: on his phone the water was black with blue patches; a replacement is still to be chosen): the floor runs on where it stood,
 // with no basin, no walls to walk round, no benches about it and nothing of it baked. ?pool brings the old one back.
 const POOL_ON = typeof location !== 'undefined' && /[?&]pool\b/.test(location.search + location.hash);
@@ -1550,7 +1548,6 @@ export const SKY_PLAN = {
     { id: 'ritual', type: 'house', slot: 57, tour: 'ritual', door: [79, 60], dir: 0 },
     { id: 'renaissance', type: 'section', section: 'renaissance', door: [14, 47], dir: [0, -1] },
     // the half-scale Sistine Chapel (22.12): its door in the middle of its east end, the room running west to the altar wall, as in Rome; foot: its outline [across0, across1, 0, length] in metres
-    { id: 'sistine', type: 'section', section: 'sistine', ...CHAPEL_AT, foot: [-3.65, 3.65, 0, 21.05] },
   ],
 };
 // the public works standing in the hall: the plan's list (ids, a place of its own or the work's default place), or, with none in the plan, every default work at its place
@@ -1562,7 +1559,7 @@ export function planOf(p) {
   const num = (v, a, b, d) => (typeof v === 'number' && isFinite(v) && v >= a && v <= b ? v : d), pt = (q, d) => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v)) ? q : d;
   if (!p || typeof p !== 'object') return SKY_PLAN;
   const D = SKY_PLAN, h = p.hall || {}, hall = { w: num(h.w, 30, 220, D.hall.w), d: num(h.d, 30, 220, D.hall.d), h: num(h.h, 6, 30, D.hall.h) };
-  const spaces = (Array.isArray(p.spaces) ? p.spaces : D.spaces).filter(sp => sp && sp.enabled !== false && (sp.type === 'house' ? Number.isInteger(sp.slot) && sp.slot >= 1 && sp.slot <= 64 && pt(sp.door) && typeof sp.dir === 'number'
+  const spaces = (Array.isArray(p.spaces) ? p.spaces : D.spaces).filter(sp => sp && sp.enabled !== false && sp.section !== 'sistine' && (sp.type === 'house' ? Number.isInteger(sp.slot) && sp.slot >= 1 && sp.slot <= 64 && pt(sp.door) && typeof sp.dir === 'number'
     : sp.type === 'section' ? typeof sp.section === 'string' && pt(sp.door) && pt(sp.dir) : false))
     .map(sp => 'ways' in sp && !Array.isArray(sp.ways) ? (({ ways, ...q }) => q)(sp) : Array.isArray(sp.ways) ? { ...sp, ways: [...new Set(sp.ways.filter(w => WAY_WALLS.includes(w)))].slice(0, WAYS_MAX - 1) } : sp);      // (ways: the space's other doorways, below)
   const P = { version: 1, hall, entrance: { at: Array.isArray(p.entrance && p.entrance.at) && p.entrance.at.length === 2 ? p.entrance.at : D.entrance.at },
@@ -2360,50 +2357,32 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   // drawn here like the museum's other walls (its outer faces, the door's jambs and head at the wall's depth, the roof, its label beside the door);
   // its inside (the vault and every fresco) is space/chapel.js, drawn only when near or inside (spec.chapels). Sizes: data/museum/sections.json.
   const chapels = [], wingDrop = [];      // (wingDrop: a wing's works that found no wall to hang on: the check counts them)
+  // the garden chapel (24.12, the owner: out of the hall): it stands south of the glass beside the entrance path, whatever a saved plan says of the Sistine (its
+  // place in a hall plan is read no more). Drawn by space/chapel.js (the model's own frame: x east toward its door, its middle at CHAPEL_GARDEN); here only its walk
+  // lines, where a visitor may walk outside (outwalk: rectangles [x0, z0, x1, z1]; space.js holds the walk inside the hall or one of them), its words and cards.
+  let outwalk = null;
   const chapelOf = sec => {
-    const L = sec.len || 20.45, Wd = sec.w || 6.7, HS = sec.hs || 8, HC = sec.hc || 10.4, A = Wd / 2, TH = 0.3, HO = HC + TH, dw = sec.doorW || 1.8, dh = sec.doorH || 2.7;
-    const o = sec.door.o, ax = [-o[0], -o[1]], cr = [-ax[1], ax[0]], O = [sec.door.x + o[0] * (TH + L), sec.door.z + o[1] * (TH + L)];
-    const Wp = (a, s2) => [O[0] + ax[0] * a + cr[0] * s2, O[1] + ax[1] * a + cr[1] * s2], W3 = (a, s2, y) => { const q = Wp(a, s2); return [q[0], y, q[1]]; };
-    const cr2 = sec.credits || {}, tone = tintHex(tintHex('#b7a189', envIn), { tint: [1 - 0.5 * NB, 1 - 0.55 * NB, 1 - 0.6 * NB] });      // (night band: the chapel's brick unlit, behind the lit houses)
-    // the brick shell (its four faces, the roof, the doorway's jambs and head) is ONE mesh drawn by chapel.js (one draw seen from the Square, 22.12: the Square is
-    // near its draw budget); here only the plan's lines: the walker meets the outer faces from outside, the inner faces from inside, the jambs in the doorway
-    // its other doorways (the plan's `ways`, M4's door through the side wall's whole depth, in the fifth bay from the altar under the fresco band): 'left' of the walk in is +cr
-    const sideWays = (sec.ways || []).filter(g => g.wall === 'left' || g.wall === 'right').map(g => ({ z: g.wall === 'left' ? 1 : -1, a: TH + L - g.at, w: g.w, h: g.h }));
-    const run = (s2, x0, x1, cuts) => { let at = x0; for (const [f, t] of cuts.sort((p, q) => p[0] - q[0])) { if (f > at) solids.push([...Wp(at, s2), ...Wp(f, s2)]); at = Math.max(at, t); } if (x1 > at) solids.push([...Wp(at, s2), ...Wp(x1, s2)]); };
-    for (const [a0, a1] of [[-A - TH, A + TH], [-A, A]]) { const e0 = a1 === A ? L : L + TH, w0 = a1 === A ? 0 : -TH, c = [Wp(w0, a1), Wp(e0, a1), Wp(e0, a0), Wp(w0, a0)], d0 = Wp(e0, dw / 2), d1 = Wp(e0, -dw / 2);
-      const cuts = z => sideWays.filter(g => g.z === z).map(g => [g.a - g.w / 2, g.a + g.w / 2]);
-      run(a1, w0, e0, cuts(1)); run(a0, w0, e0, cuts(-1)); solids.push([...c[3], ...c[0]], [...c[1], ...d0], [...d1, ...c[2]]); }
-    for (const z of [dw / 2, -dw / 2]) solids.push([...Wp(L, z), ...Wp(L + TH, z)]);
-    for (const g of sideWays) for (const a of [g.a - g.w / 2, g.a + g.w / 2]) solids.push([...Wp(a, g.z * A), ...Wp(a, g.z * (A + TH))]);      // (the side doorways' jambs)
-    let label = null;
+    const [gx, gz] = [34.5, 88], cr2 = sec.credits || {};
+    const x0 = gx - 7.07, x1 = gx + 7.1, ix0 = gx - 6.65, z0 = gz - 2.62, z1 = gz + 2.62, iz0 = gz - 2.18, iz1 = gz + 2.18, dw = 0.69;
+    solids.push([x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, gz - dw], [x1, gz + dw, x1, z1]);
+    outwalk = [[44.4, 70.6, 51.6, 84.6], [41.9, 83, 50.2, 91.2], [40.2, gz - dw, 42.7, gz + dw], [ix0 + 0.75, iz0, gx + 6.66, iz1]];
     const lines = Object.values(cr2).map(c => `${c.title}, ${c.artist}${c.year ? ', ' + c.year : ''}: ${c.file} (Wikimedia Commons, ${c.licence || 'public domain'})`);
-    const about = T('A reconstruction at half the size of the chapel in the Vatican (40.9 x 13.4 m and 20.7 m high; here 20.5 x 6.7 m and 10.4 m), with public-domain photographs of its frescoes laid where they are painted.');
-    const how = T('The ceiling is one stitched photograph of the vault, with sharper photographs of its panels placed by their own features; the walls, windows, painted curtains and floor are drawn. Nothing here is generated.');
-    // the label at the way in, on the east face beside the door: what it is and where the pictures come from (a tap reads every credit)
-    { const pw = 1.1, ph = pw * 860 / 640, cv2 = canvas(640, 860), x2 = cv2.getContext('2d');
-      x2.fillStyle = 'rgba(250,248,244,1)'; x2.fillRect(0, 0, 640, 860); x2.strokeStyle = '#8a7a62'; x2.lineWidth = 8; x2.strokeRect(4, 4, 632, 852);
-      x2.fillStyle = 'rgba(40,36,30,0.94)'; x2.textBaseline = 'top'; x2.font = 'italic 600 50px Georgia, serif'; x2.fillText(T('The Sistine Chapel'), 40, 40);
-      x2.font = '400 28px Georgia, serif'; x2.fillStyle = 'rgba(40,36,30,0.6)'; x2.fillText(T('at half scale · Rome, 1477-1541'), 40, 104);
-      x2.fillStyle = 'rgba(40,36,30,0.92)'; x2.font = '400 29px Georgia, serif'; if (isHe) { x2.direction = 'rtl'; x2.textAlign = 'right'; }
-      const wrap = []; for (const para of [about, how, T('Photographs: Wikimedia Commons, public domain.')]) { let ln = ''; for (const w of para.split(/\s+/)) { const t2 = ln ? ln + ' ' + w : w; if (x2.measureText(t2).width > 560) { wrap.push(ln); ln = w; } else ln = t2; } if (ln) wrap.push(ln); wrap.push(''); }
-      wrap.slice(0, 17).forEach((l, k) => x2.fillText(l, isHe ? 600 : 40, 160 + k * 38)); x2.direction = 'inherit'; x2.textAlign = 'center';
-      x2.font = '600 26px system-ui, sans-serif'; x2.fillStyle = '#8a7a62'; x2.fillText(T('Tap to read'), 320, 812);
-      const side = dw / 2 + 0.45 + pw / 2, q = Wp(L + TH + 0.012, side + pw / 2), o0 = [q[0], 0.9 + ph, q[1]], u = [-cr[0], 0, -cr[1]], nrm = [ax[0], 0, ax[1]];
-      label = { texture: jpg(cv2, 0.92), origin: o0, u, size: [pw, ph], normal: nrm };      // (drawn by chapel.js with the shell, only within reading distance)
-      hotspots.push({ id: `${sec.id}-intro`, title: T('The Sistine Chapel, at half scale'), sub: T('a reconstruction from public-domain photographs'), text: [about, how, ...lines], lang: isHe ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: null }); }
-    // the cards inside (a tap on a fresco or the vault reads what it is): the plan's lines keep a tap from passing through a wall
-    const card = (id, c, o0, u, v, size, normal, reach) => hotspots.push({ id: `${sec.id}-${id}`, kind: 'arch', reach, lang: isHe ? 'he' : 'en', title: c.title, sub: [c.artist, c.year].filter(Boolean).join(', '),
-      text: [...(c.text ? [c.text] : []), [c.artist, c.year, 'fresco'].filter(Boolean).join(', ') + '.', T('Photograph: {f}, Wikimedia Commons, public domain.', { f: c.file || '' })], enter: null, origin: o0, u, v, size, normal });
-    const lj = cr2.judgment; if (lj) card('judgment', { ...lj, text: T('Painted on the altar wall a generation after the ceiling; here at half its 13.7 x 12 m.') }, W3(0.03, A - 0.3, HS - 0.08), [-cr[0], 0, -cr[1]], [0, -1, 0], [Wd - 0.6, HS - 1.1], [ax[0], 0, ax[1]], 24);
-    const ce = cr2.ceiling; if (ce) card('ceiling', { ...ce, text: T('Nine scenes from Genesis along the crown, prophets and sibyls on thrones, the ancestors of Christ above the windows; here at half its 40.9 x 13.4 m.') }, W3(0, A, HC - 0.4), [ax[0], 0, ax[1]], [-cr[0], 0, -cr[1]], [L, Wd], [0, -1, 0], 14);
-    const BAY = L / 6;
-    for (const c of Object.values(cr2)) if (/^w-[sn]\d$/.test(c.slug)) { const k = +c.slug[3], side = c.slug[2] === 's' ? 1 : -1, cc = (k + 0.5) * BAY, hw = (BAY - 0.3) / 2;
-      card(c.slug, c, side > 0 ? W3(cc + hw, A - 0.02, 4.75) : W3(cc - hw, -A + 0.02, 4.75), side > 0 ? [-ax[0], 0, -ax[1]] : [ax[0], 0, ax[1]], [0, -1, 0], [2 * hw, 1.8], side > 0 ? [-cr[0], 0, -cr[1]] : [cr[0], 0, cr[1]], 12); }
-    directory.push({ title: T('The Sistine Chapel'), kind: 'history', note: T('at half scale, from public-domain photographs'), at: Wp(L + TH + 4.5, 0), look: Wp(L / 2, 0) });
-    chapels.push({ id: sec.id, base: sec.folder, o: O, ax, cr, len: L, w: Wd, hs: HS, hc: HC, door: [dw, dh], th: TH, tone, label, ways: sideWays });
+    const about = T('A small chapel in the garden, its inside after the Sistine Chapel in the Vatican, with public-domain photographs of its frescoes laid where they are painted; outside, red-chalk studies by Michelangelo for its ceiling.');
+    const how = T('The building, its painted architecture and its curtains are made for this museum. Nothing here is generated.');
+    { const pw = 0.42, ph = 0.56, o0 = [x1 + 0.075, 1.68, gz + 1.25 + pw / 2], u = [0, 0, -1], nrm = [1, 0, 0];
+      hotspots.push({ id: `${sec.id}-intro`, title: T('The Sistine Chapel'), sub: T('a reconstruction from public-domain photographs'), text: [about, how, ...lines], lang: isHe ? 'he' : 'en', kind: 'text', origin: o0, u, v: [0, -1, 0], size: [pw, ph], normal: nrm, enter: null }); }
+    const card = (id, c, o0, u, size, normal, reach) => hotspots.push({ id: `${sec.id}-${id}`, kind: 'arch', reach, lang: isHe ? 'he' : 'en', title: c.title, sub: [c.artist, c.year].filter(Boolean).join(', '),
+      text: [[c.artist, c.year, 'fresco'].filter(Boolean).join(', ') + '.', T('Photograph: {f}, Wikimedia Commons, public domain.', { f: c.file || '' })], enter: null, origin: o0, u, v: [0, -1, 0], size, normal });
+    if (cr2.judgment) card('judgment', cr2.judgment, [ix0 + 0.05, 6.3, gz + 2.0], [0, 0, -1], [4, 4.4], [1, 0, 0], 16);
+    const BAY = (gx + 6.66 - ix0) / 6;
+    for (const c of Object.values(cr2)) if (/^w-[sn]\d$/.test(c.slug)) { const cc = ix0 + (+c.slug[3] + 0.5) * BAY, hw = (BAY - 0.2) / 2, south = c.slug[2] === 's';      // (seen from inside, facing the altar: the south wall is on the left)
+      card(c.slug, c, [south ? cc + hw : cc - hw, 3.1, south ? iz1 - 0.02 : iz0 + 0.02], south ? [-1, 0, 0] : [1, 0, 0], [2 * hw, 1.17], [0, 0, south ? -1 : 1], 8); }
+    directory.push({ title: T('The Sistine Chapel'), kind: 'history', note: T('in the garden, beside the way in'), at: [x1 + 3.6, gz], look: [gx, gz] });
+    chapels.push({ id: sec.id, base: sec.folder, at: [gx, gz] });
   };
+  { const g = CHAPEL_ON && (opts.sections || []).find(q => q.kind === 'chapel'); if (g) chapelOf(g); }      // (the chapel: its own building in the garden, above)
   for (const sec of placed) {
-    if (sec.kind === 'chapel') { chapelOf(sec); continue; }      // (the Sistine room: its own architecture, below)
+    if (sec.kind === 'chapel') continue;
     const dx = sec.door.x ?? CX, dz = sec.door.z ?? CZ + 12, o = sec.door.o || [0, 1], R = [-o[1], o[0]], P = (a, b) => [dx + R[0] * a + o[0] * b, dz + R[1] * a + o[1] * b];
     const cr = sec.credits || {}, bays = sec.bays, stoneTex = plain(tintHex('#c9bba3', envIn));
     directory.push({ title: sec.title, kind: 'history', note: T('the wing: ') + (sec.years || ''), at: P(0, -5.0), look: P(0, 8) });
@@ -2522,7 +2501,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
     baked: { kind: 'white-cube', plates: [] }, plinthRoom: { h: 4 },
     lazyWalls: true,
     room: { x0: 0, x1: HX, z0: 0, z1: HZ, height: HH }, surfaces, works, labelAtlas: takeLabels(LQ), views: [], floorReflect: [0, 0], mirrorSurface: { name: 'hall-floor', reflect: [0.2, 0.55], y: 0.01, ...(goldW > 0 ? { polish: +goldW.toFixed(3) } : {}) }, floorPads, solids, directory, hotspots,
-    stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}), ...(chapels.length ? { chapels } : {}), ...(wingDrop.length ? { wingDrop } : {}),
+    stands: [...stands.map(s => ({ ...s, kind: 'stand', t: STAND.t })), ...extraStands.map(s => ({ ...s, kind: 'stand', t: STAND.t }))], ...(props.length ? { props } : {}), ...(chapels.length ? { chapels, outwalk } : {}), ...(wingDrop.length ? { wingDrop } : {}),
     start: { pos: PLAN.start.pos, look: PLAN.start.look },
     ...(plinthsOut.length ? { plinths: plinthsOut } : {}),
   };

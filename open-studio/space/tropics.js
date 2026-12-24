@@ -125,8 +125,9 @@ export async function addTropics({ THREE, scene, o, env, hazeRGB, hazeVec, loadT
   const breathe = async () => { if (performance.now() - sliceAt > 12) { await new Promise(r => setTimeout(r, 0)); sliceAt = performance.now(); } };
   for (let j = 0; j <= GN; j++) { for (let i = 0; i <= GN; i++) HG[j * (GN + 1) + i] = heightRaw(CX - SPAN / 2 + i * GS, CZ - SPAN / 2 + j * GS); await breathe(); }
   const HsRaw = (px, pz) => {
+    const flat = clamp((Math.hypot(Math.max(27 - px, px - 50, 0), Math.max(85 - pz, pz - 91, 0)) - 4.5) / 4, 0, 1);      // (the ground lies flat under the garden chapel and its forecourt)
     const u = clamp((px - (CX - SPAN / 2)) / GS, 0, GN - 0.001), v = clamp((pz - (CZ - SPAN / 2)) / GS, 0, GN - 0.001), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, W = GN + 1;
-    return HG[j * W + i] * (1 - fu) * (1 - fv) + HG[j * W + i + 1] * fu * (1 - fv) + HG[(j + 1) * W + i] * (1 - fu) * fv + HG[(j + 1) * W + i + 1] * fu * fv;
+    return flat * (HG[j * W + i] * (1 - fu) * (1 - fv) + HG[j * W + i + 1] * fu * (1 - fv) + HG[(j + 1) * W + i] * (1 - fu) * fv + HG[(j + 1) * W + i + 1] * fu * fv);
   };
 
   // --- the ground: a macro painting (lawn, planted beds, the path from the entrance) under a fine grass detail that is mixed in near the eye
@@ -330,7 +331,7 @@ void main() {
   const lists = {}; for (const k in KINDS) lists[k] = [];
   const barkL = [];                                     // palm trunks: x, z, height, radius, lean x, lean z
   // placement: clumps by noise; nothing on the terrace or the entrance path; ferns, monstera, ginger and shrubs close to the glass, bananas and palms further out
-  const r = rng(2024), clearPath = (px, pz) => pz > HZ && pz < HZ + 70 && Math.abs(px - pathX(pz)) < pathW(pz) + 2.0;
+  const r = rng(2024), clearPath = (px, pz) => (pz > HZ && pz < HZ + 70 && Math.abs(px - pathX(pz)) < pathW(pz) + 2.0) || (px > 24.5 && px < 51 && pz > 82.6 && pz < 93.6);      // (and nothing grows where the garden chapel stands)
   const pick = (d0, d1) => { for (let t = 0; t < 60; t++) { const px = -d1 + r() * (HX + 2 * d1), pz = -d1 + r() * (HZ + 2 * d1), d = dist(px, pz); if (d >= d0 && d <= d1) return [px, pz, d]; } return null; };
   const LEAF_OF = { fern: 'fern', fern2: 'fern', monstera: 'monstera', banana: 'banana', banana2: 'banana', shrub: 'philo', heli: 'heli' };
   const G3 = o.garden3d ? 11.5 : 0;                       // (M11) the band nearer the glass than this is the real 3D bed's (garden3d.js): cards only beyond it
@@ -654,7 +655,7 @@ void main() {
       const rows = [], N = phone ? 22 : 34;
       for (let n = 0, t = 0; n < N && t < 600; t++) {
         let pp; if (n < 9) { const z = HZ + 16 + rl() * 40; pp = [pathX(z) + (rl() - 0.5) * 7, z]; } else pp = lp(9, 34);
-        if (!pp || pondQ(pp[0], pp[1]) < 1.6) continue;
+        if (!pp || pondQ(pp[0], pp[1]) < 1.6 || (pp[0] > 17 && pp[0] < 56 && pp[1] > 78 && pp[1] < 102)) continue;      // (no shaft stands through the garden chapel)
         rows.push([pp[0], Hs(pp[0], pp[1]) - 0.3, pp[1], 18 + rl() * 10, 0.5 + rl() * 1.3, rl() * 6.283]); n++;
       }
       const g = new THREE.InstancedBufferGeometry(); g.instanceCount = rows.length;
