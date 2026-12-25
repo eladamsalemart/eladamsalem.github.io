@@ -1,51 +1,7 @@
 {
- "updated": "2026-12-24T10:14:39+00:00",
- "read": "2026-12-24",
+ "updated": "2026-12-25T10:21:35+00:00",
+ "read": "2026-12-25",
  "calls": [
-  {
-   "kind": "residency",
-   "title": "PIGPRINTS: Printmaking Residency in Milan",
-   "link": "https://resartis.org/open-call/pigprints-printmaking-residency-in-milan/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-24",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "0ecf8f24c9",
-   "seen": "2026-12-23"
-  },
-  {
-   "kind": "residency",
-   "title": "Residencies in Rural Tuscany for 2027",
-   "link": "https://resartis.org/open-call/autumn-and-winter-residencies-in-rural-tuscany-for-2026/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-24",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "4fd8ef7661",
-   "seen": "2026-12-22"
-  },
   {
    "kind": "residency",
    "title": "AIR_MCUBE International Artists Residency Nepal",
@@ -3142,6 +3098,28 @@
    "seen": "2026-12-22"
   },
   {
+   "kind": "residency",
+   "title": "Spring artist retreat at la maison Ocre",
+   "link": "https://resartis.org/open-call/spring-artist-retreat-at-la-maison-ocre/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-10",
+   "country": "France",
+   "lat": 46.6,
+   "lng": 2.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "e327546575",
+   "seen": "2026-12-25"
+  },
+  {
    "kind": "prize",
    "title": "TOP ART of the year",
    "link": "https://curatorspace.com/opportunities/detail/top-art-of-the-year/11460",
@@ -3162,6 +3140,28 @@
    "relay": null,
    "id": "1164d76c99",
    "seen": "2026-12-24"
+  },
+  {
+   "kind": "residency",
+   "title": "Unique textile residency",
+   "link": "https://resartis.org/open-call/unique-textile-residency/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-10",
+   "country": "Denmark",
+   "lat": 55.7,
+   "lng": 12.6,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "c3d0d42292",
+   "seen": "2026-12-25"
   },
   {
    "kind": "residency",
