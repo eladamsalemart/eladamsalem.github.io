@@ -1,0 +1,47 @@
+# The artists' public pictures, copied into the site (open-studio-art/) so visitors download them from here and not from Supabase,
+# whose free plan holds 5 GB of downloads a month (studio/app/art_mirror.py). Only what is new is downloaded; a picture that is no
+# longer public is taken out. While the database doesn't answer, nothing changes. Never ends red for that (a failed run mails the owner).
+name: "Artists' pictures"
+
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: art-mirror
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: open-studio-art
+      - uses: actions/checkout@v4
+        with:
+          repository: eladamsalemart/open-studio
+          ref: studio
+          path: _src
+          sparse-checkout: |
+            /studio/app/app.js
+            /studio/app/art_mirror.py
+          sparse-checkout-cone-mode: false
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+      - run: python3 _src/studio/app/art_mirror.py _src/studio/app/app.js open-studio-art
+      - name: Push what changed
+        run: |
+          git config user.name "open-studio"
+          git config user.email "open-studio@users.noreply.github.com"
+          git add -A open-studio-art
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Open Studio: the artists' pictures"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
