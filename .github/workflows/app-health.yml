@@ -24,7 +24,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  published:                         # by day the app's workflow ends without publishing (22:00-07:00 only): nothing new to check then
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      go: ${{ steps.p.outputs.go }}
+    steps:
+      - id: p
+        env:
+          EVENT: ${{ github.event_name }}
+          JOBS: ${{ github.event.workflow_run.jobs_url }}
+        run: |
+          GO=true
+          if [ "$EVENT" = workflow_run ]; then
+            C=$(curl -fsS --retry 3 "$JOBS" | jq -r '[.jobs[] | select(.name == "publish") | .conclusion] | first // "skipped"') || C=unknown
+            echo "the publish job: $C"
+            if [ "$C" = skipped ]; then GO=false; fi
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
   health:
+    needs: published
+    if: needs.published.outputs.go == 'true'
     continue-on-error: true          # a broken app fails this job, not the run: a failed run mails the owner
     runs-on: ubuntu-24.04            # the OS playwright 1.56.1 (the version checked locally) installs on; 26.04 it cannot
     timeout-minutes: 25
@@ -47,9 +67,18 @@ jobs:
       - name: Wait for the published version to reach the site (its pages are cached for minutes)
         if: github.event_name == 'workflow_run'
         run: sleep 300
+      - name: The artists' pictures from earlier runs (not downloaded from Supabase again; new ones each week)
+        id: week
+        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/os-pictures
+          key: os-pictures-${{ steps.week.outputs.w }}-${{ github.run_id }}
+          restore-keys: os-pictures-${{ steps.week.outputs.w }}-
       - name: Look at the app
         id: look
         env:
+          PICTURES_DIR: /tmp/os-pictures
           NODE_PATH: /tmp/pw/node_modules
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -71,6 +100,12 @@ jobs:
             echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (screenshots in its artifact)"
           } > "$RUNNER_TEMP/health/issue.md"
           if [ $pages -ne 0 ] || [ $home -ne 0 ] || [ $app -ne 0 ] || [ $deps -ne 0 ] || [ $museum -ne 0 ]; then echo "broken=1" >> "$GITHUB_OUTPUT"; else echo "broken=0" >> "$GITHUB_OUTPUT"; fi
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/os-pictures
+          key: os-pictures-${{ steps.week.outputs.w }}-${{ github.run_id }}-${{ github.job }}
+        continue-on-error: true
       - name: Keep the screenshots and reports for two weeks
         if: always()
         uses: actions/upload-artifact@v4
