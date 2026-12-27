@@ -55,6 +55,8 @@ export const CSS = `
 .aw-film{position:relative;margin:0 -20px;background:#1B1A17}.aw-film video{display:block;width:100%;max-height:38vh;object-fit:contain}.aw-film button{position:absolute;inset:0;width:100%;border:0;background:none;display:grid;place-items:center;cursor:pointer}.aw-film button i{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#F6F1E7;color:#1B1A17}.aw-film button.on i{opacity:0}
 .aw-stills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.aw-stills button{position:relative;aspect-ratio:1;min-height:44px;padding:0;border:0;background:var(--card);cursor:pointer;overflow:hidden}.aw-stills img{width:100%;height:100%;object-fit:cover}.aw-stills button[aria-checked=true]{box-shadow:0 0 0 2px var(--wall),0 0 0 4px var(--ink)}
 .aw-sub{margin:0;font:600 16px var(--sans)}
+.sh:has(>.aw-ask){position:relative}.aw-ask{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;background:rgba(20,18,14,.42)}.aw-ask>div{display:grid;gap:10px;width:100%;padding:22px 20px calc(18px + env(safe-area-inset-bottom));background:var(--wall);border-top:1px solid var(--line)}.aw-ask b{font:500 24px/1.15 var(--serif)}.aw-ask p{margin:0 0 6px;font-size:16px;line-height:1.45}.aw-ask .btn{width:100%;min-height:52px;justify-content:center;font-size:16px}
+.aw-one{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}.aw-one .m3chip{align-items:center}.aw-one button{width:44px;height:44px;border:0;background:none;color:var(--ink);font:400 24px/1 var(--sans);cursor:pointer}
 .aw-tog{display:grid;grid-template-columns:1fr 52px;gap:12px;align-items:center;min-height:52px;cursor:pointer;position:relative;font-weight:600}.aw-tog small{display:block;margin-top:2px;font-weight:400;font-size:14px;color:var(--muted)}.aw-tog input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}.aw-tog i{width:52px;height:32px;border-radius:16px;background:var(--edge,var(--line));position:relative;transition:background .16s}.aw-tog i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .16s cubic-bezier(.2,.8,.2,1)}.aw-tog input:checked+i{background:var(--ink)}.aw-tog input:checked+i::after{transform:translateX(20px)}html[dir=rtl] .aw-tog input:checked+i::after{transform:translateX(-20px)}.aw-tog input:focus-visible+i{outline:3px solid var(--dot);outline-offset:2px}
 .aw-wall{margin:0 -20px}.aw-wall svg{display:block;width:100%;height:auto}.aw-txt{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:600 15px var(--sans);text-decoration:underline;text-underline-offset:3px;text-align:start;cursor:pointer}
 .vd-top{display:grid;gap:12px;justify-items:start}.vd-top[hidden]{display:none}.aw-err{margin:0;color:#B3261E;font-size:15px;line-height:1.4}.aw-err:empty{display:none}html[data-theme=dark] .aw-err{color:#F2A29B}
@@ -67,7 +69,19 @@ export const kindsHtml = (mini, cur) => `<div class="aw-k${mini ? ' mini' : ''}"
 // is anything still being made or sent from this page? (leaving it asks first)
 let busyN = 0;
 export const sending = () => busyN > 0;
-const hold = async fn => { busyN++; let lock = null; try { lock = navigator.wakeLock && await navigator.wakeLock.request('screen').catch(() => null); return await fn(); } finally { busyN--; if (lock) lock.release().catch(() => {}); } };
+// (the screen is kept on while something is sent; a phone lets go of that when the page is put away, so it is asked for again on coming back)
+const hold = async fn => {
+  busyN++; let lock = null; const on = async () => { if (!document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen').catch(() => null); };
+  document.addEventListener('visibilitychange', on);
+  try { await on(); return await fn(); } finally { busyN--; document.removeEventListener('visibilitychange', on); if (lock) lock.release().catch(() => {}); }
+};
+// closing with files chosen and not sent asks first, on the sheet itself
+function askLeave(sh, yes) {
+  const was = sh.querySelector('.aw-ask'); if (was) return was.remove();
+  const e = document.createElement('div'); e.className = 'aw-ask'; e.setAttribute('role', 'alertdialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', T('Leave without adding it?'));
+  e.innerHTML = `<div><b>${T('Leave without adding it?')}</b><p>${T('What you chose is not on your page yet. If you close now, you will have to choose it again.')}</p><button type="button" class="btn f" data-stay>${T('Stay here')}</button><button type="button" class="btn g" data-go>${T('Leave')}</button></div>`;
+  sh.append(e); e.onclick = ev => { ev.stopPropagation(); if (ev.target === e || ev.target.closest('[data-stay]')) e.remove(); else if (ev.target.closest('[data-go]')) yes(); }; e.querySelector('[data-stay]').focus();
+}
 
 // --- a sheet that goes step by step; every step stays as it was left -------------------------------------------------------
 function stepSheet(ctx, steps, onBack) {
@@ -81,12 +95,13 @@ function stepSheet(ctx, steps, onBack) {
       at = i; api.err(''); forms.forEach((f, k) => { f.hidden = k !== i; }); b.querySelectorAll('.aw-st i').forEach((d, k) => d.classList.toggle('on', k <= i)); b.querySelector('.aw-st').setAttribute('aria-label', T('Step {i} of {n}', { i: i + 1, n: steps.length }));
       head.textContent = steps[i].title; sh.setAttribute('aria-label', steps[i].title); b.scrollTop = 0; head.tabIndex = -1; head.focus({ preventScroll: true }); if (steps[i].enter) steps[i].enter(); api.fix();
     };
+    const back = sh.closest('.sh-back'); if (back) back.__guard = api.guard = yes => { if (busy || !steps.some(s => s.kept && s.kept())) return false; askLeave(sh, yes); return true; };
     api.body = b; api.progress = b.querySelector('[data-pg]');
     steps.forEach((s, i) => { forms[i].onsubmit = e => { e.preventDefault(); go.click(); }; if (s.wire) s.wire(forms[i], api); });
     go.onclick = async () => { if (go.disabled) return; const s = steps[at]; api.err(''); if (s.leave && (await s.leave()) === false) return api.fix(); if (at < steps.length - 1) api.show(at + 1); };
     api.show(0);
   }, `<p class="m3why" role="status"></p><button type="button" class="btn f" data-next></button>`, () => { steps.forEach(s => s.gone && s.gone()); if (busy) ctx.toast(T('Still going. Keep this page open until the work shows as ready.')); },
-  () => { if (busy) return; if (at) api.show(at - 1); else { close(); if (onBack) onBack(); } });
+  () => { if (busy) return; if (at) return api.show(at - 1); const out = () => { close(); if (onBack) onBack(); }; if (!(api.guard && api.guard(out))) out(); });
   api.close = close; api.open = () => !!(api.body && api.body.isConnected);
   return api;
 }
@@ -98,62 +113,69 @@ const num = i => { const v = parseFloat(String(i.value).replace(',', '.')); retu
 const fkey = x => `${x.name}|${x.size}|${x.lastModified}`;
 const WALK = '<svg viewBox="0 0 124 112" fill="none" aria-hidden="true"><ellipse cx="62" cy="84" rx="54" ry="20" stroke="#5F6499" stroke-width="1.4" stroke-dasharray="1 5" stroke-linecap="round"/><ellipse cx="62" cy="54" rx="50" ry="17" stroke="#5F6499" stroke-width="1.4" stroke-dasharray="1 5" stroke-linecap="round"/><ellipse cx="62" cy="26" rx="40" ry="13" stroke="#5F6499" stroke-width="1.4" stroke-dasharray="1 5" stroke-linecap="round"/><g transform="translate(62 88) scale(1.75)"><path d="M-5-34h10l-1.5 5C12-25 15-17 13-9 11.5-3 8 0 6 0H-6c-2 0-5.5-3-7-9-2-8 1-16 9.5-20z" fill="#B9774F"/><path d="M2-29C10-25 12-17 10.5-9 9-3 7 0 5 0h1c2 0 5.5-3 7-9 2-8-1-16-9.5-20z" fill="#7F4A2E" opacity=".55"/></g>' +
   [[14, 94], [62, 104], [108, 95], [20, 63], [100, 65], [32, 34], [92, 34]].map(([x, y]) => `<g transform="translate(${x} ${y})"><rect x="-6" y="-4.5" width="12" height="9" rx="1.5" fill="var(--wall)" stroke="#5F6499" stroke-width="1.4"/><circle r="2.2" stroke="#5F6499" stroke-width="1.4"/></g>`).join('') + '</svg>';
-function scanUI(ctx, few) {
+// Each tab keeps its own files for as long as the sheet is open; the tab in front is what is sent. `prev` brings back the ones of a scan that didn't get through.
+const unsent = new Map();
+function scanUI(ctx, few, prev) {
   const cloud = !!ctx.S.cloud, [mn, mx] = SCAN.photos, ACC = { photos: 'image/*', video: 'video/*', model: '.glb,.usdz,.obj,model/gltf-binary' };
-  const st = { src: 'photos', files: [], resume: {} }, thumbs = new Map();
+  const st = { src: 'photos', photos: [], video: null, model: null, resume: {}, ...(prev || {}) }, thumbs = new Map(), errs = {};
   const TIPS = {
     photos: `<div class="aw-walk">${WALK}<ul><li>${T('20 to 60 photos')}</li><li>${T('Walk slowly round it, at three heights')}</li><li>${T('Soft light, and don’t move it')}</li></ul></div>`,
     video: `<div class="aw-walk">${WALK}<ul><li>${T('Up to a minute, and 50 MB')}</li><li>${T('Walk slowly round it twice: at middle height, then from above')}</li></ul></div>`,
     model: `<p class="aw-lead">${T('From a scanner app on your phone, such as Scaniverse or Polycam.')} <span class="m">${T('GLB, USDZ or OBJ, up to 50 MB.')}</span></p>`,
   };
-  st.html = `<fieldset class="m3src"><legend class="vh">${T('Where to start')}</legend><div class="m3seg" role="radiogroup">${[['photos', T('Photos')], ['video', T('A video')], ['model', T('A 3D file')]].map(([k, l]) => `<label><input type="radio" name="src" value="${k}" ${k === 'photos' ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
+  const TABS = [['photos', T('Photos')], ['video', T('A video')], ['model', T('A 3D file')]];
+  st.html = `<fieldset class="m3src"><legend class="vh">${T('Where to start')}</legend><div class="m3seg" role="radiogroup">${TABS.map(([k, l]) => `<label><input type="radio" name="src" value="${k}" ${k === st.src ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
     <div data-tips></div><label class="btn g aw-pick"><input type="file" id="m3file" class="vh"><span></span></label><div class="m3sel" hidden></div><p class="aw-note" data-few hidden></p>
     <details class="aw-more" data-shine><summary>${T('Shiny or glazed?')}</summary><p>${T('Shine mirrors the room and confuses the scan. Keep windows and lamps out of its reflection; a video copes with it better than photos.')}</p></details><p class="aw-err" role="alert"></p>`;
-  st.ready = () => st.src === 'photos' ? st.files.length >= mn && st.files.length <= mx : st.files.length === 1;
-  st.blocked = () => !cloud && st.src !== 'model';
-  st.why = () => st.ready() || (few && st.src === 'photos' && st.files.length) ? '' : st.src === 'photos' ? (few ? T('Choose photos to go on.') : T('Choose at least {min} photos to send.', { min: mn })) : st.src === 'video' ? T('Choose a video to go on.') : T('Choose a 3D file to go on.');
+  st.kind = () => st.src;
+  st.files = () => st.src === 'photos' ? st.photos : st[st.src] ? [st[st.src]] : [];
+  st.kept = () => st.photos.length > 0 || !!st.video || !!st.model;
+  st.ready = () => st.src === 'photos' ? st.photos.length >= mn && st.photos.length <= mx : !!st[st.src];
+  st.blocked = () => !cloud && st.kind() !== 'model';
+  st.why = () => st.ready() || (few && st.src === 'photos' && st.photos.length) ? '' : st.src === 'photos' ? (few ? T('Choose photos to go on.') : T('Choose at least {min} photos to send.', { min: mn })) : st.src === 'video' ? T('Choose a video to go on.') : T('Choose a 3D file to go on.');
   st.wire = (root, changed) => {
     const $ = q => root.querySelector(q), inp = $('#m3file'), lab = $('.aw-pick span'), pick = $('.aw-pick'), sel = $('.m3sel'), err = $('.aw-err'), fewEl = $('[data-few]');
+    const chip = f => `<div class="aw-one"><div class="m3chip"><bdi>${esc(f.name)}</bdi><span dir="ltr">${Math.round(f.size / MB * 10) / 10} MB</span></div><button type="button" data-drop aria-label="${T('Remove {name}', { name: esc(f.name) })}">×</button></div>`;
     const draw = () => {
-      const n = st.files.length; err.textContent = st.err || ''; pick.classList.toggle('f', !n); pick.classList.toggle('g', !!n);
-      lab.textContent = st.src === 'photos' ? (n ? T('Add more photos') : T('Choose photos')) : st.src === 'video' ? (n ? T('Choose another video') : T('Choose a video')) : n ? T('Choose another file') : T('Choose a 3D file');
-      fewEl.hidden = !(few && st.src === 'photos' && n && n < mn) && !(st.blocked() && !few);
+      const s = st.src, n = st.photos.length, v = !!st.video, mine = s === 'photos' ? n : st[s] ? 1 : 0, ok = n >= mn; err.textContent = errs[s] || ''; pick.classList.toggle('f', !mine); pick.classList.toggle('g', !!mine);
+      root.querySelectorAll('.m3seg label').forEach((l, i) => { const k = TABS[i][0], c = k === 'photos' ? (n ? ` · ${n}` : '') : st[k] ? ' ✓' : ''; l.querySelector('span').textContent = TABS[i][1] + c; });
+      lab.textContent = s === 'photos' ? (n ? T('Add more photos') : T('Choose photos')) : s === 'video' ? (v ? T('Choose another video') : T('Choose a video')) : mine ? T('Choose another file') : T('Choose a 3D file');
+      fewEl.hidden = !(few && s === 'photos' && n && !ok) && !(st.blocked() && !few);
       fewEl.textContent = st.blocked() && !few ? T('In this demo studio, only a 3D file works. Photos and a video need your real artist account.') : T('With fewer than {n} photos it goes up as a photo for now. Add the rest any time, and we build it in 3D.', { n: mn });
-      sel.hidden = !n; if (!n) { sel.innerHTML = ''; return changed(); }
-      if (st.src === 'photos') sel.innerHTML = `<div class="m3cnt ${n >= mn ? 'ok' : 'low'}" role="status"><b>${T('{n} of {max} photos', { n, max: mx })}</b><span>${n >= mn ? T('Enough for 3D') : T('{k} more for 3D', { k: mn - n })}</span></div>
-          <div class="m3meter" aria-hidden="true"><i style="width:${Math.min(100, n / mx * 100)}%"></i><u style="inset-inline-start:${mn / mx * 100}%"></u></div>
-          <div class="m3grid">${st.files.map((x, i) => { const t = thumbs.get(fkey(x)); return `<button type="button" class="m3th" data-i="${i}" data-k="${esc(fkey(x))}" aria-label="${T('Remove photo {n}', { n: i + 1 })}">${t ? `<img alt="" src="${t}">` : `<span>${i + 1}</span>`}<em aria-hidden="true">×</em></button>`; }).join('')}</div>`;
-      else sel.innerHTML = `<div class="m3chip"><bdi>${esc(st.files[0].name)}</bdi><span dir="ltr">${Math.round(st.files[0].size / MB * 10) / 10} MB</span></div>`;
-      changed();
+      const bar = s !== 'photos' || !n ? '' : `<div class="m3cnt ${ok ? 'ok' : 'low'}" role="status"><b>${T('{n} of {max} photos', { n, max: mx })}</b><span>${ok ? T('Enough for 3D') : T('{k} more for 3D', { k: mn - n })}</span></div>
+          <div class="m3meter" aria-hidden="true"><i style="width:${Math.min(100, n / mx * 100)}%"></i><u style="inset-inline-start:${mn / mx * 100}%"></u></div>`;
+      const own = s === 'photos' ? (n ? `<div class="m3grid">${st.photos.map((x, i) => { const t = thumbs.get(fkey(x)); return `<button type="button" class="m3th" data-i="${i}" data-k="${esc(fkey(x))}" aria-label="${T('Remove photo {n}', { n: i + 1 })}">${t ? `<img alt="" src="${t}">` : `<span>${i + 1}</span>`}<em aria-hidden="true">×</em></button>`; }).join('')}</div>` : '') : st[s] ? chip(st[s]) : '';
+      const other = (s !== 'photos' && n) || (s !== 'video' && v) || (s !== 'model' && st.model) ? `<p class="m small">${T('Only what is on this tab is sent. The other files stay here.')}</p>` : '';
+      sel.innerHTML = bar + own + (own ? other : ''); sel.hidden = !(bar || own); changed();
     };
     const small = async () => {                          // small pictures, one at a time, so sixty big photos never sit decoded together
-      for (const x of [...st.files]) {
+      for (const x of [...st.photos]) {
         const k = fkey(x); if (thumbs.has(k)) continue;
         let u = ''; try { const bm = await createImageBitmap(x, { resizeWidth: 160, resizeQuality: 'low' }), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); if (bm.close) bm.close(); u = c.toDataURL('image/jpeg', 0.6); } catch { u = ''; }
         thumbs.set(k, u); if (!sel.isConnected) return;
         const sp = u && [...sel.querySelectorAll('.m3th')].find(t => t.dataset.k === k)?.querySelector('span'); if (sp) { const im = document.createElement('img'); im.alt = ''; im.src = u; sp.replaceWith(im); }
       }
     };
-    const source = k => { st.src = k; st.files = []; st.resume = {}; st.err = ''; $('[data-tips]').innerHTML = TIPS[k]; $('[data-shine]').hidden = k === 'model'; inp.accept = ACC[k]; inp.multiple = k === 'photos'; draw(); };
+    const source = k => { st.src = k; $('[data-tips]').innerHTML = TIPS[k]; $('[data-shine]').hidden = k === 'model'; inp.accept = ACC[k]; inp.multiple = k === 'photos'; draw(); };
     root.querySelectorAll('[name=src]').forEach(r => r.onchange = () => source(r.value));
-    sel.onclick = e => { const t = e.target.closest('.m3th'); if (!t) return; st.files.splice(+t.dataset.i, 1); draw(); };
+    sel.onclick = e => { if (e.target.closest('[data-drop]')) { st[st.src] = null; return draw(); } const t = e.target.closest('.m3th'); if (!t) return; st.photos.splice(+t.dataset.i, 1); draw(); };
     inp.onchange = async () => {
-      const got = [...inp.files]; inp.value = ''; st.err = ''; if (!got.length) return;
-      if (st.src === 'photos') {
-        st.files = st.files.concat(got.filter(x => /^image\//.test(x.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(x.name)).filter(x => !st.files.some(y => fkey(y) === fkey(x))));
-        if (st.files.length > mx) { st.files = st.files.slice(0, mx); st.err = T('Sixty photos at most: the first sixty are kept.'); }
+      const got = [...inp.files], k = st.src; inp.value = ''; errs[k] = ''; if (!got.length) return;
+      if (k === 'photos') {
+        st.photos = st.photos.concat(got.filter(x => /^image\//.test(x.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(x.name)).filter(x => !st.photos.some(y => fkey(y) === fkey(x))));
+        if (st.photos.length > mx) { st.photos = st.photos.slice(0, mx); errs[k] = T('Sixty photos at most: the first sixty are kept.'); }
         draw(); return small();
       }
-      const f = got[0]; st.files = []; st.resume = {};
-      if (f.size > SCAN.fileMB * MB) st.err = st.src === 'video' ? T('That video is over 50 MB. Film it at 1080p, or a little shorter.') : T('That file is over {n} MB.', { n: SCAN.fileMB });
-      else if (st.src === 'model' && !/\.(glb|usdz|obj)$/i.test(f.name)) st.err = T('Choose a GLB, USDZ or OBJ file.');
-      else if (st.src === 'model' && /\.glb$/i.test(f.name) && (await headOf(f)).slice(0, 4) !== 'glTF') st.err = T('Choose a GLB, USDZ or OBJ file.');
-      else if (st.src === 'video' && !isFilm(await headOf(f))) st.err = T('We couldn\'t read the video. Record it again with your phone\'s camera and upload the file.');
-      else if (st.src === 'video') { const m = await readVideo(f).catch(() => null); if (m && m.seconds > SCAN.seconds + 1) st.err = T('That video is {s} seconds. Sixty at most.', { s: Math.round(m.seconds) }); }
-      if (!st.err) st.files = [f];
+      const f = got[0]; let bad = '';                     // (a file that can't be used never pushes out the one already chosen)
+      if (f.size > SCAN.fileMB * MB) bad = k === 'video' ? T('That video is over 50 MB. Film it at 1080p, or a little shorter.') : T('That file is over {n} MB.', { n: SCAN.fileMB });
+      else if (k === 'model' && !/\.(glb|usdz|obj)$/i.test(f.name)) bad = T('Choose a GLB, USDZ or OBJ file.');
+      else if (k === 'model' && /\.glb$/i.test(f.name) && (await headOf(f)).slice(0, 4) !== 'glTF') bad = T('Choose a GLB, USDZ or OBJ file.');
+      else if (k === 'video' && !isFilm(await headOf(f))) bad = T('We couldn\'t read the video. Record it again with your phone\'s camera and upload the file.');
+      else if (k === 'video') { const m = await readVideo(f).catch(() => null); if (m && m.seconds > SCAN.seconds + 1) bad = T('That video is {s} seconds. Sixty at most.', { s: Math.round(m.seconds) }); }
+      errs[k] = bad; if (!bad) st[k] = f;
       draw();
     };
-    source('photos');
+    source(st.src); small();
   };
   return st;
 }
@@ -164,14 +186,14 @@ function bar(box) {
   return (label, p) => { const n = Math.round(Math.min(1, Math.max(0, p || 0)) * 100); if (b.textContent !== label) b.textContent = label; s.textContent = n + '%'; i.style.width = n + '%'; };
 }
 async function sendScan(ctx, w, st, size, box) {
-  const say = bar(box), n = st.files.length; say(T('Sending…'), 0);
+  const say = bar(box), kind = st.kind(), files = st.files(), n = files.length, was = kind + (kind === 'photos' ? '' : fkey(files[0])); if (st.resume.was !== was) st.resume = { was }; say(T('Sending…'), 0); unsent.set(w.id, { src: st.src, photos: st.photos, video: st.video, model: st.model, resume: st.resume });
   let res;
-  if (ctx.S.cloud) res = await (await ctx.cloud()).makeModel(w, st.src, st.files, size, (p, i = {}) => say(i.step === 'poster' ? T('Making its picture…') : i.step === 'queue' ? T('Finishing…') : st.src === 'photos' ? T('Photo {a} of {b}', { a: Math.min(n, (i.i || 0) + 1), b: n }) : T('Sending the file'), p), st.resume);
+  if (ctx.S.cloud) res = await (await ctx.cloud()).makeModel(w, kind, files, size, (p, i = {}) => say(i.step === 'poster' ? T('Making its picture…') : i.step === 'queue' ? T('Finishing…') : kind === 'photos' ? T('Photo {a} of {b}', { a: Math.min(n, (i.i || 0) + 1), b: n }) : T('Sending the file'), p), st.resume);
   else {                      // (the demo studio keeps a ready GLB on this phone)
-    if (st.src !== 'model' || !/\.glb$/i.test(st.files[0].name)) throw new Error(T('In this demo studio only a GLB file works.'));
-    res = { modelPath: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(st.files[0]); }), modelPoster: '', modelStatus: 'done', modelNote: '' };
+    if (kind !== 'model' || !/\.glb$/i.test(files[0].name)) throw new Error(T('In this demo studio only a GLB file works.'));
+    res = { modelPath: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(files[0]); }), modelPoster: '', modelStatus: 'done', modelNote: '' };
   }
-  Object.assign(w, res, { height: size.h || w.height, width: size.w || w.width, depth: size.d || w.depth });
+  unsent.delete(w.id); Object.assign(w, res, { height: size.h || w.height, width: size.w || w.width, depth: size.d || w.depth });
   ctx.commit(); ctx.drawWorks(); ctx.refreshCard();
   ctx.toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. We’ll make it in a few hours. You can leave this page.'));
 }
@@ -179,9 +201,9 @@ const sizeRow = w => `<fieldset><legend>${T('Real size, in centimetres')}</legen
 
 // a scan for a work that is already on the page (or a new one, when the first came out rough)
 export function make3d(ctx, w, f, done) {
-  css(); const st = scanUI(ctx, false); let g;
+  css(); const st = scanUI(ctx, false, unsent.get(w.id)); let g;
   const size = () => ({ h: num(g.height), w: num(g.width), d: num(g.depth) });
-  const api = stepSheet(ctx, [{ title: T('Photograph it all round'), html: st.html + sizeRow(w), next: T('Send'),
+  const api = stepSheet(ctx, [{ title: T('Photograph it all round'), html: st.html + sizeRow(w), next: T('Send'), kept: st.kept,
     wire: (root, a) => { g = root; st.wire(root, () => a.fix && a.fix()); ['height', 'width', 'depth'].forEach(k => { root[k].oninput = () => a.fix(); }); },
     why: () => st.blocked() ? ' ' : st.why() || (!size().h ? T('Add the real height to send.') : ''),
     leave: async () => {
@@ -196,14 +218,14 @@ export function make3d(ctx, w, f, done) {
 export function sculptureFlow(ctx, back) {
   css();
   const st = scanUI(ctx, true), d = ctx.defaults(), w = { id: ctx.uid(), title: '', category: 'Sculpture', kind: 'work', placement: null };
-  let about, cover = null, coverOf = '', added = false, api; const place = placeUI(() => ({ ...w, height: num(about.height), width: num(about.width), depth: num(about.depth) }), () => ({ photo: st.src === 'photos' && !st.ready() && cover ? cover.thumb : '', file: st.src === 'model' && /\.glb$/i.test(st.files[0]?.name || '') ? st.files[0] : null }));
+  let about, cover = null, coverOf = '', added = false, api; const place = placeUI(() => ({ ...w, height: num(about.height), width: num(about.width), depth: num(about.depth) }), () => ({ photo: st.kind() === 'photos' && !st.ready() && cover ? cover.thumb : '', file: st.kind() === 'model' && /\.glb$/i.test(st.model?.name || '') ? st.model : null }));
   const keep = () => ctx.S.cloud ? 'blob' : 'data';
   const setCover = async file => { const p = await ctx.prepare(file, keep()); cover = p; const s = about.querySelector('.aw-cover>span'); s.innerHTML = `<img alt="" src="${esc(p.thumb)}">`; about.querySelector('.aw-cover button').textContent = T('Change photo'); api.fix(); };
   const findCover = async () => {
-    const f = st.files[0], k = st.src + fkey(f); if (coverOf === k) return; coverOf = k; cover = null; api.fix();
+    const f = st.files()[0], src = st.kind(), k = src + fkey(f); if (coverOf === k) return; coverOf = k; cover = null; api.fix();
     const box = about.querySelector('.aw-cover>span'), btn = about.querySelector('.aw-cover button'); box.textContent = T('Preparing…'); btn.textContent = T('Change photo');
     try {
-      const pic = st.src === 'photos' ? f : st.src === 'video' ? (await stills(f, 1))[0]?.blob : /\.glb$/i.test(f.name) ? await modelPicture(f) : null;
+      const pic = src === 'photos' ? f : src === 'video' ? (await stills(f, 1))[0]?.blob : /\.glb$/i.test(f.name) ? await modelPicture(f) : null;
       if (coverOf !== k || cover) return; if (!pic) throw 0; await setCover(pic);
     } catch { if (coverOf === k && !cover) { box.textContent = ''; btn.textContent = T('Add a photo of it'); api.fix(); } }
   };
@@ -214,7 +236,7 @@ export function sculptureFlow(ctx, back) {
     ctx.commit(); ctx.drawWorks(); ctx.refreshCard();
   };
   api = stepSheet(ctx, [
-    { title: T('Photograph it all round'), html: st.html, wire: (root, a) => st.wire(root, () => a.fix && a.fix()), why: () => st.why() },
+    { title: T('Photograph it all round'), html: st.html, kept: () => !added && st.kept(), wire: (root, a) => st.wire(root, () => a.fix && a.fix()), why: () => st.why() },
     { title: T('Name and real size'), html: `<div class="aw-cover"><span></span><div><button type="button" class="btn g">${T('Change photo')}</button><input type="file" accept="image/*" hidden></div></div>${field('title', T('Title'), '', 'enterkeyhint="next"')}${sizeRow({})}<p class="m small">${T('It is built at this size, and stands this tall in your exhibition.')}</p>
         <div class="st-row yr">${field('year', T('Year'), d.year || new Date().getFullYear(), 'inputmode="numeric" maxlength="4"')}${field('medium', T('Medium'), '', `placeholder="${T('e.g. Glazed ceramic')}"`)}</div>`,
       wire: (root, a) => { about = root; root.oninput = () => a.fix(); const i = root.querySelector('input[type=file]'); root.querySelector('.aw-cover button').onclick = () => i.click(); i.onchange = () => { const f = i.files[0]; i.value = ''; if (f) setCover(f).catch(() => a.err(T('This file couldn’t be read as a photo.'))); }; },
@@ -471,7 +493,7 @@ export function videoFlow(ctx, back, old, done) {
         root.querySelector('.aw-stills').onclick = e => { const b = e.target.closest('button'); if (b) setStill(+b.dataset.i); };
         root.link.oninput = () => { const bad = linkBad(root.link), p = $('[data-lk]'); if (!bad) p.textContent = T('Optional. Visitors see up to 3 minutes here, then a link to the rest.'); a.fix(); }; root.link.onblur = () => { const bad = linkBad(root.link); if (bad) $('[data-lk]').textContent = bad; };
         const si = root.querySelector('#awStill'); $('[data-nofile]').onclick = () => si.click(); si.onchange = async () => { const f = si.files[0]; si.value = ''; if (!f) return; run++; const p = await ctx.prepare(f, ctx.S.cloud ? 'blob' : 'data').catch(() => null); if (!p) return a.err(T('This file couldn’t be read as a photo.')); file = null; pics = []; cover = p; m = { w: p.W, h: p.H, seconds: 0 }; plan = 'still'; tell(); root.link.focus(); }; },
-      leave: () => { $('video').pause(); }, gone: () => { if (shown) URL.revokeObjectURL(shown); pics.forEach(p => URL.revokeObjectURL(p.url)); },
+      leave: () => { $('video').pause(); }, kept: () => !!(file || cover), gone: () => { if (shown) URL.revokeObjectURL(shown); pics.forEach(p => URL.revokeObjectURL(p.url)); },
       why: () => linkBad(one.link) || (plan === 'no' || plan === 'long' ? T('Choose a video to go on.') : plan === 'wait' || (file && !cover) ? T('Opening the video…') : still() ? (safeLink(one.link.value) ? '' : T('Add the link to the full work.')) : file || was.src || (old && was.link) ? '' : T('Choose a video to go on.')) },
     { title: T('About it'), html: `${field('title', T('Title'), old ? old.title : '', 'enterkeyhint="next"')}<div class="st-row yr">${field('year', T('Year'), old ? old.year : d.year || new Date().getFullYear(), 'inputmode="numeric" maxlength="4"')}</div><p class="m small" data-len></p>${soundTog(was.sound !== false)}`,
       wire: root => { two = root; }, enter: () => { two.querySelector('[data-len]').textContent = still() || !m || !m.seconds ? '' : T('Length: {t}', { t: clock(len()) }); two.querySelector('.aw-tog').hidden = still(); } },

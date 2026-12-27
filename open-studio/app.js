@@ -41,26 +41,30 @@ async function loadData() {
   return { settings, works, exhibitions, objects, cv, studio, spaces, thumbs, world, virtual, community };
 }
 // (the fresh answer, as a promise: the museum waits for it before it hangs its houses, see enterStreet)
-let communityFresh = null;
-const FRESH_MS = 600000, stored = k => { try { return localStorage.getItem(k); } catch { return null; } };
+let communityFresh = null, communityAsk = 0;
+const FRESH_MS = 600000, WAIT_MS = 120000, stored = k => { try { return localStorage.getItem(k); } catch { return null; } };
 function freshCommunity(d, force) {
   // (asked for at most every ten minutes: until then the phone's last copy is the answer. After the artist saves, `force` asks at once)
-  if (!force && d.community && Date.now() - +(stored('os-community-at') || 0) < FRESH_MS) return communityFresh = Promise.resolve();
+  // (a video that waits for the site's own copy is asked about again sooner)
+  const wait = d.community && (d.community.works || []).some(w => w.video && w.video.waiting) ? WAIT_MS : FRESH_MS;
+  if (!force && d.community && Date.now() - +(stored('os-community-at') || 0) < wait) return communityFresh = Promise.resolve();
+  const ask = ++communityAsk;
   // (a first visit while the database doesn't answer: the site's own last copy, not kept as fresh, so the next opening asks again)
   let live = true;
   return communityFresh = communityData().catch(async x => { if (d.community && d.community.artists && d.community.artists.length) throw x; live = false; return onSite(await artSnapshot(), await artHere()); }).then(c => {
+    if (ask !== communityAsk) return;      // (a later question is on its way: this answer may be from before the artist's save)
     const was = JSON.stringify(d.community || { artists: [], works: [], shows: [] }), now = JSON.stringify(c);
     try { localStorage.setItem('os-community', now); if (live) localStorage.setItem('os-community-at', Date.now()); } catch {}
     if (now === was) return;
-    M = buildModel({ ...d, community: c });
+    d.community = c; M = buildModel(d);
     // (the page being read isn't pulled from under the reader: only a list that can show the new ones is redrawn)
     if (/^#?\/?$|^#\/(artists|shows|search|map)$|^#\/(artist|exhibition)\//.test(location.hash || '#/') && !openSpaceView) render();
   }).catch(e => console.warn('community', e));
 }
 const DB = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/', DB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
-const onSite = (c, here) => { const o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
-  // (a visitor never downloads a video from Supabase: until the site has its own copy, within the half hour, the still stands for it)
-  for (const w of o.works) if (w.video && /\.supabase\.co\//.test(w.video.src)) { w.video.src = ''; w.video.waiting = true; } return o; };
+const onSite = (c, here) => { const mine = (signedIn() || {}).id, o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
+  // (a visitor never downloads a video from Supabase: until the site has its own copy, within the half hour, the still stands for it. The artist sees their own at once)
+  for (const w of o.works) if (w.video && w.artist_id !== mine && /\.supabase\.co\//.test(w.video.src)) { w.video.src = ''; w.video.waiting = true; } return o; };
 async function communityData() {
   const signal = AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined;      // (only ever asked for in the background: the first paint is the phone's last copy)
   // (an answer that isn't one throws, so the phone keeps its last copy: on 26.12 a refused database emptied it)
@@ -187,7 +191,7 @@ function addCommunity(m, c, uniq, seen) {
   for (const w of c.works) {
     const a = A.get(w.artist_id); if (!a) continue;
     const pairs = w.width && w.height ? [[+w.height, +w.width]] : [];
-    m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, kind: w.kind || 'work', category: w.category || '',
+    m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, source: w.source || '', kind: w.kind || 'work', category: w.category || '',
       size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true,
       width: +w.width || 0, height: +w.height || 0, depth: +w.depth || 0,
       ...(videoOf(w) ? { video: videoOf(w), kind: 'work' } : isFlat(w) ? { kind: 'work' } : {}),
@@ -299,12 +303,26 @@ const status = e => { const now = Date.now(); return now < e.start ? 'soon' : no
 const isOn = e => status(e) === 'on';
 const nextEvent = e => e.events.filter(v => +v.at > Date.now() - 3 * 3600000).sort((a, b) => a.at - b.at)[0];
 // (an artist on Open Studio keeps their own order; the site's artists go newest first)
-const worksOf = a => { const l = M.works.filter(w => w.artist === a && w.kind !== 'object'); return a.community ? l.sort((x, y) => (+y.year || 0) - (+x.year || 0) || x.i - y.i) : l; };   // newest year first; inside a year, the artist's own order
-const objectsOf = a => M.works.filter(w => w.artist === a && w.kind === 'object');
+// The owner's page: the site's own content and the account of the same name are one person (buildModel, the twin). What he adds, changes
+// or files in his studio is on the account, so its works are the page; the site's own stand in only for a work the account doesn't have.
+const accountOf = a => a === M.artist ? M.artists.find(b => b.community && sameName(b, a)) : null;
+function siteOnly(a, t) {
+  const n = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' '), size = w => w.pairs && w.pairs[0] ? w.pairs[0].join('x') : '';
+  let own = M.works.filter(w => w.artist === t), rest = M.works.filter(w => w.artist === a);
+  // (the same work: by title and year, then by title, then one brought from the site and renamed since: same year, same size)
+  for (const same of [(x, y) => n(x.title) === n(y.title) && x.year === y.year, (x, y) => n(x.title) === n(y.title), (x, y) => y.source === 'site' && x.year === y.year && size(x) && size(x) === size(y)])
+    rest = rest.filter(x => { const k = own.findIndex(y => same(x, y)); if (k < 0) return true; own.splice(k, 1); return false; });
+  return rest;
+}
+const newest = l => l.sort((x, y) => (+y.year || 0) - (+x.year || 0) || x.i - y.i);   // newest year first; inside a year, the artist's own order
+const worksOf = a => { const t = accountOf(a), l = M.works.filter(w => w.artist === (t || a) && w.kind !== 'object'); return t ? newest(l).concat(siteOnly(a, t)).sort((x, y) => (+y.year || 0) - (+x.year || 0)) : a.community ? newest(l) : l; };
+// (the owner's: only what is not among the site's own objects, which have their own pages)
+const objectsOf = a => { const t = accountOf(a), l = M.works.filter(w => w.artist === (t || a) && w.kind === 'object'); return t ? l.filter(w => !M.objects.some(o => o.title.toLowerCase() === String(w.title).trim().toLowerCase())) : l; };
 // an artist's shows, their own first (a group show after)
 // the same person can be two artists here: the site's own content, and the account they made in the app (same name). Their virtual
 // exhibitions live on the account, so the page of either one shows them (the real ones are on both, and are not doubled).
-const twinOf = a => M.artists.find(b => b !== a && b.name && a.name && b.name.trim().toLowerCase() === a.name.trim().toLowerCase());
+const sameName = (b, a) => b !== a && b.name && a.name && b.name.trim().toLowerCase() === a.name.trim().toLowerCase();
+const twinOf = a => M.artists.find(b => sameName(b, a));
 const showsOf = a => { const t = twinOf(a); return M.exhibitions.filter(e => (e.artists || [e.artist]).includes(a) || (t && t.alias && (e.artists || [e.artist]).includes(t))).sort((x, y) => (y.artist === a) - (x.artist === a)); };
 const byOf = e => (e.artists || [e.artist]).map(a => a.name).join(' × ');
 const dayName = t => { const d = Math.round((new Date(t).setHours(0, 0, 0, 0) - today()) / DAY); return d === 0 ? T('Tonight') : d === 1 ? T('Tomorrow') : t.toLocaleDateString(loc, { weekday: 'short' }); };
@@ -923,11 +941,12 @@ function showsByYear(shows) {
 }
 // (Launch readiness, 21.12) the quiet foot of a public page: Report (auth.js reportSheet) and the legal pages. target = "artist:<slug>" etc.
 const legalFoot = (kind, slug, label) => `<p class="lf"><button type="button" data-report="${kind}:${esc(slug)}" data-report-label="${esc(label)}">${T('Report')}</button><a href="terms.html">${T('Terms')}</a><a href="privacy.html">${T('Privacy')}</a><a href="accessibility.html">${T('Accessibility')}</a></p>`;
+const objCover = o => `<a href="#/work/${o.slug}"${o.model ? ` data-view3d="${o.slug}"` : ''}>${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b>${o.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}<div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`;
 function artistPage(slug) {
   let a = M.artists.find(x => x.slug === slug);
   if (a && a.alias) a = M.artist;
   if (!a) return notFound();
-  const shows = showsOf(a), works = worksOf(a);
+  const shows = showsOf(a), works = worksOf(a), objs = objectsOf(a);
   const real = shows.filter(e => e.kind !== 'online'), virt = shows.filter(e => e.kind === 'online');       // (real: held in a place; virtual: exists only here)
   const live = real.find(e => status(e) !== 'past'), last = real[0] || shows[0];
   const posts = M.live.filter(p => p.artist === a).sort((x, y) => y.at - x.at);
@@ -958,10 +977,8 @@ function artistPage(slug) {
       <div class="walkbox">${walkRow(showOrder(real), `${a.name}: exhibitions`)}</div>
       ${real.length > 2 ? showsByYear(real) : ''}</section>` : ''}
 
-    ${own && M.objects.length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
-      <div class="covers">${M.objects.map(o => `<a href="#/object/${o.slug}">${im(o.images[0], '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc(String(o.meta || '').split(' · ').map(MED).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
-    ${!own && objectsOf(a).length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
-      <div class="covers">${objectsOf(a).map(o => `<a href="#/work/${o.slug}"${o.model ? ` data-view3d="${o.slug}"` : ''}>${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b>${o.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}<div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div></section>` : ''}
+    ${(own ? M.objects.length : 0) + objs.length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
+      <div class="covers">${objs.map(objCover).join('')}${own ? M.objects.map(o => `<a href="#/object/${o.slug}">${im(o.images[0], '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc(String(o.meta || '').split(' · ').map(MED).join(' · '))}</div></div></a>`).join('') : ''}</div></section>` : ''}
     ${legalFoot('artist', a.slug, a.name)}
   </div>`;
 }
@@ -1764,7 +1781,9 @@ document.addEventListener('click', async ev => {
 });
 
 const returning = /[?&](code|token_hash|error_description)=/.test(location.search) ? import('./auth.js').then(m => m.finishReturn()).catch(() => {}) : Promise.resolve();
-Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); window.addEventListener('studio-saved', () => freshCommunity(d, true)); window.addEventListener('studio-models', () => freshCommunity(d)); })
+Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); 
+  // (the artist's own change shows at once: this phone's copy is no longer fresh from the moment a save starts, and is asked for again when it is in)
+  window.addEventListener('studio-saving', () => { try { localStorage.removeItem('os-community-at'); } catch {} }); window.addEventListener('studio-saved', () => freshCommunity(d, true)); window.addEventListener('studio-models', () => freshCommunity(d)); })
   .then(() => {
     // the Improve / Keep note control (auth.js), for a signed-in person; never in an inspection
     const fb = () => { if ((signedIn() || location.hash.startsWith('#/welcome')) && !/[?&]inspect(=|&|$)/.test(location.search)) import('./auth.js').then(m => m.mountFeedback()).catch(() => {}); };

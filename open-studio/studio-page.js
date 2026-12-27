@@ -775,10 +775,11 @@ export function mount(c) {
     document.body.append(el); document.body.classList.add('sh-open');
     const opener = document.activeElement;
     const close = () => { el.remove(); if (onClose) onClose(); if (!document.querySelector('.sh-back')) document.body.classList.remove('sh-open'); document.removeEventListener('keydown', key); if (opener && opener.focus && document.contains(opener)) try { opener.focus({ preventScroll: true }); } catch {} };
-    const key = e => { if (e.key === 'Escape' && el === [...document.querySelectorAll('.sh-back')].pop()) { e.stopImmediatePropagation(); close(); } };      // (one Escape, one sheet)
+    const out = () => { if (!(el.__guard && el.__guard(close))) close(); };      // (files chosen and not sent: it asks first, add-work.js)
+    const key = e => { if (e.key === 'Escape' && el === [...document.querySelectorAll('.sh-back')].pop()) { e.stopImmediatePropagation(); out(); } };      // (one Escape, one sheet)
     document.addEventListener('keydown', key);
-    el.onclick = e => { if (e.target === el) close(); };
-    el.querySelector('.sh-x').onclick = close;
+    el.onclick = e => { if (e.target === el) out(); };
+    el.querySelector('.sh-x').onclick = out;
     if (onBack) el.querySelector('.sh-bk').onclick = onBack;
     wireIt(el.querySelector('.sh-b'), close);
     return close;

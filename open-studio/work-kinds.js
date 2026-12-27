@@ -36,7 +36,7 @@ export function playerHtml(w) {
   return `<div class="vp" data-vp style="--ar:${v.w / v.h}" data-src="${esc(v.src)}" data-sound="${v.sound ? 1 : ''}" data-link="${esc(v.link || '')}" data-title="${esc(w.title || '')}">
     <div class="vp-box"><img src="${esc(v.poster || w.image)}" alt="${esc(w.title || '')}" loading="lazy" decoding="async">
       ${v.src ? `<button type="button" class="vp-tap" aria-label="${T('Play {title}', { title: esc(w.title || T('Untitled')) })}"><i>${PLAY}</i></button>${v.seconds ? `<span class="vp-len">${clock(v.seconds)}</span>` : ''}<button type="button" class="vp-snd" aria-pressed="false" aria-label="${T('Sound')}" hidden>${MUTED}</button>` : ''}</div>
-    ${v.waiting && !v.src ? `<p class="vp-wait">${T('The video is on its way. It plays here soon.')}</p>` : ''}${fullLink(v.link)}</div>`;
+    ${v.waiting && !v.src ? `<p class="vp-wait">${T('The video appears within half an hour.')}</p>` : ''}${fullLink(v.link)}</div>`;
 }
 
 let now = null, io = null; const seen = new Map();
