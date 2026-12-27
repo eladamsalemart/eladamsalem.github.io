@@ -1,311 +1,7 @@
 {
- "updated": "2026-12-25T10:21:35+00:00",
- "read": "2026-12-25",
+ "updated": "2026-12-27T10:00:23+00:00",
+ "read": "2026-12-27",
  "calls": [
-  {
-   "kind": "residency",
-   "title": "AIR_MCUBE International Artists Residency Nepal",
-   "link": "https://resartis.org/open-call/air_mcube-international-artists-residency-2027-nepal-2/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-25",
-   "country": "Nepal",
-   "lat": 27.7,
-   "lng": 85.3,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "5cf88480e5",
-   "intakes": [
-    {
-     "label": "2027",
-     "deadline": "2026-12-25",
-     "link": "https://resartis.org/open-call/air_mcube-international-artists-residency-2027-nepal-2/"
-    },
-    {
-     "label": "2027",
-     "deadline": "2026-12-25",
-     "link": "https://resartis.org/open-call/air_mcube-international-artists-residency-2027-nepal/"
-    }
-   ],
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "Braga Romana Part One | 25 May – 31 May 2027",
-   "link": "https://resartis.org/open-call/braga-romana-part-one-25-may-31-may-2027/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-25",
-   "country": "Portugal",
-   "lat": 38.7,
-   "lng": -9.1,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "4b86542fd5",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "Belgrade PETIT Studio Residency WRITERS, CURATORS, THINKER, PHOTOGRAPHERS, ARTISTS DESIGNERS",
-   "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-35/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Serbia",
-   "lat": 44.8,
-   "lng": 20.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "104ff0a7db",
-   "intakes": [
-    {
-     "label": "2026-12-26",
-     "deadline": "2026-12-26",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-35/"
-    },
-    {
-     "label": "2026-12-29",
-     "deadline": "2026-12-29",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-36/"
-    },
-    {
-     "label": "2027-01-02",
-     "deadline": "2027-01-02",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-20/"
-    },
-    {
-     "label": "2027-01-19",
-     "deadline": "2027-01-19",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-37/"
-    },
-    {
-     "label": "2027-02-01",
-     "deadline": "2027-02-01",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-10/"
-    },
-    {
-     "label": "2027-02-15",
-     "deadline": "2027-02-15",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-31/"
-    },
-    {
-     "label": "2027-02-28",
-     "deadline": "2027-02-28",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-30/"
-    },
-    {
-     "label": "2027-03-01",
-     "deadline": "2027-03-01",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-4/"
-    },
-    {
-     "label": "2027-03-09",
-     "deadline": "2027-03-09",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-29/"
-    },
-    {
-     "label": "2027-03-22",
-     "deadline": "2027-03-22",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-28/"
-    },
-    {
-     "label": "2027-03-31",
-     "deadline": "2027-03-31",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-27/"
-    },
-    {
-     "label": "2027-04-06",
-     "deadline": "2027-04-06",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-26/"
-    },
-    {
-     "label": "2027-04-19",
-     "deadline": "2027-04-19",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-25/"
-    },
-    {
-     "label": "2027-05-02",
-     "deadline": "2027-05-02",
-     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-24/"
-    }
-   ],
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "Collective Micro-Residency for Expanded Photography",
-   "link": "https://resartis.org/open-call/collective-micro-residency-for-expanded-photography/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Argentina",
-   "lat": -34.6,
-   "lng": -58.4,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "0e1809527b",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "EXPANDED PHOTOGRAPHY RESEARCH RESIDENCY Japan | 2027–2028",
-   "link": "https://resartis.org/open-call/expanded-photography-research-residency-japan-2027-2028/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Japan",
-   "lat": 35.7,
-   "lng": 139.7,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "17d8e920e8",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "FotoComBA 2027 International Program in Expanded Photography (Asynchronous Format)",
-   "link": "https://resartis.org/open-call/online-residency-expanded-photography/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Online",
-   "lat": null,
-   "lng": null,
-   "approx": false,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "a8486d27c0",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "FotoComBA | Programa Internacional de Fotografía Expandida (only in spanish) Exposición en galería",
-   "link": "https://resartis.org/open-call/fotocomba-programa-internacional-de-fotografia-expandida-only-in-spanish-exposicion-en-galeria/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Online",
-   "lat": null,
-   "lng": null,
-   "approx": false,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "e52ab33388",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "FotoCreativaBA Buenos Aires | Expanded Photography | Gallery exhibition",
-   "link": "https://resartis.org/open-call/fotocreativaba-buenos-aires-expanded-photography-gallery-exhibition/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Argentina",
-   "lat": -34.6,
-   "lng": -58.4,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "9eca4a57df",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "INTERNATIONAL PROGRAM IN EXPANDED PHOTOGRAPHY (online) + ART RESIDENCY IN CHINA (on-site)",
-   "link": "https://resartis.org/open-call/international-residency-program-in-expanded-photography/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "China",
-   "lat": 31.2,
-   "lng": 121.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "9b2fb887e3",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "Textile Art Residency, Arraiolos Portugal, 2027",
-   "link": "https://resartis.org/open-call/textile-art-arraiolos-portugal-2026/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-26",
-   "country": "Portugal",
-   "lat": 38.7,
-   "lng": -9.1,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "363e12a360",
-   "seen": "2026-12-22"
-  },
   {
    "kind": "residency",
    "title": "AEGEAN FUTURES – 2027 Art Residency in Greece",
@@ -433,30 +129,13 @@
      "label": "2027-05-03",
      "deadline": "2027-05-03",
      "link": "https://resartis.org/open-call/belgrade-art-studio-residency-35/"
+    },
+    {
+     "label": "2027-05-17",
+     "deadline": "2027-05-17",
+     "link": "https://resartis.org/open-call/belgrade-art-studio-residency-34/"
     }
    ],
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "Last min. New Year partially sponsored residency in the heart of Venice no deadline",
-   "link": "https://resartis.org/open-call/site-specific-sponsored-residencies-in-venice-for-artists-writers-and-researchers-create-and-present-in-the-heart-of-the-venetian-ghetto/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-27",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "671ca1699d",
    "seen": "2026-12-22"
   },
   {
@@ -602,28 +281,6 @@
    "fee": null,
    "relay": null,
    "id": "c2eee6bc33",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "January Last min. Partially sponsored residency in the heart of Venice",
-   "link": "https://resartis.org/open-call/january-last-min-partially-sponsored-residency-in-the-heart-of-venice/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-28",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "9018ac62b5",
    "seen": "2026-12-22"
   },
   {
@@ -779,6 +436,100 @@
    "relay": null,
    "id": "5845f909bb",
    "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "Belgrade PETIT Studio Residency WRITERS, CURATORS, THINKER, PHOTOGRAPHERS, ARTISTS DESIGNERS",
+   "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-36/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-29",
+   "country": "Serbia",
+   "lat": 44.8,
+   "lng": 20.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "134c09eb40",
+   "intakes": [
+    {
+     "label": "2026-12-29",
+     "deadline": "2026-12-29",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-36/"
+    },
+    {
+     "label": "2027-01-02",
+     "deadline": "2027-01-02",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-20/"
+    },
+    {
+     "label": "2027-01-19",
+     "deadline": "2027-01-19",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-37/"
+    },
+    {
+     "label": "2027-02-01",
+     "deadline": "2027-02-01",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-10/"
+    },
+    {
+     "label": "2027-02-15",
+     "deadline": "2027-02-15",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-31/"
+    },
+    {
+     "label": "2027-02-28",
+     "deadline": "2027-02-28",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-30/"
+    },
+    {
+     "label": "2027-03-01",
+     "deadline": "2027-03-01",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-4/"
+    },
+    {
+     "label": "2027-03-09",
+     "deadline": "2027-03-09",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-29/"
+    },
+    {
+     "label": "2027-03-22",
+     "deadline": "2027-03-22",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-28/"
+    },
+    {
+     "label": "2027-03-31",
+     "deadline": "2027-03-31",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-27/"
+    },
+    {
+     "label": "2027-04-06",
+     "deadline": "2027-04-06",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-26/"
+    },
+    {
+     "label": "2027-04-19",
+     "deadline": "2027-04-19",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-25/"
+    },
+    {
+     "label": "2027-05-02",
+     "deadline": "2027-05-02",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-24/"
+    },
+    {
+     "label": "2027-05-24",
+     "deadline": "2027-05-24",
+     "link": "https://resartis.org/open-call/belgrade-petit-studio-residency-writers-curators-thinker-photographers-artists-designers-23/"
+    }
+   ],
+   "seen": "2026-12-27"
   },
   {
    "kind": "group",
@@ -1077,6 +828,28 @@
   },
   {
    "kind": "residency",
+   "title": "Collective Micro-Residency for Expanded Photography",
+   "link": "https://resartis.org/open-call/collective-micro-residency-for-expanded-photography/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-30",
+   "country": "Argentina",
+   "lat": -34.6,
+   "lng": -58.4,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "0e1809527b",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
    "title": "Collective residency",
    "link": "https://resartis.org/open-call/collective-residency/",
    "source": "resartis",
@@ -1099,6 +872,94 @@
   },
   {
    "kind": "residency",
+   "title": "EXPANDED PHOTOGRAPHY RESEARCH RESIDENCY Japan | 2027–2028",
+   "link": "https://resartis.org/open-call/expanded-photography-research-residency-japan-2027-2028/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-30",
+   "country": "Japan",
+   "lat": 35.7,
+   "lng": 139.7,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "17d8e920e8",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "FotoComBA 2027 International Program in Expanded Photography (Asynchronous Format)",
+   "link": "https://resartis.org/open-call/online-residency-expanded-photography/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-30",
+   "country": "Online",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "a8486d27c0",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "FotoComBA | Programa Internacional de Fotografía Expandida (only in spanish) Exposición en galería",
+   "link": "https://resartis.org/open-call/fotocomba-programa-internacional-de-fotografia-expandida-only-in-spanish-exposicion-en-galeria/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-30",
+   "country": "Online",
+   "lat": null,
+   "lng": null,
+   "approx": false,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "e52ab33388",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "FotoCreativaBA Buenos Aires | Expanded Photography | Gallery exhibition",
+   "link": "https://resartis.org/open-call/fotocreativaba-buenos-aires-expanded-photography-gallery-exhibition/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-30",
+   "country": "Argentina",
+   "lat": -34.6,
+   "lng": -58.4,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "9eca4a57df",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
    "title": "Four Seasons Writers’ and Artists’ Residencies in The Southwest French Countryside",
    "link": "https://resartis.org/open-call/spring-writers-artists-residencies-in-the-french-countryside/",
    "source": "resartis",
@@ -1117,6 +978,28 @@
    "fee": null,
    "relay": null,
    "id": "8e0887dae8",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "INTERNATIONAL PROGRAM IN EXPANDED PHOTOGRAPHY (online) + ART RESIDENCY IN CHINA (on-site)",
+   "link": "https://resartis.org/open-call/international-residency-program-in-expanded-photography/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-30",
+   "country": "China",
+   "lat": 31.2,
+   "lng": 121.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "9b2fb887e3",
    "seen": "2026-12-22"
   },
   {
@@ -1715,6 +1598,28 @@
   },
   {
    "kind": "residency",
+   "title": "Last min. New Year partially sponsored residency in the heart of Venice no deadline!",
+   "link": "https://resartis.org/open-call/site-specific-sponsored-residencies-in-venice-for-artists-writers-and-researchers-create-and-present-in-the-heart-of-the-venetian-ghetto/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "671ca1699d",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
    "title": "Last minute call in December 2026 for Old school in Hrisey, Iceland",
    "link": "https://resartis.org/open-call/last-minute-call-in-december-2026-for-old-school-in-hrisey-iceland/",
    "source": "resartis",
@@ -2001,6 +1906,28 @@
   },
   {
    "kind": "residency",
+   "title": "Partially sponsored residency at La Storta housing and exhibition space in the heart of Venice",
+   "link": "https://resartis.org/open-call/open-call-2026-27-live-create-exhibit-in-venice-fully-partially-sponsored-residencies-special-program/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2026-12-31",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "453c36e0c0",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
    "title": "People, Place and Pilgrimage",
    "link": "https://resartis.org/open-call/people-place-and-pilgrimage/",
    "source": "resartis",
@@ -2111,28 +2038,6 @@
   },
   {
    "kind": "residency",
-   "title": "Spring Awakening Part One | 4 May – 10 May 2027",
-   "link": "https://resartis.org/open-call/spring-awakening-create-connect-belong-4-10-may-2027/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-31",
-   "country": "Portugal",
-   "lat": 38.7,
-   "lng": -9.1,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "efb5a6065e",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
    "title": "SÍM Guesthouse",
    "link": "https://resartis.org/open-call/sim-guesthouse-2/",
    "source": "resartis",
@@ -2151,28 +2056,6 @@
    "fee": null,
    "relay": null,
    "id": "d06342ee17",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "São João Traditions Part Two | 22 Jun – 28 Jun 2027",
-   "link": "https://resartis.org/open-call/sao-joao-traditions-part-two-22-jun-28-jun-2027/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2026-12-31",
-   "country": "Portugal",
-   "lat": 38.7,
-   "lng": -9.1,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "dc546e1e62",
    "seen": "2026-12-22"
   },
   {
@@ -3566,6 +3449,28 @@
   },
   {
    "kind": "residency",
+   "title": "LADAKH – Closer to the moon – 2027",
+   "link": "https://resartis.org/open-call/ladakh-closer-to-the-moon/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-15",
+   "country": "India",
+   "lat": 19.1,
+   "lng": 72.9,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "ed26ce5601",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
    "title": "OPEN CALL Annular Solar Eclipse – 3 WEEKS residency – We-Che Art Residency – Patagonia",
    "link": "https://resartis.org/open-call/open-call-annular-solar-eclipse-3-weeks-residency-we-che-art-residency-patagonia/",
    "source": "resartis",
@@ -4014,6 +3919,28 @@
   },
   {
    "kind": "residency",
+   "title": "Residencies in Rural Tuscany for 2027",
+   "link": "https://resartis.org/open-call/autumn-and-winter-residencies-in-rural-tuscany-for-2026/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-21",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "4fd8ef7661",
+   "seen": "2026-12-26"
+  },
+  {
+   "kind": "residency",
    "title": "Woven Letter Online Residency",
    "link": "https://resartis.org/open-call/woven-letter-online-residency/",
    "source": "resartis",
@@ -4120,6 +4047,28 @@
    "fee": null,
    "relay": null,
    "id": "66e36fd054",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "Braga Romana | Rediscover Your Artistic Perspective | Part One | 18–24 May 2027 (provisional)",
+   "link": "https://resartis.org/open-call/braga-romana-part-one-25-may-31-may-2027/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-31",
+   "country": "Portugal",
+   "lat": 38.7,
+   "lng": -9.1,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "4b86542fd5",
    "seen": "2026-12-22"
   },
   {
@@ -4344,28 +4293,6 @@
   },
   {
    "kind": "residency",
-   "title": "Partially sponsored residency at La Storta housing and exhibition space in the heart of Venice",
-   "link": "https://resartis.org/open-call/open-call-2026-27-live-create-exhibit-in-venice-fully-partially-sponsored-residencies-special-program/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2027-01-31",
-   "country": "Italy",
-   "lat": 43.0,
-   "lng": 12.5,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "453c36e0c0",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
    "title": "Retiro de invierno para escritores",
    "link": "https://resartis.org/open-call/retiro-de-invierno-para-escritores/",
    "source": "resartis",
@@ -4410,7 +4337,29 @@
   },
   {
    "kind": "residency",
-   "title": "Spring Awakening Part Two | 11 May – 17 May 2027",
+   "title": "Spring Awakening | Reconnect with Your Creativity | Part One | 4–10 May 2027",
+   "link": "https://resartis.org/open-call/spring-awakening-create-connect-belong-4-10-may-2027/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-31",
+   "country": "Portugal",
+   "lat": 38.7,
+   "lng": -9.1,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "efb5a6065e",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "Spring Awakening | Reconnect with Your Creativity | Part Two | 11–17 May 2027",
    "link": "https://resartis.org/open-call/spring-awakening-part-two-11-may-17-may-2027/",
    "source": "resartis",
    "sources": [
@@ -4432,7 +4381,29 @@
   },
   {
    "kind": "residency",
-   "title": "São João Traditions Part One | 15 Jun – 21 Jun 2027",
+   "title": "São João Traditions | Create in Community | Part One | 22–28 June 2027",
+   "link": "https://resartis.org/open-call/sao-joao-traditions-part-two-22-jun-28-jun-2027/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-01-31",
+   "country": "Portugal",
+   "lat": 38.7,
+   "lng": -9.1,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "dc546e1e62",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "São João Traditions | Create in Community | Part Two | 29 June–5 July 2027",
    "link": "https://resartis.org/open-call/sao-joao-traditions-part-one-15-jun-21-jun-2027/",
    "source": "resartis",
    "sources": [
@@ -4582,28 +4553,6 @@
    "fee": null,
    "relay": null,
    "id": "948caeb1a6",
-   "seen": "2026-12-22"
-  },
-  {
-   "kind": "residency",
-   "title": "LADAKH – Closer to the moon – 2027",
-   "link": "https://resartis.org/open-call/ladakh-closer-to-the-moon/",
-   "source": "resartis",
-   "sources": [
-    "resartis"
-   ],
-   "deadline": "2027-02-01",
-   "country": "India",
-   "lat": 19.1,
-   "lng": 72.9,
-   "approx": true,
-   "organiser": null,
-   "place_id": null,
-   "city": null,
-   "opens": null,
-   "fee": null,
-   "relay": null,
-   "id": "ed26ce5601",
    "seen": "2026-12-22"
   },
   {
@@ -4806,7 +4755,7 @@
   },
   {
    "kind": "residency",
-   "title": "Braga Romana Part Two | 1 Jun – 7 Jun 2027",
+   "title": "Braga Romana | Rediscover Your Artistic Perspective | Part Two | 25–31 May 2027 (provisional)",
    "link": "https://resartis.org/open-call/braga-romana-part-two-1-jun-7-jun-2027/",
    "source": "resartis",
    "sources": [
@@ -5610,6 +5559,28 @@
   },
   {
    "kind": "residency",
+   "title": "Partially sponsored residency in a cool apartment with gallery space below at the heart of Venice",
+   "link": "https://resartis.org/open-call/january-last-min-partially-sponsored-residency-in-the-heart-of-venice/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-03-15",
+   "country": "Italy",
+   "lat": 43.0,
+   "lng": 12.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "9018ac62b5",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
    "title": "Fall 2027 Artist Residency in Morocco with Green Olive Arts",
    "link": "https://resartis.org/open-call/fall-2027-artist-residency-in-morocco-with-green-olive-arts/",
    "source": "resartis",
@@ -5918,7 +5889,7 @@
   },
   {
    "kind": "residency",
-   "title": "Rivers of Portugal Part One | 6 Jul – 12 Jul 2027",
+   "title": "Rivers of Portugal | Find Space for New Ideas | Part One | 6–12 July 2027",
    "link": "https://resartis.org/open-call/rivers-of-portugal-part-one-6-jul-12-jul-2027/",
    "source": "resartis",
    "sources": [
@@ -6006,7 +5977,7 @@
   },
   {
    "kind": "residency",
-   "title": "Rivers of Portugal Part Two | 13 Jul – 19 Jul 2027",
+   "title": "Rivers of Portugal | Find Space for New Ideas | Part Two | 13–19 July 2027",
    "link": "https://resartis.org/open-call/rivers-of-portugal-part-two-13-jul-19-jul-2027/",
    "source": "resartis",
    "sources": [
@@ -6035,6 +6006,28 @@
     "resartis"
    ],
    "deadline": "2027-05-15",
+   "country": "France",
+   "lat": 46.6,
+   "lng": 2.5,
+   "approx": true,
+   "organiser": null,
+   "place_id": null,
+   "city": null,
+   "opens": null,
+   "fee": null,
+   "relay": null,
+   "id": "fc4d516457",
+   "seen": "2026-12-22"
+  },
+  {
+   "kind": "residency",
+   "title": "Noite Branca | Art, Culture & Connection | Part One | 31 August–6 September 2027",
+   "link": "https://resartis.org/open-call/noite-branca-art-culture-part-one-7-sept-13-sept-2027/",
+   "source": "resartis",
+   "sources": [
+    "resartis"
+   ],
+   "deadline": "2027-05-30",
    "country": null,
    "lat": null,
    "lng": null,
@@ -6045,8 +6038,8 @@
    "opens": null,
    "fee": null,
    "relay": null,
-   "id": "fc4d516457",
-   "seen": "2026-12-22"
+   "id": "9117e6dcad",
+   "seen": "2026-12-27"
   }
  ]
 }

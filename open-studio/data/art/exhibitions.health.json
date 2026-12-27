@@ -1,21 +1,20 @@
 {
- "updated": "2026-12-25",
+ "updated": "2026-12-27",
  "sources": [
   {
    "source": "haifa-museum",
    "place": "haifa-museum-of-art",
    "url": "https://www.hma.org.il/",
-   "browser": "TimeoutError",
-   "status": "unreachable",
-   "shows": 0,
+   "status": "ok",
+   "shows": 5,
    "events": 0
   },
   {
    "source": "tikotin",
    "place": "tikotin-museum-of-japanese-art",
    "url": "https://www.tmja.org.il/",
-   "browser": "TimeoutError",
-   "status": "unreachable",
+   "read": "browser",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -41,7 +40,7 @@
    "place": "tel-aviv-artists-house",
    "url": "https://www.artistshouse.org.il/",
    "status": "ok",
-   "shows": 6,
+   "shows": 7,
    "events": 0
   },
   {
@@ -113,7 +112,7 @@
    "url": "https://www.tamuseum.org.il/he/exhibitions/",
    "read": "browser",
    "status": "ok",
-   "shows": 10,
+   "shows": 9,
    "events": 0
   },
   {
@@ -329,7 +328,7 @@
    "url": "http://www.dvirgallery.com",
    "auto": true,
    "status": "ok",
-   "shows": 4,
+   "shows": 2,
    "events": 0
   },
   {
@@ -346,7 +345,7 @@
    "place": "galeryah-periskop",
    "url": "https://www.periscopedesigngallery.com/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: Error",
    "shows": 0,
    "events": 0
   },
@@ -400,8 +399,8 @@
    "place": "helena-rubinstein-pavilion",
    "url": "https://www.tamuseum.org.il/",
    "auto": true,
-   "status": "nothing found",
-   "shows": 0,
+   "status": "ok",
+   "shows": 1,
    "events": 0
   },
   {
@@ -697,7 +696,7 @@
    "place": "umm-el-fahem-art-gallery",
    "url": "http://ummelfahemgallery.org/",
    "auto": true,
-   "status": "unreachable: TimeoutError",
+   "status": "nothing found",
    "shows": 0,
    "events": 0
   },
@@ -769,7 +768,7 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 130,
+   "messages": 174,
    "matched": 10,
    "unmatched": 13,
    "open_call_mail": 11,
@@ -793,8 +792,8 @@
   {
    "source": "model",
    "model": "qwen2.5:7b",
-   "calls": 15,
-   "seconds": 1214,
+   "calls": 17,
+   "seconds": 816,
    "status": "ok"
   },
   {
@@ -802,7 +801,7 @@
    "place": "(many)",
    "url": "https://www.makore.co.il/browse/category/%D7%AA%D7%A2%D7%A8%D7%95%D7%9B%D7%94",
    "status": "ok",
-   "events": 9
+   "events": 11
   }
  ]
 }

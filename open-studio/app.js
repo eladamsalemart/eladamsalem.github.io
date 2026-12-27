@@ -3,6 +3,7 @@
 // or from window.STUDIO_DATA in a baked preview.
 
 import { cvDoc, cvHas } from './cv.js';
+import { artHere, mapArt, artSnapshot } from './space/art.js';      // (the artists' pictures from the site itself, not from Supabase)
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
@@ -40,10 +41,15 @@ async function loadData() {
 }
 // (the fresh answer, as a promise: the museum waits for it before it hangs its houses, see enterStreet)
 let communityFresh = null;
-function freshCommunity(d) {
-  return communityFresh = communityData().then(c => {
+const FRESH_MS = 600000, stored = k => { try { return localStorage.getItem(k); } catch { return null; } };
+function freshCommunity(d, force) {
+  // (asked for at most every ten minutes: until then the phone's last copy is the answer. After the artist saves, `force` asks at once)
+  if (!force && d.community && Date.now() - +(stored('os-community-at') || 0) < FRESH_MS) return communityFresh = Promise.resolve();
+  // (a first visit while the database doesn't answer: the site's own last copy, not kept as fresh, so the next opening asks again)
+  let live = true;
+  return communityFresh = communityData().catch(async x => { if (d.community && d.community.artists && d.community.artists.length) throw x; live = false; return onSite(await artSnapshot(), await artHere()); }).then(c => {
     const was = JSON.stringify(d.community || { artists: [], works: [], shows: [] }), now = JSON.stringify(c);
-    try { localStorage.setItem('os-community', now); } catch {}
+    try { localStorage.setItem('os-community', now); if (live) localStorage.setItem('os-community-at', Date.now()); } catch {}
     if (now === was) return;
     M = buildModel({ ...d, community: c });
     // (the page being read isn't pulled from under the reader: only a list that can show the new ones is redrawn)
@@ -51,16 +57,18 @@ function freshCommunity(d) {
   }).catch(e => console.warn('community', e));
 }
 const DB = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/', DB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
+const onSite = (c, here) => mapArt({ ...c, works: c.works.map(w => w.model_path ? { ...w, model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : w) }, here);
 async function communityData() {
   const signal = AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined;      // (only ever asked for in the background: the first paint is the phone's last copy)
-  const q = path => fetch(DB + path, { headers: { apikey: DB_KEY }, signal }).then(r => r.ok ? r.json() : []);
-  const [artists, works, shows, hidden] = await Promise.all([
+  // (an answer that isn't one throws, so the phone keeps its last copy: on 26.12 a refused database emptied it)
+  const q = path => fetch(DB + path, { headers: { apikey: DB_KEY }, signal }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const [here, artists, works, shows, hidden] = await Promise.all([artHere(),
     q('artists?select=id,slug,name,discipline,city,country,statement,bio,photo,hero,hero_pos,link,instagram,cv,exhibitions&status=eq.approved'),
     q('works?select=*&order=position'),      // (every column: the 3D ones come with it once the database has them, and an older database never answers 400)
     q('virtual_shows?select=id,kind,slug,title,room,paint,centre,text,curator,works,plinths,starts,ends,owner_id,created_at,on_view,art_ord&status=eq.published'),
     q('app_hidden?select=key'),
   ]);
-  return { artists, works, shows, hidden };
+  return onSite({ artists, works, shows, hidden }, here);
 }
 
 // --- model -----------------------------------------------------------------
@@ -699,17 +707,18 @@ function tourHook(hash) {
 }
 
 // === the museum on Home ====================================================================================================
-// What the owner publishes on the Desk (museum_slots: live, inside its dates) is asked for afresh every time Home or the museum
-// opens, past every cache, so a publish shows on the next opening. The last answer is kept on the phone: Home draws it at once
+// What the owner publishes on the Desk (museum_slots: live, inside its dates) is asked for when Home or the museum opens, at most
+// every ten minutes on one phone (27.12, to stay inside the free plan), so a publish shows within ten minutes. The last answer is kept on the phone: Home draws it at once
 // and corrects it when the fresh one arrives, and a phone with no signal still gets the museum as it was last published.
 const MUSEUM_KEY = 'os-museum';
 const museumKept = () => { try { const k = JSON.parse(localStorage.getItem(MUSEUM_KEY)); if (k && Array.isArray(k.slots)) return k.slots; } catch {} return null; };
 async function liveSlots() {
+  try { const k = JSON.parse(stored(MUSEUM_KEY)); if (k && Array.isArray(k.slots) && Date.now() - k.at < FRESH_MS) return k.slots; } catch {}
   try {
     const r = await fetch(DB + 'museum_slots?select=slot,app_slug,colour,content,published_at&live=eq.true&order=slot',
       { headers: { apikey: DB_KEY }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined });
     if (!r.ok) throw new Error(r.status);
-    const slots = await r.json();
+    const slots = mapArt(await r.json(), await artHere());
     try { localStorage.setItem(MUSEUM_KEY, JSON.stringify({ at: Date.now(), slots })); } catch {}
     return slots;
   } catch { return museumKept() || []; }
@@ -1745,7 +1754,7 @@ document.addEventListener('click', async ev => {
 });
 
 const returning = /[?&](code|token_hash|error_description)=/.test(location.search) ? import('./auth.js').then(m => m.finishReturn()).catch(() => {}) : Promise.resolve();
-Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); window.addEventListener('studio-saved', () => freshCommunity(d)); window.addEventListener('studio-models', () => freshCommunity(d)); })
+Promise.all([loadData(), returning]).then(([d]) => { M = buildModel(d); render(); window.addEventListener('hashchange', render); freshCommunity(d); window.addEventListener('studio-saved', () => freshCommunity(d, true)); window.addEventListener('studio-models', () => freshCommunity(d)); })
   .then(() => {
     // the Improve / Keep note control (auth.js), for a signed-in person; never in an inspection
     const fb = () => { if ((signedIn() || location.hash.startsWith('#/welcome')) && !/[?&]inspect(=|&|$)/.test(location.search)) import('./auth.js').then(m => m.mountFeedback()).catch(() => {}); };

@@ -8,9 +8,17 @@
 //   opt.small(url)              -> `url#768` when a 768 px copy exists (load() reads the hint), else null
 //   opt.relief(url, done)       -> the work's varnish relief (normal map), when the server made one
 //   opt.bytes(texture)          -> what it holds in graphics memory
+import { artHere } from './art.js';
 const APP = new URL('../', import.meta.url);
 const BUCKET = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/';
-let manifests = null;
+let manifests = null, here = u => u;
+// the artists' copies as the site lists them; Supabase's own list only when the site has none
+const readManifests = () => getJson(new URL('data/tex.json', APP), 4000).then(async s => {
+  here = await artHere();
+  let b = await getJson(new URL('/open-studio-art/opt.json', location.origin), 4000);
+  if (!(b && b.tex && Object.keys(b.tex).length)) b = s && s.bucket ? await getJson(BUCKET + 'opt/manifest.json', 4000) : null;
+  return { site: (s && s.tex) || {}, bucket: (b && b.tex) || {} };
+});
 // ONE KTX2 loader for the whole page (the pictures, the material tiles, the public works' models): three warns of several, each holds its own worker pool
 let sharedKtx = null;
 export async function sharedKtx2(renderer) {
@@ -26,6 +34,8 @@ function keyOf(url) {
   const u = String(url || '').split('#')[0].split('?')[0];
   const b = u.indexOf('/storage/v1/object/public/works/');
   if (b >= 0) return ['bucket', decodeURIComponent(u.slice(b + '/storage/v1/object/public/works/'.length))];
+  const a = u.indexOf('/open-studio-art/works/');      // (the site's own copy of an artist's picture)
+  if (a >= 0) return ['bucket', decodeURIComponent(u.slice(a + '/open-studio-art/works/'.length))];
   let p = u;
   if (/^https?:/.test(u)) { const x = new URL(u); if (x.origin !== location.origin && !/eladamsalem\.com$/.test(x.hostname)) return null; p = x.pathname; }
   p = p.replace(/^\/+/, '');
@@ -35,10 +45,7 @@ function keyOf(url) {
 
 export async function texOpt({ THREE, renderer, src = u => u }) {
   const off = new URLSearchParams(location.search).has('notexopt');      // (?notexopt: the room as it loaded before, for comparing)
-  if (!manifests) manifests = getJson(new URL('data/tex.json', APP), 4000).then(async s => {      // (the artists' manifest only once the site's says it exists)
-    const b = s && s.bucket ? await getJson(BUCKET + 'opt/manifest.json', 4000) : null;
-    return { site: (s && s.tex) || {}, bucket: (b && b.tex) || {} };
-  });
+  if (!manifests) manifests = readManifests();
   const man = off ? { site: {}, bucket: {} } : await manifests;
   const plain = new THREE.TextureLoader(), aniso = renderer.capabilities.getMaxAnisotropy();
   let ktx = null;
@@ -62,7 +69,7 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
     return null;
   })());
   const entry = url => { const k = keyOf(url); return k ? [k[0], man[k[0]][k[1]]] : [null, null]; };
-  const at = (where, p) => (where === 'bucket' ? BUCKET + p : new URL(p, APP).href);
+  const at = (where, p) => (where === 'bucket' ? here(BUCKET + p) : new URL(p, APP).href);
   const hint = url => { const m = /#(\d+)$/.exec(String(url || '')); return m ? +m[1] : 0; };
 
   const loadPlain = (u, color) => new Promise(res => plain.load(u, t => { t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; res(t); }, undefined, () => res(null)));
@@ -108,10 +115,7 @@ export async function texOpt({ THREE, renderer, src = u => u }) {
 // loads a whole original only to read its proportions or to see whether it needs shrinking
 export async function sizeKnown(url) {
   if (new URLSearchParams(location.search).has('notexopt')) return null;
-  if (!manifests) manifests = getJson(new URL('data/tex.json', APP), 4000).then(async s => {      // (the artists' manifest only once the site's says it exists)
-    const b = s && s.bucket ? await getJson(BUCKET + 'opt/manifest.json', 4000) : null;
-    return { site: (s && s.tex) || {}, bucket: (b && b.tex) || {} };
-  });
+  if (!manifests) manifests = readManifests();
   const m = await manifests, k = keyOf(url), e = k && m[k[0]][k[1]];
   return e && e.w ? [e.w, e.h] : null;
 }

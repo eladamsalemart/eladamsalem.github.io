@@ -79,7 +79,7 @@ export async function upload(blob, pair) {
   const id = crypto.randomUUID(), [full, small] = pair ? [{ blob, w: 0, h: 0 }, { blob: pair }] : await Promise.all([shrink(blob, 2600), shrink(blob, 640, 0.82)]);
   const put = async (b, name) => {
     const path = `${user.id}/${name}`;
-    const { error } = await c.storage.from('works').upload(path, b, { contentType: 'image/jpeg', upsert: false });
+    const { error } = await c.storage.from('works').upload(path, b, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });      // (a new picture always gets a new name: phones may keep it for a year)
     if (error) throw error;
     return c.storage.from('works').getPublicUrl(path).data.publicUrl;
   };

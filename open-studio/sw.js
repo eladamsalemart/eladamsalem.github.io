@@ -1,7 +1,8 @@
 // Open Studio offline support. Pages, scripts and data come from the network first, so every push
 // reaches the phone on the next open; images, space textures and libraries are kept once seen.
-const VERSION = 'open-studio-7b9fab1';
-const SHELL = ['./', 'index.html', 'app.js', 'sky.js', 'tour.js', 'artist.js', 'studio-page.js', 'cv.js', 'space/space.js', 'space/synth.js', 'space/plinths.js', 'space/viewer3d.js', 'space/outdoors.js', 'space/props.js', 'space/hang-editor.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+const VERSION = 'open-studio-8d848af';
+const ART = 'open-studio-art', ART_MAX = 300;      // the artists' pictures: kept across versions (each has its own name for good), the oldest leave first
+const SHELL = ['./', 'index.html', 'app.js', 'sky.js', 'tour.js', 'artist.js', 'studio-page.js', 'cv.js', 'space/space.js', 'space/synth.js', 'space/plinths.js', 'space/viewer3d.js', 'space/art.js', 'space/outdoors.js', 'space/props.js', 'space/hang-editor.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -9,13 +10,24 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== ART).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 const keep = (req, res) => {
   if (res && (res.ok || res.type === 'opaque')) caches.open(VERSION).then(c => c.put(req, res));
 };
+
+// an artist's picture: from the phone when it was seen before. Asked for with CORS, so one copy serves both a page's <img> and a
+// 3D room's texture (and its real size is counted); a refused answer is passed on and never kept
+const ART_RE = /\.supabase\.co\/storage\/v1\/object\/public\/works\/(?![^?]*\/opt\/)[^?]+\.(jpe?g|png|webp)$/i;
+async function art(req) {
+  const c = await caches.open(ART).catch(() => null), hit = c && await c.match(req.url).catch(() => null);
+  if (hit) return hit;
+  let res; try { res = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); } catch { return fetch(req); }
+  if (c && res.ok) { const copy = res.clone(); c.put(req.url, copy).then(() => c.keys()).then(k => Promise.all(k.slice(0, Math.max(0, k.length - ART_MAX)).map(x => c.delete(x)))).catch(() => {}); }
+  return res;
+}
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -27,6 +39,7 @@ self.addEventListener('fetch', e => {
   if (url.hostname === 'tiles.openfreemap.org') return;
   // directions are asked for afresh each time: never kept
   if (url.hostname === 'routing.openstreetmap.de') return;
+  if (ART_RE.test(req.url)) { e.respondWith(art(req)); return; }
   // signing in: always the live answer, never kept
   if (url.hostname.endsWith('.supabase.co')) return;
   const lasting = /\.(png|jpe?g|webp|avif|gif|svg|woff2?|ttf)$/i.test(url.pathname)
