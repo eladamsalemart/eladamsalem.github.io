@@ -37,12 +37,14 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     return m;
   }
   // (re)open the room on the current state, standing where the artist stood
-  let opening = false, again = false;
+  // (left: the artist closed the editor. A drawing still under way then ends quietly: it must never open the room again over the page)
+  let opening = false, again = false, left = false;
   async function open() {
+    if (left) return;
     if (opening) { again = true; return; }             // one drawing at a time; a change made meanwhile is drawn right after
     opening = true;
     try { await open1(); } finally { opening = false; }
-    if (again) { again = false; outerSel = ctl && ctl.sel ? ctl.sel() : outerSel; await open(); }
+    if (again && !left) { again = false; outerSel = ctl && ctl.sel ? ctl.sel() : outerSel; await open(); }
   }
   async function open1() {
     let next = await build();
@@ -51,12 +53,13 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       if (sig(st) === was) break;
       next.revoke(); next = await build();      // (what the drag changed: drawn again with it)
     }
+    if (left) return next.revoke();
     const was = view, keepPose = ctl && ctl.api ? ctl.api.pose() : null;
     if (ctl && ctl.api) { outerSel = ctl.sel(); outerPop = ctl.pop(); }      // (what the artist chose or opened while the room was being drawn stays)
     if (was) { was.close(); made.revoke(); }
     made = next; pose = keepPose;
     ctl = controller();
-    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { made.revoke(); onExit(); }, editor: ctl, exitLabel: T('Done') });
+    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { left = true; made.revoke(); onExit(); }, editor: ctl, exitLabel: T('Done') });
     window.__spaceView = view; window.__he = ctl;
   }
 
@@ -800,5 +803,5 @@ export async function openHangEditor({ design, library, state, src, shape, openS
 
   // the first time: a work or a plinth just added stays selected after the room is rebuilt
   await open();
-  return { close: () => view && view.close() };
+  return { close: () => { left = true; if (view) view.close(); } };
 }
