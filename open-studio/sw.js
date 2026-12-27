@@ -1,6 +1,6 @@
 // Open Studio offline support. Pages, scripts and data come from the network first, so every push
 // reaches the phone on the next open; images, space textures and libraries are kept once seen.
-const VERSION = 'open-studio-2183ae7';
+const VERSION = 'open-studio-2e64731';
 const ART = 'open-studio-art', ART_MAX = 300;      // the artists' pictures: kept across versions (each has its own name for good), the oldest leave first
 const SHELL = ['./', 'index.html', 'app.js', 'sky.js', 'tour.js', 'artist.js', 'studio-page.js', 'add-work.js', 'work-kinds.js', 'cv.js', 'space/space.js', 'space/synth.js', 'space/plinths.js', 'space/viewer3d.js', 'space/art.js', 'space/outdoors.js', 'space/props.js', 'space/hang-editor.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
