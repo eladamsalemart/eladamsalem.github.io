@@ -44,13 +44,28 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm install --no-save --no-package-lock playwright@1.56.1 >/dev/null
           npx playwright install --with-deps chromium >/dev/null
+      - name: The artists' pictures from earlier runs (not downloaded from Supabase again; new ones each week)
+        id: week
+        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/os-pictures
+          key: os-pictures-${{ steps.week.outputs.w }}-${{ github.run_id }}
+          restore-keys: os-pictures-${{ steps.week.outputs.w }}-
       - name: Walk the app as a phone
         id: walk
         continue-on-error: true
         env:
+          PICTURES_DIR: /tmp/os-pictures
           NODE_PATH: /tmp/pw/node_modules
           ROBOT_ONLY: ${{ github.event.inputs.only }}
         run: node studio/robot/robot.cjs https://eladamsalem.com/open-studio/ studio/health/robot | tee "$RUNNER_TEMP/robot.txt"
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/os-pictures
+          key: os-pictures-${{ steps.week.outputs.w }}-${{ github.run_id }}-${{ github.job }}
+        continue-on-error: true
       - name: Keep the night's files for two weeks
         if: always()
         uses: actions/upload-artifact@v4
