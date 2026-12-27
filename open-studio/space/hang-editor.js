@@ -5,6 +5,7 @@
 // plinths { id, x, z, size: 's' | 'm' | 'l', work }.
 // Works with touch and mouse: one finger drags a work or a plinth, a drag on the empty wall looks around, two fingers
 // pinch to zoom (all the viewer's own).
+import { isShelf } from './shelf.js';
 import { buildRoom, sizeOf, PLINTHS, PLINTH_LIMITS, plinthDims, STAND, isStand, WALL_TEXT, TEXT_FONTS } from './synth.js';
 import { t as T } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
@@ -63,7 +64,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     let api = null, sel = outerSel, drag = null, tap = null, ui = null, pop = outerPop, noteT = 0, outline = null, guides = null, plan = false, pdrag = null;
     const builtStands = Object.fromEntries(st.plinths.filter(isStand).map(q => [q.id, { x: q.x, z: q.z, rot: q.rot, len: q.len }]));
     outerPop = '';
-    const sizes = {}; made.spec.works.forEach(h => { sizes[h.id] = [h.measured[0] / 100, h.measured[1] / 100]; });
+    const sizes = {}; made.spec.works.forEach(h => { sizes[h.id] = [(h.shelf ? h.shelf.w : h.measured[0]) / 100, h.measured[1] / 100]; });
     const blocks = made.spec.blocks || {};
     const H = made.spec.room.height, W = made.spec.room.x1, D = made.spec.room.z1;
     const wallOf = name => api.surfaces.find(s => s.kind === 'wall' && s.name === name);
@@ -287,7 +288,8 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     async function addWork(id, quiet) {
       const w = byId(id); if (!w) return;
       const pre = clone(st); let turn = null, near = null;
-      if (w.kind === 'object') {
+      if (isShelf(w)) st.ids.push(id);      // (a work on its shelf: buildRoom finds it the widest free stretch of wall, then it is moved as a painting is)
+      else if (w.kind === 'object') {
         let q = sel && sel.k === 'plinth' ? stPlinth(sel.id) : null; if (q && q.work) q = null;
         if (q) q.work = id;
         else { const { f, p } = centreAhead(), n = quiet ? st.plinths.filter(o => !o.kind).length : 0; st.plinths.push({ id: 'p-' + id, x: p.x + f.x * 2.2 + n * 1.2, z: p.z + f.z * 2.2, size: 'm', work: id });
@@ -315,7 +317,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
         st.ids.push(id); st.placements[id] = { wall: hw.wall.name, a: +a.toFixed(3), y: design.centre / 100 }; sizes[id] = [ww, sz.h / 100];
       }
       if (quiet) return;
-      push(pre); save(); sel = { k: w.kind === 'object' ? 'plinth' : 'work', id: w.kind === 'object' ? 'p-' + id : id }; pop = ''; outerSel = sel; if (plan) refresh(); await open();      // (on the plan it is there at once: the room is drawn behind it)
+      push(pre); save(); sel = w.kind === 'object' && !isShelf(w) ? { k: 'plinth', id: 'p-' + id } : { k: 'work', id }; pop = ''; outerSel = sel; if (plan) refresh(); await open();      // (on the plan it is there at once: the room is drawn behind it)
       // hung somewhere else than where the artist looked, or far away: turn to it, and walk up to it
       if (turn && ctl && ctl.api) ctl.api.setPose(near ? ctl.api.clamp(V(near)).toArray() : ctl.api.pose().at, turn);
     }

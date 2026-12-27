@@ -3,7 +3,8 @@
 // state: working | waiting | done | paused), from the repository's studio branch (locally: the file beside it). Waiting on
 // the owner first, then working, paused, done. Same look as בדיקות לילה and טלפונים. Hebrew; the tasks stay as written.
 import { api } from './data.js';
-const SRC = new URLSearchParams(location.search).get('work') || (location.pathname.startsWith('/studio/') ? '/studio/health/work.json'
+const own = u => { try { return u && new URL(u, location.href).origin === location.origin ? u : ''; } catch { return ''; } };      // (another copy to read: only from this site, never an address someone put in a link)
+const SRC = own(new URLSearchParams(location.search).get('work')) || (location.pathname.startsWith('/studio/') ? '/studio/health/work.json'
   : 'https://raw.githubusercontent.com/eladamsalemart/eladamsalem.github.io/studio/studio/health/work.json');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const STATE = { working: ['בעבודה', 'yellow'], waiting: ['מחכה', 'red'], paused: ['בהמתנה', 'grey'], done: ['הסתיים', 'green'] };

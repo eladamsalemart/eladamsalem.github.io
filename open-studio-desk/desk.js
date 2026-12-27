@@ -8,6 +8,7 @@
 import { api, APP, guest, abs } from './data.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const webLink = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';      // (only a web page opens: never javascript:)
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const day = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' });
 const ago = t => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d <= 0 ? 'היום' : d === 1 ? 'אתמול' : d < 30 ? `לפני ${d} ימים` : day(t); };
@@ -111,6 +112,7 @@ async function route() {
 
 // --- the queue: everything that waits for a decision -----------------------------------------------------------------------
 const heading = n => n === 0 ? 'הכל מטופל' : n === 1 ? 'דבר אחד מחכה לך' : `${n} דברים מחכים לך`;
+const film = w => w.category === 'Video' && w.video && /^[\w-]+\/video\/[\w-]+\.mp4$/.test(w.video.src || '') ? `<video controls preload="none" playsinline poster="${esc(w.thumb || w.image)}" src="https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/${esc(w.video.src)}" aria-label="${esc(w.title)}" style="width:100%;max-height:320px;margin-top:8px;background:#1b1a17"></video>` : '';      // (a new video is watched here before it is passed)
 async function queueView() {
   const q = await api.queue(), allShows = await api.shows(), names = new Map((await api.artists()).map(a => [a.id, a.name]));
   q.shows = allShows.filter(s => s.kind === 'artist' && s.status !== 'published' && (s.works || []).length);        // an artist's exhibition that waits to go up
@@ -122,8 +124,8 @@ async function queueView() {
     <div class="acts"><button class="btn p" data-act="pub-show">אשר פרסום</button><a class="btn q" target="_blank" rel="noopener" href="${APP}#/preview/${esc(s.owner_id)}">צפה ↗</a></div></article>`;
   const artist = a => `<article class="card" tabindex="0" data-kind="artist" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-note="${esc(a.note || '')}">
     <div class="hd"><div><div class="kind">אמן/ית מחכה לאישור</div><h2>${esc(a.name)}</h2></div><span class="chip">נשלח ${ago(a.sent_at || a.created_at)}</span></div>
-    <p class="meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi> · ${a.works.length} עבודות${a.instagram ? ` · <a dir="ltr" target="_blank" rel="noopener" href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}">${esc(a.instagram)}</a>` : ''}${a.link ? ` · <a target="_blank" rel="noopener" href="${esc(a.link)}">אתר</a>` : ''}</p>
-    ${a.works.length ? `<div class="th">${a.works.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    <p class="meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi> · ${a.works.length} עבודות${a.instagram ? ` · <a dir="ltr" target="_blank" rel="noopener" href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}">${esc(a.instagram)}</a>` : ''}${webLink(a.link) ? ` · <a target="_blank" rel="noopener" href="${esc(webLink(a.link))}">אתר</a>` : ''}</p>
+    ${a.works.length ? `<div class="th">${a.works.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>${a.works.map(film).join('')}` : ''}
     ${a.statement ? `<p class="stmt" dir="auto">${esc(a.statement)}</p>` : ''}
     <div class="field" data-ask hidden><label class="field">מה לשנות? האמן/ית רואה את זה בסטודיו (עדיף באנגלית)<input name="note" dir="auto" placeholder="e.g. Add sizes to your works, then we'll put you live"></label><div class="acts"><button class="btn p" data-act="send-ask">שלח לאמן/ית</button><button class="btn q" data-act="cancel-ask">ביטול</button></div></div>
     <div class="acts" data-main><button class="btn p" data-act="approve">אשר</button><button class="btn" data-act="ask">בקש שינויים</button><a class="btn q" target="_blank" rel="noopener" href="${APP}#/preview/${esc(a.id)}">צפה בעמוד ↗</a></div></article>`;
@@ -131,7 +133,7 @@ async function queueView() {
     return `<article class="card" tabindex="0" data-kind="works" data-name="${esc(g.name)}">
     <div class="hd"><div><div class="kind">עבודות חדשות לבדיקה</div><h2>${esc(g.name)}</h2></div><span class="chip ok">באוויר</span></div>
     <p class="meta">${g.works.length} עבודות · הקש על תמונה כדי להסתיר אותה${miss ? ` · ${miss} בלי מידות` : ''}</p>
-    <div class="th">${g.works.map(w => `<button type="button" class="tile" data-w="${esc(w.id)}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt=""></button>`).join('')}</div>
+    <div class="th">${g.works.map(w => `<button type="button" class="tile" data-w="${esc(w.id)}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt=""></button>`).join('')}</div>${g.works.map(film).join('')}
     <div class="acts"><button class="btn p" data-act="ok-works">הכל נראה טוב</button></div></article>`; };
   const tour = t => `<article class="card" tabindex="0"><div class="hd"><div><div class="kind">בקשת סיור תלת־ממדי</div><h2>${esc(t.title)}</h2></div><span class="chip">${t.building ? 'בבנייה' : 'ביקש סיור'}</span></div>
     <p class="meta"><bdi>${esc(t.name)}</bdi> · ${t.photos} צילומי הצבה · ${t.extra} קבצים · ${t.video ? 'יש סרטון · ' : ''}${ago(t.at)}</p>
@@ -200,7 +202,7 @@ async function artistsView(sel) {
     $$('#rows .row').forEach(r => r.toggleAttribute('aria-current', r.dataset.id === id));
     const a = rows.find(x => x.id === id), box = $('#detail'); if (!a) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="detail"><div class="hd" style="display:flex;justify-content:space-between;gap:12px;align-items:start"><div><h2>${esc(a.name)}</h2><p class="meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi></p></div><span class="chip ${flagOf(a.status)}">${STATUS[a.status] || a.status}</span></div>
-      <p class="meta">הצטרף/ה ${day(a.created_at)}${a.sent_at ? ` · נשלח לבדיקה ${day(a.sent_at)}` : ''}${a.instagram ? ` · <a dir="ltr" target="_blank" rel="noopener" href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}">${esc(a.instagram)}</a>` : ''}${a.link ? ` · <a target="_blank" rel="noopener" href="${esc(a.link)}">אתר</a>` : ''}</p>
+      <p class="meta">הצטרף/ה ${day(a.created_at)}${a.sent_at ? ` · נשלח לבדיקה ${day(a.sent_at)}` : ''}${a.instagram ? ` · <a dir="ltr" target="_blank" rel="noopener" href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}">${esc(a.instagram)}</a>` : ''}${webLink(a.link) ? ` · <a target="_blank" rel="noopener" href="${esc(webLink(a.link))}">אתר</a>` : ''}</p>
       ${a.statement ? `<p dir="auto">${esc(a.statement)}</p>` : ''}
       ${a.works.length ? `<div class="wk">${a.works.slice(0, 24).map(w => `<figure><img src="${esc(w.thumb || w.image)}" alt=""><span dir="auto">${esc(w.title)}${w.hidden ? ' (מוסתרת)' : ''}</span></figure>`).join('')}</div>` : '<p class="muted">עוד אין עבודות.</p>'}
       ${a.status !== 'approved' && a.status !== 'hidden' ? `<label class="field">הערה לאמן/ית, או מה לשנות (עדיף באנגלית)<input id="dnote" dir="auto" value="${esc(a.note || '')}" placeholder="e.g. Add sizes to your works, then we'll put you live"></label>` : ''}

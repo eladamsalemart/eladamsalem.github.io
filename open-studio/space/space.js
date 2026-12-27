@@ -12,8 +12,11 @@
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const EYE = 1.6, WALK = 1.9, MARGIN = 0.3;     // WALK: metres a second (was 1.3: too slow in a 24 m hall; a stroll through a gallery)
 
+import { fullLink } from '../work-kinds.js';      // (a video's way to the whole work: checked again before it is drawn)
 import { t as T, arrow, medium as MED } from '../i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 // a tour's source line as the pipeline writes it ('Built from 6 installation photos'), in the app's language
+// (a title, a name, a medium is an artist's own text: written into the page as text, never as markup)
+const asText = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const srcText = s => { const m = /^Built from (\d+) installation photos$/.exec(s || ''); return m ? T('Built from {n} installation photos', { n: m[1] }) : T(s || ''); };
 export async function openSpace({ spec, works, src, onClose, onOpenWork, choose, editor, exitLabel, onHotspot, follow }) {
   if (spec.bakedTemplate) return (await import('./baked.js')).openBaked({ spec, works, src, onClose, onOpenWork });      // a room baked in real light (?baked): its own viewer, loaded only here
@@ -27,7 +30,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   root.className = 'sv walk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', T('{title}, 3D space', { title: spec.title }));
   root.innerHTML = `
     <div class="sv-top"><button type="button" class="sv-x">${arrow.back} ${T('Exit')}</button>
-      <div class="sv-t"><b dir="auto">${spec.title}</b><span>${srcText(spec.source)}</span></div>
+      <div class="sv-t"><b dir="auto">${asText(spec.title)}</b><span>${asText(srcText(spec.source))}</span></div>
       <button type="button" class="sv-person" aria-pressed="false" title="${T('A person, for scale')}" aria-label="${T('Show a person for scale')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.2" r="2.4"/><path d="M8.6 8.2h6.8l1.3 6.6-1.9.4-.9-4.2V22h-2.2v-7.6h-.4V22H9.1V11l-.9 4.2-1.9-.4z"/></svg></button>
       <button type="button" class="sv-gyro" hidden aria-pressed="false" title="${T('Look around by moving the phone')}" aria-label="${T('Look around by moving the phone')}">◎</button>
       <button type="button" class="sv-wide" aria-pressed="false" title="${T('Step back: see more of the room')}" aria-label="${T('Wide view, like the 0.5 lens')}">0.5×</button>
@@ -688,6 +691,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   let keepOut = [];
   const buildKeepOut = () => { keepOut = (spec.works || []).map(h => {
     const n = V(h.axes[2]).setY(0).normalize(), x = new THREE.Vector3(-n.z, 0, n.x);
+    if (h.shelf) return { c: V(h.centre).setY(EYE), n, x, hw: h.shelf.w / 200, stop: h.shelf.d / 200 + 0.35 };      // (a shelf stands out of the wall: not through it)
     return { c: V(h.centre).setY(EYE), n, x, hw: h.measured[0] / 200, stop: 0.6 };
   }); };
   buildKeepOut();
@@ -863,8 +867,24 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   const startAt = spec.start ? V([spec.start.pos[0], 0, spec.start.pos[1]]) : null;
   const shadowOf = [];
   const frameOf = [];
+  // films on the walls (film.js) and objects on shelves (shelf.js): each module is read only when the room has one
+  const PJ = (spec.works || []).some(h => h.video) ? (await import('./film.js')) : null, onShelf = (spec.works || []).some(h => h.shelf) ? (await import('./shelf.js')).addShelf : null;
+  const films = PJ && PJ.films({ THREE, root, camera, src, mark: () => { dirty = true; }, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    blocked: (a, c, n) => { const bx = c.x + n.x * 0.1, bz = c.z + n.z * 0.1, X = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);      // (a wall of the plan between the eye and the film)
+      return (spec.solids || []).some(([cx, cz, dx, dz]) => X(a.x, a.z, bx, bz, cx, cz) * X(a.x, a.z, bx, bz, dx, dz) < 0 && X(cx, cz, dx, dz, a.x, a.z) * X(cx, cz, dx, dz, bx, bz) < 0); },
+    onChange: () => root.querySelectorAll('.sv-snd').forEach(sndLabel) });
+  function sndLabel(b) { const p = pieces[+b.dataset.film], on = !!(p && films.soundOn(p.film)); b.setAttribute('aria-pressed', on); b.textContent = on ? T('Turn the sound off') : T('Turn the sound on'); }
+  // an object on a shelf: what the rest of the viewer needs of a work is the same (a mesh to tap, a place to stand, its card)
+  function placeShelf(h, w, order) {
+    const X = V(h.axes[0]), Y = V(h.axes[1]), Z = V(h.axes[2]), centre = V(h.centre), g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.makeBasis(X, Y, Z).setPosition(centre);
+    const { mesh } = onShelf(THREE, g, h, { loadTex, renderer, mark: () => { dirty = true; } }); scene.add(g); g.updateMatrixWorld(true);
+    const spot = new THREE.SpotLight(0xffffff, 3.2, 0, 0.6, 1, 2), facing = new THREE.Vector3(Z.x, 0, Z.z).normalize(), dist = Math.min(Math.max(0.015 * Math.max(...h.measured), 1.4), 5);      // (the spot: for the hang editor's hand only, never in the room)
+    pieces.push({ w, h, mesh, g, spot, centre, stand: clampStand(centre.clone().addScaledVector(facing, dist).setY(EYE), centre.clone().addScaledVector(facing, 0.5)), facing, order, size: { w: h.measured[0], h: h.measured[1] } });
+  }
   await Promise.all((spec.works || []).map(async (h, order) => {
     const w = works.find(x => x.title.toLowerCase() === h.work.toLowerCase()) || { title: h.work, image: h.image, artist: { name: '' }, year: '', medium: '' };
+    if (h.shelf) return placeShelf(h, w, order);
+    const film = h.video ? films.add({ video: h.video, title: h.work, centre: V(h.centre), normal: V(h.axes[2]), r: Math.hypot(...h.measured) / 200 }) : null;
     // a light image first, so the room opens quickly on a phone (the inspection sees the full one at once)
     const first = !inspecting && (opt.small(h.image) || h.imageSmall) || h.image;      // (its 768 px compressed copy, when the server made one)
     // a work is never left out of the room: a failed download is tried again, then the other size, and
@@ -886,15 +906,15 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     g.matrix.makeBasis(X, Y, Z).setPosition(c);
     // front: no diffuse light of its own (that is the measured light), only a faint varnish sheen from the spots
     const front = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, roughness: 0.42, metalness: 0, toneMapped: false });
-    if (got) reliefArm(front, tex.isCompressedTexture ? null : () => tex.image, h.image, false);      // (for a work that has no sharper picture to wait for, it is woken at once below)      // (a compressed picture can't be read back: its relief was made on the server)
+    if (got && !film) reliefArm(front, tex.isCompressedTexture ? null : () => tex.image, h.image, false);      // (for a work that has no sharper picture to wait for, it is woken at once below)      // (a compressed picture can't be read back: its relief was made on the server)
     // up close (more than one screen pixel to each pixel of the image) the image's own detail is brought out
     // a little, as the eye sees paint up close: a gentle sharpening of what is there, nothing added. And the
     // measured light, when there is one.
     const k = light ? (h.lightScale || 1).toFixed(3) : '1.0';
-    front.customProgramCacheKey = () => 'work' + (light ? 'L' + k : '');      // (the shader text differs by whether the work has a measured light and by its scale: one cache key for all of them shared the first compiled program, and a work built without a light sampled a texture it did not have: black)
+    front.customProgramCacheKey = () => 'work' + (light ? 'L' + k : '') + (film ? 'F' : '');      // (the shader text differs by whether the work has a measured light and by its scale: one cache key for all of them shared the first compiled program, and a work built without a light sampled a texture it did not have: black)
     front.onBeforeCompile = sh => {
-      sh.uniforms.lightTex = { value: light }; Object.assign(sh.uniforms, dzl.uniforms(front));
-      sh.fragmentShader = DZ_HEAD + (light ? 'uniform sampler2D lightTex;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      sh.uniforms.lightTex = { value: light }; if (film) Object.assign(sh.uniforms, film.U); Object.assign(sh.uniforms, dzl.uniforms(front));
+      sh.fragmentShader = DZ_HEAD + (film ? PJ.FILM_HEAD : '') + (light ? 'uniform sampler2D lightTex;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         {
           vec2 ts = 1.0 / vec2(textureSize(emissiveMap, 0));
@@ -908,7 +928,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
             totalEmissiveRadiance = max(totalEmissiveRadiance + (c - n) * amt * 1.5, 0.0);
           }
         }${DZ_BODY}
-        ${light ? `totalEmissiveRadiance *= texture2D(lightTex, vEmissiveMapUv).rgb * ${k};` : ''}`);
+        ${film ? PJ.FILM_BODY('totalEmissiveRadiance', 'vEmissiveMapUv') : ''}${light ? `totalEmissiveRadiance *= texture2D(lightTex, vEmissiveMapUv).rgb * ${k};` : ''}`);
     };
     // a larger image of the work, when there is one, is loaded once a visitor comes close enough to see it
     // then the full image, once a visitor nears the work (or the room has been open a few seconds), and the
@@ -942,7 +962,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     } else {
       box = new THREE.Mesh(new THREE.BoxGeometry(wM, hM, dM), [none, none, none, none, front, back]);
       box.userData.kind = 'work';
-      const edges = canvasEdges(wM, hM, dM, h.sides, tex);
+      const edges = film ? canvasEdges(wM, hM, dM, { right: [169, 169, 166], left: [169, 169, 166], top: [207, 207, 203], bottom: [125, 125, 122] }, null) : canvasEdges(wM, hM, dM, h.sides, tex);      // (a film's panel: a plain matte edge)
       g.add(box, ...edges);
       if (full) pendingFull.push({ front, centre: V(h.centre), full, reach: got ? reach : 1e9, defer, first: defer ? first : null, small: tex, edges, title: h.work, mid: h.imageFull && h.image !== h.imageFull && h.image !== first ? h.image : null, bpp: opt.near(full) ? 1.34 : 5.36, span: Math.max(wM, hM), cur: got ? Math.max(tex.image.width, tex.image.height) : 0, ar: got ? tex.image.height / tex.image.width : 1, ax: [X.clone().normalize(), Y.clone().normalize()], wh: [wM, hM], deep: opt.deep(full) || opt.deep(h.image) }); else if (front.userData.rel) reliefWake(front);
     }
@@ -959,7 +979,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const facing = new THREE.Vector3(Z.x, 0, Z.z).normalize();
     const dist = Math.min(Math.max(1.5 * Math.max(wM, hM), 1.4), 5);
     const stand = clampStand(centre.clone().addScaledVector(facing, dist).setY(EYE), centre.clone().addScaledVector(facing, 0.5));
-    pieces.push({ w, h, mesh: box, g, spot, centre, stand, facing, order, size: { w: h.measured[0], h: h.measured[1] } });
+    pieces.push({ w, h, film, mesh: box, g, spot, centre, stand, facing, order, size: { w: h.measured[0], h: h.measured[1] } });
   }));
   // the works' shadows on the wall: ONE mesh for the whole room (a draw call each was the old way). Each work casts a tight contact shadow and a wider soft one,
   // down and a little to the right (the track lights are above and to the left); linear alpha ramps in the vertices, no texture (gap 4, realism pass 2)
@@ -1252,7 +1272,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     root.__turn = () => { if (port.matches && !editor) { turn.hidden = false; setTimeout(off, 4500); turn.addEventListener('pointerdown', off); root.addEventListener('pointerdown', off, { once: true }); } };       // (shown once the room is built)
     port.addEventListener && port.addEventListener('change', off); }
   const fmtSize = p => `${Math.round(p.h.size[1])} × ${Math.round(p.h.size[0])} ${T('cm')}`;   // as recorded
-  const workInfo = p => `<b>${p.w.title}</b><span>${[p.w.artist && p.w.artist.name, p.w.year].filter(Boolean).join(', ')}${p.w.medium ? ' · ' + MED(p.w.medium) : ''}</span><span class="sv-s">${fmtSize(p)}</span>${p.w.slug ? `<button type="button" class="sv-open">${T('Open work')}</button>` : ''}`;
+  const workInfo = p => `<b>${asText(p.w.title)}</b><span>${asText([p.w.artist && p.w.artist.name, p.w.year].filter(Boolean).join(', '))}${p.w.medium ? ' · ' + asText(MED(p.w.medium)) : ''}</span><span class="sv-s">${fmtSize(p)}${p.film ? ' · ' + [T('Video'), PJ.lengthText(p.h.video.seconds)].filter(Boolean).join(' ') : ''}</span>${p.film && p.h.video.sound ? `<button type="button" class="sv-open sv-snd" data-film="${pieces.indexOf(p)}" aria-pressed="${films.soundOn(p.film)}" style="min-height:44px">${films.soundOn(p.film) ? T('Turn the sound off') : T('Turn the sound on')}</button>` : ''}${p.w.video ? fullLink(p.w.video.link, 'sv-full') : ''}${p.w.slug ? `<button type="button" class="sv-open">${T('Open work')}</button>` : ''}`;
   function aimFrom(from, to) { const d = new THREE.Vector3().subVectors(to, from); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }
   aimFrom(pos, look);
   function goFree() { if (!free) { aimFrom(pos, look); tPos.copy(pos); free = true; tUp.set(0, 1, 0); } }
@@ -1276,7 +1296,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       tPos.copy(clampStand(p.centre.clone().addScaledVector(p.facing, d).setY(Math.max(EYE - 0.15, p.centre.y)), p.centre.clone().addScaledVector(p.facing, 0.5)));
       tLook.copy(p.centre);
       $('.sv-info').innerHTML = workInfo(p);
-      const b = $('.sv-open'); if (b) b.onclick = () => onOpenWork(p.w);
+      const b = $('.sv-open:not(.sv-snd)'); if (b) b.onclick = () => onOpenWork(p.w);
     } else {
       const v = views[idx]; tPos.set(...v.pos); tLook.set(...v.look); tUp.set(...(v.up || [0, 1, 0]));
       // show as much of the photo's frame as the screen allows
@@ -1366,7 +1386,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   map.innerHTML = `<rect class="room" x="6" y="6" width="${rw * ms}" height="${rd * ms}" rx="1.5"/>` + (spec.solids || []).map(([ax, az, bx, bz]) => `<line class="stand" x1="${mx(ax)}" y1="${mz(az)}" x2="${mx(bx)}" y2="${mz(bz)}"/>`).join('') + pieces.map((p, i) => {
     const a = new THREE.Vector3(p.facing.z, 0, -p.facing.x).multiplyScalar(p.size.w / 200), c = p.centre;
     const xy = `x1="${mx(c.x - a.x)}" y1="${mz(c.z - a.z)}" x2="${mx(c.x + a.x)}" y2="${mz(c.z + a.z)}"`;
-    return `<line class="work" ${xy}/><line class="hit" data-i="${i}" ${xy}><title>${p.w.title}</title></line>`;
+    return `<line class="work" ${xy}/><line class="hit" data-i="${i}" ${xy}><title>${asText(p.w.title)}</title></line>`;
   }).join('') + '<g class="me"><path d="M0 0 L14 -7 A15.6 15.6 0 0 1 14 7 Z"/><circle r="3.4"/></g>';
   const me = map.querySelector('.me'); let mapAt = '';
   function updateMap() {
@@ -1410,7 +1430,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       const pins = DIR.map((en, k) => `<g class="pin ${en.kind === 'history' ? 'h' : en.kind === 'place' ? 'p' : ''}" data-k="${k}"><circle cx="${mx(en.at[0])}" cy="${mz(en.at[1])}" r="6.2"/><text x="${mx(en.at[0])}" y="${mz(en.at[1]) + 2.8}">${k + 1}</text></g>`).join('');
       big.insertAdjacentHTML('beforeend', pins);
       let list = '', last = '';
-      DIR.forEach((en, k) => { const kind = en.kind || 'room'; if (kind !== last) { list += `<h4>${KIND[kind] || kind}</h4>`; last = kind; } list += `<button type="button" data-k="${k}" class="${kind === 'history' ? 'h' : kind === 'place' ? 'p' : ''}"><i>${k + 1}</i><b>${en.title}</b>${en.note ? `<span>${en.note}</span>` : ''}</button>`; });
+      DIR.forEach((en, k) => { const kind = en.kind || 'room'; if (kind !== last) { list += `<h4>${KIND[kind] || kind}</h4>`; last = kind; } list += `<button type="button" data-k="${k}" class="${kind === 'history' ? 'h' : kind === 'place' ? 'p' : ''}"><i>${k + 1}</i><b>${asText(en.title)}</b>${en.note ? `<span>${asText(en.note)}</span>` : ''}</button>`; });
       dirEl.innerHTML = `<div class="sv-dir-h"><b>${T('The museum')}</b><button type="button" class="sv-dir-x" aria-label="${T('Close the plan')}">×</button></div><div class="sv-dir-p"></div><div class="sv-dir-l">${list}</div>`;
       dirEl.querySelector('.sv-dir-p').append(big);
       dirEl.hidden = false; dirEl.scrollTop = 0;
@@ -1443,7 +1463,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     const p = hit && hit.distance < 5 ? pieces.find(x => x.mesh === hit.object) : null, hs = hit && !p ? (CARDS.find(c => c.mesh === hit.object) || {}).spec : null;
     if ((p || hs || null) === focused) return;
     focused = p || hs || null; const f = p || hs; $('.sv-card').hidden = !f; $('.sv-info').innerHTML = p ? workInfo(p) : hs ? hotInfo(hs) : '';
-    const b = $('.sv-open'); if (b) { if (p) b.onclick = () => onOpenWork(p.w); else if (hs) b.onclick = () => openHot(hs); }
+    const b = $('.sv-open:not(.sv-snd)'); if (b) { if (p) b.onclick = () => onOpenWork(p.w); else if (hs) b.onclick = () => openHot(hs); }
   }
   // a sculpture or an architectural element that opens a card (a hotspot with a model, or kind 'arch'): offered within its reach, and only where the walker can see it
   let CARDS = null;
@@ -1455,6 +1475,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       for (const [cx, cz, dx, dz] of spec.solids || []) { const d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax), d3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx); if (d1 * d2 < 0 && d3 * d4 < 0) return false; } }
     return true;
   }
+  if (films) root.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.sv-snd'), p = b && pieces[+b.dataset.film]; if (p) films.tap(p.film, !films.soundOn(p.film)); });
   root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); idx = 0; show(); });
   $('.sv-next').onclick = () => { stopPlay(); idx++; show(); };
   $('.sv-prev').onclick = () => { stopPlay(); idx--; show(); };
@@ -1531,7 +1552,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     dropHint();
     { const h = HOT.find(q => q.mesh === hit.object); if (h) { openHot(h.spec); return; } }
     if (hit.object === floorMesh) { setMode('walk'); show(); walkTo = clampStand(hit.point.clone().setY(EYE), pos); return; }
-    setMode('works'); idx = pieces.findIndex(p => p.mesh === hit.object); show();
+    setMode('works'); idx = pieces.findIndex(p => p.mesh === hit.object); if (pieces[idx].film) films.tap(pieces[idx].film); show();      // (a film: its sound, inside the touch itself)
   });
 
   // hotspots: a plate of words on a wall (an exhibition's text, outside its room) is tapped like a work and read large (spec.hotspots: {title, text[], lang, kind, origin,u,v,size,normal})
@@ -1691,6 +1712,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k of ['map', 'emissiveMap', 'normalMap', 'lightMap']) add(m[k]); if (m.uniforms) for (const u of Object.values(m.uniforms)) [].concat(u.value).forEach(v => v && v.isTexture && add(v)); } });
       renderer.info && scene.traverse(o => { if (o.isReflector && o.getRenderTarget) { const rt = o.getRenderTarget(); b += rt.width * rt.height * 4; } });
       try { b += photo.bytes; } catch (e) { /* (before the photograph block is set up) */ }
+      if (films) b += films.bytes();      // (the one film playing)
       b += dzl.bytes();      // (the deep layer's atlas, while a work is in focus)
       return Math.round(b / 1048576);
   }
@@ -1951,9 +1973,10 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     lastPos.copy(pos); lastLook.copy(look); lastFov = camera.fov;
     if (chapel) chapel.update(now);      // (its portal test before the still-frame return: a turn toward its door must show it)
     serveTiers(now);        // (before the still-frame return: a visitor standing in front of a work is exactly when its sharp picture must come in)
-    if (!still && boostOn) unboost();
+    const filming = !!films && films.tick(now);      // (a film moving in view: drawn at the walking resolution, the floor's mirror as in a walk)
+    if ((!still || filming) && boostOn) unboost();
     if (still) { if (!stillSince) stillSince = now; } else { stillSince = 0; boostRetry = 0; }
-    const held = still && now - stillSince > 250;
+    const held = still && !filming && now - stillSince > 250;
     // the floor's reflection: standing still it always comes back, whatever the phone (one more pass, then nothing is drawn); walking it stays only while the frames keep the display's beat
     let fading = false;
     if (hallMirrorCtl) { if (held) hallMirrorCtl.want(true); else if (!still) hallMirrorCtl.want(pace.walkMirror); fading = hallMirrorCtl.step(Math.min(raw, 0.2)); }
@@ -2029,7 +2052,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   renderer.setAnimationLoop(frame);
 
   function stop() {
-    running = false; renderer.setAnimationLoop(null); ro.disconnect();
+    running = false; renderer.setAnimationLoop(null); ro.disconnect(); if (films) films.stop();
     document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp);
     removeEventListener('deviceorientation', onOrient);
     renderer.dispose(); root.remove();
@@ -2057,6 +2080,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
         p.g.matrix.makeBasis(U, new THREE.Vector3(0, 1, 0), N).setPosition(c.clone().addScaledVector(N, -dp / 2)); p.g.updateMatrixWorld(true);
         p.centre.copy(c); p.facing.set(N.x, 0, N.z).normalize();
         p.spot.position.copy(c).addScaledVector(N, 1.6).setY(Math.min(R.height - 0.15, y + 2)); p.spot.target.position.copy(c);
+        if (p.film) films.moved(p.film, c, N);
         h.centre = c.toArray(); h.axes = [U.toArray(), [0, 1, 0], N.toArray()];
         buildKeepOut(); dirty = true;
       },
@@ -2076,7 +2100,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     failed,                                                  // works whose image never arrived
     ready: () => ibrReady(),                                 // the photos all in place on the room
     // each work as drawn now: its image's size (0: none), and whether it is in the scene and visible
-    works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && f.emissiveMap; let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], tex: t ? { aniso: t.anisotropy, min: t.minFilter, mips: !!(t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1)), srgb: t.colorSpace === THREE.SRGBColorSpace, ktx: !!t.isCompressedTexture } : null, visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent, world: (() => { p.mesh.updateWorldMatrix(true, false); const m = p.mesh.matrixWorld; return { at: new THREE.Vector3().setFromMatrixPosition(m).toArray(), n: new THREE.Vector3().setFromMatrixColumn(m, 2).normalize().toArray() }; })() }; }); },
+    works() { return pieces.map(p => { const m = p.mesh.material, mats = [].concat(m), f = mats.find(x => x.emissiveMap) || mats[0]; const t = f && (f.emissiveMap || (p.mesh.userData.shows && { image: p.mesh.userData.shows })); let vis = true; for (let o = p.mesh; o; o = o.parent) vis = vis && o.visible; return { title: p.w.title, cm: [p.size.w, p.size.h], stand: p.stand.toArray(), at: p.centre.toArray(), image: t && t.image ? [t.image.width, t.image.height] : [0, 0], tex: t ? { aniso: t.anisotropy, min: t.minFilter, mips: !!(t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1)), srgb: t.colorSpace === THREE.SRGBColorSpace, ktx: !!t.isCompressedTexture } : null, visible: vis, inScene: !!p.mesh.parent && !!p.mesh.parent.parent, world: (() => { p.mesh.updateWorldMatrix(true, false); const m = p.mesh.matrixWorld; return { at: new THREE.Vector3().setFromMatrixPosition(m).toArray(), n: new THREE.Vector3().setFromMatrixColumn(m, 2).normalize().toArray() }; })() }; }); },
     // stand somewhere and look at something, as a visitor walking would (the room keeps running: for testing
     // what a phone does as one walks, unlike shot() below)
     openHot: id => { const h = HOT.find(q => q.spec.id === id); if (h) openHot(h.spec); return !!h; },
@@ -2115,7 +2139,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
     walkRatio(r) { nextAdapt = Infinity; if (boostOn) unboost(); renderer.setPixelRatio(r); resize(); dirty = true; },      // (a slow phone's walking resolution, the still-frame boost left on: the sharpness test)
     pinRatio(r) { boostOff = true; if (boostOn) boostOn = false; nextAdapt = Infinity; renderer.setPixelRatio(r); resize(); },
     // the images the room holds in the graphics memory, in MB (what a phone has to find room for)
-    memory: texMB,
+    memory: texMB, films: () => (films ? films.info() : null),      // (tests/video_room.cjs)
     deep: () => dzl.info(),      // the deep layer: on, the work, its level and long side, tiles, GPU uploads (texSubImage2D) and bytes, atlas MB
     crossings: (a, b) => (spec.solids || []).filter(([cx, cz, dx, dz]) => { const [ax, az] = a, [bx, bz] = b, d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax), d3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx); return d1 * d2 < 0 && d3 * d4 < 0; }).length,      // the plan's wall lines a walk from a to b ([x, z]) would cross: 0 = a way through
     wayDrops: () => spec.wingDrop || [],

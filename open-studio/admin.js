@@ -14,6 +14,8 @@
 import { client } from './auth.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const film = w => w.category === 'Video' && w.video && /^[\w-]+\/video\/[\w-]+\.mp4$/.test(w.video.src || '') ? `<video controls preload="none" playsinline poster="${esc(w.thumb || w.image)}" src="https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/${esc(w.video.src)}" aria-label="${esc(w.title)}" style="width:100%;max-height:320px;margin-top:8px;background:#1b1a17"></video>` : '';      // (a new video is watched here before it is passed)
+const webLink = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';      // (only a web page opens: never javascript:)
 const REPO = 'eladamsalemart/eladamsalem.github.io';
 const USERS = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/admin-users';
 const NAV = [['', 'תור'], ['artists', 'קהילה'], ['shows', 'תערוכות'], ['curated', 'מוזיאון'], ['reports', 'דיווחים'], ['agent', 'סוכן'], ['system', 'מערכת']];
@@ -152,7 +154,7 @@ const again = () => { QC = null; return draw(location.hash, true); };
 async function queueData(c) {
   const [{ data: waiting = [] }, { data: fresh = [] }, { data: withShows = [] }] = await Promise.all([
     c.from('artists').select('id, name, discipline, city, country, statement, note, instagram, link, created_at, sent_at').eq('status', 'pending').order('created_at'),
-    c.from('works').select('id, title, year, medium, width, height, thumb, image, created_at, artist_id, artists(name, status)').is('reviewed_at', null).order('created_at', { ascending: false }).limit(300),
+    c.from('works').select('*, artists(name, status)').is('reviewed_at', null).order('created_at', { ascending: false }).limit(300),
     c.from('artists').select('id, name, exhibitions')]);
   const { data: shows = [] } = await c.from('virtual_shows').select('id, owner_id, title, room, text, works, plinths, sent_at, note').eq('kind', 'artist').eq('status', 'pending').order('sent_at');
   for (const s of shows || []) s.name = ((withShows || []).find(a => a.id === s.owner_id) || {}).name || '';
@@ -175,7 +177,7 @@ async function queue(c) {
   const artist = a => { const ws = q.aw.filter(w => w.artist_id === a.id);
     return `<article class="ax-card" tabindex="0" data-kind="artist" data-id="${a.id}" data-name="${esc(a.name)}" data-note="${esc(a.note || '')}">
     <div class="ax-hd"><div><div class="ax-kind">אמן/ית מחכה לאישור</div><h2>${esc(a.name)}</h2></div><span class="st-flag">נשלח ${ago(a.sent_at || a.created_at)}</span></div>
-    <p class="ax-meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi> · ${ws.length} עבודות${a.instagram ? ` · <a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener" dir="ltr">${esc(a.instagram)}</a>` : ''}${a.link ? ` · <a href="${esc(a.link)}" target="_blank" rel="noopener">אתר</a>` : ''}</p>
+    <p class="ax-meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi> · ${ws.length} עבודות${a.instagram ? ` · <a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener" dir="ltr">${esc(a.instagram)}</a>` : ''}${webLink(a.link) ? ` · <a href="${esc(webLink(a.link))}" target="_blank" rel="noopener">אתר</a>` : ''}</p>
     ${ws.length ? `<div class="ax-th">${ws.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>` : ''}
     ${a.statement ? `<p class="ax-st" dir="auto">${esc(a.statement)}</p>` : ''}
     <div class="ax-ask" data-ask hidden><label>מה לשנות? האמן/ית רואה את זה בסטודיו (עדיף באנגלית)<input name="note" dir="auto" placeholder="e.g. Add sizes to your works, then we'll put you live"></label>
@@ -185,7 +187,7 @@ async function queue(c) {
     return `<article class="ax-card" tabindex="0" data-kind="works" data-name="${esc(g.name)}">
     <div class="ax-hd"><div><div class="ax-kind">עבודות חדשות לבדיקה</div><h2>${esc(g.name)}</h2></div><span class="st-flag ok">באוויר</span></div>
     <p class="ax-meta">${g.works.length} עבודות · הקש כדי להסתיר${miss ? ` · ${miss} בלי מידות (?)` : ''}</p>
-    <div class="ax-grid">${g.works.map(w => `<button type="button" class="ax-t" data-w="${w.id}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">${w.width && w.height ? '' : '<i>?</i>'}</button>`).join('')}</div>
+    <div class="ax-grid">${g.works.map(w => `<button type="button" class="ax-t" data-w="${w.id}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">${w.width && w.height ? '' : '<i>?</i>'}</button>`).join('')}</div>${g.works.map(film).join('')}
     <div class="ax-acts"><button type="button" class="btn f" data-act="ok-works">הכל נראה טוב</button></div></article>`; };
   const tour = t => `<article class="ax-card" tabindex="0" data-kind="tour"><div class="ax-hd"><div><div class="ax-kind">בקשת סיור תלת־ממדי</div><h2>${esc(t.title)}</h2></div><span class="st-flag">${t.building ? 'בבנייה' : 'ביקש סיור'}</span></div>
     <p class="ax-meta"><bdi>${esc(t.name)}</bdi> · ${t.photos} צילומי הצבה · ${t.extra} קבצים לסיור${t.video ? ' · יש סרטון' : ''} · ${ago(t.at)}</p>
@@ -247,7 +249,7 @@ async function artists(c) {
     <div id="axRows">${rows.map(a => { const ws = works.filter(w => w.artist_id === a.id), p = ws[0] && (ws[0].thumb || ws[0].image); return `<div class="ax-row" data-s="${a.status}" data-n="${esc(a.name.toLowerCase())}" data-id="${a.id}">
       <button type="button" aria-expanded="false">${p ? `<img src="${esc(p)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span><b>${esc(a.name)}</b><span class="ax-meta"><bdi>${esc([a.discipline, a.city].filter(Boolean).join(' · '))}</bdi> · ${ws.length} עבודות</span></span><span class="st-flag ${a.status === 'approved' ? 'ok' : a.status === 'hidden' ? 'no' : ''}">${STATUS[a.status] || a.status}</span></button>
       <div class="ax-det" hidden>
-        <p class="ax-meta">הצטרף/ה ${day(a.created_at)}${a.sent_at ? ` · נשלח לבדיקה ${day(a.sent_at)}` : ''}${a.instagram ? ` · <a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener">${esc(a.instagram)}</a>` : ''}${a.link ? ` · <a href="${esc(a.link)}" target="_blank" rel="noopener">אתר</a>` : ''}</p>
+        <p class="ax-meta">הצטרף/ה ${day(a.created_at)}${a.sent_at ? ` · נשלח לבדיקה ${day(a.sent_at)}` : ''}${a.instagram ? ` · <a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener">${esc(a.instagram)}</a>` : ''}${webLink(a.link) ? ` · <a href="${esc(webLink(a.link))}" target="_blank" rel="noopener">אתר</a>` : ''}</p>
         ${a.statement ? `<p dir="auto">${esc(a.statement)}</p>` : ''}
         ${ws.length ? `<div class="ax-th">${ws.slice(0, 12).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>` : '<p class="ax-meta">עוד אין עבודות.</p>'}
         ${a.status !== 'approved' && a.status !== 'hidden' ? `<div class="ax-ask"><label>מה לשנות, או הערה לאמן/ית (עדיף באנגלית)<input name="note" dir="auto" value="${esc(a.note || '')}" placeholder="e.g. Add sizes to your works, then we'll put you live"></label></div>` : ''}

@@ -1,5 +1,8 @@
 import { cvNorm, cvStore, cvCount, cvHas, cvDoc, CV_SECTIONS } from './cv.js';
 import { t as T, arrow, medium as MED } from './i18n/i18n.js';
+import * as AW from './add-work.js';      // (what is being added, and the ways of a video and a sculpture)
+import { videoOf, playerHtml, mountPlayers, safeLink, clock, isFlat } from './work-kinds.js';
+import { slugProblem } from './i18n/translit.js';
 import { pubUrl } from './space/viewer3d.js';      // (a storage path as the address a browser reads; the viewer's heavy part is only loaded when needed)      // (English is the key; Hebrew from i18n/he.js)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
 // Your page is your studio. The artist's own public page (app.js's artistPage, untouched in look) with an edit mode on
@@ -172,7 +175,7 @@ html[dir=rtl] .m3h b{letter-spacing:0}
 body.sh-open .fb-btn{visibility:hidden}.sh-b{scroll-padding-bottom:24px}.pl-sws{padding-bottom:6px}.sh-f [data-reset]{white-space:nowrap;flex:0 0 auto;min-width:96px}
 .pl-sw.custom{background:conic-gradient(#d65b5b,#e4b84d,#6fb36f,#4aa3c8,#8b6fd0,#d65b5b);overflow:hidden}.pl-sw.custom input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer}
 `;
-const hook = () => { if (!document.getElementById('edCss')) { const s = document.createElement('style'); s.id = 'edCss'; s.textContent = CSS; document.head.append(s); } };
+const hook = () => { if (!document.getElementById('edCss')) { const s = document.createElement('style'); s.id = 'edCss'; s.textContent = CSS; document.head.append(s); } AW.css(); };
 
 // --- the setup path (1.12): seven steps in order, each state read from the artist's real data, under five stars ----------
 // Nothing is ticked by hand: a step is done when the data is there. The card is on top of #/studio; the coach marks (a soft
@@ -335,7 +338,7 @@ export function mount(c) {
   const onUp = ev => { if (ev.detail && ev.detail.state !== 'uploading') drawWorks(); };
   window.removeEventListener('studio-upload', window.__edUp); window.__edUp = onUp; window.addEventListener('studio-upload', onUp);
   window.removeEventListener('studio-save-failed', window.__edRow); window.__edRow = () => drawWorks(); window.addEventListener('studio-save-failed', window.__edRow);
-  window.onbeforeunload = () => S.works.some(pending) ? T('Photos are still uploading.') : undefined;
+  window.onbeforeunload = () => S.works.some(pending) || AW.sending() ? T('Photos are still uploading.') : undefined;
   const onFail = ev => toast(T('Couldn’t save: {why}', { why: ev.detail }));
   window.removeEventListener('studio-save-failed', window.__edFail); window.__edFail = onFail; window.addEventListener('studio-save-failed', onFail);
 
@@ -535,15 +538,19 @@ export function mount(c) {
     app.onkeydown = keys;
   }
   const keys = e => { const r = e.target.classList && e.target.classList.contains('wk') ? e.target : null; if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); workSheet(r.dataset.id); } };
-    // Add works: one place for every way work comes in (the phone's photos, or where the work already is)
-  const addSheet = () => sheet(T('Add works'), `<p class="m small" style="margin:0 0 8px">${T('Images at least 2000 px wide stay sharp up close. A work also needs its width and height (cm) to hang in a room.')}</p><div class="ed-src">
+    // Add works: first what it is; then only that one's own steps. A wall work comes in as it always did (the phone's photos, or where
+  // the work already is); a video and a sculpture have their own ways (add-work.js)
+  const flow = () => ({ S, esc, uid, sheet, toast, commit, drawWorks, refreshCard, prepare, defaults, cloud: c.cloud, showWorks: () => { const sec = app.querySelector('#works'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  const kindSheet = () => sheet(T('What are you adding?'), AW.kindsHtml(), (b, close) => { b.querySelectorAll('[data-kind-of]').forEach(k => k.onclick = () => { close(); addKind(k.dataset.kindOf); }); });
+  const addKind = k => k === 'video' ? AW.videoFlow(flow(), kindSheet) : k === 'sculpture' ? AW.sculptureFlow(flow(), kindSheet) : addSheet();
+  const addSheet = () => { const close = sheet(T('A work for the wall'), `<div class="ed-src">
         <button type="button" data-src="phone"><b>${T('Photos from this phone')}</b><span>${T('Take or choose photos, as many as you like.')}</span></button>
         <a href="#/studio/import" data-src="site"><b>${T('Your website')}</b><span>${T('We find your images and their titles.')}</span></a>
         <a href="#/studio/import" data-src="drive"><b>Google Drive</b><span>${T('Choose images from your Drive, or paste a folder link.')}</span></a>
-        <a href="#/studio/import" data-src="ig"><b>Instagram</b><span>${T('Choose from your posts.')}</span></a></div>`, (b, close) => {
+        <a href="#/studio/import" data-src="ig"><b>Instagram</b><span>${T('Choose from your posts.')}</span></a></div><p class="m small" style="margin:8px 0 4px">${T('Images at least 2000 px wide stay sharp up close. A work also needs its width and height (cm) to hang in a room.')}</p>`, (b, close) => {
       b.querySelector('[data-src=phone]').onclick = () => { close(); pickPhotos(); };
       b.querySelectorAll('a[data-src]').forEach(a => a.onclick = () => { try { sessionStorage.setItem('os-import-way', a.dataset.src); } catch {} close(); });
-    });
+    }, '', null, () => { close(); kindSheet(); }); };
   // a page of its own inside Edit: every work by year (edit, reorder), or the About page (the story and the CV)
   function drawSub() {
     app.innerHTML = bar() + `<div class="wrap gut ed-subp"><button type="button" class="ed-subback" data-ed="sub-back">${arrow.back} ${T('Your page')}</button>
@@ -577,7 +584,7 @@ export function mount(c) {
       if (k === 'cover') coverSheet();
       else if (k === 'statement') { const s = app.querySelector('.statement'); s.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => s.focus(), 350); }
       else if (k === 'cv') openSub('about');
-      else if (k === 'works') addSheet();
+      else if (k === 'works') kindSheet();
       else if (k === 'real') go('#/studio/exhibition/new');
       else if (k === 'virtual') go(vxPlace());
     });
@@ -617,12 +624,13 @@ export function mount(c) {
     }
     const ed = t.closest('[data-ed]'), row = t.closest('a.row[data-slug]'), cv = t.closest('.covers a[data-slug], .walkbox .wc[data-slug]');
     if (t.closest('.row > span:last-child')) { e.preventDefault(); return; }
-    if (ed) { e.preventDefault(); ({ cover: coverSheet, profile: profileSheet, 'work-new': () => pickPhotos(), 'work-add': () => addSheet(), 'ex-new': () => go('#/studio/exhibition/new'), cv: cvSheet, 'sub-works': () => openSub('works'), 'sub-about': () => openSub('about'), 'sub-back': () => openSub('') })[ed.dataset.ed](); return; }
+    if (ed) { e.preventDefault(); ({ cover: coverSheet, profile: profileSheet, 'work-new': () => kindSheet(), 'work-add': () => kindSheet(), 'ex-new': () => go('#/studio/exhibition/new'), cv: cvSheet, 'sub-works': () => openSub('works'), 'sub-about': () => openSub('about'), 'sub-back': () => openSub('') })[ed.dataset.ed](); return; }
     const rk = t.closest('[data-m3retake]'); if (rk && t.closest('.wk')) { e.preventDefault(); workSheet(t.closest('.wk').dataset.id, true); return; }
+    const ad = t.closest('[data-m3add]'); if (ad && t.closest('.wk')) { e.preventDefault(); const w3 = S.works.find(x => x.id === t.closest('.wk').dataset.id); if (w3) make3d(w3); return; }
     const rt = t.closest('[data-m3retry]'); if (rt && t.closest('.wk')) { e.preventDefault(); const w3 = S.works.find(x => x.id === t.closest('.wk').dataset.id); if (w3) retry3d(w3); return; }
     const wk = t.closest('.wk');
     if (wk) { if (!t.closest('.wk-grip')) workSheet(wk.dataset.id); return; }
-    if (t.closest('[data-pick]')) { e.preventDefault(); pickPhotos(); return; }
+    if (t.closest('[data-pick]')) { e.preventDefault(); kindSheet(); return; }
     if (cv) { e.preventDefault(); const x = tools_ex(cv.dataset.slug); if (x) go('#/studio/exhibition/' + x.id); return; }
     if (t.closest('.hero ~ .wrap a[href^="#/work/"],.hero ~ .wrap a[href^="#/exhibition/"],.ov-now a')) e.preventDefault();
   }
@@ -669,15 +677,15 @@ export function mount(c) {
   const worksInner = () => {
     const n = S.works.length;
     const head = `<div class="sec-h"><h2>${T('Works')}</h2><span class="more">${n}</span></div>`;
-    if (!n) return `${head}<div class="wk-empty"><b>${T('No works yet')}</b><p>${T('Pick photos from your phone: one or many. Add titles after, or never.')}</p>
-      <button type="button" class="btn f" data-pick>${T('Add photos')}</button><a class="btn g" href="#/studio/import">${T('From a website, Instagram or Drive')}</a></div>`;
+    if (!n) return `${head}<div class="wk-empty"><b>${T('No works yet')}</b><p>${T('Paintings and photographs, videos, sculptures: start with one.')}</p>
+      <button type="button" class="btn f" data-pick>${T('Add works')}</button></div>`;
     const wall = S.works.filter(w => w.kind !== 'object'), objs = S.works.filter(w => w.kind === 'object');
     const years = [...new Set(wall.map(yearKey))].sort((a, b) => (a === T('Undated')) - (b === T('Undated')) || +b - +a);
     const groups = [...years.map(y => [y, wall.filter(w => yearKey(w) === y)]), ...(objs.length ? [[T('Objects'), objs]] : [])];
     const row = w => {
-      const up = pending(w), size = w.width && w.height ? `${w.height} × ${w.width}${w.depth ? ` × ${w.depth}` : ''} ${T('cm')}` : '';
-      const meta = MED(w.medium) || (size ? '' : T('No details yet')), pic = w.modelStatus === 'done' && w.modelPoster ? pubUrl(w.modelPoster) : (w.thumb || w.image);
-      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(pic)}" alt="" loading="lazy" decoding="async">${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
+      const up = pending(w), vid = videoOf(w), size = w.width && w.height ? `${w.height} × ${w.width}${w.depth ? ` × ${w.depth}` : ''} ${T('cm')}` : '';
+      const meta = (vid ? [T('Video', null, 'kind'), vid.seconds ? clock(vid.seconds) : ''].filter(Boolean).join(' · ') : MED(w.medium)) || (size ? '' : T('No details yet')), pic = w.modelStatus === 'done' && w.modelPoster && !isFlat(w) ? pubUrl(w.modelPoster) : (w.thumb || w.image);
+      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(pic)}" alt="" loading="lazy" decoding="async">${vid && vid.src ? '<i class="wk-play" aria-hidden="true"></i>' : ''}${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
         <span class="wk-t"><b dir="auto">${esc(w.title || T('Untitled'))}</b>${meta ? `<span dir="auto">${esc(meta)}</span>` : ''}${size ? `<span class="wk-sz" dir="ltr">${esc(size)}</span>` : ''}${m3Line(w)}${up ? `<em class="up">${T('Uploading…')}</em>` : !size && w.kind !== 'object' ? `<em>${T('Add its size')}</em>` : ''}</span>
         <button type="button" class="wk-grip" aria-label="${T('Move {title}: drag, or use the up and down arrow keys', { title: esc(w.title || T('Untitled')) })}"></button></div>`;
     };
@@ -725,11 +733,11 @@ export function mount(c) {
   }
 
   // --- details a work is given at once: remembered from the last one, so the next is a tap ---------------------
-  const KINDS = ['Painting', 'Sculpture', 'Drawing', 'Print', 'Photography', 'Installation', 'Other'];
+  const KINDS = ['Painting', 'Sculpture', 'Drawing', 'Print', 'Photography', 'Video', 'Installation', 'Other'], NEW_KINDS = KINDS.filter(k => k !== 'Video');      // (a photo can't be a video: that one starts from its file)
   const DEF = 'os-work-defaults';
   const defaults = () => { try { return JSON.parse(localStorage.getItem(DEF) || '{}') || {}; } catch { return {}; } };
   const remember = w => { try { localStorage.setItem(DEF, JSON.stringify({ kind: w.category || '', year: w.year || '', medium: w.medium || '', width: w.width || '', height: w.height || '' })); } catch {} };
-  const kindChips = cur => `<fieldset class="kd"><legend>${T('Kind')}</legend><div class="kd-row">${KINDS.map(k => `<label class="kd-c"><input type="radio" name="kind" value="${k}" ${cur === k ? 'checked' : ''}><span>${T(k, null, 'kind')}</span></label>`).join('')}</div></fieldset>`;
+  const kindChips = (cur, list = KINDS) => `<fieldset class="kd"><legend>${T('Kind')}</legend><div class="kd-row">${list.map(k => `<label class="kd-c"><input type="radio" name="kind" value="${k}" ${cur === k ? 'checked' : ''}><span>${T(k, null, 'kind')}</span></label>`).join('')}</div></fieldset>`;
   // frames (opt-in, owner #75): a work hangs bare unless the artist chooses one; the choice rides on the work as { kind, glass } and the 3D rooms read it
   const FRAMES = [['none', 'No frame'], ['black', 'Thin black'], ['white', 'Thin white'], ['oak', 'Natural oak'], ['gilt', 'Gilt'], ['box', 'Box frame']];
   const frameOf = w => { const f = w && w.frame; return !f ? { kind: 'none', glass: false } : typeof f === 'string' ? { kind: f, glass: false } : { kind: f.kind || 'none', glass: !!f.glass }; };
@@ -760,17 +768,18 @@ export function mount(c) {
   }
 
   // --- sheets ---------------------------------------------------------------------------------------------------
-  function sheet(title, html, wireIt, foot, onClose) {
+  function sheet(title, html, wireIt, foot, onClose, onBack) {
     document.querySelectorAll('.ed-toast').forEach(x => x.remove());   // (a note about the last thing never sits on the next one)
     const el = document.createElement('div'); el.className = 'sh-back';
-    el.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><b>${esc(title)}</b><button type="button" class="sh-x" aria-label="${T('Close')}">×</button></div><div class="sh-b">${html}</div>${foot ? `<div class="sh-f">${foot}</div>` : ''}</div>`;
+    el.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h">${onBack ? `<button type="button" class="sh-bk" aria-label="${T('Back')}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>` : ''}<b>${esc(title)}</b><button type="button" class="sh-x" aria-label="${T('Close')}">×</button></div><div class="sh-b">${html}</div>${foot ? `<div class="sh-f">${foot}</div>` : ''}</div>`;
     document.body.append(el); document.body.classList.add('sh-open');
     const opener = document.activeElement;
     const close = () => { el.remove(); if (onClose) onClose(); if (!document.querySelector('.sh-back')) document.body.classList.remove('sh-open'); document.removeEventListener('keydown', key); if (opener && opener.focus && document.contains(opener)) try { opener.focus({ preventScroll: true }); } catch {} };
-    const key = e => { if (e.key === 'Escape') close(); };
+    const key = e => { if (e.key === 'Escape' && el === [...document.querySelectorAll('.sh-back')].pop()) { e.stopImmediatePropagation(); close(); } };      // (one Escape, one sheet)
     document.addEventListener('keydown', key);
     el.onclick = e => { if (e.target === el) close(); };
     el.querySelector('.sh-x').onclick = close;
+    if (onBack) el.querySelector('.sh-bk').onclick = onBack;
     wireIt(el.querySelector('.sh-b'), close);
     return close;
   }
@@ -801,7 +810,7 @@ export function mount(c) {
       ${one ? '' : `<button type="button" class="ad-rm" aria-label="${T('Leave this photo out')}">×</button>`}</div>`;
     const word = n => n === 1 ? 'work' : 'works';
     sheet(one ? T('Add a work') : T('Add {n} works', { n: files.length }), `<form class="st-form" id="adForm" novalidate><div class="ad-list">${items.map(card).join('')}</div>
-      <div class="ad-all"><p class="ad-h">${one ? T('About the work') : T('The same for all of them')}</p>${kindChips(d.kind)}
+      <div class="ad-all"><p class="ad-h">${one ? T('About the work') : T('The same for all of them')}</p>${kindChips(d.kind, NEW_KINDS)}
       <div class="st-row yr"><label>${T('Year')}<input name="year" inputmode="numeric" maxlength="4" value="${esc(d.year || new Date().getFullYear())}" autocomplete="off"></label><label>${T('Medium')}<input name="medium" list="mediums" placeholder="${T('e.g. Oil on canvas')}" value="${esc(d.medium || '')}" autocomplete="off"></label></div>${mediumList()}</div></form>`, (b, close) => {
       const f = b.querySelector('#adForm'), cards = [...f.querySelectorAll('.ad-card')], go = b.closest('.sh').querySelector('#adGo');
       const label = () => { const n = items.filter(x => !x.gone).length; go.textContent = n ? N(n, 'Add this work to my page', 'Add {n} works to my page') : T('Nothing to add'); go.disabled = !n; };
@@ -845,13 +854,40 @@ export function mount(c) {
     }, `<button type="submit" class="btn f wide" id="adGo">${T('Add to my page')}</button>`);
   }
 
+  // the page's address, under its name: the artist's to change until the page is approved (then links are out)
+  function linkLine(box, saved) {
+    const open = !S.approvedAt && !['approved', 'hidden'].includes(S.status);
+    box.className = 'sl';
+    box.innerHTML = `<p class="m small">${T('Your link:')} <bdi dir="ltr">eladamsalem.com/open-studio/#/artist/<b>${esc(S.slug)}</b></bdi>${open ? ` <button type="button" class="sl-go">${T('Change')}</button>` : ''}</p>${saved ? `<p class="m small" role="status">${T('Link saved')}</p>` : ''}`;
+    const go = box.querySelector('.sl-go'); if (!go) return;
+    go.onclick = () => {
+      box.innerHTML = `<label>${T('The end of your link')}<input class="sl-in" dir="ltr" maxlength="50" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(S.slug)}"></label>
+        <p class="m small">${T('English letters, numbers and hyphens, 3 to 50.')}</p><p class="err m small" role="alert"></p>
+        <div class="btns"><button type="button" class="btn f sl-ok">${T('Save link')}</button><button type="button" class="btn g sl-no">${T('Cancel')}</button></div>`;
+      const i = box.querySelector('.sl-in'), ok = box.querySelector('.sl-ok'), err = box.querySelector('.err');
+      const keep = async () => {
+        const slug = i.value.trim().toLowerCase(), bad = slug !== S.slug && slugProblem(slug);
+        if (bad) { err.textContent = bad === 'chars' ? T('Only English letters, numbers and hyphens (not first or last).') : bad === 'length' ? T('Between 3 and 50 characters.') : T('That word is kept for the app. Try another.'); return; }
+        ok.disabled = true;
+        try { if (slug !== S.slug) { if (S.cloud) await (await c.cloud()).setSlug(slug); S.slug = slug; save(); } linkLine(box, true); }
+        catch (e) { ok.disabled = false; err.textContent = e.message; }
+      };
+      ok.onclick = keep;
+      i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); keep(); } };
+      box.querySelector('.sl-no').onclick = () => linkLine(box);
+      i.focus();
+    };
+  }
+
   function profileSheet() {
     const p = S.artist;
     sheet(T('About you'), `<form class="st-form"><label>${T('Name')}<input name="name" required value="${esc(p.name)}"></label>
+      ${S.slug ? '<div id="slBox"></div>' : ''}
       <div class="st-row"><label>${T('You make')}<input name="discipline" placeholder="${T('Painter')}" value="${esc(p.discipline)}"></label><label>${T('City')}<input name="city" value="${esc(p.city)}"></label></div>
       <div class="st-row"><label>Instagram<input name="instagram" autocapitalize="off" placeholder="@yourname" value="${esc(p.instagram)}"></label><label>${T('Website')}<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yoursite.com" value="${esc(p.link)}"></label></div>
       <div class="btns"><button class="btn f" type="submit">${T('Done')}</button></div></form>`, (b, close) => {
       const f = b.querySelector('form');
+      if (S.slug) linkLine(b.querySelector('#slBox'));
       f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); Object.assign(S.artist, { name: d.get('name').trim() || p.name, discipline: d.get('discipline').trim(), city: d.get('city').trim(), instagram: d.get('instagram').trim(), link: ((l) => l && !/^[a-z][a-z0-9+.-]*:\/\//i.test(l) ? 'https://' + l : l)(d.get('link').trim()) }); commit(); close(); draw(); };
     });
   }
@@ -863,13 +899,13 @@ export function mount(c) {
     const w = old;
     let pending = null;
     sheet(T('Edit work'), `<form class="st-form" id="wkForm" novalidate>
-      <div class="wk-prev"><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="${T('Photo of {title}', { title: esc(w.title) })}"></span><button type="button" class="btn g" data-pick>${T('Change photo')}</button></div>
+      <div id="vdtop" class="vd-top" hidden></div><div class="wk-prev" data-photo><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="${T('Photo of {title}', { title: esc(w.title) })}"></span><button type="button" class="btn g" data-pick>${T('Change photo')}</button></div>
       <div class="chk" aria-live="polite"></div>
       <label>${T('Title')}<input name="title" value="${esc(w.title)}" autocomplete="off" enterkeyhint="next"></label>
       ${kindChips(w.category)}
       <div class="st-row yr"><label>${T('Year')}<input name="year" inputmode="numeric" maxlength="4" value="${esc(w.year)}" autocomplete="off"></label><label>${T('Medium')}<input name="medium" list="mediums" placeholder="${T('e.g. Oil on canvas')}" value="${esc(w.medium)}" autocomplete="off"></label></div>${mediumList()}
-      <fieldset><legend>${T('Size, in centimetres')}</legend><div class="st-row three"><label>${T('Width')}<input name="width" inputmode="decimal" value="${esc(w.width)}"></label><label>${T('Height')}<input name="height" inputmode="decimal" value="${esc(w.height)}"></label><label>${T('Depth')}<input name="depth" inputmode="decimal" placeholder="${T('Optional')}" value="${esc(w.depth)}"></label></div></fieldset>
-      ${frameBlock(w)}
+      <fieldset><legend data-szl>${T('Size, in centimetres')}</legend><div class="st-row three"><label>${T('Width')}<input name="width" inputmode="decimal" value="${esc(w.width)}"></label><label>${T('Height')}<input name="height" inputmode="decimal" value="${esc(w.height)}"></label><label data-dep>${T('Depth')}<input name="depth" inputmode="decimal" placeholder="${T('Optional')}" value="${esc(w.depth)}"></label></div></fieldset>
+      <div id="frbox">${frameBlock(w)}</div><div id="vdbox" hidden></div>
       <div id="m3box" hidden></div><p class="err m small" role="alert"></p></form>`, (b, close) => {
       const f = b.querySelector('#wkForm'), img = f.querySelector('.wk-pv img'), chk = f.querySelector('.chk');
       let meta = w.check;
@@ -879,6 +915,19 @@ export function mount(c) {
       const m3 = f.querySelector('#m3box');
       const draw3 = () => { const k = f.querySelector('[name=kind]:checked'); m3.hidden = !is3d({ ...w, category: k ? k.value : w.category }); m3.innerHTML = m3.hidden ? '' : m3Block(w); wire3(m3, f, w, draw3); };
       f.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', draw3)); draw3();
+      // a video: its player, its sound and its link, instead of a photo, a frame and a depth
+      const vb = f.querySelector('#vdbox'), vt = f.querySelector('#vdtop');
+      const drawV = () => {
+        const on = (f.querySelector('[name=kind]:checked') || {}).value === 'Video', v = videoOf({ ...w, category: 'Video' });
+        f.querySelector('#frbox').hidden = f.querySelector('[data-dep]').hidden = on; f.querySelector('[data-photo]').hidden = on && !!v; vb.hidden = vt.hidden = !on; f.querySelector('[data-szl]').textContent = on ? T('Size on the wall (cm)') : T('Size, in centimetres');
+        if (on === (vb.dataset.on === '1')) return; vb.dataset.on = on ? '1' : '';
+        vb.innerHTML = on && v ? AW.videoFields(w) : ''; vt.innerHTML = !on ? '' : v ? `${playerHtml({ ...w, video: { ...v, link: '' } })}<button type="button" class="btn g" data-vid>${v.src ? T('Change the video') : T('Add the video')}</button>` : `<p class="m">${T('Choose the video itself: up to 3 minutes play here.')}</p><button type="button" class="btn f" data-vid>${T('Choose a video')}</button>`;
+        if (!on) return; mountPlayers(vt); vt.querySelector('[data-vid]').onclick = () => { close(); AW.videoFlow(flow(), null, old); };
+        if (f.link) f.link.onblur = () => { f.querySelector('.err').textContent = AW.linkBad(f.link); };
+        const r = v && v.w / v.h; if (r) { f.width.oninput = () => { if (+f.width.value) f.height.value = Math.round(f.width.value / r * 10) / 10; }; f.height.oninput = () => { if (+f.height.value) f.width.value = Math.round(f.height.value * r * 10) / 10; }; }
+      };
+      f.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', drawV)); drawV();
+      { const on = f.querySelector('.kd-row [name=kind]:checked'); if (on) { const c = on.closest('.kd-c'), row = c.parentElement, a = c.getBoundingClientRect(), r = row.getBoundingClientRect(); row.scrollLeft += a.left + a.width / 2 - r.left - r.width / 2; } }      // (the chosen kind is in sight)
       const fw = f.querySelector('.fr-w'), drawFrame = () => { fw.className = 'fr-w fr-' + f.frame.value + (f.glass.checked ? ' gl' : ''); }; f.querySelectorAll('[name=frame],[name=glass]').forEach(i => i.addEventListener('change', drawFrame));
       if (retake) { const mk = m3.querySelector('[data-m3make]'); if (mk) mk.click(); }
       const pick = pickerFor(false, async files => {
@@ -893,9 +942,12 @@ export function mount(c) {
       f.querySelector('[data-pick]').onclick = pick;
       f.onsubmit = e => {
         e.preventDefault();
+        if (f.link && AW.linkBad(f.link)) { f.querySelector('.err').textContent = AW.linkBad(f.link); f.link.focus(); return; }
         const dd = new FormData(f), n = { title: dd.get('title').trim() || T('Untitled'), year: String(dd.get('year') || '').trim(), medium: dd.get('medium').trim(), category: dd.get('kind') || '',
           width: +dd.get('width') || '', height: +dd.get('height') || '', depth: +dd.get('depth') || '',
           frame: dd.get('frame') === 'none' && !dd.get('glass') ? null : { kind: dd.get('frame') || 'none', glass: !!dd.get('glass') } };
+        if (isFlat(n) && w.kind === 'object') n.kind = 'work';                  // (filed as flat now: out of the objects)
+        if (n.category === 'Video') { n.depth = ''; n.frame = null; if (old.video) { n.video = { ...old.video, sound: f.sound ? f.sound.checked : old.video.sound }; const l = safeLink(f.link && f.link.value); if (l) n.video.link = l.href; else delete n.video.link; } }
         if (pending) Object.assign(n, { image: pending.image, thumb: pending.thumb, check: pending.check });
         Object.assign(old, n); remember(old); commit(); close(); drawWorks(); refreshCard();
       };
@@ -904,7 +956,7 @@ export function mount(c) {
     }, `<button type="button" class="btn f" data-save>${T('Save')}</button><button type="button" class="btn g danger" data-del>${T('Delete')}</button>`);
   }
   // --- 3D: a sculpture, ceramic or object made into a model people turn in their hand (studio/design/sculpture-3d/CONTRACT.md) ---
-  const is3d = w => w.kind === 'object' || /sculpt|object|installation|ceramic/i.test(w.category || '') || !!w.modelPath;
+  const is3d = w => !isFlat(w) && (w.kind === 'object' || /sculpt|object|installation|ceramic/i.test(w.category || '') || !!w.modelPath);
   const M3S = { queued: T('Waiting to be made'), running: T('Making the 3D model'), done: T('3D ready'), draft: T('3D draft'), failed: T('3D didn’t work') };
   // a finished model is "3D ready" only when the pipeline didn't mark it rough (job note starting "draft"/"rough", see syncModels); no mark = ready
   const m3State = w => w.modelStatus === 'done' && w.modelQuality === 'draft' ? 'draft' : w.modelStatus;
@@ -924,7 +976,7 @@ export function mount(c) {
     return T(n);
   };
   // the line on a work's card: where its model stands, and a way out when it failed
-  const m3Line = w => !w.modelStatus ? '' : `<span class="m3s ${m3State(w)}" role="status">${M3S[m3State(w)] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${m3State(w) === 'draft' ? `<span class="m3n draft">${T('The shape came out rough. Retake the photos for a cleaner model.')}</span><button type="button" class="m3-retry" data-m3retake>${T('Retake')}</button>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
+  const m3Line = w => isFlat(w) ? '' : !w.modelStatus ? (/sculpt/i.test(w.category || '') ? `<button type="button" class="m3-retry" data-m3add>${T('Build it in 3D')}</button>` : '') : `<span class="m3s ${m3State(w)}" role="status">${M3S[m3State(w)] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${m3State(w) === 'draft' ? `<span class="m3n draft">${T('The shape came out rough. Retake the photos for a cleaner model.')}</span><button type="button" class="m3-retry" data-m3retake>${T('Retake')}</button>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
   async function retry3d(w) {
     try {
       const cl = S.cloud ? await c.cloud() : null; if (!cl) return toast(T('Sign in as an artist to make 3D models from photos or video.'));
@@ -937,7 +989,7 @@ export function mount(c) {
     const draft = m3State(w) === 'draft';
     if (st === 'done' && w.modelPath) return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${draft ? 'draft' : 'done'}">${draft ? M3S.draft : M3S.done}</span></div>
       <div class="m3r">${ph ? `<img src="${esc(ph)}" alt="" width="84" height="84">` : ''}<p class="m small">${draft ? T('The shape came out rough. People can already turn it, and you can retake the photos for a cleaner model.') : T('People can turn it in their hand, and it stands in your virtual exhibitions at its real size.')}</p></div>
-      <div class="m3a"><button type="button" class="btn f" data-m3view>${T('View in 3D')}</button><button type="button" class="btn g" data-m3place>${T('Placement')}</button><button type="button" class="btn ${draft ? 'f' : 'g'}" data-m3make>${draft ? T('Retake') : T('Make it again')}</button></div></div>`;
+      <div class="m3a"><button type="button" class="btn f" data-m3view>${T('View in 3D')}</button><button type="button" class="btn g" data-m3place>${T('Where it stands')}</button><button type="button" class="btn ${draft ? 'f' : 'g'}" data-m3make>${draft ? T('Retake') : T('Make it again')}</button></div>${w.modelOk === '' && S.cloud ? `<div class="m3ok"><p class="m small">${T('Does it look right? Then we can delete the photos of the scan. Your model stays.')}</p><button type="button" class="btn g" data-m3ok>${T('It looks right')}</button></div>` : ''}</div>`;
     if (st === 'queued' || st === 'running') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${st}">${M3S[st]}</span></div>
       <p class="m small">${st === 'queued' ? T('Your files are in and waiting their turn. It usually takes a few hours. You can leave this page: the card shows when it is ready.') : T('It usually takes a few hours. You can leave this page: the card shows when it is ready.')}</p></div>`;
     if (st === 'failed') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s failed">${M3S.failed}</span></div>
@@ -951,167 +1003,11 @@ export function mount(c) {
     const on = (sel, fn) => { const b = box.querySelector(sel); if (b) b.onclick = fn; };
     on('[data-m3make]', () => make3d(w, f, redraw));
     on('[data-m3view]', () => open3d(w));
-    on('[data-m3place]', () => placementSheet(w, redraw));
+    on('[data-m3place]', () => AW.placementSheet(flow(), w, redraw));
+    on('[data-m3ok]', async () => { try { w.modelOk = await (await c.cloud()).approveModel(w.id); redraw(); toast(T('Thank you. The scan photos will be deleted.')); } catch (e) { toast(e.message || T('That didn’t work.')); } });
     on('[data-m3retry]', async () => { await retry3d(w); redraw(); });
   }
-  // the three ways in, then the real size, then Send
-  function make3d(w, f, done) {
-    const cloud = !!S.cloud, R = { photos: [20, 60], seconds: 60, videoMB: 200, fileMB: cloud ? 100 : 6 };
-    let src = 'photos', files = [], busy = false, resume = {};
-    const ACC = { photos: 'image/*', video: 'video/*', model: '.glb,.usdz,.obj,model/gltf-binary' };
-    const li = a => `<ul class="m3t">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
-    // glaze comes first and is short: it is what most often goes wrong for a ceramic
-    const ALT = `<div class="m3alt"><span>${T('Can’t avoid shine?')}</span><button type="button" data-go="video">${T('Use a video')}</button><button type="button" data-go="model">${T('Use a 3D file')}</button></div>`;
-    const TIPS = {
-      photos: () => li([`<b>${T('Glaze first:')}</b> ${T('Shine mirrors the room and fools a scan. A matte spray washes off, so don’t count on one.')}`]) + ALT
-        + li([T('20 to 60 photos, slowly all the way round, at three heights.'), T('Soft, even light on a plain, matte surface. Don’t move it between photos.')]),
-      video: () => li([`<b>${T('Glaze first:')}</b> ${T('A video copes with shine better than photos do. Keep windows and lamps out of its reflection.')}`, T('Up to 60 seconds and 200 MB. Walk slowly round it twice: once at middle height, once from higher up.')]),
-      model: () => li([T('A 3D file from a scanner app on your phone: Scaniverse, Polycam, or the iPhone’s Object Capture.'), T('GLB is ready at once. USDZ and OBJ take a little longer.')]),
-    };
-    const sz = sizeOfWork(w), fld = (n, l, v, req) => `<label>${l}<input name="${n}" inputmode="decimal" value="${v || ''}" ${req ? 'required' : `placeholder="${T('Optional')}"`} autocomplete="off"></label>`;
-    sheet(T('Make it 3D'), `<form class="st-form" id="m3Form" novalidate>
-      <fieldset class="m3src"><legend>${T('Where to start')}</legend><div class="m3seg" role="radiogroup">${[['photos', T('Photos')], ['video', T('A video')], ['model', T('A 3D file')]].map(([k, l]) => `<label><input type="radio" name="src" value="${k}" ${k === src ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
-      <div id="m3tips"></div>
-      <label class="btn g m3pick" id="m3pickBtn"><input type="file" id="m3file" hidden><span></span></label>
-      <div class="m3sel" id="m3sel" hidden></div>
-      <fieldset><legend>${T('Real size, in centimetres')}</legend><div class="st-row three">${fld('height', T('Height'), sz.h, 1)}${fld('width', T('Width'), sz.w)}${fld('depth', T('Depth'), sz.d)}</div>
-        <p class="m small">${T('The model is set to this size, so it stands as tall as the real work.')}</p></fieldset>
-      <div class="m3pg" id="m3pg" hidden><div class="m3pt"><b id="m3pn"></b><span id="m3pp"></span></div><div class="m3bar"><i id="m3bt"></i></div>
-        <div class="m3pf" id="m3pfw"><bdi id="m3pfn"></bdi><span id="m3pfp"></span></div><div class="m3bar thin" id="m3bfw"><i id="m3bf"></i></div>
-        <p class="m small">${T('Keep this page open until it says Sent. If the signal drops, tap Send again: what already arrived is kept.')}</p></div>
-      <p class="err m small" role="alert" id="m3err"></p></form>`, (b, close) => {
-      const g = b.querySelector('#m3Form'), tips = b.querySelector('#m3tips'), inp = b.querySelector('#m3file'), lab = b.querySelector('#m3pickBtn span'), sel = b.querySelector('#m3sel'), err = b.querySelector('#m3err');
-      const pg = b.querySelector('#m3pg'), $ = id => b.querySelector('#' + id);
-      const send = b.closest('.sh').querySelector('[data-send]'), why = b.closest('.sh').querySelector('.m3why');
-      const fkey = x => `${x.name}|${x.size}|${x.lastModified}`, thumbs = new Map();
-      const fix = () => {
-        const hOk = +g.height.value > 0, n = files.length, ok = src === 'photos' ? n >= R.photos[0] && n <= R.photos[1] : n === 1, blocked = !cloud && src !== 'model';
-        send.disabled = busy || !ok || !hOk || blocked;
-        why.textContent = busy || blocked ? '' : !ok ? (src === 'photos' ? T('Choose at least {min} photos to send.', { min: R.photos[0] }) : src === 'video' ? T('Choose a video to send.') : T('Choose a 3D file to send.')) : !hOk ? T('Add the real height to send.') : '';
-      };
-      // the chosen photos: a counter against 20 to 60, and a thumbnail each (a tap on one takes it out)
-      const drawSel = () => {
-        const n = files.length, [mn, mx] = R.photos;
-        if (src === 'photos') {
-          sel.hidden = !n; if (!n) return;
-          const ok = n >= mn;
-          sel.innerHTML = `<div class="m3cnt ${ok ? 'ok' : 'low'}" role="status"><b>${T('{n} of {max} photos', { n, max: mx })}</b><span>${ok ? T('Enough to start') : T('Add {k} more, at least {min}', { k: mn - n, min: mn })}</span></div>
-            <div class="m3meter" aria-hidden="true"><i style="width:${Math.min(100, n / mx * 100)}%"></i><u style="inset-inline-start:${mn / mx * 100}%"></u></div>
-            <div class="m3grid">${files.map((x, i) => { const t = thumbs.get(fkey(x)); return `<button type="button" class="m3th" data-i="${i}" data-k="${esc(fkey(x))}" aria-label="${T('Remove photo {n}', { n: i + 1 })}">${t ? `<img alt="" src="${t}">` : `<span>${i + 1}</span>`}<em aria-hidden="true">×</em></button>`; }).join('')}</div>`;
-        } else {
-          const x = files[0]; sel.hidden = !x; if (x) sel.innerHTML = `<div class="m3chip"><bdi>${esc(x.name)}</bdi><span>${Math.round(x.size / 104857.6) / 10} MB</span></div>`;
-        }
-      };
-      const thumbMake = async () => {                    // small pictures, one at a time, so sixty big photos never sit decoded together
-        for (const x of [...files]) {
-          const k = fkey(x); if (thumbs.has(k)) continue;
-          let u = ''; try { const bm = await createImageBitmap(x, { resizeWidth: 160, resizeQuality: 'low' }), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); if (bm.close) bm.close(); u = c.toDataURL('image/jpeg', 0.6); } catch { u = ''; }
-          thumbs.set(k, u); if (!document.body.contains(sel)) return;
-          const tile = [...sel.querySelectorAll('.m3th')].find(t => t.dataset.k === k);
-          if (tile && u) { const sp = tile.querySelector('span'); if (sp) { const im = document.createElement('img'); im.alt = ''; im.src = u; sp.replaceWith(im); } }
-        }
-      };
-      const draw = () => {
-        tips.innerHTML = lat(TIPS[src]()) + (!cloud && src !== 'model' ? `<p class="m small m3warn">${T('In this demo studio, only a 3D file works. Photos and a video need your real artist account.')}</p>` : '');
-        inp.accept = ACC[src]; inp.multiple = src === 'photos'; inp.value = ''; files = []; resume = {};
-        lab.textContent = src === 'photos' ? T('Choose photos') : src === 'video' ? T('Choose a video') : T('Choose a 3D file');
-        err.textContent = ''; drawSel(); fix();
-      };
-      g.querySelectorAll('[name=src]').forEach(r => r.onchange = () => { src = r.value; draw(); });
-      tips.onclick = e => { const bt = e.target.closest('[data-go]'); if (!bt) return; const r = g.querySelector(`[name=src][value=${bt.dataset.go}]`); r.checked = true; src = r.value; draw(); };
-      sel.onclick = e => { const t = e.target.closest('.m3th'); if (!t || busy) return; files.splice(+t.dataset.i, 1); drawSel(); fix(); };
-      g.height.oninput = fix;
-      inp.onchange = async () => {
-        err.textContent = ''; const got = [...inp.files]; inp.value = '';
-        if (src === 'photos') {
-          const add = got.filter(x => /^image\//.test(x.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(x.name)).filter(x => !files.some(y => fkey(y) === fkey(x)));
-          files = files.concat(add);
-          if (files.length > R.photos[1]) { files = files.slice(0, R.photos[1]); err.textContent = T('Sixty photos at most: the first sixty are kept.'); }
-          lab.textContent = files.length ? T('Add more photos') : T('Choose photos');
-          drawSel(); fix(); thumbMake(); return;
-        }
-        files = got;
-        if (src === 'video') {
-          const v = files[0]; if (!v) return fix();
-          if (v.size > R.videoMB * 1048576) { files = []; err.textContent = T('That video is over 200 MB. Film it again at 1080p, or shorter.'); }
-          else {
-            const dur = await new Promise(ok => { const e = document.createElement('video'), u = URL.createObjectURL(v); e.preload = 'metadata'; e.onloadedmetadata = () => { ok(e.duration); URL.revokeObjectURL(u); }; e.onerror = () => { ok(0); URL.revokeObjectURL(u); }; e.src = u; });
-            if (dur > R.seconds + 1) { files = []; err.textContent = T('That video is {s} seconds. Sixty at most.', { s: Math.round(dur) }); }
-          }
-        } else {
-          const m = files[0]; if (!m) return fix();
-          if (!/\.(glb|usdz|obj)$/i.test(m.name)) { files = []; err.textContent = T('Choose a GLB, USDZ or OBJ file.'); }
-          else if (m.size > R.fileMB * 1048576) { files = []; err.textContent = T('That file is over {n} MB.', { n: R.fileMB }); }
-        }
-        drawSel(); fix();
-      };
-      // where the sending is: the total, and the file it is on (real bytes, from the connection)
-      const showP = (p, i = {}) => {
-        const pct = Math.round(Math.min(1, Math.max(0, p)) * 100), fp = Math.round(Math.min(1, Math.max(0, i.file || 0)) * 100), last = i.step === 'queue' || i.step === 'poster';
-        $('m3pn').textContent = last ? (i.step === 'poster' ? T('Making its picture…') : T('Finishing…')) : src === 'photos' ? T('Photo {a} of {b}', { a: Math.min(i.n || files.length, (i.i || 0) + 1), b: i.n || files.length }) : T('Sending the file');
-        $('m3pp').textContent = `${pct}%`; $('m3bt').style.width = `${pct}%`;
-        $('m3pfw').hidden = $('m3bfw').hidden = last || (src === 'photos' && i.step === 'prep');
-        $('m3pfn').textContent = i.name || ''; $('m3pfp').textContent = `${fp}%`; $('m3bf').style.width = `${fp}%`;
-      };
-      draw();
-      send.onclick = async () => {
-        const size = { h: +g.height.value || 0, w: +g.width.value || 0, d: +g.depth.value || 0 };
-        busy = true; fix(); err.textContent = ''; pg.hidden = false; send.textContent = T('Sending…'); showP(0, { n: files.length, i: 0 }); pg.scrollIntoView({ block: 'nearest' });
-        try {
-          let res;
-          if (cloud) res = await (await c.cloud()).makeModel(w, src, files, size, showP, resume);
-          else {                      // (the demo studio keeps a ready GLB on this phone)
-            if (!/\.glb$/i.test(files[0].name)) throw new Error(T('In this demo studio only a GLB file works.'));
-            const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(files[0]); });
-            res = { modelPath: url, modelPoster: '', modelStatus: 'done', modelNote: '' };
-          }
-          Object.assign(w, res, { height: size.h || w.height, width: size.w || w.width, depth: size.d || w.depth });
-          if (f) { f.height.value = w.height || ''; f.width.value = w.width || ''; f.depth.value = w.depth || ''; }
-          commit(); drawWorks(); close(); done && done();
-          toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. We’ll make it in a few hours. You can leave this page.'));
-        } catch (e) {
-          busy = false; const kept = Object.keys(resume.sent || {}).length;
-          send.textContent = kept ? T('Send the rest') : T('Send'); err.textContent = `${e.message || T('That didn’t work.')}${kept ? ' ' + T('{n} files already arrived and are kept.', { n: kept }) : ''}`; fix();
-        }
-      };
-    }, `<p class="m3why" id="m3why" role="status"></p><button type="button" class="btn f" data-send disabled>${T('Send')}</button>`);
-  }
-  // where and how it stands in a virtual exhibition: on a plinth (width, height, depth, colour) or on the floor, with a small 3D preview
-  async function placementSheet(w, done) {
-    const V = await viewer(), st = { ...V.defaultPlinth(w), ...V.placementOf(w) };
-    const R = V.PLINTH_RANGE, num = (n, l) => `<label>${l}<input name="${n}" inputmode="decimal" value="${st[n]}" autocomplete="off"></label>`;
-    let orbit = null, shut = false;
-    sheet(T('Placement'), `<div class="pl-pv" id="plPv" aria-label="${T('Preview of the work on its plinth')}"></div>
-      <form class="st-form" id="plForm" novalidate>
-      <fieldset><legend>${T('It stands')}</legend><div class="m3seg" role="radiogroup">${[['plinth', T('On a plinth')], ['floor', T('On the floor')]].map(([k, l]) => `<label><input type="radio" name="on" value="${k}" ${st.on === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
-      <div id="plDims"><fieldset><legend>${T('Plinth colour')}</legend><div class="pl-sws" role="radiogroup">${V.PLINTH_COLOURS3.map(([hex, n]) => `<button type="button" class="pl-sw" role="radio" aria-checked="false" aria-label="${T(n, null, 'colour')}" data-c="${hex}" style="background:${hex}"></button>`).join('')}
-        <label class="pl-sw custom" aria-label="${T('Your own colour')}"><input type="color" name="custom" value="${/^#[0-9a-f]{6}$/i.test(st.color) ? st.color : '#ece9e2'}"></label></div><p class="pl-cn" id="plCn" aria-live="polite"></p></fieldset><fieldset><legend>${T('Plinth size, in centimetres')}</legend><div class="st-row three">${num('w', T('Width'))}${num('h', T('Height'))}${num('d', T('Depth'))}</div></fieldset></div>
-      <p class="m small" id="plNote"></p><p class="err m small" role="alert" id="plErr"></p></form>`, (b, close) => {
-      const g = b.querySelector('#plForm'), pv = b.querySelector('#plPv'), dims = b.querySelector('#plDims'), err = b.querySelector('#plErr'), note = b.querySelector('#plNote');
-      const read = () => ({ on: g.on.value, w: +g.w.value, h: +g.h.value, d: +g.d.value, color: st.color });
-      const ok = v => v.on === 'floor' || (v.w >= R.w[0] && v.w <= R.w[1] && v.h >= R.h[0] && v.h <= R.h[1] && v.d >= R.d[0] && v.d <= R.d[1]);
-      const paint = () => {
-        const v = read(); dims.hidden = v.on === 'floor';
-        b.querySelectorAll('.pl-sw[data-c]').forEach(s => { const on = s.dataset.c.toLowerCase() === String(st.color).toLowerCase(); s.setAttribute('aria-checked', on); s.classList.toggle('on', on); });
-        b.querySelector('.pl-sw.custom').classList.toggle('on', !V.PLINTH_COLOURS3.some(([x]) => x.toLowerCase() === String(st.color).toLowerCase()));
-        { const hit = V.PLINTH_COLOURS3.find(([x]) => x.toLowerCase() === String(st.color).toLowerCase()); b.querySelector('#plCn').textContent = hit ? T(hit[1], null, 'colour') : T('Your own colour'); }
-        note.textContent = v.on === 'floor' ? T('It stands straight on the floor, at {h} cm tall.', { h: +w.height || '?' }) : T('The work stands {h} cm tall on a plinth {p} cm high: {t} cm from the floor to its top.', { h: +w.height || '?', p: v.h || '?', t: (+w.height || 0) + (v.h || 0) });
-        err.textContent = ok(v) ? '' : T('The plinth is {a} to {b} cm wide and deep, and {c} to {d} cm high.', { a: R.w[0], b: R.w[1], c: R.h[0], d: R.h[1] });
-        if (orbit && ok(v)) orbit.setPlinth(v);
-      };
-      g.oninput = g.onchange = e => { if (e.target.name === 'custom') st.color = e.target.value; paint(); };
-      b.querySelectorAll('.pl-sw[data-c]').forEach(s => s.onclick = () => { st.color = s.dataset.c; paint(); });
-      V.mountOrbit(pv, { model: V.pubUrl(w.modelPath), h: w.height, plinth: read(), label: T('The work on its plinth: drag to turn it') }).then(o => { if (shut) return o.dispose(); orbit = o; paint(); }).catch(e => console.warn('placement preview', e));
-      paint();
-      const sh = b.closest('.sh');
-      sh.querySelector('[data-save]').onclick = () => {
-        const v = read(); if (!ok(v)) return paint();
-        w.placement = v.on === 'floor' ? { on: 'floor' } : { on: 'plinth', w: v.w, h: v.h, d: v.d, color: st.color };
-        commit(); drawWorks(); close(); done && done();
-      };
-      sh.querySelector('[data-reset]').onclick = () => { w.placement = null; commit(); close(); done && done(); };
-    }, `<button type="button" class="btn f" data-save>${T('Save')}</button><button type="button" class="btn g" data-reset aria-label="${T('Use the usual plinth')}">${T('Reset')}</button>`, () => { shut = true; if (orbit) orbit.dispose(); });
-  }
+  const make3d = (w, f, done) => AW.make3d(flow(), w, f, done || (() => { drawWorks(); }));      // (the ways in, the real size, Send: add-work.js)
   // delete at once, with the way back: the photo stays where it is kept, so Undo is the work as it was
   function removeWork(wk) {
     const at = S.works.indexOf(wk); if (at < 0) return;
@@ -1158,6 +1054,6 @@ export function mount(c) {
   draw();
   obLoad(S, c.cloud).then(ch => { if (ch && app.isConnected) refreshCard(); });
   if (window.__pendingFiles) { const fs = window.__pendingFiles; window.__pendingFiles = null; setTimeout(() => addWorks(fs), 250); }
-  if (act) ({ cover: coverSheet, portrait: coverSheet, profile: profileSheet, 'work-new': () => pickPhotos(), 'ex-new': () => go('#/studio/exhibition/new'), 'works': () => app.querySelector('#works') && app.querySelector('#works').scrollIntoView() }[act.split(':')[0]] || (() => {}))();
+  if (act) ({ cover: coverSheet, portrait: coverSheet, profile: profileSheet, 'work-new': () => kindSheet(), 'work-video': () => addKind('video'), 'work-sculpture': () => addKind('sculpture'), 'ex-new': () => go('#/studio/exhibition/new'), 'works': () => app.querySelector('#works') && app.querySelector('#works').scrollIntoView() }[act.split(':')[0]] || (() => {}))();
   if (act && act.startsWith('work:')) workSheet(act.slice(5));
 }

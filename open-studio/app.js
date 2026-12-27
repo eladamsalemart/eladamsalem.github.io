@@ -4,6 +4,7 @@
 
 import { cvDoc, cvHas } from './cv.js';
 import { artHere, mapArt, artSnapshot } from './space/art.js';      // (the artists' pictures from the site itself, not from Supabase)
+import { videoOf, isFlat, playerHtml, mountPlayers, clock } from './work-kinds.js';      // (a video work: its still, its player, the link to the whole of it)
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
@@ -57,7 +58,9 @@ function freshCommunity(d, force) {
   }).catch(e => console.warn('community', e));
 }
 const DB = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/', DB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
-const onSite = (c, here) => mapArt({ ...c, works: c.works.map(w => w.model_path ? { ...w, model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : w) }, here);
+const onSite = (c, here) => { const o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
+  // (a visitor never downloads a video from Supabase: until the site has its own copy, within the half hour, the still stands for it)
+  for (const w of o.works) if (w.video && /\.supabase\.co\//.test(w.video.src)) { w.video.src = ''; w.video.waiting = true; } return o; };
 async function communityData() {
   const signal = AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined;      // (only ever asked for in the background: the first paint is the phone's last copy)
   // (an answer that isn't one throws, so the phone keeps its last copy: on 26.12 a refused database emptied it)
@@ -76,6 +79,9 @@ const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const curly = s => String(s || '').replace(/^"/, '“').replace(/"$/, '”');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// an artist's own address opens only when it is a web page (never javascript:, data: and the like)
+const webLink = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
 
 // Every "a × b" pair recorded for a work: the description's line first (it came with the original records), then the size field.
 function sizePairs(w) {
@@ -184,7 +190,8 @@ function addCommunity(m, c, uniq, seen) {
     m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, kind: w.kind || 'work', category: w.category || '',
       size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true,
       width: +w.width || 0, height: +w.height || 0, depth: +w.depth || 0,
-      ...(w.model_path && w.model_status === 'done' ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}) });
+      ...(videoOf(w) ? { video: videoOf(w), kind: 'work' } : isFlat(w) ? { kind: 'work' } : {}),
+      ...(w.model_path && w.model_status === 'done' && !isFlat(w) ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}) });
     if (w.thumb) m.thumbs[w.image] = w.thumb;
   }
   // their exhibitions' works, now that the works are known
@@ -365,6 +372,8 @@ const place = e => [e.city, e.dates || e.year].filter(Boolean).join(' · ');
 function workRow(w) {
   return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b${DA}>${esc(w.title)}</b>${w.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}</div><div class="m"${DA}>${esc(metaLine(w))}</div></div><span></span></a>`;
 }
+// a video on its artist's page: the video itself, as wide as the page, its title under it
+const pageRow = w => !w.video ? workRow(w) : `<div class="vrow">${playerHtml(w)}<a class="vrow-t" href="#/work/${w.slug}"><b${DA}>${esc(w.title)}</b><span class="m"${DA}>${esc([w.year, T('Video', null, 'kind'), w.video.seconds ? clock(w.video.seconds) : ''].filter(Boolean).join(' · '))}</span></a></div>`;
 const cover = (e, badge) => `<a href="${exHref(e)}"><span class="cv-im">${im(e.images[0], '')}${badge || e.kind === 'online' ? `<i class="badge">${esc(badge || T('Online'))}</i>` : ''}</span><div><b>${esc(e.title)}</b><div class="m">${status(e) !== 'past' ? lh(when(e)) : esc(e.space ? when(e) : [e.year, e.city].filter(Boolean).join(' · '))}</div><div class="m">${esc(byOf(e))}</div></div></a>`;
 const workCover = w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div><b>${esc(w.title)}</b><div class="m">${esc(w.artist.name)} · ${esc(w.year)}</div></div></a>`;
 // fresh: something new from the studio in the last two days (a ring round the picture)
@@ -888,12 +897,12 @@ function cityCard(c) {
 
 // the works after the first five: by kind (when there is more than one), then by year, newest first, each year in the artist's own order
 const KINDS = [['Painting', /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|שמן|אקריליק|על בד|גואש|טמפרה|צבעי מים|פסטל/i], ['Sculpture', /ceramic|clay|bronze|sculpt|stone|marble|plaster|wood|steel|resin|קרמיקה|חימר|ברונזה|פיסול|אבן|שיש|גבס|פלדה/i], ['Drawing', /pencil|charcoal|ink|drawing|graphite|marker|עיפרון|פחם|דיו|רישום|גרפיט/i],
-  ['Print', /print|etching|lithograph|screen|woodcut|linocut|הדפס|תחריט|ליתוגרפ/i], ['Photography', /photo|צילום/i], ['Installation', /install|מיצב/i]];
+  ['Print', /print|etching|lithograph|screen|woodcut|linocut|הדפס|תחריט|ליתוגרפ/i], ['Photography', /photo|צילום/i], ['Video', /\bvideo|וידאו/i], ['Installation', /install|מיצב/i]];
 const kindOf = w => w.category || (KINDS.find(([, re]) => re.test(w.medium || '')) || [''])[0];
 function worksMore(list) {
   const kinds = [...new Set(list.map(kindOf))].sort((a, b) => !a - !b || a.localeCompare(b)), byYear = l => {
     const ys = [...new Set(l.map(w => w.year || ''))].sort((a, b) => (+b || 0) - (+a || 0));
-    return ys.map(y => `<div class="wk-y"><h4>${esc(y || T('Undated'))}</h4><div class="list">${l.filter(w => (w.year || '') === y).map(workRow).join('')}</div></div>`).join('');
+    return ys.map(y => `<div class="wk-y"><h4>${esc(y || T('Undated'))}</h4><div class="list">${l.filter(w => (w.year || '') === y).map(pageRow).join('')}</div></div>`).join('');
   };
   const body = kinds.length > 1 ? kinds.map(k => `<div class="wk-k"><h3${DA}>${esc(k ? T(k, null, 'kind') : T('Other'))}</h3>${byYear(list.filter(w => kindOf(w) === k))}</div>`).join('') : byYear(list);
   return `<details class="wk-more"><summary>${list.length === 1 ? T('1 more work') : T('{n} more works', { n: list.length })}</summary>${body}</details>`;
@@ -942,7 +951,7 @@ function artistPage(slug) {
       <a class="onview" href="${exHref(live)}">${im(live.images[0], '')}<div><h3${DA}>${esc(live.title)}</h3>
       <div class="m"${DA}>${esc(live.kind === 'online' ? T('Online exhibition') : [live.venue, live.city].filter(Boolean).join(' · '))}</div></div></a></section>` : ''}
     <section class="sec" id="works"><div class="sec-h"><h2>${T('Recent works')}</h2><span class="more">${works.length}</span></div>
-      <div class="list">${works.slice(0, 5).map(workRow).join('')}</div>
+      <div class="list">${works.slice(0, 5).map(pageRow).join('')}</div>
       ${works.length > 5 ? worksMore(works.slice(5)) : ''}</section>
     ${real.length ? `<section class="sec"><div class="sec-h"><h2>${T('Exhibitions')}</h2><span class="more">${real.length}</span></div>
       <p class="m nx-sub">${T('Held in real places.')}</p>
@@ -974,7 +983,7 @@ function archive(year, a = M.artist) {
   const list = year ? mine.filter(w => w.year === year) : mine;
   return `<div class="wrap gut">
     <div class="ex-head"><h1>${T('Works')}</h1><div class="k">${esc(a.name)} · ${T('Archive')}</div><div class="m">${list.length === 1 ? (year ? T('1 work from {y}', { y: esc(year) }) : T('1 work')) : (year ? T('{n} works from {y}', { n: list.length, y: esc(year) }) : T('{n} works', { n: list.length }))}</div></div>
-    <div class="chips" style="padding-block:18px 28px"><a class="chip" href="${base}" ${!year ? 'aria-current="page"' : ''}>${T('All', null, 'chip')}</a>${years.map(y => `<a class="chip" href="${base}/${y}" ${y === year ? 'aria-current="page"' : ''}>${esc(y)}</a>`).join('')}</div>
+    <div class="chips" style="padding-block:18px 28px"><a class="chip" href="${base}" ${!year ? 'aria-current="page"' : ''}>${T('All', null, 'chip')}</a>${years.map(y => `<a class="chip" href="${base}/${esc(encodeURIComponent(y))}" ${y === year ? 'aria-current="page"' : ''}>${esc(y)}</a>`).join('')}</div>
     <div class="grid">${list.map(w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div class="c"><b>${esc(w.title)}</b><div class="m">${esc(metaLine(w))}</div></div></a>`).join('')}</div>
   </div>`;
 }
@@ -1016,11 +1025,11 @@ function work(slug) {
   if (!w) return notFound();
   const ex = exOf(w);
   const seq = ex ? ex.works : M.works, idx = seq.indexOf(w), prev = seq[idx - 1], next = seq[idx + 1];
-  return `<div class="stage"><button type="button" ${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('View in 3D')}</span></button>` : ''}</div>
+  return `<div class="stage${w.video ? ' vid' : ''}">${w.video ? playerHtml(w) : ''}<button type="button" ${w.video ? 'hidden ' : ''}${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('View in 3D')}</span></button>` : ''}</div>
   <div class="wrap gut">
     <div class="work">
-      <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(MED(w.medium))}</span>${w.size ? `<span class="s">${esc(cmText(w.size))}</span>` : ''}</div>
-      <div class="btns"><button type="button" class="btn ${w.model ? 'g' : 'f'}" data-zoom="${esc(src(w.image))}">${T('Zoom')}</button>${w.pairs.length ? `<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">${T('At scale')}</button>` : ''}</div>
+      <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(w.video ? [T('Video', null, 'kind'), w.video.seconds ? clock(w.video.seconds) : '', MED(w.medium)].filter(Boolean).join(' · ') : MED(w.medium))}</span>${w.size ? `<span class="s">${esc(cmText(w.size))}</span>` : ''}</div>
+      <div class="btns">${w.video ? '' : `<button type="button" class="btn ${w.model ? 'g' : 'f'}" data-zoom="${esc(src(w.image))}">${T('Zoom')}</button>`}${w.pairs.length ? `<button type="button" class="btn g" id="scaleBtn" aria-expanded="false">${T('At scale')}</button>` : ''}</div>
       <div class="scale" id="scale" hidden></div>
       ${ex ? `<a class="onview" href="${exHref(ex)}">${im(ex.images[0], '')}<div><h3>${esc(ex.title)}</h3><div class="m">${T('From the exhibition')} · ${esc(place(ex))}</div></div></a>` : ''}
     </div>
@@ -1110,7 +1119,7 @@ function aboutOf(slug) {
     <div class="ex-head" style="padding:0"><h1>${esc(a.name)}</h1><div class="k">${T('About')}</div></div>
     <div class="prose">${(a.bio || '').split(/\n\s*\n|\n/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>
     ${cvHas(a.cv) ? `<div class="cv">${cvDoc(a.cv)}</div>` : ''}
-    ${a.instagram || a.link ? `<div class="contact"><div class="k">${T('Contact')}</div>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">${T('Website')}</a>` : ''}${a.instagram ? `<a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>` : ''}
+    ${a.instagram || webLink(a.link) ? `<div class="contact"><div class="k">${T('Contact')}</div>${webLink(a.link) ? `<a href="${esc(webLink(a.link))}" target="_blank" rel="noopener">${T('Website')}</a>` : ''}${a.instagram ? `<a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>` : ''}
   </div></div>`;
 }
 
@@ -1522,7 +1531,7 @@ async function enterSpace2(slug, e) {
   let spec = e.space, made = null;
   if (e.space.virtual) {
     await freshShow(e);
-    const bk = /[?&]synth(?:=|&|#|$)/.test(location.search) || (e.works || []).some(w => w && w.model) ? null : await (await import('./space/baked.js')).bakedSpec(e.space.virtual, (e.works || []).filter(w => w && w.image).length);      // a room with a bake opens baked (owner, 10.12); ?synth: the drawn room
+    const bk = /[?&]synth(?:=|&|#|$)/.test(location.search) || (e.works || []).some(w => w && (w.model || (w.placement && w.placement.on === 'shelf'))) ? null : await (await import('./space/baked.js')).bakedSpec(e.space.virtual, (e.works || []).filter(w => w && w.image).length);      // a room with a bake opens baked (owner, 10.12); ?synth: the drawn room
     if (bk) spec = bk; else { made = await (await import('./space/synth.js')).buildRoom({ ...e.space.virtual, works: e.works }, src); spec = made.spec; }
   }
   openSpaceView = await openSpace({
@@ -1650,6 +1659,7 @@ function wire() {
   { const nr = document.getElementById('nxReal'); if (nr && showsKind !== 'online') loadArt().then(art => fillRealShows(nr, art)); }
   document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { showsDay = +b.dataset.day; rerender(); });
   document.querySelectorAll('[data-log]').forEach(b => b.onclick = () => { const [s, i] = b.dataset.log.split(':'); openLog(s, +i); });
+  mountPlayers(app);
   const am = document.querySelector('.am');
   if (am) openArtMap(am);
   const hs = app.querySelector('.hs');

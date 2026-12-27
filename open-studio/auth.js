@@ -500,7 +500,7 @@ function wire(app, go) {
     const f = new FormData(df), v = k => String(f.get(k) || '').trim();
     const full = !!df.querySelector('[name=age]'), p = { first_name: v('first'), last_name: v('last') };
     if (full) { p.age = v('age') ? parseInt(v('age'), 10) : null; p.country = v('country') || null; p.gender = v('gender') || null; }
-    const bad = !p.first_name || !p.last_name ? t('Your first and last name, please.') : full && p.age != null && !(p.age >= 13 && p.age <= 120) ? t('Your age in years (13 or over).') : '';
+    const bad = !p.first_name || !p.last_name ? t('Your first and last name, please.') : full && p.age != null && !(p.age >= 16 && p.age <= 120) ? t('Your age in years (16 or over).') : '';
     if (bad) { app.innerHTML = details(p, bad, full); return wire(app, go); }
     const b = df.querySelector('.wl-go'); busy(b, true, t('Saving…'));
     if (previewing()) { profile = { ...p }; pretend({ details: true, name: `${p.first_name} ${p.last_name}` }); return go(afterDetails()); }

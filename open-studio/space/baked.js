@@ -102,6 +102,7 @@ const loadOSD = () => window.OpenSeadragon ? Promise.resolve(window.OpenSeadrago
 }));
 
 export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
+  works = (works || []).map(w => (w && w.video && w.video.src && w.video.poster ? { ...w, image: w.video.poster } : w));      // (a film stands on its wall as its poster until it plays)
   const T_OPEN = performance.now();
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -201,6 +202,9 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const shade = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 24, 32, 32, 32);
     g.addColorStop(0, 'rgba(30,22,12,.30)'); g.addColorStop(1, 'rgba(30,22,12,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  // a film hangs as a picture does (film.js plays it on its panel); the module is read only when the show has one
+  const PJ = list.some(w => w.video && w.video.src) ? await import('./film.js') : null;
+  const films = PJ && PJ.films({ THREE, root, camera, src, mark: () => { dirty = true; }, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const maskLoader = new THREE.TextureLoader(), loadMask = u => new Promise(res => maskLoader.load(u, t => { t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; res(t); }, undefined, () => res(null)));
   const frameCols = [0x4a3826, 0x2f2216, 0x1c140b, 0x2f2216];      // top, side, bottom, side: a slim moulding, lit from above
   const group = new THREE.Group(); scene.add(group);
@@ -210,16 +214,18 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   const worksReady = Promise.all(hung.map(async (w, i) => {
     const slot = slots[i], n = new THREE.Vector3(...slot.normal).normalize(), c = new THREE.Vector3(...slot.centre);
     const s = await sizeOf(w, src), k = Math.min(1, slot.max[0] * 100 / s.w, slot.max[1] * 100 / s.h), pw = s.w * k / 100, ph = s.h * k / 100;
+    const film = PJ && PJ.videoOf(w) ? films.add({ video: w.video, title: w.title, centre: c, normal: n, r: Math.hypot(pw, ph) / 2 }) : null;
     const [map, mask] = await Promise.all([tex.load(src(w.image), true, 768), loadMask(new URL(slot.mask, base).href)]);
     if (dead) return;
     if (map) { map.anisotropy = aniso; const im = map.image; stats.workTexPx += map.isCompressedTexture ? (map.mipmaps?.[0]?.width || 0) * (map.mipmaps?.[0]?.height || 0) : ((im && im.width) || 0) * ((im && im.height) || 0); }
     const U = { uMask: { value: mask }, uMs: { value: new THREE.Vector2(pw / slot.max[0], ph / slot.max[1]) }, uLo: { value: 0.9 } };
     const mat = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0xcccccc, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, U);
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uMask; uniform vec2 uMs; uniform float uLo;\nvoid main() {')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb *= mix(uLo, 1.0, texture2D(uMask, (vMapUv - 0.5) * uMs + 0.5).r);\n#endif');
+      Object.assign(sh.uniforms, U, film ? film.U : {});
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uMask; uniform vec2 uMs; uniform float uLo;\n' + (film ? PJ.FILM_HEAD : '') + 'void main() {')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\n' + (film ? PJ.FILM_BODY('diffuseColor.rgb', 'vMapUv') : '') + ' diffuseColor.rgb *= mix(uLo, 1.0, texture2D(uMask, (vMapUv - 0.5) * uMs + 0.5).r);\n#endif');
     };
+    if (film) mat.customProgramCacheKey = () => 'bk-film';
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat); pic.userData.piece = i; pic.renderOrder = 3;
     const g = new THREE.Group(); g.position.copy(c).addScaledVector(n, 0.012); g.rotation.y = Math.atan2(n.x, n.z); group.add(g); g.add(pic);
     // the wall around it: a soft shadow below and a wash of light (the slot's reach), behind the frame
@@ -233,9 +239,10 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     }
     pool.position.set(0, ph * 0.22, -0.009); pool.renderOrder = 1; if (stops.pools !== 'baked') g.add(pool);       // (a shell still baked with its own pools, the vault until its re-bake: none drawn)
     const fw = 0.018, fd = 0.028, bars = [[0, ph / 2 + fw / 2, pw + 2 * fw, fw], [pw / 2 + fw / 2, 0, fw, ph], [0, -ph / 2 - fw / 2, pw + 2 * fw, fw], [-pw / 2 - fw / 2, 0, fw, ph]];
-    if (slotsJson.frames !== 'baked') bars.forEach(([x, y, w2, h2], j) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, fd), new THREE.MeshBasicMaterial({ color: frameCols[j], toneMapped: false })); b.position.set(x, y, fd / 2 - 0.004); g.add(b); });
+    if (film) { const e = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.024), new THREE.MeshBasicMaterial({ color: 0xa9a9a6, toneMapped: false })); e.position.z = -0.0125; g.position.addScaledVector(n, 0.014); g.add(e); }      // (a film's thin bare panel, no frame)
+    else if (slotsJson.frames !== 'baked') bars.forEach(([x, y, w2, h2], j) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, fd), new THREE.MeshBasicMaterial({ color: frameCols[j], toneMapped: false })); b.position.set(x, y, fd / 2 - 0.004); g.add(b); });
     const dist = Math.max(1.9, Math.min(3.1, Math.max(pw, ph) * 1.8));
-    pieces[i] = { i, w, slot, pic, mat, map, U, group: g, size: { w: s.w * k, h: s.h * k }, aspect: s.w / s.h, centre: c, normal: n, dist, guessed: !!s.guessed, tint: mat.color }; dirty = true;
+    pieces[i] = { i, w, slot, film, pic, mat, map, U, group: g, size: { w: s.w * k, h: s.h * k }, aspect: s.w / s.h, centre: c, normal: n, dist, guessed: !!s.guessed, tint: mat.color }; dirty = true;
   })).then(() => { stats.pieces = pieces.filter(Boolean).length; dirty = true; });
 
   // ---- where we stand and where we look
@@ -307,13 +314,14 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   function goWork(i) {
     const p = pieces[i]; if (!p) return;
     focus = i; sharpen(i); glideTo(standOf(p), new THREE.Vector3(p.centre.x, Math.min(p.centre.y, 1.45), p.centre.z), 1.6);
-    caption(p.w.title, [byline(p.w), dims(p), 'tap again to look closer'].filter(Boolean).join(' · '));
+    caption(p.w.title, [byline(p.w), dims(p), p.film ? PJ.lengthText(p.w.video.seconds) : '', !p.film ? 'tap again to look closer' : p.w.video.sound ? T('tap again for its sound') : ''].filter(Boolean).join(' · '));
   }
   function tap(cx, cy) {
     const r = el.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); rc.setFromCamera(ndc, camera);
     const hit = rc.intersectObjects(pieces.filter(Boolean).map(p => p.pic), false)[0];
     if (hit) {
       const i = hit.object.userData.piece, p = pieces[i], tgt = standOf(p);
+      if (p.film && focus === i && pos.distanceTo(tgt) < 0.7) { films.tap(p.film, !films.soundOn(p.film)); return; }      // (a film: a second tap is its sound, on and off)
       if (focus === i && pos.distanceTo(tgt) < 0.7) { openZoom(i); return; }           // already stood before it: look closer
       goWork(i); return;
     }
@@ -413,6 +421,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     if (joyId != null) stepJoy(now);
     if (glide.on) { const k = Math.min(1, (now - glide.t0) / glide.d); glide.step(k); dirty = true; if (k >= 1) { glide.on = false; if (glide.then) glide.then(); } }
     let ringOn = false; if (ring.userData.t0) { const a = (now - ring.userData.t0) / 900; ring.material.opacity = a < 1 ? 0.85 * (1 - a) : 0; ring.scale.setScalar(1 + a * .8); ringOn = a < 1; if (!ringOn) ring.userData.t0 = 0; }
+    if (films) films.tick(now);
     if (!dirty && !ringOn) return; dirty = false;
     const t0 = performance.now(); applyCamera(); renderer.render(scene, camera); const dt = performance.now() - t0; if (!frames.first) frames.first = performance.now() - T_OPEN; frames.n++; frames.ms += dt; frames.last = dt;
     if (dbg) { const i = renderer.info; dbg.textContent = `${frames.last.toFixed(1)} ms · ${i.render.calls} draws · ${i.memory.textures} tex`; }
@@ -420,7 +429,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
   root.querySelector('.sv-loading').remove();
 
   function stop() {
-    dead = true; renderer.setAnimationLoop(null); removeEventListener('resize', resize); removeEventListener('keydown', onKey);
+    dead = true; if (films) films.stop(); renderer.setAnimationLoop(null); removeEventListener('resize', resize); removeEventListener('keydown', onKey);
     if (zv) { try { zv.destroy(); } catch (e) { /* gone */ } }
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
     renderer.dispose(); root.remove();
@@ -437,7 +446,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     screenOf: i => { const p = pieces[i], b = onWall(p); return { x: b.x + b.r.left, y: b.y + b.r.top, w: b.w, h: b.h }; },
     ppm(i) { const p = pieces[i], H = renderer.domElement.height, dz = Math.max(.05, p.centre.distanceTo(pos)); return H / (2 * Math.tan(camera.fov * Math.PI / 360)) / dz; },
     maskLo(i, v) { pieces[i].U.uLo.value = v; dirty = true; },       // (1: the mask has no effect; 0: the picture is the mask)
-    openZoom, closeZoom, sharpen, viewer: () => zv,
+    openZoom, closeZoom, sharpen, films: () => (films ? films.info() : null), viewer: () => zv,
     frame: () => { dirty = true; },
     // each offered work as drawn now, in the shape space.js's inspect.works() gives (health.cjs reads both): one that has
     // no wall (or whose picture has not come) is listed with visible false / image [0, 0], so it is counted, not skipped

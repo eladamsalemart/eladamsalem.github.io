@@ -4,6 +4,8 @@
 // Open Studio approves it. artist.js keeps the same shape of studio (S) for the demo, in the browser.
 import { client } from './auth.js';
 import { t as T } from './i18n/i18n.js';
+import { videoOf, isFlat } from './work-kinds.js';
+import { slugFromName, numbered } from './i18n/translit.js';
 import { pubUrl } from './space/viewer3d.js';      // (English is the key; Hebrew from i18n/he.js: the messages an artist reads)
 
 const FN = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/import-media';
@@ -12,7 +14,6 @@ const DISPATCH = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/sculptur
 function startBuild(c) {
   try { c.auth.getSession().then(({ data }) => { const tk = data.session?.access_token; if (tk) return fetch(DISPATCH, { method: 'POST', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body: '{}', keepalive: true }); }).catch(() => {}); } catch { /* never breaks the upload */ }
 }
-const slugify = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'artist';
 
 export async function session() {
   const c = await client();
@@ -20,7 +21,7 @@ export async function session() {
   return data.session ? { c, user: data.session.user, token: data.session.access_token } : null;
 }
 
-const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', placement: r.placement || null, frame: r.frame || null,
+const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', modelOk: 'model_ok_at' in r ? r.model_ok_at || '' : null, video: r.video || null, placement: r.placement || null, frame: r.frame || null,
   image: r.image, thumb: r.thumb || r.image, source: r.source || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
 const rowToShow = r => ({ id: r.id, title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, text: r.text || '', status: r.status, note: r.note || '', slug: r.slug, onview: !!r.on_view, ord: r.art_ord ?? null,
   works: (r.works || []).map(w => w.id), plinths: r.plinths || [],
@@ -37,11 +38,21 @@ export async function load() {
   const { c, user } = s;
   const { data: a } = await c.from('artists').select('*').eq('id', user.id).maybeSingle();
   if (!a) return null;
+  // a page that got the bare 'artist' (a name in Hebrew, before 27.12) gets its own address while it was never sent out
+  if (a.status === 'draft' && !a.approved_at && /^artist(-\d+)?$/.test(a.slug)) {
+    const base = slugFromName(a.name);
+    for (let i = 1; base !== 'artist' && i < 20; i++) {
+      const slug = i === 1 ? base : numbered(base, i);
+      const { error } = await c.from('artists').update({ slug }).eq('id', user.id);
+      if (!error) { a.slug = slug; break; }
+      if (!/duplicate|unique/i.test(error.message)) break;
+    }
+  }
   const [{ data: works }, { data: shows }] = await Promise.all([
     c.from('works').select('*').eq('artist_id', user.id).order('position'),
     c.from('virtual_shows').select('*').eq('owner_id', user.id).eq('kind', 'artist').order('created_at', { ascending: false }),
   ]);
-  const S = { cloud: true, status: a.status, note: a.note || '', slug: a.slug,
+  const S = { cloud: true, status: a.status, note: a.note || '', slug: a.slug, approvedAt: a.approved_at || null,
     artist: { name: a.name, discipline: a.discipline || '', city: a.city || '', photo: a.photo || '', hero: a.hero || '', heroPos: a.hero_pos || '', statement: a.statement || '', bio: a.bio || '', link: a.link || '', instagram: a.instagram || '', cover: '', cv: a.cv || [] },
     works: (works || []).map(rowToWork), exhibitions: (a.exhibitions || []).map(exhibitionOf), virtual: (shows || []).map(rowToShow) };
   last = JSON.stringify(S);
@@ -52,14 +63,23 @@ let last = '';
 // a new artist's page: their name, from the account; waiting for Open Studio's approval
 export async function create(fields) {
   const { c, user } = await session();
-  let slug = slugify(fields.name);
+  const base = slugFromName(fields.name);
+  let slug = base;
   for (let i = 2; i < 50; i++) {
     const { error } = await c.from('artists').insert({ id: user.id, slug, name: fields.name, discipline: fields.discipline || null, city: fields.city || null, country: fields.country || null, instagram: fields.instagram || null, link: fields.link || null });
     if (!error) return load();
     if (!/duplicate|unique/i.test(error.message) || /artists_pkey/.test(error.message)) throw error;
-    slug = `${slugify(fields.name)}-${i}`;
+    slug = numbered(base, i);
   }
   throw new Error(T('No free address for this name'));
+}
+
+// the artist's own address, chosen by them while the page isn't approved (the database keeps it fixed after)
+export async function setSlug(slug) {
+  const { c, user } = await session();
+  const { data, error } = await c.from('artists').update({ slug }).eq('id', user.id).select('slug').single();
+  if (error) throw new Error(/duplicate|unique/i.test(error.message) ? T('This link is taken. Try another.') : T("The link couldn't be changed. Try again."));
+  if (data.slug !== slug) throw new Error(T('Your link is fixed now: it is already out.'));
 }
 
 // --- images: brought to a sensible size in the browser, then kept in the artist's own folder ------------------------
@@ -133,6 +153,7 @@ async function push(S) {
     // (the model and its status are the pipeline's, or the model's own save below; only a placement the artist set goes with the row, so an account before the 3D columns still saves)
     if (w.placement) row.placement = w.placement;
     { const pw = was.works.find(x => x.id === w.id); if (w.frame || (pw && pw.frame)) row.frame = w.frame || null; }
+    { const pw = was.works.find(x => x.id === w.id); if (w.video || (pw && pw.video)) row.video = w.video ? { ...w.video, poster: ownJpg(w.image, user.id) } : null; }      // (its still is the work's picture)
     const { error } = await c.from('works').upsert(row);
     if (error) throw error;
   }
@@ -144,8 +165,9 @@ async function push(S) {
     const prev = (was.virtual || []).find(x => x.id === v.id);
     if (prev && JSON.stringify(prev) === JSON.stringify(v) && !(v.works || []).some(id => touched.has(id))) continue;
     const works = v.works.map(id => S.works.find(w => w.id === id)).filter(Boolean)
-      .map(w => ({ id: w.id, title: w.title, image: w.image, thumb: w.thumb, width: +w.width || null, height: +w.height || null, depth: +w.depth || null, year: w.year, medium: w.medium, category: w.category || '', kind: w.kind === 'object' || w.modelPath ? 'object' : 'work',
-        ...(w.modelPath ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}),
+      .map(w => ({ id: w.id, title: w.title, image: w.image, thumb: w.thumb, width: +w.width || null, height: +w.height || null, depth: +w.depth || null, year: w.year, medium: w.medium, category: w.category || '', kind: !isFlat(w) && (w.kind === 'object' || w.modelPath) ? 'object' : 'work',
+        ...(videoOf(w) ? { video: videoOf(w) } : {}),
+        ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}),
         ...((v.placements || {})[w.id] || {}) }));
     const row = { id: v.id, owner_id: user.id, kind: 'artist', title: v.title || 'Untitled', room: v.room, paint: v.paint || null,
       centre: +v.centre || 150, text: v.text || null, works, plinths: v.plinths || [], slug: v.slug || null, on_view: !!v.onview, art_ord: v.ord ?? null };
@@ -161,6 +183,8 @@ async function push(S) {
   }
   const goneV = (was.virtual || []).filter(v => !(S.virtual || []).some(x => x.id === v.id)).map(v => v.id);
   if (goneV.length) { const { error } = await c.from('virtual_shows').delete().in('id', goneV); if (error) throw error; }
+  // (a video that was replaced leaves the storage, now that the new one is written everywhere)
+  for (const w of was.works) { const old = w.video && w.video.src, now = S.works.find(x => x.id === w.id); if (old && now && (now.video || {}).src !== old) dropFile(old).catch(() => {}); }
   last = JSON.stringify(S);
 }
 
@@ -296,9 +320,9 @@ export async function fromInstagramZip(file) {
 // A sculpture's photos (20-60), a short video, or a ready 3D file go to the artist's own folder in the works bucket
 // (<uid>/scan/<job>/...) and a model_jobs row asks the server to make the model; the pipeline writes the GLB (<uid>/models/<work>/model.glb) and
 // the work's model_status. A GLB from a scanner app needs no server: it is kept as it is and the viewer scales it to the work's height.
-export const MODEL_RULES = { photos: [20, 60], seconds: 60, videoMB: 200, fileMB: 100 };
+export const MODEL_RULES = { photos: [20, 60], seconds: 60, videoMB: 50, fileMB: 50 };
 const MODEL_EXT = { glb: 'model.glb', usdz: 'model.usdz', obj: 'model.obj' };
-const failText = e => /size|large|exceed|too big/i.test(e?.message || '') ? T('That file is too large to send. Try fewer or smaller files.') : (e?.message || T('That didn’t work.'));
+const failText = e => /size|large|exceed|too big/i.test(e?.message || '') ? T('That file is too large to send. Try fewer or smaller files.') : T(e?.message || 'That didn’t work.');
 // every change to the studio has reached the database (a new work must exist before a job can point at it)
 const ensureSaved = async (c, id) => {
   await saving.catch(() => {});
@@ -312,16 +336,16 @@ async function poster(url, h) {          // a picture of the model for the work 
 }
 // One file to the works bucket with real progress (bytes sent) and a few tries: a signal that drops for a moment on a train or a slow 4G
 // connection must not lose 40 photos. A client error (a file too large, no permission) is not tried again.
-const STORE = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/works/';
+const STORE = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/';
 const PUB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function putBytes(token, path, blob, type, onFrac) {
+function putBytes(token, path, blob, type, onFrac, bucket = 'works') {
   return new Promise((ok, no) => {
-    const x = new XMLHttpRequest(); x.open('POST', STORE + path.split('/').map(encodeURIComponent).join('/'));
-    x.setRequestHeader('Authorization', `Bearer ${token}`); x.setRequestHeader('apikey', PUB_KEY); x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('Content-Type', type || 'application/octet-stream');
+    const x = new XMLHttpRequest(); x.open('POST', STORE + bucket + '/' + path.split('/').map(encodeURIComponent).join('/'));
+    x.setRequestHeader('Authorization', `Bearer ${token}`); x.setRequestHeader('apikey', PUB_KEY); if (bucket === 'works') x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('Content-Type', type || 'application/octet-stream');
     x.timeout = 15 * 60 * 1000;
     x.upload.onprogress = e => { if (e.lengthComputable) onFrac(e.loaded / e.total); };
-    x.onload = () => { if (x.status >= 200 && x.status < 300) { onFrac(1); ok(path); } else { let m = ''; try { m = JSON.parse(x.responseText).message || ''; } catch {} const e = new Error(m || `upload ${x.status}`); e.status = x.status; no(e); } };
+    x.onload = () => { if (x.status >= 200 && x.status < 300) { onFrac(1); ok(path); } else { let m = ''; try { m = JSON.parse(x.responseText).message || ''; } catch {} if (/already exists|duplicate/i.test(m)) { onFrac(1); return ok(path); }      /* (it did arrive: only its answer was lost) */ const e = new Error(m || `upload ${x.status}`); e.status = x.status; no(e); } };
     x.onerror = () => no(Object.assign(new Error('network'), { status: 0 })); x.ontimeout = () => no(Object.assign(new Error('network'), { status: 0 }));
     x.send(blob);
   });
@@ -342,7 +366,7 @@ export async function makeModel(w, source, files, size, progress = () => {}, res
     for (let a = 0; a < 4; a++) {
       try {
         const tk = (await c.auth.getSession()).data.session?.access_token || token;
-        await putBytes(tk, path, blob, type, fr => progress((i + fr) / n, { i, n, name: f ? f.name : '', file: fr, step: 'send' }));
+        await putBytes(tk, path, blob, type, fr => progress((i + fr) / n, { i, n, name: f ? f.name : '', file: fr, step: 'send' }), path.startsWith(dir + '/') ? 'tour-material' : 'works');
         sent[path] = mark; return path;
       } catch (e) { last = e; if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break; await sleep(700 * 2 ** a); }
     }
@@ -380,9 +404,9 @@ export async function makeModel(w, source, files, size, progress = () => {}, res
 // the same files again (a failed model, or one the artist wants remade): a new job on the inputs already sent
 export async function retryModel(w, size) {
   const { c } = await session();
-  const { data: j, error } = await c.from('model_jobs').select('source,inputs,height_cm,width_cm,depth_cm').eq('work_id', w.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  const { data: j, error } = await c.from('model_jobs').select('*').eq('work_id', w.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
-  if (!j) throw new Error(T('The first files are gone. Choose them again.'));
+  if (!j || !(j.inputs || []).length || (j.inputs_deleted_at)) throw new Error(T('The first files are gone. Choose them again.'));
   const { error: e2 } = await c.from('model_jobs').insert({ work_id: w.id, source: j.source, inputs: j.inputs, height_cm: size.h || j.height_cm, width_cm: size.w || j.width_cm, depth_cm: size.d || j.depth_cm });
   if (e2) throw e2;
   startBuild(c);
@@ -408,3 +432,25 @@ export async function syncModels(S) {
   if (was) last = JSON.stringify(was);
   return changed;
 }
+// the artist said the model looks right: its scan files may go (space/sculpt3d/cleanup.py)
+export async function approveModel(id) {
+  const { c } = await session(), at = new Date().toISOString();
+  const { error } = await c.from('works').update({ model_ok_at: at }).eq('id', id); if (error) throw error;
+  return at;
+}
+
+// --- video works -------------------------------------------------------------------------------------------------------------
+const bucketPath = u => { const b = pubUrl('x').slice(0, -1); return u && u.startsWith(b) ? decodeURIComponent(u.slice(b.length)) : u || ''; };
+const ownJpg = (u, id) => { const p = bucketPath(u); return p.startsWith(id + '/') && /^[\w-]+\/[\w-]+\.jpe?g$/i.test(p) ? p : ''; };
+// the video, already small, to the artist's own folder, a few tries on a weak signal; `kept` holds what arrived between two taps on Save
+export async function putVideo(blob, kept, progress = () => {}) {
+  if (kept.src) return { src: kept.src };
+  const { c, user, token } = await session(), path = `${user.id}/video/${crypto.randomUUID()}.mp4`; let last;
+  for (let a = 0; a < 4; a++) {
+    try { await putBytes((await c.auth.getSession()).data.session?.access_token || token, path, blob, 'video/mp4', progress); kept.src = path; return { src: path }; }
+    catch (e) { last = e; if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break; await sleep(700 * 2 ** a); }
+  }
+  throw new Error(last && last.message === 'network' ? T('The connection dropped. Tap again: nothing is lost.') : failText(last));
+}
+// a video that was replaced: out of the storage (only ever from the artist's own video folder)
+async function dropFile(path) { const { c, user } = await session(); if (path.startsWith(`${user.id}/video/`)) await c.storage.from('works').remove([path]); }

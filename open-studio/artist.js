@@ -1,5 +1,8 @@
 import { cvMerge } from './cv.js';
+import { slugFromName } from './i18n/translit.js';
 import { t as T, loc, arrow, medium as MED } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
+import { videoOf, isFlat } from './work-kinds.js';
+import { css as kindsCss, kindsHtml } from './add-work.js';
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer itself is read only when one opens)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });      // (a count: one English phrase for 1, one for more)
 // Open Studio for Artists: the artist's side of the app. Sign in, a profile (photo, statement, bio), works
@@ -342,9 +345,10 @@ async function previewSpace(slug, onChoose) {
 }
 // (the same rule as isObject in space/synth.js: sculptures stand on plinths)
 const SCULPT = /sculpt|object|ceramic|installation/i, CLAY = /ceramic|clay|porcelain|bronze|sculpt|marble|plaster|terracotta|stoneware|קרמיקה|חימר|חרס|פורצלן|ברונזה|פיסול|שיש|גבס|טרקוטה/i, FLAT = /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|print|drawing|ink|photograph|collage|etching|lithograph|שמן|אקריליק|על בד|גואש|טמפרה|צבעי מים|פסטל|הדפס|רישום|דיו|צילום|קולאז|תחריט|ליתוגרפ/i;
-const shapeWork = w => ({ id: w.id, kind: w.modelPath || SCULPT.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || '')) || (!w.category && !FLAT.test(w.medium || '') && CLAY.test(w.medium || '')) ? 'object' : w.kind, title: w.title, image: srcOf(w.image), width: w.width, height: w.height, pairs: w.width && w.height ? [[+w.height, +w.width]] : [],
+const shapeWork = w => ({ id: w.id, kind: isFlat(w) ? 'work' : w.modelPath || SCULPT.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || '')) || (!w.category && !FLAT.test(w.medium || '') && CLAY.test(w.medium || '')) ? 'object' : w.kind, title: w.title, image: srcOf(w.image), width: w.width, height: w.height, pairs: w.width && w.height ? [[+w.height, +w.width]] : [],
   year: w.year, medium: w.medium, artist: { name: S.artist.name }, depth: w.depth,
-  ...(w.modelPath ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}) });
+  category: w.category || '', ...(videoOf(w) ? { video: videoOf(w) } : {}),
+  ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}) });
 // the hang editor: inside the walkable room the artist adds, removes and places the works and plinths
 async function hangIn(v, done, add) {
   const [{ openHangEditor }, { openSpace }, { wallTextImage, WALL_TEXT }] = await Promise.all([import('./space/hang-editor.js'), import('./space/space.js'), synth()]);
@@ -390,6 +394,8 @@ function importer() {
   if (!S.cloud && !S.preview) return `<div class="wrap gut st">${head(T('Bring work in'))}${nav('import')}<p class="m">${T('In the demo studio nothing is brought in. <a href="#/welcome">Join as an artist</a> to bring your own work from your website, Instagram, a Drive folder or your phone.')}</p></div>`;
   const site = S.artist.link || '';
   return `<div class="wrap gut st">${head(T('Bring work in'))}${nav('import')}
+    <h2 class="im-q">${T('What are you adding?')}</h2>${kindsHtml(true, 'wall')}
+    <h2 class="im-q">${T('Where is it now?')}</h2>
     <p class="m">${T('From wherever your work already is. You choose what comes in, and fix titles and sizes after, on your page. <a href="#/studio">Skip, go to my page</a>.')}</p>
     <p class="st-tip m small">${T('<b>Before you add:</b> use images at least 2000 px wide, so they stay sharp up close in the room. Each work also needs its size (width and height in cm) to hang in a room; you add it after.')}</p>
     <div class="im-ways">
@@ -426,6 +432,7 @@ function foundList(msg = '') {
     <div class="btns im-go"><button class="btn f" type="button" id="imAdd" ${n ? '' : 'disabled'}>${N(n, 'Bring in 1 work', 'Bring in {n} works')}</button></div>`;
 }
 function wireImport(app, go) {
+  kindsCss(); app.querySelectorAll('[data-kind-of]').forEach(b => b.onclick = () => b.dataset.kindOf === 'wall' ? app.querySelector('.im-ways').scrollIntoView({ behavior: 'smooth', block: 'start' }) : go('#/studio/works/' + b.dataset.kindOf));
   const box = app.querySelector('#imFound'); if (!box) return;
   // what was found (or why not) is drawn under the four ways in: on a phone that is screens below the button
   // pressed, so an answer brings it into view
@@ -803,7 +810,7 @@ function wire(app, go) {
     const f = Object.fromEntries(new FormData(su)), b = su.querySelector('button[type=submit]'); f.link = (f.link || '').trim(); if (f.link && !/^[a-z][a-z0-9+.-]*:\/\//i.test(f.link)) f.link = 'https://' + f.link;
     b.disabled = true; b.textContent = T('Making your page…');
     if (previewing()) {
-      S = { preview: true, cloud: false, status: 'draft', note: '', artist: { name: f.name, discipline: f.discipline || '', city: f.city || '', photo: '', statement: '', bio: '', link: f.link || '', instagram: f.instagram || '', cover: '' }, works: [], exhibitions: [], virtual: [] };
+      S = { preview: true, cloud: false, status: 'draft', note: '', slug: slugFromName(f.name), artist: { name: f.name, discipline: f.discipline || '', city: f.city || '', photo: '', statement: '', bio: '', link: f.link || '', instagram: f.instagram || '', cover: '' }, works: [], exhibitions: [], virtual: [] };
       return go('#/studio/import');
     }
     try { S = await cloud.create(f); go('#/studio/import'); }
@@ -971,9 +978,9 @@ export async function studio(hash, app, go, M, tools) {
   const m = hash.replace(/^#\/studio\/?/, '');
   let html;
   // your page is your studio: the old Works, Profile and Preview screens are the page itself, in edit or view mode
-  const onPage = S && tools && (!m || m === 'works' || m === 'works/new' || m === 'exhibitions/new' || m === 'profile' || m === 'preview' || m.startsWith('work/'));
+  const onPage = S && tools && (!m || m === 'works' || m === 'works/new' || m === 'works/video' || m === 'works/sculpture' || m === 'exhibitions/new' || m === 'profile' || m === 'preview' || m.startsWith('work/'));
   if (onPage) {
-    const act = !m ? '' : m === 'works/new' ? 'work-new' : m === 'exhibitions/new' ? 'ex-new' : m.startsWith('work/') ? `work:${m.slice(5)}` : m;
+    const act = !m ? '' : m.startsWith('works/') ? `work-${m.slice(6)}` : m === 'exhibitions/new' ? 'ex-new' : m.startsWith('work/') ? `work:${m.slice(5)}` : m;
     if (m === 'preview') { try { sessionStorage.setItem('os-studio-mode', 'view'); } catch {} }
     if (m) history.replaceState(null, '', '#/studio');
     const page = await import('./studio-page.js');

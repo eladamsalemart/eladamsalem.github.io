@@ -2,7 +2,8 @@
 // files from the repository (studio/health/robot/: latest.json, trend.json, shots/), which the "Visitor robot" workflow
 // writes every night. Red first, then yellow, then each space as a traffic light; the pavilions beside their tours; the
 // trend over the nights. Hebrew, as the Desk is the owner's; the robot's own details stay as it wrote them.
-const RAW = new URLSearchParams(location.search).get('robot') || 'https://raw.githubusercontent.com/eladamsalemart/eladamsalem.github.io/studio/studio/health/robot/';      // (?robot=<folder url> reads another copy, to check the tab)
+const own = u => { try { return u && new URL(u, location.href).origin === location.origin ? u : ''; } catch { return ''; } };      // (another copy to read: only from this site, never an address someone put in a link)
+const RAW = own(new URLSearchParams(location.search).get('robot')) || 'https://raw.githubusercontent.com/eladamsalemart/eladamsalem.github.io/studio/studio/health/robot/';      // (?robot=<folder url> reads another copy, to check the tab)
 const PAGE = 'https://raw.githack.com/eladamsalemart/eladamsalem.github.io/studio/studio/health/robot/report.html';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const CHECK = { memory: 'זיכרון', 'draw calls': 'קריאות ציור', sharpness: 'חדות', console: 'שגיאת סקריפט', 'request failed': 'קובץ שלא הגיע', floating: 'מרחף מעל הרצפה',

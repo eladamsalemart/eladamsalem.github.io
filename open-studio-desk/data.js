@@ -113,7 +113,7 @@ const real = {
     const c = await client();
     const [waiting, fresh, withShows] = await Promise.all([
       c.from('artists').select('id, name, discipline, city, country, statement, note, instagram, link, created_at, sent_at').eq('status', 'pending').order('created_at').then(ok),
-      c.from('works').select('id, title, year, medium, width, height, thumb, image, created_at, artist_id, artists(name, status)').is('reviewed_at', null).order('created_at', { ascending: false }).limit(300).then(ok),
+      c.from('works').select('*, artists(name, status)').is('reviewed_at', null).order('created_at', { ascending: false }).limit(300).then(ok),
       c.from('artists').select('id, name, exhibitions').then(ok)]);
     const ids = waiting.map(a => a.id);
     const aw = ids.length ? ok(await c.from('works').select('artist_id, thumb, image').in('artist_id', ids).limit(400)) : [];

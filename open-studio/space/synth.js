@@ -1,5 +1,6 @@
 import { envFor, tintHex } from './outdoors.js';
 import { t as T, isHe } from '../i18n/i18n.js';
+import { videoOf, videoSize } from './film.js'; import { isShelf, shelfOf } from './shelf.js';
 import { placementOf } from './viewer3d.js';      // (a 3D work's placement: on a plinth of its size and colour, or on the floor)      // (English is the key; Hebrew from i18n/he.js: room names, sizes, paints, the words painted in the rooms)
 const DIR = isHe ? 'rtl' : 'inherit';
 // a room's label as the rooms index writes it ('Hall under a skylight, 15 × 10 m'): the words translated, the measure kept
@@ -189,6 +190,7 @@ const known = u => import('./texopt.js').then(m => m.sizeKnown(u)).catch(() => n
 const aspectOf = async u => { const k = await known(u); return k ? k[0] / k[1] : aspectLoad(u); };
 const aspectLoad = u => new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i.naturalWidth / i.naturalHeight || 1); i.onerror = () => res(null); i.src = u; });
 export async function sizeOf(work, src) {
+  if (videoOf(work)) return videoSize(work);      // (a film: the width as typed, the height from the film, nothing to download)
   const a = await aspectOf(src(work.image));
   const pairs = (work.pairs && work.pairs.length ? work.pairs : work.width && work.height ? [[+work.height, +work.width]] : []).filter(p => p[0] > 0 && p[1] > 0);
   if (!pairs.length) { const r = a || 1, long = 90; return { w: r >= 1 ? long : long * r, h: r >= 1 ? long / r : long, aspect: r, guessed: true }; }
@@ -274,6 +276,17 @@ export function hang(design, sized) {
   // a work the artist has placed (design.placements) stays exactly where it was put; the rest are hung round it
   const manual = order.filter(x => x.at && walls.some(w => w.name === x.at.wall));
   const rest = order.filter(x => !manual.includes(x));
+  // a shelf hangs by its own height (its top at y), never on the pictures' centre line; low enough for its object to clear the ceiling
+  const shelfY = (it, WH) => Math.min(it.shelf.y / 100, WH - 0.15 - it.shelf.oh / 100) + it.shelf.oh / 200;
+  // a new shelf joining works that already have their places takes the widest free stretch of wall, never the place of another
+  if (manual.length) for (const it of rest.filter(x => x.shelf)) {
+    const wm = it.w / 100; let best = null;
+    for (const s of stretches(walls, R)) {
+      const on = manual.filter(m => m.at.wall === s.wall.name).map(m => [m.at.a - m.w / 200, m.at.a + m.w / 200]).sort((p, q) => p[0] - q[0]); let at = s.to;
+      for (const [f, t] of [...on, [s.from, s.from]]) { const room = Math.min(f, s.from) - at; if (room >= wm + 2 * MIN_GAP * (on.length ? 1 : 0) && (!best || room > best.room)) best = { room, wall: s.wall.name, a: at + room / 2, h: s.wall.h || H }; at = Math.max(at, t); }
+    }
+    if (best) { it.at = { wall: best.wall, a: best.a, y: shelfY(it, best.h) }; manual.push(it); rest.splice(rest.indexOf(it), 1); }
+  }
   const pinned = rest.filter(x => x.wall), free = rest.filter(x => !x.wall);
   for (const p of pinned) { const run = runs.find(s => s.wall.name === p.wall); if (run) run.items.push(p); else free.push(p); }
   const left = [];
@@ -294,7 +307,7 @@ export function hang(design, sized) {
     for (const it of run.items) {
       const wm = it.w / 100, hm = it.h / 100;
       const WH = run.wall.h || H, y = Math.min(Math.max(Math.min(centre, WH / 2 + 0.2), hm / 2 + 0.5), Math.max(WH - hm / 2 - 0.2, WH / 2));
-      placed.push({ ...it, wall: run.wall, a: a - wm / 2, y });
+      placed.push({ ...it, wall: run.wall, a: a - wm / 2, y: it.shelf ? shelfY(it, WH) : y });
       a -= wm + g;
     }
   }
@@ -567,10 +580,17 @@ async function introSurface(design, walls, placed, keep, R) {
   const top = Math.min(2.55, (R.h || 3.2) - 0.5);
   return textSurface(t, pick.wl, pick.a0 + PW / 2, top - t.hm / 2, false, keep);
 }
+// a film hangs as a painting does, on a thin bare panel (space/film.js plays it); its picture until then is its poster
+const FILM_D = 0.025, filmIn = w => { const v = videoOf(w); return v ? { image: v.poster || w.image, imageSmall: undefined, video: { src: v.src, seconds: +v.seconds || 0, sound: v.sound === true } } : {}; };
 export async function buildRoom(design, src) {
   const pl = design.placements || {}, lab = pl[WALL_TEXT] || {};
-  const wallWorks = design.works.filter(w => !isObject(w) && w.id !== WALL_TEXT), objects = design.works.filter(isObject);
+  const wallWorks = design.works.filter(w => (videoOf(w) || !isObject(w)) && w.id !== WALL_TEXT), onShelf = design.works.filter(w => isObject(w) && !videoOf(w) && isShelf(w)), objects = design.works.filter(w => isObject(w) && !videoOf(w) && !isShelf(w));
   const sized = await Promise.all(wallWorks.map(async w => ({ work: w, ...(await sizeOf(w, src)), wall: w.wall, at: w.id ? pl[w.id] : null })));
+  // an object on a shelf hangs among the wall works: as wide as its shelf, centred on the object's middle (a board's thickness kept free above as below)
+  for (const o of onShelf) {
+    const z = await sizeOf(o, src), ow = o.model && +o.width ? +o.width : z.w, oh = o.model && +o.height ? +o.height : z.h, sh = shelfOf(o, ow, oh);
+    sized.splice(design.works.slice(0, design.works.indexOf(o)).filter(w => wallWorks.includes(w) || onShelf.includes(w)).length, 0, { work: o, w: sh.w, h: oh + 2 * sh.t, shelf: { ...sh, ow, oh }, at: o.id && pl[o.id] && pl[o.id].wall ? pl[o.id] : null });
+  }
   // the wall text, where the artist placed it (or, in the editor, wherever it goes first): hung like a work, drawn as a panel
   const textOn = design.editing ? design.works.some(w => w.id === WALL_TEXT) : !!(lab.wall && !lab.off);
   const paint0 = (PAINTS[design.paint] || PAINTS[ROOMS[design.room].paint])[1];
@@ -580,7 +600,7 @@ export async function buildRoom(design, src) {
   const tAt = placed.findIndex(p => p.work.id === WALL_TEXT), tPlace = tAt >= 0 ? placed[tAt] : null;
   if (tPlace && !design.editing) placed.splice(tAt, 1);
   // plinths: those the artist set, and one in the middle of the room for each object not yet on one
-  const plinths = (design.plinths || []).filter(p => !p.kind && (PLINTHS[p.size] || p.dims)).map(p => ({ ...p }));
+  const plinths = (design.plinths || []).filter(p => !p.kind && (PLINTHS[p.size] || p.dims) && !(p.work && onShelf.some(o => o.id === p.work))).map(p => ({ ...p }));      // (a work moved to a shelf leaves no empty plinth behind)
   const free = objects.filter(o => !plinths.some(p => p.work === o.id));
   free.forEach((o, i) => plinths.push({ id: 'p-' + (o.id || i), x: R.w * (i + 1) / (free.length + 1), z: R.d / 2, size: 'm', work: o.id }));
   // a 3D work stands as its artist placed it (on a plinth of their size and colour, or on the floor), else on a plinth that suits its size;
@@ -635,11 +655,14 @@ export async function buildRoom(design, src) {
   const workLight = await keep(drawWorkLight(R), true);
   const textUrl = tImg && design.editing ? await keep(tImg.canvas, true) : null;
   const works = placed.map(p => {
-    const flat = p.work.id === WALL_TEXT, [ox, , oz] = p.wall.origin, [ux, , uz] = p.wall.u, N = p.wall.normal, off = flat ? 0.006 : DEPTH + 0.004;
+    if (p.shelf) { const [ox, , oz] = p.wall.origin, [ux, , uz] = p.wall.u, N = p.wall.normal, sh = p.shelf, z = sh.d / 200;      // (its centre: the object's own middle, over the board)
+      return { id: p.work.id, work: p.work.title, image: p.work.image, imageSmall: p.work.imageSmall, size: [sh.ow, sh.oh], measured: [sh.ow, sh.oh], centre: [ox + ux * p.a + N[0] * z, p.y, oz + uz * p.a + N[2] * z],
+        axes: [p.wall.u, [0, 1, 0], N], depth: sh.d / 100, shelf: { w: sh.w, d: sh.d, t: sh.t, color: sh.color, ...(p.work.model ? { model: p.work.model } : {}) } }; }
+    const flat = p.work.id === WALL_TEXT, [ox, , oz] = p.wall.origin, [ux, , uz] = p.wall.u, N = p.wall.normal, film = videoOf(p.work), D = film ? FILM_D : DEPTH, off = flat ? 0.006 : D + 0.004;
     return {
       id: p.work.id, work: p.work.title, image: p.work.id === WALL_TEXT ? textUrl : p.work.image, imageSmall: p.work.imageSmall, size: [p.w, p.h], measured: [p.w, p.h],
-      centre: [ox + ux * p.a + N[0] * off, p.y, oz + uz * p.a + N[2] * off], axes: [p.wall.u, [0, 1, 0], N], depth: flat ? 0.002 : DEPTH, ...(flat ? { flat: true } : {}),
-      light: workLight, lightScale: 1, ...(p.guessed ? { guessed: true } : {}), ...(flat ? {} : frameOf(p.work)),
+      centre: [ox + ux * p.a + N[0] * off, p.y, oz + uz * p.a + N[2] * off], axes: [p.wall.u, [0, 1, 0], N], depth: flat ? 0.002 : D, ...(flat ? { flat: true } : {}),
+      ...(film ? filmIn(p.work) : { light: workLight }), lightScale: 1, ...(p.guessed ? { guessed: true } : {}), ...(flat || film ? {} : frameOf(p.work)),
     };
   });
   const floorReflect = R.floorReflect || (R.floor === 'oak' ? [0.03, 0.12] : R.floor === 'stone' ? [0.08, 0.34] : [0.06, 0.26]);
@@ -1710,7 +1733,7 @@ export async function buildSky(rooms, src, thumbOf = w => w.image, opts = {}) {
   const hangAt = (work, wm, hm, p, n, y, label) => {
     const N = [n[0], 0, n[1]], off = 0.039, ux = N[2], uz = -N[0];
     works.push({ id: work.slug || work.id, work: work.title, image: work.image, imageSmall: thumbOf(work), ...(work.full ? { imageFull: work.full } : {}), size: [wm * 100, hm * 100], measured: [wm * 100, hm * 100],
-      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1, ...frameOf(work) });
+      centre: [p[0] + N[0] * off, y, p[1] + N[2] * off], axes: [[N[2], 0, -N[0]], [0, 1, 0], N], depth: 0.035, lightScale: 1, ...(videoOf(work) ? { depth: FILM_D, ...filmIn(work) } : frameOf(work)) });
     if (label) { const d = (label.side || 1) * (wm / 2 + 0.3);
       plate(`lab${works.length}`, labelLines(label.lines, work, wm, hm), p[0] + ux * d + N[0] * 0.012, 1.4, p[1] + uz * d + N[2] * 0.012, N, 0.4, 0.28); }
   };
