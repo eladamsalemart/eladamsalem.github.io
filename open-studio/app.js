@@ -4,7 +4,7 @@
 
 import { cvDoc, cvHas } from './cv.js';
 import { artHere, mapArt, artSnapshot } from './space/art.js';      // (the artists' pictures from the site itself, not from Supabase)
-import { videoOf, isFlat, playerHtml, mountPlayers, clock } from './work-kinds.js';      // (a video work: its still, its player, the link to the whole of it)
+import { videoOf, isFlat, playerHtml, videoMark, newestFirst, mountPlayers, clock, viewOf, sectionsOf, kindTitle } from './work-kinds.js';      // (a video work: its still, its player, the link to the whole of it)
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
@@ -65,12 +65,13 @@ const DB = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/', DB_KEY = 'sb_pub
 const onSite = (c, here) => { const mine = (signedIn() || {}).id, o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
   // (a visitor never downloads a video from Supabase: until the site has its own copy, within the half hour, the still stands for it. The artist sees their own at once)
   for (const w of o.works) if (w.video && w.artist_id !== mine && /\.supabase\.co\//.test(w.video.src)) { w.video.src = ''; w.video.waiting = true; } return o; };
+const ARTIST_COLS = 'id,slug,name,discipline,city,country,statement,bio,photo,hero,hero_pos,link,instagram,cv,exhibitions,works_view'.split(',');
 async function communityData() {
   const signal = AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined;      // (only ever asked for in the background: the first paint is the phone's last copy)
   // (an answer that isn't one throws, so the phone keeps its last copy: on 26.12 a refused database emptied it)
   const q = path => fetch(DB + path, { headers: { apikey: DB_KEY }, signal }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   const [here, artists, works, shows, hidden] = await Promise.all([artHere(),
-    q('artists?select=id,slug,name,discipline,city,country,statement,bio,photo,hero,hero_pos,link,instagram,cv,exhibitions&status=eq.approved'),
+    q('artists?select=*&status=eq.approved').then(l => l.map(a => Object.fromEntries(ARTIST_COLS.filter(k => k in a).map(k => [k, a[k]])))),      // (every column, as with the works, so an older database never answers 400; only these are kept on the phone)
     q('works?select=*&order=position'),      // (every column: the 3D ones come with it once the database has them, and an older database never answers 400)
     q('virtual_shows?select=id,kind,slug,title,room,paint,centre,text,curator,works,plinths,starts,ends,owner_id,created_at,on_view,art_ord&status=eq.published'),
     q('app_hidden?select=key'),
@@ -177,7 +178,7 @@ function addCommunity(m, c, uniq, seen) {
     const slug = uniq(a.slug); seen.add(slug);
     const x = { slug, name: a.name, discipline: a.discipline || '', city: a.city || '', country: a.country || '', statement: a.statement || '', bio: a.bio || '',
       portrait: a.photo || '', label: [a.discipline, a.city].filter(Boolean).join(' · '), link: a.link || '', instagram: a.instagram || '', community: true, uid: a.id,
-      cv: a.cv || [], hero: a.hero || '', heroPos: a.hero_pos || '' };
+      cv: a.cv || [], hero: a.hero || '', heroPos: a.hero_pos || '', worksView: a.works_view || null };
     A.set(a.id, x); m.artists.push(x);
     // their past exhibitions, as shows of the past (with their installation photos)
     for (const [ord, e] of (a.exhibitions || []).entries()) {
@@ -191,7 +192,7 @@ function addCommunity(m, c, uniq, seen) {
   for (const w of c.works) {
     const a = A.get(w.artist_id); if (!a) continue;
     const pairs = w.width && w.height ? [[+w.height, +w.width]] : [];
-    m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, source: w.source || '', kind: w.kind || 'work', category: w.category || '',
+    m.works.push({ i: m.works.length, slug: uniq(slugify(`${w.title}-${a.slug}`)), id: w.id, title: w.title, year: w.year || '', medium: w.medium || '', pairs, source: w.source || '', added: w.created_at || w.createdAt || '', kind: w.kind || 'work', category: w.category || '',
       size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true,
       width: +w.width || 0, height: +w.height || 0, depth: +w.depth || 0,
       ...(videoOf(w) ? { video: videoOf(w), kind: 'work' } : isFlat(w) ? { kind: 'work' } : {}),
@@ -387,13 +388,15 @@ const metaLine = w => [w.year, MED(w.medium), cmText(w.size)].filter(Boolean).jo
 const exOf = w => M.exhibitions.find(e => e.works.includes(w));
 const place = e => [e.city, e.dates || e.year].filter(Boolean).join(' · ');
 
+// every work stands in a list the same way: a small square, its title, a line of details; a tap opens it. A quiet mark in the square's
+// corner says what the picture can't: a video (its length), a sculpture with a 3D model
+const mark = w => w.video ? videoMark(w.video.seconds) : w.model ? '<i class="mk">3D</i>' : '';
 function workRow(w) {
-  return `<a class="row" href="#/work/${w.slug}">${im(w.image, '')}<div class="t"><div><b${DA}>${esc(w.title)}</b>${w.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}</div><div class="m"${DA}>${esc(metaLine(w))}</div></div><span></span></a>`;
+  const meta = w.video ? [w.year, T('Video', null, 'kind'), cmText(w.size)].filter(Boolean).join(' · ') : metaLine(w);
+  return `<a class="row" href="${w.href || '#/work/' + w.slug}"><span class="th">${im(w.image, '')}${mark(w)}</span><div class="t"><div><b${DA}>${esc(w.title)}</b></div><div class="m"${DA}>${esc(meta)}</div></div><span></span></a>`;
 }
-// a video on its artist's page: the video itself, as wide as the page, its title under it
-const pageRow = w => !w.video ? workRow(w) : `<div class="vrow">${playerHtml(w)}<a class="vrow-t" href="#/work/${w.slug}"><b${DA}>${esc(w.title)}</b><span class="m"${DA}>${esc([w.year, T('Video', null, 'kind'), w.video.seconds ? clock(w.video.seconds) : ''].filter(Boolean).join(' · '))}</span></a></div>`;
 const cover = (e, badge) => `<a href="${exHref(e)}"><span class="cv-im">${im(e.images[0], '')}${badge || e.kind === 'online' ? `<i class="badge">${esc(badge || T('Online'))}</i>` : ''}</span><div><b>${esc(e.title)}</b><div class="m">${status(e) !== 'past' ? lh(when(e)) : esc(e.space ? when(e) : [e.year, e.city].filter(Boolean).join(' · '))}</div><div class="m">${esc(byOf(e))}</div></div></a>`;
-const workCover = w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div><b>${esc(w.title)}</b><div class="m">${esc(w.artist.name)} · ${esc(w.year)}</div></div></a>`;
+const workCover = w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}${mark(w)}</div><div><b>${esc(w.title)}</b><div class="m">${esc(w.artist.name)} · ${esc(w.year)}</div></div></a>`;
 // fresh: something new from the studio in the last two days (a ring round the picture)
 const person = (a, fresh) => `<a class="person${fresh ? ' fresh' : ''}" href="#/artist/${a.slug}">${im(a.portrait, a.name)}<div><b>${esc(a.name)}</b><div class="m">${esc(disc(a.discipline))}</div></div></a>`;
 
@@ -913,17 +916,21 @@ function cityCard(c) {
   return `<a class="place" href="#/place/${c.slug}"><b>${esc(c.name)}</b><span class="m">${esc(bits.join(' · ') || c.country)}</span></a>`;
 }
 
-// the works after the first five: by kind (when there is more than one), then by year, newest first, each year in the artist's own order
-const KINDS = [['Painting', /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|שמן|אקריליק|על בד|גואש|טמפרה|צבעי מים|פסטל/i], ['Sculpture', /ceramic|clay|bronze|sculpt|stone|marble|plaster|wood|steel|resin|קרמיקה|חימר|ברונזה|פיסול|אבן|שיש|גבס|פלדה/i], ['Drawing', /pencil|charcoal|ink|drawing|graphite|marker|עיפרון|פחם|דיו|רישום|גרפיט/i],
-  ['Print', /print|etching|lithograph|screen|woodcut|linocut|הדפס|תחריט|ליתוגרפ/i], ['Photography', /photo|צילום/i], ['Video', /\bvideo|וידאו/i], ['Installation', /install|מיצב/i]];
-const kindOf = w => w.category || (KINDS.find(([, re]) => re.test(w.medium || '')) || [''])[0];
-function worksMore(list) {
-  const kinds = [...new Set(list.map(kindOf))].sort((a, b) => !a - !b || a.localeCompare(b)), byYear = l => {
-    const ys = [...new Set(l.map(w => w.year || ''))].sort((a, b) => (+b || 0) - (+a || 0));
-    return ys.map(y => `<div class="wk-y"><h4>${esc(y || T('Undated'))}</h4><div class="list">${l.filter(w => (w.year || '') === y).map(pageRow).join('')}</div></div>`).join('');
-  };
-  const body = kinds.length > 1 ? kinds.map(k => `<div class="wk-k"><h3${DA}>${esc(k ? T(k, null, 'kind') : T('Other'))}</h3>${byYear(list.filter(w => kindOf(w) === k))}</div>`).join('') : byYear(list);
-  return `<details class="wk-more"><summary>${list.length === 1 ? T('1 more work') : T('{n} more works', { n: list.length })}</summary>${body}</details>`;
+// An artist's page has the five works added last, and one way on: All works, a page of its own, by year or by medium. The artist chooses
+// which of the two opens first and the order of the sections (artists.works_view); a visitor can switch.
+const yearsHtml = l => [...new Set(l.map(w => w.year || ''))].sort((a, b) => (+b || 0) - (+a || 0))
+  .map(y => `<div class="wk-y"><h3 class="wk-yh">${esc(y || T('Undated'))}</h3><div class="list">${l.filter(w => (w.year || '') === y).map(workRow).join('')}</div></div>`).join('');
+const RECENT = 5, allHref = a => a === M.artist ? '#/works' : `#/artist/${a.slug}/works`;
+const viewFor = a => viewOf((accountOf(a) || a).worksView);
+// everything the page shows: flat works, sculptures, and the site's own objects (the owner's), whose rows lead to their own pages
+function pageWorks(a) {
+  const own = a === M.artist ? M.objects.map(o => ({ title: o.title, medium: String(o.meta || '').split(' · ')[0], year: (String(o.meta || '').match(/\d{4}/) || [''])[0], size: '', image: o.images[0], category: 'Sculpture', href: `#/object/${o.slug}` })) : [];
+  return [...worksOf(a), ...objectsOf(a), ...own].sort((x, y) => (+y.year || 0) - (+x.year || 0));
+}
+function worksSection(a, works) {
+  return `<section class="sec" id="works"><div class="sec-h"><h2>${T('Recent works')}</h2></div>
+      <div class="list">${newestFirst(works).slice(0, RECENT).map(workRow).join('')}</div>
+      ${works.length > RECENT ? `<a class="wk-all" href="${allHref(a)}"><span>${T('All works')}</span><span class="n">${works.length}</span><span aria-hidden="true">${arrow.next}</span></a>` : ''}</section>`;
 }
 // The row of arches on an artist's page is in the order the artist gave it (the order of their exhibitions in the studio: "Order of
 // exhibitions" on their page's editor). Shows with no place of their own (designed here, or from the app's own files) come first,
@@ -941,12 +948,11 @@ function showsByYear(shows) {
 }
 // (Launch readiness, 21.12) the quiet foot of a public page: Report (auth.js reportSheet) and the legal pages. target = "artist:<slug>" etc.
 const legalFoot = (kind, slug, label) => `<p class="lf"><button type="button" data-report="${kind}:${esc(slug)}" data-report-label="${esc(label)}">${T('Report')}</button><a href="terms.html">${T('Terms')}</a><a href="privacy.html">${T('Privacy')}</a><a href="accessibility.html">${T('Accessibility')}</a></p>`;
-const objCover = o => `<a href="#/work/${o.slug}"${o.model ? ` data-view3d="${o.slug}"` : ''}>${im(o.image, '')}<div><b${DA}>${esc(o.title)}</b>${o.model ? ` <i class="d3b">${CUBE}3D</i>` : ''}<div class="m"${DA}>${esc([MED(o.medium), o.year].filter(Boolean).join(' · '))}</div></div></a>`;
 function artistPage(slug) {
   let a = M.artists.find(x => x.slug === slug);
   if (a && a.alias) a = M.artist;
   if (!a) return notFound();
-  const shows = showsOf(a), works = worksOf(a), objs = objectsOf(a);
+  const shows = showsOf(a), works = worksOf(a);
   const real = shows.filter(e => e.kind !== 'online'), virt = shows.filter(e => e.kind === 'online');       // (real: held in a place; virtual: exists only here)
   const live = real.find(e => status(e) !== 'past'), last = real[0] || shows[0];
   const posts = M.live.filter(p => p.artist === a).sort((x, y) => y.at - x.at);
@@ -969,16 +975,12 @@ function artistPage(slug) {
     ${live ? `<section class="sec"><h2 class="live-h"><span class="dot" aria-hidden="true"></span>${lh(when(live))}</h2>
       <a class="onview" href="${exHref(live)}">${im(live.images[0], '')}<div><h3${DA}>${esc(live.title)}</h3>
       <div class="m"${DA}>${esc(live.kind === 'online' ? T('Online exhibition') : [live.venue, live.city].filter(Boolean).join(' · '))}</div></div></a></section>` : ''}
-    <section class="sec" id="works"><div class="sec-h"><h2>${T('Recent works')}</h2><span class="more">${works.length}</span></div>
-      <div class="list">${works.slice(0, 5).map(pageRow).join('')}</div>
-      ${works.length > 5 ? worksMore(works.slice(5)) : ''}</section>
+    ${worksSection(a, pageWorks(a))}
     ${real.length ? `<section class="sec"><div class="sec-h"><h2>${T('Exhibitions')}</h2><span class="more">${real.length}</span></div>
       <p class="m nx-sub">${T('Held in real places.')}</p>
       <div class="walkbox">${walkRow(showOrder(real), `${a.name}: exhibitions`)}</div>
       ${real.length > 2 ? showsByYear(real) : ''}</section>` : ''}
 
-    ${(own ? M.objects.length : 0) + objs.length ? `<section class="sec"><div class="sec-h"><h2>${T('Objects')}</h2></div>
-      <div class="covers">${objs.map(objCover).join('')}${own ? M.objects.map(o => `<a href="#/object/${o.slug}">${im(o.images[0], '')}<div><b${DA}>${esc(o.title)}</b><div class="m"${DA}>${esc(String(o.meta || '').split(' · ').map(MED).join(' · '))}</div></div></a>`).join('') : ''}</div></section>` : ''}
     ${legalFoot('artist', a.slug, a.name)}
   </div>`;
 }
@@ -994,14 +996,16 @@ function onViewBlock(e) {
 }
 const ago = t => { const h = Math.round((Date.now() - t) / 3600000), d = Math.round(h / 24); return h < 1 ? T('just now') : h < 24 ? (h === 1 ? T('1h ago') : T('{h}h ago', { h })) : (d === 1 ? T('1d ago') : T('{d}d ago', { d })); };
 
-function archive(year, a = M.artist) {
-  const mine = worksOf(a), base = a === M.artist ? '#/works' : `#/artist/${a.slug}/works`;
-  const years = [...new Set(mine.map(w => w.year))];
-  const list = year ? mine.filter(w => w.year === year) : mine;
-  return `<div class="wrap gut">
-    <div class="ex-head"><h1>${T('Works')}</h1><div class="k">${esc(a.name)} · ${T('Archive')}</div><div class="m">${list.length === 1 ? (year ? T('1 work from {y}', { y: esc(year) }) : T('1 work')) : (year ? T('{n} works from {y}', { n: list.length, y: esc(year) }) : T('{n} works', { n: list.length }))}</div></div>
-    <div class="chips" style="padding-block:18px 28px"><a class="chip" href="${base}" ${!year ? 'aria-current="page"' : ''}>${T('All', null, 'chip')}</a>${years.map(y => `<a class="chip" href="${base}/${esc(encodeURIComponent(y))}" ${y === year ? 'aria-current="page"' : ''}>${esc(y)}</a>`).join('')}</div>
-    <div class="grid">${list.map(w => `<a href="#/work/${w.slug}"><div class="im">${im(w.image, w.title)}</div><div class="c"><b>${esc(w.title)}</b><div class="m">${esc(metaLine(w))}</div></div></a>`).join('')}</div>
+// every work of an artist: by year or by medium. The address says which (/by-year, /by-medium); without it, the artist's own choice
+function allWorks(pick, a = M.artist) {
+  if (a.alias) a = M.artist;
+  const mine = pageWorks(a), by = pick === 'by-medium' ? 'kind' : pick ? 'year' : viewFor(a).by, base = allHref(a), secs = by === 'kind' ? sectionsOf(mine, (accountOf(a) || a).worksView) : [];
+  const tab = (k, h, l) => `<a href="${base}/${h}" data-swap ${by === k ? 'aria-current="true"' : ''}>${l}</a>`;
+  return `<div class="wrap gut wk-page">
+    <div class="ex-head"><h1>${T('All works', null, 'title')}</h1><div class="k"><bdi>${esc(a.name)}</bdi> · ${mine.length === 1 ? T('1 work') : T('{n} works', { n: mine.length })}</div></div>
+    <nav class="wk-by" aria-label="${T('Show works')}">${tab('year', 'by-year', T('By year'))}${tab('kind', 'by-medium', T('By medium'))}</nav>
+    ${by === 'kind' && secs.length > 1 ? `<div class="wk-jump" role="group" aria-label="${T('Go to a section')}">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${kindTitle(k)} <span>${l.length}</span></button>`).join('')}</div>` : ''}
+    ${by === 'kind' ? secs.map(([k, l]) => `<section class="wk-sec" data-kind="${k}"><div class="sec-h"><h2>${kindTitle(k)}</h2><span class="more">${l.length}</span></div>${yearsHtml(l)}</section>`).join('') : yearsHtml(mine)}
   </div>`;
 }
 
@@ -1042,7 +1046,7 @@ function work(slug) {
   if (!w) return notFound();
   const ex = exOf(w);
   const seq = ex ? ex.works : M.works, idx = seq.indexOf(w), prev = seq[idx - 1], next = seq[idx + 1];
-  return `<div class="stage${w.video ? ' vid' : ''}">${w.video ? playerHtml(w) : ''}<button type="button" ${w.video ? 'hidden ' : ''}${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('View in 3D')}</span></button>` : ''}</div>
+  return `<div class="stage${w.video ? ' vid' : ''}">${w.video ? playerHtml(w) : ''}<button type="button" ${w.video ? 'hidden ' : ''}${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('Turn it in 3D')}</span></button>` : ''}</div>
   <div class="wrap gut">
     <div class="work">
       <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(w.video ? [T('Video', null, 'kind'), w.video.seconds ? clock(w.video.seconds) : '', MED(w.medium)].filter(Boolean).join(' · ') : MED(w.medium))}</span>${w.size ? `<span class="s">${esc(cmText(w.size))}</span>` : ''}</div>
@@ -1348,10 +1352,10 @@ const routes = [
   [/^#\/place\/([^/]+)$/, m => placePage(m[1]), 'map'],
   [/^#\/artist\/([^/]+)$/, m => artistPage(m[1]), 'artists'],
   [/^#\/artist\/([^/]+)\/about$/, m => aboutOf(m[1]), 'artists'],
-  [/^#\/artist\/([^/]+)\/works\/?$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? archive(null, a) : notFound(); }],
-  [/^#\/artist\/([^/]+)\/works\/([^/]+)$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? archive(decodeURIComponent(m[2]), a) : notFound(); }],
-  [/^#\/works\/?$/, () => archive()],
-  [/^#\/works\/([^/]+)$/, m => archive(decodeURIComponent(m[1]))],
+  [/^#\/artist\/([^/]+)\/works\/?$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? allWorks(null, a) : notFound(); }],
+  [/^#\/artist\/([^/]+)\/works\/([^/]+)$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? allWorks(decodeURIComponent(m[2]), a) : notFound(); }],
+  [/^#\/works\/?$/, () => allWorks()],
+  [/^#\/works\/([^/]+)$/, m => allWorks(decodeURIComponent(m[1]))],
   [/^#\/work\/([^/]+)$/, m => work(m[1])],
   [/^#\/exhibition\/([^/]+)$/, m => exhibition(m[1])],
   [/^#\/exhibition\/([^/]+)\/space$/, m => exhibition(m[1])],
@@ -1428,13 +1432,22 @@ function ownPage(S) {
   const seen = new Set([...M.artists.map(x => x.slug), ...M.works.map(w => w.slug), ...M.exhibitions.map(e => e.slug)]);
   const uniq = base => { let s = base, i = 2; while (seen.has(s)) s = `${base}-${i++}`; seen.add(s); return s; };
   const row = { id: uid, slug: S.slug || slugify(a.name) || 'artist', name: a.name, discipline: a.discipline, city: a.city, photo: a.photo, hero: a.hero, hero_pos: a.heroPos, statement: a.statement, bio: a.bio, link: a.link,
-    instagram: a.instagram, cv: a.cv || [], exhibitions: (S.exhibitions || []).map(e => ({ ...e, photos: (e.photos || []).length ? e.photos : e.cover ? [{ src: e.cover }] : [] })) };
+    instagram: a.instagram, works_view: a.worksView || null, cv: a.cv || [], exhibitions: (S.exhibitions || []).map(e => ({ ...e, photos: (e.photos || []).length ? e.photos : e.cover ? [{ src: e.cover }] : [] })) };
   addCommunity(M, { artists: [row], works: S.works.map(w => ({ ...w, artist_id: uid, ...(w.modelPath ? { model_path: w.modelPath, model_poster: w.modelPoster || '', model_status: w.modelStatus || 'done' } : {}) })), shows: [] }, uniq, seen);      // (the studio keeps a model as modelPath: the page reads model_path)
   return M.artists.find(x => x.uid === uid);
 }
 const STUDIO_TOOLS = { ownPage, artistPage: a => artistPage(a.slug), about: a => aboutOf(a.slug), wire: () => wire(), im, curly: s => curly(s) };
 
 let prevHash = null, lastHash = null;
+// where each artist's page and list of works was left (noted as a link on it is tapped)
+const SPOT = /^#\/artist\/[^/]+$|^#\/(artist\/[^/]+\/)?works(\/|$)/, spots = {};
+document.addEventListener('click', e => {
+  const j = e.target.closest && e.target.closest('[data-jump]'), to = j && document.querySelector(`.wk-sec[data-kind="${j.dataset.jump}"]`);
+  if (to) { to.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' }); const h = to.querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); return; }
+  const l = e.target.closest && e.target.closest('a[href^="#/"]'); if (!l) return;
+  if (l.matches('[data-swap]')) { e.preventDefault(); if (!l.hasAttribute('aria-current')) location.replace(l.getAttribute('href')); return; }      // (by year / by medium: one page, so Back leaves it at once)
+  if (SPOT.test(location.hash)) spots[location.hash] = scrollY;
+}, true);
 function render() {
   const hash = location.hash || '#/';
   const rv = hash.match(/^#\/preview\/([^/]+)$/);
@@ -1462,6 +1475,7 @@ function render() {
   if (r0 && !M.artists.some(x => x.uid === r0.uid)) { loadReview(r0.own ? 'me' : r0.uid).then(() => render()); return; }
   reviewBar();
   previewBar();
+  const spotOf = SPOT.test(hash) && lastHash !== hash && /^#\/(work|object)\/|\/works(\/|$)/.test(lastHash || '') ? spots[hash] : 0;      // (back from a work, or from All works: the list stands where it was left)
   if (hash !== lastHash) { prevHash = lastHash; lastHash = hash; }
   document.querySelectorAll('.log-view').forEach(v => v.remove());       // (a studio log open over the page closes with it)
   // the way in: signing up or in, and who you are here (auth.js), full screen, without the bar and tabs
@@ -1526,7 +1540,7 @@ function render() {
   // each page its own title (the tab, history and a shared link say where it goes)
   const h = app.querySelector('h1, h2'), name = h && h.textContent.replace(/\s+/g, ' ').trim();
   document.title = name && tab !== 'home' ? `${name} · Open Studio` : 'Open Studio';
-  window.scrollTo(0, 0);
+  window.scrollTo({ top: spotOf || 0, behavior: 'instant' }); if (spotOf) { const at = location.hash; setTimeout(() => { if (location.hash === at && Math.abs(scrollY - spotOf) < 400) window.scrollTo({ top: spotOf, behavior: 'instant' }); }, 350); }      // (once more when the cover has its height)
   wire();
   tourHook(hash);
   const sm = hash.match(/^#\/exhibition\/([^/]+)\/space$/);

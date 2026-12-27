@@ -60,7 +60,6 @@ export const CSS = `
 .aw-tog{display:grid;grid-template-columns:1fr 52px;gap:12px;align-items:center;min-height:52px;cursor:pointer;position:relative;font-weight:600}.aw-tog small{display:block;margin-top:2px;font-weight:400;font-size:14px;color:var(--muted)}.aw-tog input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}.aw-tog i{width:52px;height:32px;border-radius:16px;background:var(--edge,var(--line));position:relative;transition:background .16s}.aw-tog i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .16s cubic-bezier(.2,.8,.2,1)}.aw-tog input:checked+i{background:var(--ink)}.aw-tog input:checked+i::after{transform:translateX(20px)}html[dir=rtl] .aw-tog input:checked+i::after{transform:translateX(-20px)}.aw-tog input:focus-visible+i{outline:3px solid var(--dot);outline-offset:2px}
 .aw-wall{margin:0 -20px}.aw-wall svg{display:block;width:100%;height:auto}.aw-txt{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:600 15px var(--sans);text-decoration:underline;text-underline-offset:3px;text-align:start;cursor:pointer}
 .vd-top{display:grid;gap:12px;justify-items:start}.vd-top[hidden]{display:none}.aw-err{margin:0;color:#B3261E;font-size:15px;line-height:1.4}.aw-err:empty{display:none}html[data-theme=dark] .aw-err{color:#F2A29B}
-.wk-play{position:absolute;inset:0;display:grid;place-items:center}.wk-play::before{content:"";width:28px;height:28px;border-radius:50%;background:rgba(246,241,231,.94)}.wk-play::after{content:"";position:absolute;border-style:solid;border-width:5.5px 0 5.5px 9px;border-color:transparent transparent transparent #1B1A17;margin-left:3px}
 @media (prefers-reduced-motion:reduce){.aw-kb,.aw-pv canvas,.aw-tog i,.aw-tog i::after{transition:none}}`;
 export function css() { if (!document.getElementById('awCss')) { const s = document.createElement('style'); s.id = 'awCss'; s.textContent = CSS; document.head.append(s); } }
 const GO = '<svg class="aw-go" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>';
@@ -113,7 +112,9 @@ const num = i => { const v = parseFloat(String(i.value).replace(',', '.')); retu
 const fkey = x => `${x.name}|${x.size}|${x.lastModified}`;
 const WALK = '<svg viewBox="0 0 124 112" fill="none" aria-hidden="true"><ellipse cx="62" cy="84" rx="54" ry="20" stroke="#5F6499" stroke-width="1.4" stroke-dasharray="1 5" stroke-linecap="round"/><ellipse cx="62" cy="54" rx="50" ry="17" stroke="#5F6499" stroke-width="1.4" stroke-dasharray="1 5" stroke-linecap="round"/><ellipse cx="62" cy="26" rx="40" ry="13" stroke="#5F6499" stroke-width="1.4" stroke-dasharray="1 5" stroke-linecap="round"/><g transform="translate(62 88) scale(1.75)"><path d="M-5-34h10l-1.5 5C12-25 15-17 13-9 11.5-3 8 0 6 0H-6c-2 0-5.5-3-7-9-2-8 1-16 9.5-20z" fill="#B9774F"/><path d="M2-29C10-25 12-17 10.5-9 9-3 7 0 5 0h1c2 0 5.5-3 7-9 2-8-1-16-9.5-20z" fill="#7F4A2E" opacity=".55"/></g>' +
   [[14, 94], [62, 104], [108, 95], [20, 63], [100, 65], [32, 34], [92, 34]].map(([x, y]) => `<g transform="translate(${x} ${y})"><rect x="-6" y="-4.5" width="12" height="9" rx="1.5" fill="var(--wall)" stroke="#5F6499" stroke-width="1.4"/><circle r="2.2" stroke="#5F6499" stroke-width="1.4"/></g>`).join('') + '</svg>';
-// Each tab keeps its own files for as long as the sheet is open; the tab in front is what is sent. `prev` brings back the ones of a scan that didn't get through.
+// photos and one video go together (both become pictures for the scan); a ready 3D file goes alone. Each tab keeps its own files for as
+// long as the sheet is open, and `prev` brings back the ones of a scan that didn't get through.
+const isVid = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
 const unsent = new Map();
 function scanUI(ctx, few, prev) {
   const cloud = !!ctx.S.cloud, [mn, mx] = SCAN.photos, ACC = { photos: 'image/*', video: 'video/*', model: '.glb,.usdz,.obj,model/gltf-binary' };
@@ -125,28 +126,29 @@ function scanUI(ctx, few, prev) {
   };
   const TABS = [['photos', T('Photos')], ['video', T('A video')], ['model', T('A 3D file')]];
   st.html = `<fieldset class="m3src"><legend class="vh">${T('Where to start')}</legend><div class="m3seg" role="radiogroup">${TABS.map(([k, l]) => `<label><input type="radio" name="src" value="${k}" ${k === st.src ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
-    <div data-tips></div><label class="btn g aw-pick"><input type="file" id="m3file" class="vh"><span></span></label><div class="m3sel" hidden></div><p class="aw-note" data-few hidden></p>
+    <div data-tips></div><p class="m small" data-both>${T('Photos and a video can go together. Two ways of looking make a better model.')}</p><label class="btn g aw-pick"><input type="file" id="m3file" class="vh"><span></span></label><div class="m3sel" hidden></div><p class="aw-note" data-few hidden></p>
     <details class="aw-more" data-shine><summary>${T('Shiny or glazed?')}</summary><p>${T('Shine mirrors the room and confuses the scan. Keep windows and lamps out of its reflection; a video copes with it better than photos.')}</p></details><p class="aw-err" role="alert"></p>`;
-  st.kind = () => st.src;
-  st.files = () => st.src === 'photos' ? st.photos : st[st.src] ? [st[st.src]] : [];
-  st.kept = () => st.photos.length > 0 || !!st.video || !!st.model;
-  st.ready = () => st.src === 'photos' ? st.photos.length >= mn && st.photos.length <= mx : !!st[st.src];
+  const scan = () => st.photos.length + (st.video ? 1 : 0);
+  // what will be sent: the tab in front decides only between a 3D file and a scan
+  st.kind = () => st.src === 'model' && (st.model || !scan()) ? 'model' : st.photos.length ? 'photos' : st.video ? 'video' : st.src;
+  st.files = () => st.kind() === 'model' ? (st.model ? [st.model] : []) : [...st.photos, ...(st.video ? [st.video] : [])];
+  st.kept = () => scan() > 0 || !!st.model;
+  st.ready = () => st.kind() === 'model' ? !!st.model : st.photos.length <= mx && (!!st.video || st.photos.length >= mn);
   st.blocked = () => !cloud && st.kind() !== 'model';
-  st.why = () => st.ready() || (few && st.src === 'photos' && st.photos.length) ? '' : st.src === 'photos' ? (few ? T('Choose photos to go on.') : T('Choose at least {min} photos to send.', { min: mn })) : st.src === 'video' ? T('Choose a video to go on.') : T('Choose a 3D file to go on.');
+  st.why = () => st.ready() || (few && st.photos.length) ? '' : st.src === 'photos' ? (few ? T('Choose photos to go on.') : T('Choose at least {min} photos to send.', { min: mn })) : st.src === 'video' ? T('Choose a video to go on.') : T('Choose a 3D file to go on.');
   st.wire = (root, changed) => {
     const $ = q => root.querySelector(q), inp = $('#m3file'), lab = $('.aw-pick span'), pick = $('.aw-pick'), sel = $('.m3sel'), err = $('.aw-err'), fewEl = $('[data-few]');
     const chip = f => `<div class="aw-one"><div class="m3chip"><bdi>${esc(f.name)}</bdi><span dir="ltr">${Math.round(f.size / MB * 10) / 10} MB</span></div><button type="button" data-drop aria-label="${T('Remove {name}', { name: esc(f.name) })}">×</button></div>`;
     const draw = () => {
-      const s = st.src, n = st.photos.length, v = !!st.video, mine = s === 'photos' ? n : st[s] ? 1 : 0, ok = n >= mn; err.textContent = errs[s] || ''; pick.classList.toggle('f', !mine); pick.classList.toggle('g', !!mine);
+      const s = st.src, n = st.photos.length, v = !!st.video, mine = s === 'photos' ? n : st[s] ? 1 : 0, ok = v || n >= mn; err.textContent = errs[s] || ''; pick.classList.toggle('f', !mine); pick.classList.toggle('g', !!mine);
       root.querySelectorAll('.m3seg label').forEach((l, i) => { const k = TABS[i][0], c = k === 'photos' ? (n ? ` · ${n}` : '') : st[k] ? ' ✓' : ''; l.querySelector('span').textContent = TABS[i][1] + c; });
       lab.textContent = s === 'photos' ? (n ? T('Add more photos') : T('Choose photos')) : s === 'video' ? (v ? T('Choose another video') : T('Choose a video')) : mine ? T('Choose another file') : T('Choose a 3D file');
-      fewEl.hidden = !(few && s === 'photos' && n && !ok) && !(st.blocked() && !few);
+      fewEl.hidden = !(few && s !== 'model' && n && !ok) && !(st.blocked() && !few);
       fewEl.textContent = st.blocked() && !few ? T('In this demo studio, only a 3D file works. Photos and a video need your real artist account.') : T('With fewer than {n} photos it goes up as a photo for now. Add the rest any time, and we build it in 3D.', { n: mn });
-      const bar = s !== 'photos' || !n ? '' : `<div class="m3cnt ${ok ? 'ok' : 'low'}" role="status"><b>${T('{n} of {max} photos', { n, max: mx })}</b><span>${ok ? T('Enough for 3D') : T('{k} more for 3D', { k: mn - n })}</span></div>
-          <div class="m3meter" aria-hidden="true"><i style="width:${Math.min(100, n / mx * 100)}%"></i><u style="inset-inline-start:${mn / mx * 100}%"></u></div>`;
+      const bar = s === 'model' || !(n || v) ? '' : `<div class="m3cnt ${ok ? 'ok' : 'low'}" role="status"><b>${!v ? T('{n} of {max} photos', { n, max: mx }) : !n ? T('A video') : n === 1 ? T('1 photo and a video') : T('{n} photos and a video', { n })}</b><span>${ok ? T('Enough for 3D') : T('{k} more for 3D', { k: mn - n })}</span></div>
+          <div class="m3meter" aria-hidden="true"><i style="width:${Math.min(100, (n + (v ? mn : 0)) / mx * 100)}%"></i><u style="inset-inline-start:${mn / mx * 100}%"></u></div>`;
       const own = s === 'photos' ? (n ? `<div class="m3grid">${st.photos.map((x, i) => { const t = thumbs.get(fkey(x)); return `<button type="button" class="m3th" data-i="${i}" data-k="${esc(fkey(x))}" aria-label="${T('Remove photo {n}', { n: i + 1 })}">${t ? `<img alt="" src="${t}">` : `<span>${i + 1}</span>`}<em aria-hidden="true">×</em></button>`; }).join('')}</div>` : '') : st[s] ? chip(st[s]) : '';
-      const other = (s !== 'photos' && n) || (s !== 'video' && v) || (s !== 'model' && st.model) ? `<p class="m small">${T('Only what is on this tab is sent. The other files stay here.')}</p>` : '';
-      sel.innerHTML = bar + own + (own ? other : ''); sel.hidden = !(bar || own); changed();
+      sel.innerHTML = bar + own; sel.hidden = !(bar || own); changed();
     };
     const small = async () => {                          // small pictures, one at a time, so sixty big photos never sit decoded together
       for (const x of [...st.photos]) {
@@ -156,7 +158,7 @@ function scanUI(ctx, few, prev) {
         const sp = u && [...sel.querySelectorAll('.m3th')].find(t => t.dataset.k === k)?.querySelector('span'); if (sp) { const im = document.createElement('img'); im.alt = ''; im.src = u; sp.replaceWith(im); }
       }
     };
-    const source = k => { st.src = k; $('[data-tips]').innerHTML = TIPS[k]; $('[data-shine]').hidden = k === 'model'; inp.accept = ACC[k]; inp.multiple = k === 'photos'; draw(); };
+    const source = k => { st.src = k; $('[data-tips]').innerHTML = TIPS[k]; $('[data-shine]').hidden = $('[data-both]').hidden = k === 'model'; inp.accept = ACC[k]; inp.multiple = k === 'photos'; draw(); };
     root.querySelectorAll('[name=src]').forEach(r => r.onchange = () => source(r.value));
     sel.onclick = e => { if (e.target.closest('[data-drop]')) { st[st.src] = null; return draw(); } const t = e.target.closest('.m3th'); if (!t) return; st.photos.splice(+t.dataset.i, 1); draw(); };
     inp.onchange = async () => {
@@ -186,16 +188,16 @@ function bar(box) {
   return (label, p) => { const n = Math.round(Math.min(1, Math.max(0, p || 0)) * 100); if (b.textContent !== label) b.textContent = label; s.textContent = n + '%'; i.style.width = n + '%'; };
 }
 async function sendScan(ctx, w, st, size, box) {
-  const say = bar(box), kind = st.kind(), files = st.files(), n = files.length, was = kind + (kind === 'photos' ? '' : fkey(files[0])); if (st.resume.was !== was) st.resume = { was }; say(T('Sending…'), 0); unsent.set(w.id, { src: st.src, photos: st.photos, video: st.video, model: st.model, resume: st.resume });
+  const say = bar(box), kind = st.kind(), files = st.files(), n = st.photos.length; say(T('Sending…'), 0); unsent.set(w.id, { src: st.src, photos: st.photos, video: st.video, model: st.model, resume: st.resume });
   let res;
-  if (ctx.S.cloud) res = await (await ctx.cloud()).makeModel(w, kind, files, size, (p, i = {}) => say(i.step === 'poster' ? T('Making its picture…') : i.step === 'queue' ? T('Finishing…') : kind === 'photos' ? T('Photo {a} of {b}', { a: Math.min(n, (i.i || 0) + 1), b: n }) : T('Sending the file'), p), st.resume);
+  if (ctx.S.cloud) res = await (await ctx.cloud()).makeModel(w, kind, files, size, (p, i = {}) => say(i.step === 'poster' ? T('Making its picture…') : i.step === 'queue' ? T('Finishing…') : i.video ? T('Sending the video…') : kind === 'photos' ? T('Photo {a} of {b}', { a: Math.min(n, (i.i || 0) + 1), b: n }) : T('Sending the file'), p), st.resume);
   else {                      // (the demo studio keeps a ready GLB on this phone)
     if (kind !== 'model' || !/\.glb$/i.test(files[0].name)) throw new Error(T('In this demo studio only a GLB file works.'));
     res = { modelPath: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(files[0]); }), modelPoster: '', modelStatus: 'done', modelNote: '' };
   }
   unsent.delete(w.id); Object.assign(w, res, { height: size.h || w.height, width: size.w || w.width, depth: size.d || w.depth });
   ctx.commit(); ctx.drawWorks(); ctx.refreshCard();
-  ctx.toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. We’ll make it in a few hours. You can leave this page.'));
+  ctx.toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. It is usually ready within an hour. You can leave this page.'));
 }
 const sizeRow = w => `<fieldset><legend>${T('Real size, in centimetres')}</legend><div class="st-row three">${cmField('height', T('Height'), w.height)}${cmField('width', T('Width'), w.width, 1)}${cmField('depth', T('Depth'), w.depth, 1)}</div></fieldset>`;
 

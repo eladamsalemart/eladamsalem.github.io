@@ -22,7 +22,7 @@ export async function session() {
 }
 
 const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', modelOk: 'model_ok_at' in r ? r.model_ok_at || '' : null, video: r.video || null, placement: r.placement || null, frame: r.frame || null,
-  image: r.image, thumb: r.thumb || r.image, source: r.source || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
+  image: r.image, thumb: r.thumb || r.image, source: r.source || '', createdAt: r.created_at || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
 const rowToShow = r => ({ id: r.id, title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, text: r.text || '', status: r.status, note: r.note || '', slug: r.slug, onview: !!r.on_view, ord: r.art_ord ?? null,
   works: (r.works || []).map(w => w.id), plinths: r.plinths || [],
   placements: Object.fromEntries((r.works || []).filter(w => w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])) });
@@ -53,7 +53,7 @@ export async function load() {
     c.from('virtual_shows').select('*').eq('owner_id', user.id).eq('kind', 'artist').order('created_at', { ascending: false }),
   ]);
   const S = { cloud: true, status: a.status, note: a.note || '', slug: a.slug, approvedAt: a.approved_at || null,
-    artist: { name: a.name, discipline: a.discipline || '', city: a.city || '', photo: a.photo || '', hero: a.hero || '', heroPos: a.hero_pos || '', statement: a.statement || '', bio: a.bio || '', link: a.link || '', instagram: a.instagram || '', cover: '', cv: a.cv || [] },
+    artist: { name: a.name, discipline: a.discipline || '', city: a.city || '', photo: a.photo || '', hero: a.hero || '', heroPos: a.hero_pos || '', statement: a.statement || '', bio: a.bio || '', link: a.link || '', instagram: a.instagram || '', cover: '', cv: a.cv || [], worksView: a.works_view || null },
     works: (works || []).map(rowToWork), exhibitions: (a.exhibitions || []).map(exhibitionOf), virtual: (shows || []).map(rowToShow) };
   last = JSON.stringify(S);
   return S;
@@ -119,7 +119,9 @@ async function push(S) {
   if (JSON.stringify(a) !== JSON.stringify(was.artist)) {
     if (isLocal(a.hero)) { const u = await upload(await toBlob(a.hero)); a.hero = u.image; if (!a.photo || isLocal(a.photo)) a.photo = u.thumb; }
     if (isLocal(a.photo)) a.photo = (await upload(await toBlob(a.photo))).thumb;
-    const { error } = await c.from('artists').update({ name: a.name, discipline: a.discipline || null, city: a.city || null, statement: a.statement || null, bio: a.bio || null, photo: a.photo || null, hero: a.hero || null, hero_pos: a.heroPos || null, link: a.link || null, instagram: a.instagram || null, cv: a.cv || [] }).eq('id', user.id);
+    const put = more => c.from('artists').update({ name: a.name, discipline: a.discipline || null, city: a.city || null, statement: a.statement || null, bio: a.bio || null, photo: a.photo || null, hero: a.hero || null, hero_pos: a.heroPos || null, link: a.link || null, instagram: a.instagram || null, cv: a.cv || [], ...more }).eq('id', user.id);
+    let { error } = await put(a.worksView ? { works_view: a.worksView } : {});
+    if (error && a.worksView && /works_view/.test(error.message)) ({ error } = await put({}));      // (a database before that column: everything else is saved)
     if (error) throw error;
   }
   // past exhibitions, with their installation photos (a photo chosen on the phone is uploaded first)
@@ -322,7 +324,7 @@ export async function fromInstagramZip(file) {
 // the work's model_status. A GLB from a scanner app needs no server: it is kept as it is and the viewer scales it to the work's height.
 export const MODEL_RULES = { photos: [20, 60], seconds: 60, videoMB: 50, fileMB: 50 };
 const MODEL_EXT = { glb: 'model.glb', usdz: 'model.usdz', obj: 'model.obj' };
-const failText = e => /size|large|exceed|too big/i.test(e?.message || '') ? T('That file is too large to send. Try fewer or smaller files.') : T(e?.message || 'That didn’t work.');
+const failText = e => e?.message === 'network' ? T('The connection dropped. Tap again: nothing is lost.') : /size|large|exceed|too big/i.test(e?.message || '') ? T('That file is too large to send. Try fewer or smaller files.') : T(e?.message || 'That didn’t work.');
 // every change to the studio has reached the database (a new work must exist before a job can point at it)
 const ensureSaved = async (c, id) => {
   await saving.catch(() => {});
@@ -339,16 +341,52 @@ async function poster(url, h) {          // a picture of the model for the work 
 const STORE = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/';
 const PUB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function putBytes(token, path, blob, type, onFrac, bucket = 'works') {
+// One request that carries bytes: how much has gone, and a line gone silent for a minute and a half (a signal that dropped without saying so) is cut, to be tried again
+function sendBytes(method, url, headers, blob, onSent) {
   return new Promise((ok, no) => {
-    const x = new XMLHttpRequest(); x.open('POST', STORE + bucket + '/' + path.split('/').map(encodeURIComponent).join('/'));
-    x.setRequestHeader('Authorization', `Bearer ${token}`); x.setRequestHeader('apikey', PUB_KEY); if (bucket === 'works') x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('Content-Type', type || 'application/octet-stream');
-    x.timeout = 15 * 60 * 1000;
-    x.upload.onprogress = e => { if (e.lengthComputable) onFrac(e.loaded / e.total); };
-    x.onload = () => { if (x.status >= 200 && x.status < 300) { onFrac(1); ok(path); } else { let m = ''; try { m = JSON.parse(x.responseText).message || ''; } catch {} if (/already exists|duplicate/i.test(m)) { onFrac(1); return ok(path); }      /* (it did arrive: only its answer was lost) */ const e = new Error(m || `upload ${x.status}`); e.status = x.status; no(e); } };
-    x.onerror = () => no(Object.assign(new Error('network'), { status: 0 })); x.ontimeout = () => no(Object.assign(new Error('network'), { status: 0 }));
-    x.send(blob);
+    const x = new XMLHttpRequest(); let heard = Date.now(); x.open(method, url); for (const k in headers) x.setRequestHeader(k, headers[k]);
+    x.timeout = 15 * 60 * 1000; const lost = () => { clearInterval(watch); no(Object.assign(new Error('network'), { status: 0 })); };
+    const watch = setInterval(() => { if (document.hidden) heard = Date.now(); else if (Date.now() - heard > 90000) x.abort(); }, 5000);
+    x.upload.onprogress = e => { heard = Date.now(); if (e.lengthComputable) onSent(e.loaded, e.total); };
+    x.onload = () => { clearInterval(watch); if (x.status >= 200 && x.status < 300) return ok(x); let m = ''; try { m = JSON.parse(x.responseText).message || ''; } catch {} no(Object.assign(new Error(m || `upload ${x.status}`), { status: x.status })); };
+    x.onerror = x.ontimeout = x.onabort = lost; x.send(blob);
   });
+}
+const putBytes = (token, path, blob, type, onFrac, bucket = 'works') => sendBytes('POST', STORE + bucket + '/' + path.split('/').map(encodeURIComponent).join('/'),
+  { Authorization: `Bearer ${token}`, apikey: PUB_KEY, ...(bucket === 'works' ? { 'x-upsert': 'true' } : {}), 'Content-Type': type || 'application/octet-stream' }, blob, (a, b) => onFrac(a / b))
+  .then(() => { onFrac(1); return path; }, e => { if (/already exists|duplicate/i.test(e.message)) { onFrac(1); return path; } throw e; });      // (it did arrive: only its answer was lost)
+// A big file in pieces of 6 MB (the storage's resumable way, TUS): after a dropped line or a locked screen it goes on from the last piece that
+// arrived. `at` keeps its address between tries. Any refusal of this way falls back to the plain one (at.plain).
+const PIECE = 6 * 1048576, TUS = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/upload/resumable';
+async function putPieces(token, path, blob, type, onFrac, bucket, at) {
+  const H = { Authorization: `Bearer ${token}`, apikey: PUB_KEY, 'Tus-Resumable': '1.0.0' }, net = () => { throw Object.assign(new Error('network'), { status: 0 }); }; let from = 0;
+  if (at.url) {
+    const r = await fetch(at.url, { method: 'HEAD', headers: H, cache: 'no-store' }).catch(net);
+    if (r.ok) from = +r.headers.get('Upload-Offset') || 0; else { at.url = ''; if (r.status >= 500) net(); }
+  }
+  if (!at.url) {
+    const r = await fetch(TUS, { method: 'POST', headers: { ...H, 'Upload-Length': String(blob.size), 'Upload-Metadata': Object.entries({ bucketName: bucket, objectName: path, contentType: type }).map(([k, v]) => `${k} ${btoa(v)}`).join(',') } }).catch(net);
+    const to = r.headers.get('Location'); if (!r.ok || !to || new URL(to, TUS).origin !== new URL(TUS).origin) throw Object.assign(new Error(`upload ${r.status}`), { status: r.status >= 500 ? r.status : 400 });
+    at.url = new URL(to, TUS).href;
+  }
+  while (from < blob.size) {
+    const x = await sendBytes('PATCH', at.url, { ...H, 'Upload-Offset': String(from), 'Content-Type': 'application/offset+octet-stream' }, blob.slice(from, from + PIECE), n => onFrac(Math.min(1, (from + n) / blob.size)))
+      .catch(e => { if (e.status === 409 || e.status === 423) e.status = 0; throw e; });      // (another idea of where we are: asked again, from there)
+    const next = +x.getResponseHeader('Upload-Offset') || 0; if (next <= from) net(); from = next;
+  }
+  onFrac(1); return path;
+}
+// Tries until it goes. While the phone is offline, locked or on another app it waits, and a try cut short by that is not counted.
+let aways = 0; addEventListener('offline', () => { aways++; }); document.addEventListener('visibilitychange', () => { if (document.hidden) aways++; });
+const here = () => new Promise(ok => { const look = () => { if (document.hidden || navigator.onLine === false) return; clearInterval(t); removeEventListener('online', look); document.removeEventListener('visibilitychange', look); ok(); }, t = setInterval(look, 3000); addEventListener('online', look); document.addEventListener('visibilitychange', look); look(); });
+async function stubborn(send) {
+  let last;
+  for (let a = 0, all = 0; a < 6 && all < 60; all++) {
+    await here(); const was = aways;
+    try { return await send(); }
+    catch (e) { last = e; if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break; if (aways === was) a++; await sleep(700 * 2 ** Math.min(a, 5)); }
+  }
+  throw last;
 }
 // source: 'photos' | 'video' | 'model'; files: File[]; size: { h, w, d } in cm. Resolves with the work's new fields.
 // progress(total 0..1, { i, n, name, file 0..1, step }) says where it is: which file, and how much of it has gone.
@@ -358,19 +396,22 @@ export async function makeModel(w, source, files, size, progress = () => {}, res
   if (!(size.h > 0)) throw new Error(T('Add the work’s real height first.'));
   await ensureSaved(c, w.id);
   const job = resume.job || (resume.job = crypto.randomUUID()), dir = `${user.id}/scan/${job}`, sent = resume.sent || (resume.sent = {});
-  const fkey = f => `${f.name}|${f.size}|${f.lastModified}`, n = files.length;
+  const fkey = f => `${f.name}|${f.size}|${f.lastModified}`, n = files.length, vid = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+  // (each file has its own number for good, so one taken out or changed between two tries never stands in for another)
+  const no = f => { const all = resume.no || (resume.no = {}), g = vid(f) ? 'video' : source === 'model' ? 'model' : 'photo', m = all[g] || (all[g] = {}), k = fkey(f); return m[k] || (m[k] = Object.keys(m).length + 1); };
+  // (how much of the way each file is: a video weighs what it weighs, a photo about a megabyte once it is made smaller)
+  const wt = files.map(f => source === 'photos' && !vid(f) ? Math.min(f.size, 1.2e6) : f.size), all = wt.reduce((a, b) => a + b, 0) || 1, upto = i => wt.slice(0, i).reduce((a, b) => a + b, 0);
+  const tell = (i, fr, step = 'send') => progress((upto(i) + fr * (wt[i] || 0)) / all, { i, n, name: files[i] ? files[i].name : '', file: fr, step, video: source !== 'model' && !!files[i] && vid(files[i]) });
   const put = async (path, blob, type, f, i) => {
     const mark = f ? fkey(f) : path;
-    if (sent[path] === mark) { progress((i + 1) / n, { i, n, name: f ? f.name : '', file: 1, step: 'send' }); return path; }
-    let last;
-    for (let a = 0; a < 4; a++) {
-      try {
-        const tk = (await c.auth.getSession()).data.session?.access_token || token;
-        await putBytes(tk, path, blob, type, fr => progress((i + fr) / n, { i, n, name: f ? f.name : '', file: fr, step: 'send' }), path.startsWith(dir + '/') ? 'tour-material' : 'works');
-        sent[path] = mark; return path;
-      } catch (e) { last = e; if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break; await sleep(700 * 2 ** a); }
-    }
-    throw last;
+    if (sent[path] === mark) { tell(i, 1); return path; }
+    const bucket = path.startsWith(dir + '/') ? 'tour-material' : 'works', at = (resume.at || (resume.at = {}))[path] || (resume.at[path] = {});
+    await stubborn(async () => {
+      const tk = (await c.auth.getSession()).data.session?.access_token || token, go = fr => tell(i, fr);
+      if (bucket === 'works' || blob.size <= PIECE || at.plain) return putBytes(tk, path, blob, type, go, bucket);
+      try { return await putPieces(tk, path, blob, type, go, bucket, at); } catch (e) { if (!(e.status >= 400 && e.status < 500)) throw e; console.warn('in pieces', e); at.plain = true; return putBytes(tk, path, blob, type, go, bucket); }
+    });
+    sent[path] = mark; return path;
   };
   const ext = f => (f.name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
   try {
@@ -385,15 +426,15 @@ export async function makeModel(w, source, files, size, progress = () => {}, res
       progress(1, { i: 0, n: 1, name: files[0].name, file: 1, step: 'send' }); return { modelPath: path, modelPoster: posterPath || '', modelStatus: 'done', modelNote: '' };
     }
     const inputs = [];
-    if (source === 'photos') {
+    if (source === 'photos' || source === 'video') {      // (photos, a video walking round it, or both: the server takes frames from the video and adds them to the photos)
       for (const [i, f] of files.entries()) {
-        progress(i / n, { i, n, name: f.name, file: 0, step: 'prep' });
-        const path = `${dir}/${i + 1}.jpg`;
-        if (sent[path] === fkey(f)) { inputs.push(path); progress((i + 1) / n, { i, n, name: f.name, file: 1, step: 'send' }); continue; }
+        const path = `${dir}/${vid(f) ? `video${no(f) > 1 ? '-' + no(f) : ''}.mp4` : `${no(f)}.jpg`}`;
+        if (vid(f)) { inputs.push(await put(path, f, f.type || 'video/mp4', f, i)); continue; }
+        tell(i, 0, 'prep');
+        if (sent[path] === fkey(f)) { inputs.push(path); tell(i, 1); continue; }
         const { blob } = await shrink(f, 2000, 0.86); inputs.push(await put(path, blob, 'image/jpeg', f, i));
       }
-    } else if (source === 'video') inputs.push(await put(`${dir}/video.mp4`, files[0], files[0].type || 'video/mp4', files[0], 0));
-    else { const e = ext(files[0]); inputs.push(await put(`${dir}/${MODEL_EXT[e] || `model.${e}`}`, files[0], 'application/octet-stream', files[0], 0)); }
+    } else { const e = ext(files[0]), k = no(files[0]) > 1 ? `-${no(files[0])}` : ''; inputs.push(await put(`${dir}/${(MODEL_EXT[e] || `model.${e}`).replace('.', k + '.')}`, files[0], 'application/octet-stream', files[0], 0)); }
     progress(0.98, { i: n - 1, n, name: '', file: 1, step: 'queue' });
     const { error } = await c.from('model_jobs').insert({ id: job, work_id: w.id, source, inputs, height_cm: size.h, width_cm: size.w || null, depth_cm: size.d || null });
     if (error && error.code !== '23505') throw error;           // (23505: a first try that did reach the database)
@@ -445,12 +486,9 @@ const ownJpg = (u, id) => { const p = bucketPath(u); return p.startsWith(id + '/
 // the video, already small, to the artist's own folder, a few tries on a weak signal; `kept` holds what arrived between two taps on Save
 export async function putVideo(blob, kept, progress = () => {}) {
   if (kept.src) return { src: kept.src };
-  const { c, user, token } = await session(), path = `${user.id}/video/${crypto.randomUUID()}.mp4`; let last;
-  for (let a = 0; a < 4; a++) {
-    try { await putBytes((await c.auth.getSession()).data.session?.access_token || token, path, blob, 'video/mp4', progress); kept.src = path; return { src: path }; }
-    catch (e) { last = e; if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break; await sleep(700 * 2 ** a); }
-  }
-  throw new Error(last && last.message === 'network' ? T('The connection dropped. Tap again: nothing is lost.') : failText(last));
+  const { c, user, token } = await session(), path = kept.path || (kept.path = `${user.id}/video/${crypto.randomUUID()}.mp4`);
+  try { await stubborn(async () => putBytes((await c.auth.getSession()).data.session?.access_token || token, path, blob, 'video/mp4', progress)); kept.src = path; return { src: path }; }
+  catch (e) { throw new Error(e && e.message === 'network' ? T('The connection dropped. Tap again: nothing is lost.') : failText(e)); }
 }
 // a video that was replaced: out of the storage (only ever from the artist's own video folder)
 async function dropFile(path) { const { c, user } = await session(); if (path.startsWith(`${user.id}/video/`)) await c.storage.from('works').remove([path]); }

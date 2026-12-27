@@ -1,7 +1,7 @@
 import { cvNorm, cvStore, cvCount, cvHas, cvDoc, CV_SECTIONS } from './cv.js';
 import { t as T, arrow, medium as MED } from './i18n/i18n.js';
 import * as AW from './add-work.js';      // (what is being added, and the ways of a video and a sculpture)
-import { videoOf, playerHtml, mountPlayers, safeLink, clock, isFlat } from './work-kinds.js';
+import { videoOf, playerHtml, videoMark, newestFirst, mountPlayers, safeLink, clock, isFlat, kindOf, kindTitle, viewOf, sectionsOf, KIND_ORDER } from './work-kinds.js';
 import { slugProblem } from './i18n/translit.js';
 import { pubUrl } from './space/viewer3d.js';      // (a storage path as the address a browser reads; the viewer's heavy part is only loaded when needed)      // (English is the key; Hebrew from i18n/he.js)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
@@ -93,11 +93,11 @@ body.sh-open{overflow:hidden}
 .sh-cv button{min-height:44px!important;padding-inline:12px!important;font-size:15px!important}
 .wk-hint{margin:0 0 6px;font-size:15px;color:var(--muted)}.wk-hint a{color:var(--ink);font-weight:600;display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
 .wk-g{margin-top:18px}.wk-g h3{font:500 26px/1.1 var(--serif);letter-spacing:0;text-transform:none;color:var(--ink);margin:0;padding:6px 0 8px;border-bottom:1px solid var(--ink)}
-.wk{display:grid;grid-template-columns:96px 1fr 44px;gap:14px;align-items:center;min-height:98px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;position:relative;background:var(--wall);-webkit-tap-highlight-color:transparent}
+.wk{display:grid;grid-template-columns:72px 1fr 44px;gap:14px;align-items:center;min-height:98px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;position:relative;background:var(--wall);-webkit-tap-highlight-color:transparent}
 .wk:active{background:var(--card)}.wk:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
-.wk-im{position:relative;width:96px;height:74px;box-sizing:border-box;padding:6px;background:var(--card);border-radius:3px;overflow:hidden;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(27,26,23,.08)}
-.wk-im img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;box-shadow:0 1px 4px rgba(27,26,23,.28)}
-.wk-spin{position:absolute;inset:0;background:rgba(251,250,246,.62)}.wk-spin::after{content:"";position:absolute;inset:26px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:wk-r .8s linear infinite}
+.wk-im{position:relative;width:72px;height:72px;background:var(--card);overflow:hidden}
+.wk-im img{width:100%;height:100%;object-fit:cover;display:block}
+.wk-spin{position:absolute;inset:0;background:rgba(251,250,246,.62)}.wk-spin::after{content:"";position:absolute;inset:24px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:wk-r .8s linear infinite}
 @keyframes wk-r{to{transform:rotate(1turn)}}
 .wk-t{display:grid;gap:3px;min-width:0}.wk-t b{font:500 19px/1.2 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wk-t>span{font-size:15px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -143,6 +143,12 @@ body.sh-open{overflow:hidden}
 body.sh-open .ed-toast{top:calc(env(safe-area-inset-top) + 12px);bottom:auto;z-index:400}
 .pl-cn{margin:6px 0 0;font-size:14px;color:var(--ink);min-height:20px}
 @keyframes m3r{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.m3s.running::before{animation:none}}
+/* how the works are shown: by year or by kind, and the order of the sections */
+.wv{margin:14px 0 16px;padding:0;border:0}.wv legend{padding:0 0 8px;font:600 16px var(--sans)}.wv .m3seg span{border-radius:0}.wv-o{margin:14px 0 0;padding:0;list-style:none}.wv-o li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px 44px;gap:6px;align-items:center;min-height:52px;border-top:1px solid var(--line)}.wv-o li:last-child{border-bottom:1px solid var(--line)}
+.wv-o b{font:600 16px var(--sans)}.wv-o small{font:500 15px var(--sans);color:var(--muted);padding-inline-end:6px;font-variant-numeric:tabular-nums}.wv-o button{width:44px;height:44px;border:0;background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center}.wv-o button:disabled{opacity:.28;cursor:default}.wv-o button:focus-visible{outline:2px solid var(--ink)}
+.wk-g h3 small{font:500 16px var(--sans);color:var(--muted)}.wk-g h4{margin:14px 0 0;font:600 14px var(--mono);letter-spacing:.08em;color:var(--muted)}
+.kb-l{display:grid}.kb-r{display:grid;grid-template-columns:28px 56px minmax(0,1fr);gap:12px;align-items:center;min-height:68px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}.kb-r input{width:24px;height:24px;margin:0;accent-color:var(--ink)}.kb-r img{width:56px;height:52px;object-fit:contain;background:var(--card)}.kb-r b{display:block;font:500 18px/1.2 var(--serif);overflow-wrap:anywhere}.kb-r span span{font-size:14.5px;color:var(--muted)}
+.sh-f .kd{width:100%;min-width:0;margin:0}.sh-f .kd-row{margin-inline:-20px}.kb-c:disabled{opacity:.4}.kb-c{flex:none;min-height:48px;padding:0 16px;border:1.5px solid var(--edge);border-radius:0;background:var(--paper);color:var(--ink);font:600 16px var(--sans);cursor:pointer}.kb-all{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:600 15px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer;justify-self:start;text-align:start}
 .wk-t .wk-sz{font-variant-numeric:tabular-nums}
 .wk-t>b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.wk-t>span:not(.m3s):not(.m3n){white-space:normal;overflow:visible}
 html[dir=rtl] .m3h b{letter-spacing:0}
@@ -420,7 +426,8 @@ export function mount(c) {
     const e = document.createElement('div'); e.className = 'ed-toast su-cel'; e.setAttribute('role', 'status'); e.innerHTML = `<span class="lh">${T('Everything is in. Now send it for review.')}</span>`;
     document.querySelectorAll('.ed-toast').forEach(x => x.remove()); document.body.append(e); setTimeout(() => e.remove(), 4800);
   };
-  const commit = () => { chip(T('Saving…')); Promise.resolve(save()).then(() => chip(), () => chip()); };
+  for (const w of S.works) if (w.createdAt === undefined) w.createdAt = S.cloud ? new Date().toISOString() : '';
+  const commit = () => { for (const w of S.works) if (w.createdAt === undefined) w.createdAt = new Date().toISOString(); chip(T('Saving…')); Promise.resolve(save()).then(() => chip(), () => chip()); };
   // a model on its way is looked at again while the page is open (the server moves it on)
   clearInterval(window.__m3poll);
   if (S.cloud) window.__m3poll = setInterval(async () => {
@@ -506,7 +513,7 @@ export function mount(c) {
     // the works: a list of their own (every work, by year; tap to edit, grip to reorder)
     let sec = wrap.querySelector('#works');
     if (!sec) { wrap.querySelector('.statement').closest('.wrap').insertAdjacentHTML('beforeend', '<section class="sec" id="works"></section>'); sec = wrap.querySelector('#works'); }
-    sec.innerHTML = worksInner(); wireGrips(sec);
+    sec.innerHTML = worksInner(); wireGrips(sec); wireView(sec);
     // the exhibitions
     let covers = wrap.querySelector('.covers') || wrap.querySelector('.walkbox');      // (the page shows its exhibitions as a row of arches: the same section, not a second one)
     if (!covers) { (sec || wrap).insertAdjacentHTML(sec ? 'afterend' : 'beforeend', `<section class="sec"><div class="sec-h"><h2>${T('Exhibitions')}</h2><span class="more">0</span></div><div class="covers"></div></section>`); covers = wrap.querySelector('.covers'); }
@@ -537,7 +544,7 @@ export function mount(c) {
     app.onclick = onTap;
     app.onkeydown = keys;
   }
-  const keys = e => { const r = e.target.classList && e.target.classList.contains('wk') ? e.target : null; if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); workSheet(r.dataset.id); } };
+  const keys = e => { if (!app.querySelector('.ed-bar') || mode() !== 'edit') return; const r = e.target.classList && e.target.classList.contains('wk') ? e.target : null; if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); workSheet(r.dataset.id); } };
     // Add works: first what it is; then only that one's own steps. A wall work comes in as it always did (the phone's photos, or where
   // the work already is); a video and a sculpture have their own ways (add-work.js)
   const flow = () => ({ S, esc, uid, sheet, toast, commit, drawWorks, refreshCard, prepare, defaults, cloud: c.cloud, showWorks: () => { const sec = app.querySelector('#works'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
@@ -570,7 +577,8 @@ export function mount(c) {
     }
     app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0); coachNow();
   }
-  const openSub = k => { sub = k; draw(); scrollTo(0, 0); };
+  let left = 0;                                             // (where the page was when All works or About opened: back stands there)
+  const openSub = k => { if (k && !sub) left = scrollY; sub = k; draw(); scrollTo({ top: k ? 0 : left, behavior: 'instant' }); };
 
   function wireCard() {
     app.querySelectorAll('[data-suopen]').forEach(b => b.onclick = () => {
@@ -609,6 +617,7 @@ export function mount(c) {
 
   // --- taps on the page ------------------------------------------------------------------------------------------
   function onTap(e) {
+    if (!app.querySelector('.ed-bar') || mode() !== 'edit') return;      // (in View, and on every page after the studio, a tap does what it does for a visitor: a work opens)
     const t = e.target;
     if (t.closest('[contenteditable]')) return;
     const mv = t.closest('#edOrder [data-mv]');
@@ -674,31 +683,63 @@ export function mount(c) {
   // --- the works, as a list of their own: every work, by year, a tap to edit, a grip to reorder -------------------
   const pending = w => S.cloud && /^blob:/.test(w.image || '');
   const yearKey = w => String(w.year || '').slice(0, 4) || T('Undated');
+  // by year or by kind, the artist's choice for their page; by kind, the sections in the order they set
+  const view = () => viewOf(S.artist.worksView);
+  const chev = d => `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d < 0 ? 'M4.5 12.500 10 7l5.500 5.500' : 'M4.500 7.500 10 13l5.500-5.500'}"/></svg>`;
+  const viewBox = () => {
+    const by = view().by, secs = sectionsOf(S.works, S.artist.worksView);
+    return `<fieldset class="wv" id="wkView"><legend>${T('Show works')}</legend><div class="m3seg" role="radiogroup">${[['year', T('By year')], ['kind', T('By medium')]].map(([k, l]) => `<label><input type="radio" name="wv" value="${k}" ${by === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      ${by === 'kind' ? `<ol class="wv-o" aria-label="${T('The order of the sections')}">${secs.map(([k, l], i) => `<li data-k="${k}"><b>${kindTitle(k)}</b><small>${l.length}</small>${[-1, 1].map(d => `<button type="button" data-kmv="${d}" aria-label="${T(d < 0 ? 'Move {title} up' : 'Move {title} down', { title: kindTitle(k) })}"${(d < 0 ? i : i < secs.length - 1) ? '' : ' disabled'}>${chev(d)}</button>`).join('')}</li>`).join('')}</ol><button type="button" class="kb-all" data-kinds>${T('Something in the wrong section? Set the kind of several works')}</button>` : ''}</fieldset>`;
+  };
+  const setView = v => { S.artist.worksView = { by: v.by, order: v.order }; commit(); drawWorks(); };
+  function wireView(sec) {
+    sec.querySelectorAll('[name=wv]').forEach(r => r.onchange = () => { setView({ ...view(), by: r.value }); const f = app.querySelector(`#wkView [value=${r.value}]`); if (f) f.focus({ preventScroll: true }); });
+    sec.querySelectorAll('[data-kmv]').forEach(b => b.onclick = e => {
+      e.stopPropagation(); const k = b.closest('li').dataset.k, d = +b.dataset.kmv, on = sectionsOf(S.works, S.artist.worksView).map(([x]) => x), to = on[on.indexOf(k) + d]; if (!to) return;
+      const order = view().order.filter(x => x !== k); order.splice(order.indexOf(to) + (d > 0 ? 1 : 0), 0, k); setView({ by: 'kind', order });
+      const q = d2 => app.querySelector(`#wkView li[data-k="${k}"] [data-kmv="${d2}"]:not(:disabled)`), f = q(d) || q(-d); if (f) f.focus({ preventScroll: true });
+    });
+    const m = sec.querySelector('[data-kinds]'); if (m) m.onclick = e => { e.stopPropagation(); kindsSheet(); };
+  }
+  // the kind of several works in one go: tick them, then tap the kind (a video is filed by its file, so it isn't here)
+  function kindsSheet() {
+    const list = () => S.works.filter(w => !videoOf(w)), ks = KIND_ORDER.filter(k => k !== 'Video');
+    sheet(T('What kind are they?'), `<p class="m" style="margin:0 0 6px">${T('Tick the works, then tap their kind below.')}</p><button type="button" class="kb-all"></button><div class="kb-l">${sectionsOf(list(), S.artist.worksView).flatMap(([, l]) => l).map(w => `<label class="kb-r"><input type="checkbox" value="${esc(w.id)}"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy" decoding="async"><span><b><bdi>${esc(w.title || T('Untitled'))}</bdi></b><span data-kn>${T(kindOf(w), null, 'kind')}</span></span></label>`).join('')}</div>`, b => {
+      const sh = b.closest('.sh'), box = [...b.querySelectorAll('input')], all = b.querySelector('.kb-all'), chips = [...sh.querySelectorAll('.kb-c')], why = sh.querySelector('.m3why');
+      const fix = () => { const n = box.filter(i => i.checked).length; chips.forEach(c0 => { c0.disabled = !n; }); all.textContent = n === box.length ? T('Clear all') : T('Tick all'); why.textContent = n ? N(n, '1 work ticked', '{n} works ticked') : ''; };
+      box.forEach(i => { i.onchange = fix; }); all.onclick = () => { const on = box.some(i => !i.checked); box.forEach(i => { i.checked = on; }); fix(); }; fix();
+      chips.forEach(c0 => c0.onclick = () => {
+        const k = c0.dataset.k, on = box.filter(i => i.checked), was = on.map(i => { const w = S.works.find(x => x.id === i.value); return [w, w.category, w.kind]; });
+        was.forEach(([w]) => { w.category = k; if (isFlat(w) && w.kind === 'object') w.kind = 'work'; });
+        on.forEach(i => { i.checked = false; i.closest('.kb-r').querySelector('[data-kn]').textContent = T(k, null, 'kind'); }); fix(); commit(); drawWorks();
+        why.textContent = N(on.length, '1 work is now in {k}', '{n} works are now in {k}', { k: kindTitle(k) });
+      });
+    }, `<p class="m3why" role="status"></p><div class="kd"><div class="kd-row">${ks.map(k => `<button type="button" class="kb-c" data-k="${k}">${T(k, null, 'kind')}</button>`).join('')}</div></div>`);
+  }
   const worksInner = () => {
     const n = S.works.length;
-    const head = `<div class="sec-h"><h2>${T('Works')}</h2><span class="more">${n}</span></div>`;
+    const head = `<div class="sec-h"><h2>${sub ? T('All works', null, 'title') : T('Works')}</h2><span class="more">${n}</span></div>`;
     if (!n) return `${head}<div class="wk-empty"><b>${T('No works yet')}</b><p>${T('Paintings and photographs, videos, sculptures: start with one.')}</p>
       <button type="button" class="btn f" data-pick>${T('Add works')}</button></div>`;
-    const wall = S.works.filter(w => w.kind !== 'object'), objs = S.works.filter(w => w.kind === 'object');
-    const years = [...new Set(wall.map(yearKey))].sort((a, b) => (a === T('Undated')) - (b === T('Undated')) || +b - +a);
-    const groups = [...years.map(y => [y, wall.filter(w => yearKey(w) === y)]), ...(objs.length ? [[T('Objects'), objs]] : [])];
+        const yearsOf = l => [...new Set(l.map(yearKey))].sort((a, b) => (a === T('Undated')) - (b === T('Undated')) || +b - +a).map(y => [y, l.filter(w => yearKey(w) === y)]);
+    const groups = yearsOf(S.works), byKind = view().by === 'kind';
     const row = w => {
       const up = pending(w), vid = videoOf(w), size = w.width && w.height ? `${w.height} × ${w.width}${w.depth ? ` × ${w.depth}` : ''} ${T('cm')}` : '';
       const meta = (vid ? [T('Video', null, 'kind'), vid.seconds ? clock(vid.seconds) : ''].filter(Boolean).join(' · ') : MED(w.medium)) || (size ? '' : T('No details yet')), pic = w.modelStatus === 'done' && w.modelPoster && !isFlat(w) ? pubUrl(w.modelPoster) : (w.thumb || w.image);
-      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(pic)}" alt="" loading="lazy" decoding="async">${vid && vid.src ? '<i class="wk-play" aria-hidden="true"></i>' : ''}${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
+      return `<div class="wk${up ? ' up' : ''}" data-id="${esc(w.id)}" role="button" tabindex="0" aria-label="${T('Edit {title}', { title: esc(w.title || T('Untitled')) })}"><span class="wk-im"><img src="${esc(pic)}" alt="" loading="lazy" decoding="async">${vid ? videoMark(vid.seconds) : w.modelStatus === 'done' && w.modelPath && !isFlat(w) ? '<i class="mk">3D</i>' : ''}${up ? `<i class="wk-spin" title="${T('Uploading')}"></i>` : ''}</span>
         <span class="wk-t"><b dir="auto">${esc(w.title || T('Untitled'))}</b>${meta ? `<span dir="auto">${esc(meta)}</span>` : ''}${size ? `<span class="wk-sz" dir="ltr">${esc(size)}</span>` : ''}${m3Line(w)}${up ? `<em class="up">${T('Uploading…')}</em>` : !size && w.kind !== 'object' ? `<em>${T('Add its size')}</em>` : ''}</span>
         <button type="button" class="wk-grip" aria-label="${T('Move {title}: drag, or use the up and down arrow keys', { title: esc(w.title || T('Untitled')) })}"></button></div>`;
     };
-    if (!sub) return `<div class="sec-h"><h2>${T('Recent works')}</h2><span class="more">${n}</span></div><div class="wk-list wk-short">${S.works.slice(0, 5).map(row).join('')}</div>
+    if (!sub) return `<div class="sec-h"><h2>${T('Recent works')}</h2></div><div class="wk-list wk-short">${newestFirst(S.works).slice(0, 5).map(row).join('')}</div>
       <button type="button" class="ed-sec-add" data-ed="work-add" style="margin-top:12px">${T('+ Add works')}</button>
-      <button type="button" class="ed-sec-add" data-ed="sub-works" style="margin-top:6px">${n > 5 ? T('All {n} works, by year', { n }) : T('Edit and reorder')}</button>`;
-    return `${head}<p class="wk-hint">${T('Tap a work to edit. Drag the dots to reorder within a year.')} <a href="#/studio/import">${T('Import from a website')}</a></p>
+      ${n ? `<button type="button" class="wk-all" data-ed="sub-works" style="margin-top:10px"><span>${n > 5 ? T('All works') : T('Edit and reorder')}</span><span class="n">${n}</span><span aria-hidden="true">${arrow.next}</span></button>` : ''}`;
+    return `${head}${viewBox()}<p class="wk-hint">${T('Tap a work to edit. Drag the dots to reorder within a year.')} <a href="#/studio/import">${T('Import from a website')}</a></p>
       <button type="button" class="ed-sec-add" data-ed="work-add" style="margin:0 0 14px">${T('+ Add works')}</button>
-      ${groups.map(([g, l]) => `<div class="wk-g"><h3>${esc(g)}</h3><div class="wk-list" data-g="${esc(g)}">${l.map(row).join('')}</div></div>`).join('')}`;
+      ${byKind ? sectionsOf(S.works, S.artist.worksView).map(([k, l]) => `<div class="wk-g"><h3>${kindTitle(k)} <small>${l.length}</small></h3>${yearsOf(l).map(([y, m]) => `<h4>${esc(y)}</h4><div class="wk-list" data-g="${k} ${esc(y)}">${m.map(row).join('')}</div>`).join('')}</div>`).join('') : groups.map(([g, l]) => `<div class="wk-g"><h3>${esc(g)}</h3><div class="wk-list" data-g="${esc(g)}">${l.map(row).join('')}</div></div>`).join('')}`;
   };
   function drawWorks() {
     const sec = app.querySelector('#works'); if (!sec) return;
-    sec.innerHTML = worksInner(); wireGrips(sec);
+    sec.innerHTML = worksInner(); wireGrips(sec); wireView(sec);
   }
   // the works of one list take, in the new order, the places they held in the artist's order
   function commitOrder(list) {
@@ -903,7 +944,7 @@ export function mount(c) {
       <div id="vdtop" class="vd-top" hidden></div><div class="wk-prev" data-photo><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="${T('Photo of {title}', { title: esc(w.title) })}"></span><button type="button" class="btn g" data-pick>${T('Change photo')}</button></div>
       <div class="chk" aria-live="polite"></div>
       <label>${T('Title')}<input name="title" value="${esc(w.title)}" autocomplete="off" enterkeyhint="next"></label>
-      ${kindChips(w.category)}
+      ${kindChips(w.category || (kindOf(w) === 'Other' ? '' : kindOf(w)))}
       <div class="st-row yr"><label>${T('Year')}<input name="year" inputmode="numeric" maxlength="4" value="${esc(w.year)}" autocomplete="off"></label><label>${T('Medium')}<input name="medium" list="mediums" placeholder="${T('e.g. Oil on canvas')}" value="${esc(w.medium)}" autocomplete="off"></label></div>${mediumList()}
       <fieldset><legend data-szl>${T('Size, in centimetres')}</legend><div class="st-row three"><label>${T('Width')}<input name="width" inputmode="decimal" value="${esc(w.width)}"></label><label>${T('Height')}<input name="height" inputmode="decimal" value="${esc(w.height)}"></label><label data-dep>${T('Depth')}<input name="depth" inputmode="decimal" placeholder="${T('Optional')}" value="${esc(w.depth)}"></label></div></fieldset>
       <div id="frbox">${frameBlock(w)}</div><div id="vdbox" hidden></div>
@@ -961,7 +1002,7 @@ export function mount(c) {
   const M3S = { queued: T('Waiting to be made'), running: T('Making the 3D model'), done: T('3D ready'), draft: T('3D draft'), failed: T('3D didn’t work') };
   // a finished model is "3D ready" only when the pipeline didn't mark it rough (job note starting "draft"/"rough", see syncModels); no mark = ready
   const m3State = w => w.modelStatus === 'done' && w.modelQuality === 'draft' ? 'draft' : w.modelStatus;
-  const M3E = { queued: T('Usually within a few hours'), running: T('Usually within a few hours') };
+  const M3E = { queued: T('Usually within an hour'), running: T('Usually within an hour') };
   // (in Hebrew, a Latin name or word inside a sentence keeps its own direction: no colon or comma jumping to the wrong side)
   const lat = h => document.documentElement.dir === 'rtl' ? h.replace(/<[^>]*>|([A-Za-z0-9][A-Za-z0-9’'.+\-]*(?: [A-Za-z0-9][A-Za-z0-9’'.+\-]*)*)/g, (m, l) => l ? `<bdi>${l}</bdi>` : m) : h;
   const sizeOfWork = w => ({ h: +w.height || 0, w: +w.width || 0, d: +w.depth || 0 });
@@ -992,7 +1033,7 @@ export function mount(c) {
       <div class="m3r">${ph ? `<img src="${esc(ph)}" alt="" width="84" height="84">` : ''}<p class="m small">${draft ? T('The shape came out rough. People can already turn it, and you can retake the photos for a cleaner model.') : T('People can turn it in their hand, and it stands in your virtual exhibitions at its real size.')}</p></div>
       <div class="m3a"><button type="button" class="btn f" data-m3view>${T('View in 3D')}</button><button type="button" class="btn g" data-m3place>${T('Where it stands')}</button><button type="button" class="btn ${draft ? 'f' : 'g'}" data-m3make>${draft ? T('Retake') : T('Make it again')}</button></div>${w.modelOk === '' && S.cloud ? `<div class="m3ok"><p class="m small">${T('Does it look right? Then we can delete the photos of the scan. Your model stays.')}</p><button type="button" class="btn g" data-m3ok>${T('It looks right')}</button></div>` : ''}</div>`;
     if (st === 'queued' || st === 'running') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s ${st}">${M3S[st]}</span></div>
-      <p class="m small">${st === 'queued' ? T('Your files are in and waiting their turn. It usually takes a few hours. You can leave this page: the card shows when it is ready.') : T('It usually takes a few hours. You can leave this page: the card shows when it is ready.')}</p></div>`;
+      <p class="m small">${st === 'queued' ? T('Your files are in and waiting their turn. It is usually ready within an hour. You can leave this page: the card shows when it is ready.') : T('It is usually ready within an hour. You can leave this page: the card shows when it is ready.')}</p></div>`;
     if (st === 'failed') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s failed">${M3S.failed}</span></div>
       <p class="m small">${esc(m3Note(w.modelNote))}</p>
       <div class="m3a"><button type="button" class="btn f" data-m3retry>${T('Try again')}</button><button type="button" class="btn g" data-m3make>${T('Choose new files')}</button></div></div>`;
