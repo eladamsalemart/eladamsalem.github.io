@@ -24,7 +24,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  published:                         # by day the app's workflow ends without publishing (22:00-07:00 only): nothing new to check then
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      go: ${{ steps.p.outputs.go }}
+    steps:
+      - id: p
+        env:
+          EVENT: ${{ github.event_name }}
+          JOBS: ${{ github.event.workflow_run.jobs_url }}
+        run: |
+          GO=true
+          if [ "$EVENT" = workflow_run ]; then
+            C=$(curl -fsS --retry 3 "$JOBS" | jq -r '[.jobs[] | select(.name == "publish") | .conclusion] | first // "skipped"') || C=unknown
+            echo "the publish job: $C"
+            if [ "$C" = skipped ]; then GO=false; fi
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
   health:
+    needs: published
+    if: needs.published.outputs.go == 'true'
     continue-on-error: true          # a broken app fails this job, not the run: a failed run mails the owner
     runs-on: ubuntu-24.04            # the OS playwright 1.56.1 (the version checked locally) installs on; 26.04 it cannot
     timeout-minutes: 25

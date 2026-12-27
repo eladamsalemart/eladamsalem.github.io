@@ -2,6 +2,9 @@
 # on any phone (Add to Home Screen). Only that folder on main is written; the rest of the site is not touched.
 # Runs when the app changes on studio, after the spaces are rebuilt, and after the art map's daily and monthly reads
 # (their commits, made with the workflow's own token, start no workflow by themselves).
+# By night only (the owner, 24.12: "update the app at night"): what starts by itself publishes between 22:00 and 07:00 in
+# Israel. By day it is skipped and waits on studio; the 00:47 UTC run (02:47 or 03:47 in Israel) takes everything that
+# waited. By hand (Run workflow) publishes at any hour: that is the way to send out an urgent fix.
 name: Open Studio app
 
 on:
@@ -22,8 +25,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  hour:
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.paths == '*' || contains(github.event.client_payload.paths, 'studio/app/') || contains(github.event.client_payload.paths, 'studio/desk/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      go: ${{ steps.h.outputs.go }}
+    steps:
+      - id: h
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          H=$(TZ=Asia/Jerusalem date +%-H)
+          if [ "$EVENT" = workflow_dispatch ] || [ "$H" -ge 22 ] || [ "$H" -lt 7 ]; then GO=true; else GO=false; fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+          echo "$H:00 in Israel, started by $EVENT: publish now = $GO" | tee -a "$GITHUB_STEP_SUMMARY"
+  publish:
+    needs: hour
+    if: needs.hour.outputs.go == 'true'
     runs-on: ubuntu-24.04            # the OS playwright 1.56.1 (the version checked locally) installs on; 26.04 it cannot
     timeout-minutes: 25
     steps:
