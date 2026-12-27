@@ -6,6 +6,9 @@ name: "Artists' pictures"
 on:
   schedule:
     - cron: '11,41 * * * *'
+  workflow_run:                   # GitHub ran the schedule once in six hours (27.12): these start more often
+    workflows: ["Source watch", "Open Studio app"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
