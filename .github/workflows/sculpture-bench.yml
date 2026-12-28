@@ -1,0 +1,105 @@
+# Sculpture bench: the sculpture pipeline (studio/app/space/sculpt3d) measured on a computer-made test set, by hand only. No Supabase key, no database,
+# nothing published: the times and the model are in each run's artifact.
+# The bench: the pipeline on the test set (release `sculpt-bench` of the source: sculpt-bench.zip = photos/, old.glb, truth.glb), a variant
+# a runner, the times and the model in each run's artifact. It has no Supabase key and reads and writes no database. It needs the tools' caches.
+name: Sculpture bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: 'variants to run side by side: best all48 views28 side1280 geo1 quick whole, and arm-... of each'
+        default: 'best quick arm-best'
+      ref:
+        description: "the source's branch"
+        default: sculpt-fast
+
+permissions:
+  contents: read
+
+env:
+  BLENDER_VER: 4.5.16
+  OPENMVS_TAG: v2.4.0
+
+jobs:
+  bench-list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+    steps:
+      - id: v
+        env:
+          B: ${{ github.event.inputs.bench }}
+        run: python3 -c "import os,json; print('v='+json.dumps(os.environ['B'].split()[:8]))" >> "$GITHUB_OUTPUT"
+  bench:
+    needs: bench-list
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.bench-list.outputs.v) }}
+    # `arm-...`: GitHub's ARM runner, set up by server/setup.sh as our own server will be, held to 2 processors and 12 GB
+    runs-on: ${{ startsWith(matrix.v, 'arm-') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 170
+    env:
+      ARM: ${{ startsWith(matrix.v, 'arm-') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: eladamsalemart/open-studio
+          ref: ${{ github.event.inputs.ref }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          sparse-checkout: studio/app/space/sculpt3d
+      - uses: actions/setup-python@v5
+        if: env.ARM == 'false'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: studio/app/space/sculpt3d/requirements.txt
+      - if: env.ARM == 'false'
+        run: pip install -q -r studio/app/space/sculpt3d/requirements.txt trimesh
+      - uses: actions/cache/restore@v4
+        if: env.ARM == 'false'
+        with:
+          path: ~/tools
+          key: sculpt-tools-blender${{ env.BLENDER_VER }}-ffmpeg-v1
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        if: env.ARM == 'false'
+        with:
+          path: ~/openmvs
+          key: openmvs-${{ env.OPENMVS_TAG }}-ubuntu24.04-v2
+          fail-on-cache-miss: true
+      - name: The test set
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+        run: |
+          gh release download sculpt-bench -R eladamsalemart/open-studio -p sculpt-bench.zip -D ~ && unzip -q ~/sculpt-bench.zip -d ~/set && ls ~/set ~/set/photos | head -8
+          if [ "$ARM" = false ] && ldd ~/tools/blender/blender | grep -q "not found"; then sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3 libxrender1 libx11-6; fi
+      - name: The server, set up (ARM)
+        if: env.ARM == 'true'
+        run: sudo bash studio/app/space/sculpt3d/server/setup.sh < /dev/null
+      - name: Measure
+        env:
+          V: ${{ matrix.v }}
+          MVS_MODE: local
+        run: |
+          export PATH="$HOME/tools/ffmpeg:$PATH" BLENDER=~/tools/blender/blender OPENMVS_BIN=~/openmvs/bin OPENMVS_LIB=~/openmvs/lib
+          case "${V#arm-}" in
+            best) F="" ;;                                                       # what a live job runs
+            all48) F="--mvs-views 0" ;;                                         # cut to the piece, but every picture
+            views28) F="--mvs-views 28" ;;
+            side1280) F="--side 1280" ;;
+            geo1) F="--densify=--geometric-iters=1" ;;
+            quick) F="--mvs-views 30 --side 1280 --refine-level 1" ;;
+            whole) F="--whole --mvs-views 0 --refine-level 1 --mvs-budget-min 80" ;;   # as it was before 28.12: the whole room, every picture
+            *) echo "unknown variant $V"; exit 1 ;;
+          esac
+          if [ "$ARM" = true ]; then sudo bash studio/app/space/sculpt3d/server/bench.sh ~/set ~/bench $F; grep -h '"seconds"' ~/bench/bench.json; exit; fi
+          python3 studio/app/space/sculpt3d/test/bench.py --in ~/set/photos --out ~/bench --height-cm 45 --ref ~/set/old.glb --truth ~/set/truth.glb -- $F
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.v }}
+          path: ~/bench
+          retention-days: 7
