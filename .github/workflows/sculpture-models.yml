@@ -21,10 +21,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: sculpture-models
-  cancel-in-progress: false
-
+# No concurrency group (27.12): sculptures are built side by side. run.py claims each job atomically (a PATCH that matches only while
+# the row is still 'queued'), so two runners never build the same one. `queue` counts what waits and starts that many runners, up to 5
+# (a public repo's runners are free, 20 at a time for the whole account: the app's own publish and checks keep room).
 env:
   BLENDER_VER: 4.5.16
   OPENMVS_TAG: v2.4.0
@@ -32,7 +31,28 @@ env:
   NANOFLANN_VER: 1.9.0
 
 jobs:
+  queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runners: ${{ steps.n.outputs.runners }}
+    steps:
+      - name: How many are waiting?
+        id: n
+        env:
+          KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          JOB: ${{ github.event.inputs.job }}
+        run: |
+          n=$(curl -sf --retry 3 "https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/model_jobs?status=eq.queued&select=id" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
+          if [ -n "$JOB" ]; then n=1; fi
+          echo "runners=$(python3 -c "import json; print(json.dumps(list(range(1, min($n, 5) + 1))))")" >> "$GITHUB_OUTPUT"; echo "$n waiting"
   models:
+    needs: queue
+    if: needs.queue.outputs.runners != '[]'
+    strategy:
+      fail-fast: false          # one sculpture failing never stops the others
+      matrix:
+        runner: ${{ fromJSON(needs.queue.outputs.runners) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:

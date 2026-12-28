@@ -1,10 +1,12 @@
-# Open Studio: walkable tours for exhibitions artists give in the app ("Ask for a tour" in their studio). Every three
-# hours, or by hand: the asked-for exhibitions are built and inspected by the same pipeline as Open Studio's own tours
+# Open Studio: walkable tours for exhibitions artists give in the app ("Ask for a tour" in their studio). When
+# an artist asks (repository_dispatch `tour-job`, sent by the server function sculpture-dispatch), every three hours as a fallback, or by hand: the asked-for exhibitions are built and inspected by the same pipeline as Open Studio's own tours
 # (studio/app/space/artist_tours.py), the artist's exhibition says 'live' or what to add, and the tours that passed
 # are published with the others (studio/app/data/spaces, index.json).
 name: "Artist tours"
 
 on:
+  repository_dispatch:
+    types: [tour-job]
   schedule:
     - cron: "41 */3 * * *"
   workflow_dispatch:
@@ -17,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: studio-spaces          # one builder of spaces at a time (with "Studio spaces")
+  group: artist-tours           # its own (27.12): GitHub keeps ONE waiting run a group and cancels the rest, so in "Studio spaces"' group a tour asked for could cancel a rebuild that waits, or be cancelled by it
   cancel-in-progress: false
 
 jobs:
@@ -36,7 +38,7 @@ jobs:
           KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           n=$(curl -sf "https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/artists?select=exhibitions" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            | python3 -c "import json,sys; print(sum(1 for a in json.load(sys.stdin) for e in (a['exhibitions'] or []) if e.get('tour') == 'requested' or (e.get('tour') in (None, '', 'none') and not e.get('tourTried') and e.get('photos'))))")
+            | python3 -c "import json,sys; print(sum(1 for a in json.load(sys.stdin) for e in (a['exhibitions'] or []) if e.get('tour') in ('requested', 'building') or (e.get('tour') in (None, '', 'none') and not e.get('tourTried') and e.get('photos'))))")
           echo "asked=$n" >> "$GITHUB_OUTPUT"; echo "$n to try (asked for, or never tried)"
       - uses: actions/setup-python@v5
         if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
@@ -67,7 +69,16 @@ jobs:
         run: |
           if [ -n "${{ github.event.inputs.only }}" ]; then python -m studio.app.space.artist_tours --only "${{ github.event.inputs.only }}"
           else python -m studio.app.space.artist_tours --max 2; fi
-      - name: Publish the tours that passed (and keep nothing of the ones that didn't)
+      - name: A short film of each new tour (Home and the way in show it)
+        if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
+        run: |
+          [ -f studio/app/space/.artist/ready.json ] || exit 0
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          (python3 -m http.server 8765 >/dev/null 2>&1 &) && sleep 1
+          for slug in $(python3 -c "import json; print(' '.join(r['slug'] for r in json.load(open('studio/app/space/.artist/ready.json'))))"); do
+            node studio/app/space/preview.cjs "$slug" http://localhost:8765/studio/app/ || echo "no film for $slug"
+          done
+      - name: Keep the tours that passed in the source (and nothing of the ones that didn't)
         if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
         run: |
           d=studio/app/data/spaces
@@ -84,5 +95,43 @@ jobs:
           git config user.name "artist-tours"; git config user.email "artist-tours@users.noreply.github.com"
           git add $d
           git diff --cached --quiet || git commit -m "Artist tours: built and inspected"
-          for i in 1 2 3; do git pull --no-rebase --no-edit -X ours origin studio && git push origin HEAD:studio && exit 0; sleep 5; done
+          for i in 1 2 3; do
+            git pull --no-rebase --no-edit -X ours origin studio || { sleep 5; continue; }
+            python3 -c "from studio.app.space.pipeline.build import write_index; write_index()"      # (a rebuild may have pushed meanwhile: the list is made again from the spaces that are there)
+            git add $d/index.json; git diff --cached --quiet || git commit -m "Artist tours: the list of spaces"
+            git push origin HEAD:studio && exit 0; sleep 5
+          done
           exit 1
+      # The app itself is published at night only; a tour is an artist's content, so it goes to the site by itself, at once:
+      # its own folder and its line in the list, nothing else. The next publish copies the same files from the source.
+      - name: Put the tours that passed on the site now
+        if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f studio/app/space/.artist/ready.json ] || exit 0
+          git clone -q --depth 1 --filter=blob:none --sparse "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/site"
+          (cd "$RUNNER_TEMP/site" && git sparse-checkout set --no-cone /open-studio/data/spaces/index.json $(python3 -c "import json; print(' '.join('/open-studio/data/spaces/' + r['slug'] + '*' for r in json.load(open('$PWD/studio/app/space/.artist/ready.json'))))"))
+          cat > "$RUNNER_TEMP/put.py" <<'EOF'
+          import json, pathlib, shutil, sys
+          src, dst = pathlib.Path('studio/app/data/spaces'), pathlib.Path(sys.argv[1]) / 'open-studio/data/spaces'
+          mine, site = json.load(open(src / 'index.json')), json.load(open(dst / 'index.json'))
+          for r in json.load(open('studio/app/space/.artist/ready.json')):
+              s = r['slug']; site[s] = mine[s]
+              shutil.rmtree(dst / s, ignore_errors=True); shutil.copytree(src / s, dst / s)
+              for ext in ('.json', '.status.json'):
+                  if (src / f'{s}{ext}').exists(): shutil.copy2(src / f'{s}{ext}', dst / f'{s}{ext}')
+          json.dump(site, open(dst / 'index.json', 'w'), indent=1, ensure_ascii=False)
+          EOF
+          for i in 1 2 3; do
+            python3 "$RUNNER_TEMP/put.py" "$RUNNER_TEMP/site"
+            ( cd "$RUNNER_TEMP/site" && git config user.name "artist-tours" && git config user.email "artist-tours@users.noreply.github.com" \
+              && git add open-studio/data/spaces && { git diff --cached --quiet || git commit -q -m "Artist tours: a new tour on the site"; } && git push -q origin HEAD:main ) && exit 0
+            sleep 5; (cd "$RUNNER_TEMP/site" && git fetch -q --depth 1 origin main && git reset -q --hard FETCH_HEAD)
+          done
+          exit 1
+      - name: Tell the artist, once the site serves the tour
+        if: always() && (steps.ask.outputs.asked != '0' || github.event.inputs.only != '')
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python -m studio.app.space.artist_tours --live
