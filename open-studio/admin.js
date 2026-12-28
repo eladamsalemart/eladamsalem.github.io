@@ -15,6 +15,7 @@ import { client } from './auth.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const film = w => w.category === 'Video' && w.video && /^[\w-]+\/video\/[\w-]+\.mp4$/.test(w.video.src || '') ? `<video controls preload="none" playsinline poster="${esc(w.thumb || w.image)}" src="https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/${esc(w.video.src)}" aria-label="${esc(w.title)}" style="width:100%;max-height:320px;margin-top:8px;background:#1b1a17"></video>` : '';      // (a new video is watched here before it is passed)
+const more = ws => { const l = (ws || []).flatMap(w => (Array.isArray(w.photos) ? w.photos : []).filter(p => /^[\w-]+\/[\w-]+\.jpe?g$/i.test(p))); return l.length ? `<p class="ax-meta">עוד צילומים של פסלים</p><div class="ax-th">${l.slice(0, 48).map(p => `<img src="https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/${esc(p.replace(/(\.jpe?g)$/i, '-s$1'))}" alt="" loading="lazy">`).join('')}</div>` : ''; };      // (a sculpture's other photos are seen here before they are passed)
 const webLink = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';      // (only a web page opens: never javascript:)
 const REPO = 'eladamsalemart/eladamsalem.github.io';
 const USERS = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/admin-users';
@@ -159,7 +160,7 @@ async function queueData(c) {
   const { data: shows = [] } = await c.from('virtual_shows').select('id, owner_id, title, room, text, works, plinths, sent_at, note').eq('kind', 'artist').eq('status', 'pending').order('sent_at');
   for (const s of shows || []) s.name = ((withShows || []).find(a => a.id === s.owner_id) || {}).name || '';
   const ids = waiting.map(a => a.id);
-  const { data: aw = [] } = ids.length ? await c.from('works').select('artist_id, thumb, image').in('artist_id', ids).limit(400) : { data: [] };
+  const { data: aw = [] } = ids.length ? await c.from('works').select('*').in('artist_id', ids).limit(400) : { data: [] };
   const groups = [];
   for (const w of fresh) { if (!(w.artists && w.artists.status === 'approved')) continue;   // a page not yet approved is looked over as a whole, with the artist
     let g = groups.find(x => x.id === w.artist_id); if (!g) groups.push(g = { id: w.artist_id, name: w.artists ? w.artists.name : '', works: [] }); g.works.push(w); }
@@ -178,7 +179,7 @@ async function queue(c) {
     return `<article class="ax-card" tabindex="0" data-kind="artist" data-id="${a.id}" data-name="${esc(a.name)}" data-note="${esc(a.note || '')}">
     <div class="ax-hd"><div><div class="ax-kind">אמן/ית מחכה לאישור</div><h2>${esc(a.name)}</h2></div><span class="st-flag">נשלח ${ago(a.sent_at || a.created_at)}</span></div>
     <p class="ax-meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi> · ${ws.length} עבודות${a.instagram ? ` · <a href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener" dir="ltr">${esc(a.instagram)}</a>` : ''}${webLink(a.link) ? ` · <a href="${esc(webLink(a.link))}" target="_blank" rel="noopener">אתר</a>` : ''}</p>
-    ${ws.length ? `<div class="ax-th">${ws.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    ${ws.length ? `<div class="ax-th">${ws.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>${ws.map(film).join('')}${more(ws)}` : ''}
     ${a.statement ? `<p class="ax-st" dir="auto">${esc(a.statement)}</p>` : ''}
     <div class="ax-ask" data-ask hidden><label>מה לשנות? האמן/ית רואה את זה בסטודיו (עדיף באנגלית)<input name="note" dir="auto" placeholder="e.g. Add sizes to your works, then we'll put you live"></label>
       <div class="ax-acts"><button type="button" class="btn f" data-act="send-ask">שלח לאמן/ית</button><button type="button" class="btn g" data-act="cancel-ask">ביטול</button></div></div>
@@ -187,7 +188,7 @@ async function queue(c) {
     return `<article class="ax-card" tabindex="0" data-kind="works" data-name="${esc(g.name)}">
     <div class="ax-hd"><div><div class="ax-kind">עבודות חדשות לבדיקה</div><h2>${esc(g.name)}</h2></div><span class="st-flag ok">באוויר</span></div>
     <p class="ax-meta">${g.works.length} עבודות · הקש כדי להסתיר${miss ? ` · ${miss} בלי מידות (?)` : ''}</p>
-    <div class="ax-grid">${g.works.map(w => `<button type="button" class="ax-t" data-w="${w.id}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">${w.width && w.height ? '' : '<i>?</i>'}</button>`).join('')}</div>${g.works.map(film).join('')}
+    <div class="ax-grid">${g.works.map(w => `<button type="button" class="ax-t" data-w="${w.id}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">${w.width && w.height ? '' : '<i>?</i>'}</button>`).join('')}</div>${g.works.map(film).join('')}${more(g.works)}
     <div class="ax-acts"><button type="button" class="btn f" data-act="ok-works">הכל נראה טוב</button></div></article>`; };
   const tour = t => `<article class="ax-card" tabindex="0" data-kind="tour"><div class="ax-hd"><div><div class="ax-kind">בקשת סיור תלת־ממדי</div><h2>${esc(t.title)}</h2></div><span class="st-flag">${t.building ? 'בבנייה' : 'ביקש סיור'}</span></div>
     <p class="ax-meta"><bdi>${esc(t.name)}</bdi> · ${t.photos} צילומי הצבה · ${t.extra} קבצים לסיור${t.video ? ' · יש סרטון' : ''} · ${ago(t.at)}</p>
@@ -395,7 +396,7 @@ function wireAgent(app, c) {
 async function walkShow(c, id) {
   const { data: r, error } = await c.from('virtual_shows').select('*').eq('id', id).single(); if (error) throw error;
   const [synth, { openSpace }] = await Promise.all([import('./space/synth.js'), import('./space/space.js')]);
-  const works = (r.works || []).map(w => ({ id: w.id, kind: w.kind === 'object' ? 'object' : 'work', title: w.title, image: w.image, thumb: w.thumb, width: w.width, height: w.height, depth: w.depth, year: w.year, medium: w.medium, artist: { name: '' } }));
+  const works = (r.works || []).map(w => ({ id: w.id, kind: w.kind === 'object' ? 'object' : 'work', title: w.title, image: w.image, thumb: w.thumb, width: w.width, height: w.height, depth: w.depth, year: w.year, medium: w.medium, artist: { name: '' }, category: w.category || '', ...(w.model ? { model: w.model } : {}), ...(w.video ? { video: w.video } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}) }));
   const placements = Object.fromEntries((r.works || []).filter(w => w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }]));
   const made = await synth.buildRoom({ title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, works, placements, plinths: r.plinths || [] }, u => u);
   await openSpace({ spec: made.spec, works, src: u => u, onClose: () => made.revoke() });

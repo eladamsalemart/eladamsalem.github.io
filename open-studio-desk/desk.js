@@ -113,6 +113,7 @@ async function route() {
 // --- the queue: everything that waits for a decision -----------------------------------------------------------------------
 const heading = n => n === 0 ? 'הכל מטופל' : n === 1 ? 'דבר אחד מחכה לך' : `${n} דברים מחכים לך`;
 const film = w => w.category === 'Video' && w.video && /^[\w-]+\/video\/[\w-]+\.mp4$/.test(w.video.src || '') ? `<video controls preload="none" playsinline poster="${esc(w.thumb || w.image)}" src="https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/${esc(w.video.src)}" aria-label="${esc(w.title)}" style="width:100%;max-height:320px;margin-top:8px;background:#1b1a17"></video>` : '';      // (a new video is watched here before it is passed)
+const more = ws => { const l = (ws || []).flatMap(w => (Array.isArray(w.photos) ? w.photos : []).filter(p => /^[\w-]+\/[\w-]+\.jpe?g$/i.test(p))); return l.length ? `<p class="meta">עוד צילומים של פסלים</p><div class="th">${l.slice(0, 48).map(p => `<img src="https://hlpzqeosdavfuzjgpwhy.supabase.co/storage/v1/object/public/works/${esc(p.replace(/(\.jpe?g)$/i, '-s$1'))}" alt="" loading="lazy">`).join('')}</div>` : ''; };      // (a sculpture's other photos are seen here before they are passed)
 async function queueView() {
   const q = await api.queue(), allShows = await api.shows(), names = new Map((await api.artists()).map(a => [a.id, a.name]));
   q.shows = allShows.filter(s => s.kind === 'artist' && s.status !== 'published' && (s.works || []).length);        // an artist's exhibition that waits to go up
@@ -125,7 +126,7 @@ async function queueView() {
   const artist = a => `<article class="card" tabindex="0" data-kind="artist" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-note="${esc(a.note || '')}">
     <div class="hd"><div><div class="kind">אמן/ית מחכה לאישור</div><h2>${esc(a.name)}</h2></div><span class="chip">נשלח ${ago(a.sent_at || a.created_at)}</span></div>
     <p class="meta"><bdi>${esc([a.discipline, a.city, a.country].filter(Boolean).join(' · '))}</bdi> · ${a.works.length} עבודות${a.instagram ? ` · <a dir="ltr" target="_blank" rel="noopener" href="https://instagram.com/${esc(a.instagram.replace(/^@/, ''))}">${esc(a.instagram)}</a>` : ''}${webLink(a.link) ? ` · <a target="_blank" rel="noopener" href="${esc(webLink(a.link))}">אתר</a>` : ''}</p>
-    ${a.works.length ? `<div class="th">${a.works.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>${a.works.map(film).join('')}` : ''}
+    ${a.works.length ? `<div class="th">${a.works.slice(0, 8).map(w => `<img src="${esc(w.thumb || w.image)}" alt="" loading="lazy">`).join('')}</div>${a.works.map(film).join('')}${more(a.works)}` : ''}
     ${a.statement ? `<p class="stmt" dir="auto">${esc(a.statement)}</p>` : ''}
     <div class="field" data-ask hidden><label class="field">מה לשנות? האמן/ית רואה את זה בסטודיו (עדיף באנגלית)<input name="note" dir="auto" placeholder="e.g. Add sizes to your works, then we'll put you live"></label><div class="acts"><button class="btn p" data-act="send-ask">שלח לאמן/ית</button><button class="btn q" data-act="cancel-ask">ביטול</button></div></div>
     <div class="acts" data-main><button class="btn p" data-act="approve">אשר</button><button class="btn" data-act="ask">בקש שינויים</button><a class="btn q" target="_blank" rel="noopener" href="${APP}#/preview/${esc(a.id)}">צפה בעמוד ↗</a></div></article>`;
@@ -133,7 +134,7 @@ async function queueView() {
     return `<article class="card" tabindex="0" data-kind="works" data-name="${esc(g.name)}">
     <div class="hd"><div><div class="kind">עבודות חדשות לבדיקה</div><h2>${esc(g.name)}</h2></div><span class="chip ok">באוויר</span></div>
     <p class="meta">${g.works.length} עבודות · הקש על תמונה כדי להסתיר אותה${miss ? ` · ${miss} בלי מידות` : ''}</p>
-    <div class="th">${g.works.map(w => `<button type="button" class="tile" data-w="${esc(w.id)}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt=""></button>`).join('')}</div>${g.works.map(film).join('')}
+    <div class="th">${g.works.map(w => `<button type="button" class="tile" data-w="${esc(w.id)}" data-act="flag" aria-pressed="false" aria-label="${esc(w.title)}" title="${esc([w.title, w.year, w.medium].filter(Boolean).join(' · '))}"><img src="${esc(w.thumb || w.image)}" alt=""></button>`).join('')}</div>${g.works.map(film).join('')}${more(g.works)}
     <div class="acts"><button class="btn p" data-act="ok-works">הכל נראה טוב</button></div></article>`; };
   const tour = t => `<article class="card" tabindex="0"><div class="hd"><div><div class="kind">בקשת סיור תלת־ממדי</div><h2>${esc(t.title)}</h2></div><span class="chip">${t.building ? 'בבנייה' : 'ביקש סיור'}</span></div>
     <p class="meta"><bdi>${esc(t.name)}</bdi> · ${t.photos} צילומי הצבה · ${t.extra} קבצים · ${t.video ? 'יש סרטון · ' : ''}${ago(t.at)}</p>

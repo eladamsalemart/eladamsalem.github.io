@@ -1,6 +1,6 @@
 // Open Studio offline support. Pages, scripts and data come from the network first, so every push
 // reaches the phone on the next open; images, space textures and libraries are kept once seen.
-const VERSION = 'open-studio-2e64731';
+const VERSION = 'open-studio-8be4009';
 const ART = 'open-studio-art', ART_MAX = 300;      // the artists' pictures: kept across versions (each has its own name for good), the oldest leave first
 const SHELL = ['./', 'index.html', 'app.js', 'sky.js', 'tour.js', 'artist.js', 'studio-page.js', 'add-work.js', 'work-kinds.js', 'cv.js', 'space/space.js', 'space/synth.js', 'space/plinths.js', 'space/viewer3d.js', 'space/art.js', 'space/outdoors.js', 'space/props.js', 'space/hang-editor.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
@@ -21,10 +21,24 @@ const keep = (req, res) => {
 // an artist's picture: from the phone when it was seen before. Asked for with CORS, so one copy serves both a page's <img> and a
 // 3D room's texture (and its real size is counted); a refused answer is passed on and never kept
 const ART_RE = /\.supabase\.co\/storage\/v1\/object\/public\/works\/(?![^?]*\/opt\/)[^?]+\.(jpe?g|png|webp)$/i;
+// The site's own copy of it comes first (art_mirror.py): the artist's studio shows the addresses as the database holds them, and on
+// 27.12 one opening of it took 45 MB from Supabase. A picture not copied (new, hidden) comes from Supabase
+const COPIES = new URL('/open-studio-art/', self.location.origin).href;
+let copies = null, copiesAt = 0;
+async function own(address) {
+  try {
+    if (!copies || Date.now() - copiesAt > 600000) { copiesAt = Date.now(); copies = fetch(COPIES + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => new Set((j && j.files) || [])).catch(() => new Set()); }
+    const p = decodeURIComponent(new URL(address).pathname.split('/object/public/works/')[1]);
+    if (!(await copies).has(p)) return null;
+    const r = await fetch(COPIES + 'works/' + p.split('/').map(encodeURIComponent).join('/'));
+    return r.ok ? r : null;
+  } catch { return null; }
+}
 async function art(req) {
   const c = await caches.open(ART).catch(() => null), hit = c && await c.match(req.url).catch(() => null);
   if (hit) return hit;
-  let res; try { res = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); } catch { return fetch(req); }
+  let res = await own(req.url);
+  if (!res) try { res = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); } catch { return fetch(req); }
   if (c && res.ok) { const copy = res.clone(); c.put(req.url, copy).then(() => c.keys()).then(k => Promise.all(k.slice(0, Math.max(0, k.length - ART_MAX)).map(x => c.delete(x)))).catch(() => {}); }
   return res;
 }

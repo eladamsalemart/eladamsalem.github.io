@@ -19,11 +19,13 @@ const SNAP = 0.06, GAP = 0.15, EQ_SNAP = 0.03;      // (EQ_SNAP: how far, in met
 
 // design: { title, room, paint, centre }; library: every work the artist has (id, title, image, thumb, width, height, kind);
 // state: { ids, placements, plinths }; shape(work): the work as buildRoom wants it
-export async function openHangEditor({ design, library, state, src, shape, openSpace, onSave, onExit, add }) {
+export async function openHangEditor({ design, library, state, src, shape, openSpace, onSave, onExit, onNeed3d, add }) {
   const st = { ids: (state.ids || []).slice(), placements: clone(state.placements || {}), plinths: clone(state.plinths || []) };
   const undo = [];
   let arrTab = 'height', lineScope = 'wall', laser = { on: false, h: 1.5 };      // (the laser line: on or off, and its height in metres)
   let view = null, made = null, pose = null, ctl = null, outerSel = null, outerPlan = true, picked = new Set(),      /* (the works chosen in the Add tray: kept while the room is drawn again behind it) */  zoom = { s: 1, tx: 0, ty: 0 }, startAt = null, outerPop = (st.ids.some(i => i !== WALL_TEXT) && !add) || !library.length ? '' : 'add';   // an empty room opens on the artist's works: the first tap hangs one
+  // (a sculpture without its 3D can't be hung: `need3d` on its library entry, with the words for it; the way out is the artist's to make it)
+  const can = w => !w.need3d;
   const byId = id => library.find(w => w.id === id);
   const sig = o => o.ids.join() + '|' + o.plinths.map(p => p.id + p.work + p.size + (p.colour || '') + (p.dims || '') + (p.kind || '') + (p.len || '') + (p.rot || '') + (isStand(p) ? p.x + ',' + p.z : '')).join();
   const save = () => onSave(clone(st));
@@ -56,10 +58,10 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     if (left) return next.revoke();
     const was = view, keepPose = ctl && ctl.api ? ctl.api.pose() : null;
     if (ctl && ctl.api) { outerSel = ctl.sel(); outerPop = ctl.pop(); }      // (what the artist chose or opened while the room was being drawn stays)
-    if (was) { was.close(); made.revoke(); }
+    if (was) { ctl.off(); was.close(); made.revoke(); }
     made = next; pose = keepPose;
     ctl = controller();
-    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { left = true; made.revoke(); onExit(); }, editor: ctl, exitLabel: T('Done') });
+    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { left = true; ctl.off(); made.revoke(); onExit(); }, editor: ctl, exitLabel: T('Done') });
     window.__spaceView = view; window.__he = ctl;
   }
 
@@ -335,7 +337,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     function pickAll() { const ids = [...ui.pop.querySelectorAll('[data-add]')].map(b => b.dataset.add); if (picked.size === ids.length) picked.clear(); else ids.forEach(i => picked.add(i)); pickSync(); }
     const busyPill = t => { const d = document.createElement('div'); d.className = 'he-busy'; d.setAttribute('role', 'status'); d.innerHTML = '<i></i><span></span>'; d.lastChild.textContent = t; document.body.appendChild(d); return () => d.remove(); };
     async function addPicked() {
-      const ids = library.filter(w => picked.has(w.id) && !st.ids.includes(w.id)).map(w => w.id); if (!ids.length) return;
+      const ids = library.filter(w => can(w) && picked.has(w.id) && !st.ids.includes(w.id)).map(w => w.id); if (!ids.length) return;
       picked.clear();
       pop = ''; outerPop = ''; refresh();                                       // (the tray closes at once: no grey button that looks stuck)
       const done = busyPill(N(ids.length, 'Hanging 1 work…', 'Hanging {n} works…'));
@@ -684,7 +686,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
     function popHtml() {
       if (pop === 'add') {
         const rest = library.filter(w => !st.ids.includes(w.id));
-        return rest.length ? `<p class="he-h">${sel && sel.k === 'plinth' && !stPlinth(sel.id).work ? T('Add to the show: objects go on the selected plinth') : T('Add to the show')}${rest.length > 1 ? `<button type="button" class="he-all" data-addall>${rest.every(w => picked.has(w.id)) ? T('Clear') : T('Choose all')}</button>` : ''}</p><div class="he-grid">${rest.map(w => `<button type="button" data-add="${esc(w.id)}" aria-pressed="${picked.has(w.id)}"><img src="${thumb(w)}" alt=""><span>${esc(w.title)}</span>${w.kind === 'object' ? `<i>${T('object')}</i>` : ''}<b class="he-ck" aria-hidden="true">✓</b></button>`).join('')}</div><button type="button" class="he-addgo" data-addgo ${rest.some(w => picked.has(w.id)) ? '' : 'disabled'}>${goLabel()}</button>`
+        return rest.length ? `<p class="he-h">${sel && sel.k === 'plinth' && !stPlinth(sel.id).work ? T('Add to the show: objects go on the selected plinth') : T('Add to the show')}${rest.filter(can).length > 1 ? `<button type="button" class="he-all" data-addall>${rest.filter(can).every(w => picked.has(w.id)) ? T('Clear') : T('Choose all')}</button>` : ''}</p><div class="he-grid">${[...rest.filter(can), ...rest.filter(w => !can(w))].map(w => !can(w) ? `<button type="button" class="he-no3" data-need3d="${esc(w.id)}" ${w.need3d === 'none' && onNeed3d ? '' : 'disabled'}><img src="${thumb(w)}" alt=""><span>${esc(w.title)}</span><em>${esc(w.need3dText)}</em>${w.need3d === 'none' && onNeed3d ? `<u>${T('Make it 3D')}</u>` : ''}</button>` : `<button type="button" data-add="${esc(w.id)}" aria-pressed="${picked.has(w.id)}"><img src="${thumb(w)}" alt=""><span>${esc(w.title)}</span>${w.kind === 'object' ? `<i>${T('object')}</i>` : ''}<b class="he-ck" aria-hidden="true">✓</b></button>`).join('')}</div><button type="button" class="he-addgo" data-addgo ${rest.some(w => picked.has(w.id)) ? '' : 'disabled'}>${goLabel()}</button>`
           : `<p class="he-note">${T('Every work you have is already in the show. Bring more in under Works.')}</p>`;
       }
       const step = (label, val, key, less = '−', more = '+') => `<div class="he-step"><span>${label}</span><button type="button" data-st="${key}:-1" aria-label="${T('{x}: less', { x: label })}">${less}</button><b>${val}</b><button type="button" data-st="${key}:1" aria-label="${T('{x}: more', { x: label })}">${more}</button></div>`;
@@ -778,7 +780,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
         if (b.dataset.st) {
           const [k, v] = b.dataset.st.split(':'), by = +v;
           if (k === 'tw') styleText({ w: Math.min(4, Math.max(0.4, +((+(st.placements[WALL_TEXT] || {}).w || 1.5) + by * 0.1).toFixed(2))) }); else if (k === 'add') addStand(); else if (k === 'rm') removeSel(); else if (k === 'pw') dimPlinth(0, by * 5); else if (k === 'pd') dimPlinth(1, by * 5); else if (k === 'ph') dimPlinth(2, by * 5); else editStand(k, by);
-        } else if (b.dataset.tfont) styleText({ font: b.dataset.tfont }); else if (b.dataset.tink) styleText({ ink: b.dataset.tink }); else if (b.dataset.tbg) styleText({ bg: b.dataset.tbg }); else if (b.dataset.col != null) colourPlinth(b.dataset.col); else if (b.dataset.addall != null) pickAll(); else if (b.dataset.addgo != null) addPicked(); else if (b.dataset.add) pickWork(b.dataset.add); else if (b.dataset.plinth) sizePlinth(b.dataset.plinth); else if (b.dataset.line) lineUp(b.dataset.line); else if (b.dataset.along) along(b.dataset.along); else if (b.dataset.scope) { lineScope = b.dataset.scope; ui.pop.innerHTML = popHtml(); } else if (b.dataset.tab) { arrTab = b.dataset.tab; ui.pop.innerHTML = popHtml(); } else if (b.dataset.las) laserAct(b.dataset.las); else if (b.dataset.lline) lineUp(b.dataset.lline, laser.h); else if (b.dataset.gap) spaceWith(+b.dataset.gap);
+        } else if (b.dataset.tfont) styleText({ font: b.dataset.tfont }); else if (b.dataset.tink) styleText({ ink: b.dataset.tink }); else if (b.dataset.tbg) styleText({ bg: b.dataset.tbg }); else if (b.dataset.col != null) colourPlinth(b.dataset.col); else if (b.dataset.addall != null) pickAll(); else if (b.dataset.addgo != null) addPicked(); else if (b.dataset.need3d) { left = true; ctl.off(); view.close(); made.revoke(); onNeed3d(b.dataset.need3d); } else if (b.dataset.add) pickWork(b.dataset.add); else if (b.dataset.plinth) sizePlinth(b.dataset.plinth); else if (b.dataset.line) lineUp(b.dataset.line); else if (b.dataset.along) along(b.dataset.along); else if (b.dataset.scope) { lineScope = b.dataset.scope; ui.pop.innerHTML = popHtml(); } else if (b.dataset.tab) { arrTab = b.dataset.tab; ui.pop.innerHTML = popHtml(); } else if (b.dataset.las) laserAct(b.dataset.las); else if (b.dataset.lline) lineUp(b.dataset.lline, laser.h); else if (b.dataset.gap) spaceWith(+b.dataset.gap);
       };
       // A finger that went down just before the room was drawn again lifts over this new panel: no click follows,
       // and the tap would be lost. A lift here with no press here and no click after it is taken as the tap.
@@ -797,11 +799,11 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       if (sel) mark();
       if (outerPlan) setPlan(true); else refresh();
     }
-    const ctlObj = { pointer, attach, get api() { return api; }, setSel(s) { sel = s; }, sel: () => sel, pop: () => pop, busy: () => !!(pdrag || drag || pinch) };
+    const ctlObj = { off: () => removeEventListener('resize', drawPlan), pointer, attach, get api() { return api; }, setSel(s) { sel = s; }, sel: () => sel, pop: () => pop, busy: () => !!(pdrag || drag || pinch) };
     return ctlObj;
   }
 
   // the first time: a work or a plinth just added stays selected after the room is rebuilt
   await open();
-  return { close: () => { left = true; if (view) view.close(); } };
+  return { close: () => { left = true; if (ctl) ctl.off(); if (view) view.close(); } };
 }

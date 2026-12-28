@@ -1,7 +1,7 @@
 import { cvNorm, cvStore, cvCount, cvHas, cvDoc, CV_SECTIONS } from './cv.js';
 import { t as T, arrow, medium as MED } from './i18n/i18n.js';
 import * as AW from './add-work.js';      // (what is being added, and the ways of a video and a sculpture)
-import { videoOf, playerHtml, videoMark, newestFirst, mountPlayers, safeLink, clock, isFlat, kindOf, kindTitle, viewOf, sectionsOf, KIND_ORDER } from './work-kinds.js';
+import { videoOf, playerHtml, videoMark, newestFirst, mountPlayers, safeLink, clock, isFlat, photosOf, kindOf, kindTitle, viewOf, sectionsOf, KIND_ORDER } from './work-kinds.js';
 import { slugProblem } from './i18n/translit.js';
 import { pubUrl } from './space/viewer3d.js';      // (a storage path as the address a browser reads; the viewer's heavy part is only loaded when needed)      // (English is the key; Hebrew from i18n/he.js)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });
@@ -636,6 +636,7 @@ export function mount(c) {
     if (ed) { e.preventDefault(); ({ cover: coverSheet, profile: profileSheet, 'work-new': () => kindSheet(), 'work-add': () => kindSheet(), 'ex-new': () => go('#/studio/exhibition/new'), cv: cvSheet, 'sub-works': () => openSub('works'), 'sub-about': () => openSub('about'), 'sub-back': () => openSub('') })[ed.dataset.ed](); return; }
     const rk = t.closest('[data-m3retake]'); if (rk && t.closest('.wk')) { e.preventDefault(); workSheet(t.closest('.wk').dataset.id, true); return; }
     const ad = t.closest('[data-m3add]'); if (ad && t.closest('.wk')) { e.preventDefault(); const w3 = S.works.find(x => x.id === t.closest('.wk').dataset.id); if (w3) make3d(w3); return; }
+    const pt = t.closest('[data-m3photos]'); if (pt && t.closest('.wk')) { e.preventDefault(); const w3 = S.works.find(x => x.id === t.closest('.wk').dataset.id); if (w3) photos3d(w3); return; }
     const rt = t.closest('[data-m3retry]'); if (rt && t.closest('.wk')) { e.preventDefault(); const w3 = S.works.find(x => x.id === t.closest('.wk').dataset.id); if (w3) retry3d(w3); return; }
     const wk = t.closest('.wk');
     if (wk) { if (!t.closest('.wk-grip')) workSheet(wk.dataset.id); return; }
@@ -681,7 +682,7 @@ export function mount(c) {
   }
 
   // --- the works, as a list of their own: every work, by year, a tap to edit, a grip to reorder -------------------
-  const pending = w => S.cloud && /^blob:/.test(w.image || '');
+  const pending = w => S.cloud && (/^blob:/.test(w.image || '') || (w.photos || []).some(p => /^blob:/.test(p.image)));
   const yearKey = w => String(w.year || '').slice(0, 4) || T('Undated');
   // by year or by kind, the artist's choice for their page; by kind, the sections in the order they set
   const view = () => viewOf(S.artist.worksView);
@@ -941,7 +942,7 @@ export function mount(c) {
     const w = old;
     let pending = null;
     sheet(T('Edit work'), `<form class="st-form" id="wkForm" novalidate>
-      <div id="vdtop" class="vd-top" hidden></div><div class="wk-prev" data-photo><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="${T('Photo of {title}', { title: esc(w.title) })}"></span><button type="button" class="btn g" data-pick>${T('Change photo')}</button></div>
+      <div id="vdtop" class="vd-top" hidden></div><div class="wk-prev" data-photo><span class="wk-pv"><img src="${esc(w.thumb || w.image || '')}" alt="${T('Photo of {title}', { title: esc(w.title) })}"></span><button type="button" class="btn g" data-pick>${T('Change photo')}</button></div><fieldset id="psbox" hidden><legend>${T('Photos')}</legend><p class="m small" style="margin:0 0 8px">${T('Tap a photo to make it the main one: the small square among your works. The others open with the work.')}</p><div data-strip></div></fieldset>
       <div class="chk" aria-live="polite"></div>
       <label>${T('Title')}<input name="title" value="${esc(w.title)}" autocomplete="off" enterkeyhint="next"></label>
       ${kindChips(w.category || (kindOf(w) === 'Other' ? '' : kindOf(w)))}
@@ -957,6 +958,10 @@ export function mount(c) {
       const m3 = f.querySelector('#m3box');
       const draw3 = () => { const k = f.querySelector('[name=kind]:checked'); m3.hidden = !is3d({ ...w, category: k ? k.value : w.category }); m3.innerHTML = m3.hidden ? '' : m3Block(w); wire3(m3, f, w, draw3); };
       f.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', draw3)); draw3();
+      // a sculpture has photos, not one photo: the main one first
+      const shots = [{ image: w.image, thumb: w.thumb || w.image }, ...photosOf(w)], ps = f.querySelector('#psbox'); AW.photoStrip(flow(), ps.querySelector('[data-strip]'), shots);
+      const drawP = () => { const k = (f.querySelector('[name=kind]:checked') || {}).value || w.category; ps.hidden = !is3d({ ...w, category: k }); f.querySelector('[data-photo]').hidden = !ps.hidden || (k === 'Video' && !!videoOf({ ...w, category: 'Video' })); };
+      f.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', () => setTimeout(drawP))); setTimeout(drawP);
       // a video: its player, its sound and its link, instead of a photo, a frame and a depth
       const vb = f.querySelector('#vdbox'), vt = f.querySelector('#vdtop');
       const drawV = () => {
@@ -990,7 +995,8 @@ export function mount(c) {
           frame: dd.get('frame') === 'none' && !dd.get('glass') ? null : { kind: dd.get('frame') || 'none', glass: !!dd.get('glass') } };
         if (isFlat(n) && w.kind === 'object') n.kind = 'work';                  // (filed as flat now: out of the objects)
         if (n.category === 'Video') { n.depth = ''; n.frame = null; if (old.video) { n.video = { ...old.video, sound: f.sound ? f.sound.checked : old.video.sound }; const l = safeLink(f.link && f.link.value); if (l) n.video.link = l.href; else delete n.video.link; } }
-        if (pending) Object.assign(n, { image: pending.image, thumb: pending.thumb, check: pending.check });
+        if (!ps.hidden) { const l = shots.filter(x => x.image); if (shots.some(x => !x.image)) { f.querySelector('.err').textContent = T('Preparing the photo…'); return; } if (l.length) Object.assign(n, { image: l[0].image, thumb: l[0].thumb, photos: l.slice(1).map(x => ({ image: x.image, thumb: x.thumb })) }); }
+        else if (pending) Object.assign(n, { image: pending.image, thumb: pending.thumb, check: pending.check });
         Object.assign(old, n); remember(old); commit(); close(); drawWorks(); refreshCard();
       };
       b.closest('.sh').querySelector('[data-save]').onclick = () => f.requestSubmit();
@@ -1012,13 +1018,20 @@ export function mount(c) {
   const m3Note = n => {
     if (!n) return T('We couldn’t make a model from those files.');
     let m = n.match(/^We need at least 8 clear photos of the sculpture and found (\d+)\. .*/);
-    if (m) return T('We need at least 8 clear photos of the sculpture and found {n}. Take 20 to 60, walking all the way round it, at three heights.', { n: m[1] });
+    if (m) return T('We need at least 8 clear photos of the sculpture and found {n}. Take 12 or more in one slow round, close together, or a slow video.', { n: m[1] });
     m = n.match(/^We could only line up (\d+) of your (\d+) photos\. .*/);
     if (m) return T('We could only line up {reg} of your {total} photos. Take more photos, closer together, in even light, and avoid shiny glare on glaze.', { reg: m[1], total: m[2] });
     return T(n);
   };
   // the line on a work's card: where its model stands, and a way out when it failed
-  const m3Line = w => isFlat(w) ? '' : !w.modelStatus ? (/sculpt/i.test(w.category || '') ? `<button type="button" class="m3-retry" data-m3add>${T('Build it in 3D')}</button>` : '') : `<span class="m3s ${m3State(w)}" role="status">${M3S[m3State(w)] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${m3State(w) === 'draft' ? `<span class="m3n draft">${T('The shape came out rough. Retake the photos for a cleaner model.')}</span><button type="button" class="m3-retry" data-m3retake>${T('Retake')}</button>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button>` : ''}`;
+  const m3Line = w => isFlat(w) ? '' : !w.modelStatus ? (/sculpt/i.test(w.category || '') ? `<button type="button" class="m3-retry" data-m3add>${T('Build it in 3D')}</button>` : '') : `<span class="m3s ${m3State(w)}" role="status">${M3S[m3State(w)] || ''}</span>${M3E[w.modelStatus] ? `<span class="m3e">${M3E[w.modelStatus]}</span>` : ''}${m3State(w) === 'draft' ? `<span class="m3n draft">${T('The shape came out rough. Retake the photos for a cleaner model.')}</span><button type="button" class="m3-retry" data-m3retake>${T('Retake')}</button>` : ''}${w.modelStatus === 'failed' ? `<span class="m3n">${esc(m3Note(w.modelNote))}</span><button type="button" class="m3-retry" data-m3retry>${T('Try again')}</button> <button type="button" class="m3-retry" data-m3photos>${T('Show it with its photos')}</button>` : ''}`;
+  // the 3D didn't work: the photos already sent for it become the work's photos (nothing is sent again), and it stands without 3D until the artist tries again
+  async function photos3d(w, done) {
+    try {
+      toast(T('Bringing its photos…')); const cl = await c.cloud(), l = await cl.photosOfScan(w); w.photos = [...photosOf(w), ...l].slice(0, 11); w.modelStatus = ''; w.modelNote = '';
+      commit(); drawWorks(); if (done) done(); toast(l.length ? N(l.length, '1 photo added. You can choose the main one in Edit.', '{n} photos added. You can choose the main one in Edit.') : T('It is shown with its photo.'));
+    } catch (e) { toast(e.message || T('That didn’t work.')); }
+  }
   async function retry3d(w) {
     try {
       const cl = S.cloud ? await c.cloud() : null; if (!cl) return toast(T('Sign in as an artist to make 3D models from photos or video.'));
@@ -1036,7 +1049,7 @@ export function mount(c) {
       <p class="m small">${st === 'queued' ? T('Your files are in and waiting their turn. It is usually ready within an hour. You can leave this page: the card shows when it is ready.') : T('It is usually ready within an hour. You can leave this page: the card shows when it is ready.')}</p></div>`;
     if (st === 'failed') return `<div class="m3b"><div class="m3h"><b>3D</b><span class="m3s failed">${M3S.failed}</span></div>
       <p class="m small">${esc(m3Note(w.modelNote))}</p>
-      <div class="m3a"><button type="button" class="btn f" data-m3retry>${T('Try again')}</button><button type="button" class="btn g" data-m3make>${T('Choose new files')}</button></div></div>`;
+      <div class="m3a"><button type="button" class="btn f" data-m3retry>${T('Try again')}</button><button type="button" class="btn g" data-m3make>${T('Choose new files')}</button><button type="button" class="btn g" data-m3photos>${T('Show it with its photos')}</button></div></div>`;
     return `<div class="m3b"><div class="m3h"><b>3D</b></div><p class="m small">${T('Make a model people can turn in their hand. From photos, a short video, or a 3D file from a scanner app.')}</p>
       <div class="m3a"><button type="button" class="btn f" data-m3make>${T('Make it 3D')}</button></div></div>`;
   };
@@ -1047,6 +1060,7 @@ export function mount(c) {
     on('[data-m3view]', () => open3d(w));
     on('[data-m3place]', () => AW.placementSheet(flow(), w, redraw));
     on('[data-m3ok]', async () => { try { w.modelOk = await (await c.cloud()).approveModel(w.id); redraw(); toast(T('Thank you. The scan photos will be deleted.')); } catch (e) { toast(e.message || T('That didn’t work.')); } });
+    on('[data-m3photos]', () => photos3d(w, () => { document.querySelectorAll('.sh-back .sh-x').forEach(x => x.click()); }));
     on('[data-m3retry]', async () => { await retry3d(w); redraw(); });
   }
   const make3d = (w, f, done) => AW.make3d(flow(), w, f, done || (() => { drawWorks(); }));      // (the ways in, the real size, Send: add-work.js)
@@ -1098,4 +1112,5 @@ export function mount(c) {
   if (window.__pendingFiles) { const fs = window.__pendingFiles; window.__pendingFiles = null; setTimeout(() => addWorks(fs), 250); }
   if (act) ({ cover: coverSheet, portrait: coverSheet, profile: profileSheet, 'work-new': () => kindSheet(), 'work-video': () => addKind('video'), 'work-sculpture': () => addKind('sculpture'), 'ex-new': () => go('#/studio/exhibition/new'), 'works': () => app.querySelector('#works') && app.querySelector('#works').scrollIntoView() }[act.split(':')[0]] || (() => {}))();
   if (act && act.startsWith('work:')) workSheet(act.slice(5));
+  if (act && act.startsWith('make3d:')) { setMode('edit'); draw(); workSheet(act.slice(7), true); }      // (from an exhibition: a sculpture that needs its 3D first)
 }

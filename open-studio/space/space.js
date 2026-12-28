@@ -1270,7 +1270,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   { const turn = $('.sv-turn'), port = matchMedia('(orientation: portrait) and (pointer: coarse)');
     const off = () => { turn.hidden = true; };
     root.__turn = () => { if (port.matches && !editor) { turn.hidden = false; setTimeout(off, 4500); turn.addEventListener('pointerdown', off); root.addEventListener('pointerdown', off, { once: true }); } };       // (shown once the room is built)
-    port.addEventListener && port.addEventListener('change', off); }
+    if (port.addEventListener) { port.addEventListener('change', off); root.__turnOff = () => port.removeEventListener('change', off); } }
   const fmtSize = p => `${Math.round(p.h.size[1])} × ${Math.round(p.h.size[0])} ${T('cm')}`;   // as recorded
   const workInfo = p => `<b>${asText(p.w.title)}</b><span>${asText([p.w.artist && p.w.artist.name, p.w.year].filter(Boolean).join(', '))}${p.w.medium ? ' · ' + asText(MED(p.w.medium)) : ''}</span><span class="sv-s">${fmtSize(p)}${p.film ? ' · ' + [T('Video'), PJ.lengthText(p.h.video.seconds)].filter(Boolean).join(' ') : ''}</span>${p.film && p.h.video.sound ? `<button type="button" class="sv-open sv-snd" data-film="${pieces.indexOf(p)}" aria-pressed="${films.soundOn(p.film)}" style="min-height:44px">${films.soundOn(p.film) ? T('Turn the sound off') : T('Turn the sound on')}</button>` : ''}${p.w.video ? fullLink(p.w.video.link, 'sv-full') : ''}${p.w.slug ? `<button type="button" class="sv-open">${T('Open work')}</button>` : ''}`;
   function aimFrom(from, to) { const d = new THREE.Vector3().subVectors(to, from); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }
@@ -1439,7 +1439,7 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
       if (e.target.closest('.sv-dir-x')) return closeDir();
       const t = e.target.closest('[data-k]'); if (t) jump(DIR[+t.dataset.k]);
     });
-    addEventListener('keydown', e => { if (e.key === 'Escape' && dirOpen) closeDir(); });
+    const esc1 = e => { if (e.key === 'Escape' && dirOpen) closeDir(); }; addEventListener('keydown', esc1); root.__dirOff = () => removeEventListener('keydown', esc1);
     map.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDir(); } });
     spec.__openDirectory = openDir;
   }
@@ -2054,8 +2054,11 @@ export async function openSpace({ spec, works, src, onClose, onOpenWork, choose,
   function stop() {
     running = false; renderer.setAnimationLoop(null); ro.disconnect(); if (films) films.stop();
     document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp);
-    removeEventListener('deviceorientation', onOrient);
-    renderer.dispose(); root.remove();
+    removeEventListener('deviceorientation', onOrient); if (root.__turnOff) root.__turnOff(); if (root.__dirOff) root.__dirOff();
+    // (dispose() alone keeps the graphics context, and with it every wall and work of the room: about 300 MB a visit, and again for each
+    // redraw in the hang editor, until an iPhone closed the page, 28.12. Given up here on purpose, so it isn't noted as a lost one.)
+    renderer.domElement.addEventListener('webglcontextlost', e => e.stopImmediatePropagation(), { capture: true });
+    renderer.dispose(); renderer.forceContextLoss(); root.remove();
   }
   function close() { stop(); onClose(); }
   $('.sv-x').onclick = close;

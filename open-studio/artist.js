@@ -1,7 +1,7 @@
 import { cvMerge } from './cv.js';
 import { slugFromName } from './i18n/translit.js';
 import { t as T, loc, arrow, medium as MED } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
-import { videoOf, isFlat } from './work-kinds.js';
+import { videoOf, isFlat, needs3d, needs3dText } from './work-kinds.js';
 import { css as kindsCss, kindsHtml } from './add-work.js';
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer itself is read only when one opens)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });      // (a count: one English phrase for 1, one for more)
@@ -311,7 +311,7 @@ function designer(id, onview = false) {
         ${v.works.length ? `<ol class="vx-order">${v.works.map((wid, i) => { const w = workOf(wid); if (!w) return ''; return `<li><img src="${esc(thumbOf(wid))}" alt=""><div class="t"><b>${esc(w.title)}</b><span class="m small">${esc([w.year, w.width && w.height ? `${w.height} × ${w.width} ${T('cm')}` : ''].filter(Boolean).join(' · '))}</span></div>
           <button type="button" data-up="${i}" aria-label="${T('Move {title} earlier', { title: esc(w.title) })}" ${i ? '' : 'disabled'}>↑</button><button type="button" data-down="${i}" aria-label="${T('Move {title} later', { title: esc(w.title) })}" ${i < v.works.length - 1 ? '' : 'disabled'}>↓</button><button type="button" data-out="${i}" aria-label="${T('Take {title} out', { title: esc(w.title) })}">×</button></li>`; }).join('')}</ol>` : `<p class="m">${T('No works yet: add them below.')}</p>`}
         <p class="m small" id="vxFit" aria-live="polite"></p>
-        ${onview ? `<p class="m small">${v.works.length ? T('Move, add and take out works in the space itself: stand where you want a work and drag it onto the wall. Plinths hold sculptures and objects.') : T('You add the works inside the space: walk in, tap Add, and drag each one onto a wall. Plinths hold sculptures and objects.')}</p>` : rest.length ? `<details class="vx-add" ${v.works.length && !addOpen ? '' : 'open'}><summary>${T('Add works ({n})', { n: rest.length })}</summary><div class="st-pick">${rest.map(w => `<label><input type="checkbox" data-add="${esc(w.id)}"><img src="${esc(srcOf(w.thumb || w.image))}" alt=""><span>${esc(w.title)}</span></label>`).join('')}</div></details>` : ''}
+        ${onview ? `<p class="m small">${v.works.length ? T('Move, add and take out works in the space itself: stand where you want a work and drag it onto the wall. Plinths hold sculptures and objects.') : T('You add the works inside the space: walk in, tap Add, and drag each one onto a wall. Plinths hold sculptures and objects.')}</p>` : rest.length ? `<details class="vx-add" ${v.works.length && !addOpen ? '' : 'open'}><summary>${T('Add works ({n})', { n: rest.length })}</summary><div class="st-pick">${rest.map(w => `<label${needs3d(w) ? ' class="no3"' : ''}><input type="checkbox" data-add="${esc(w.id)}"${needs3d(w) ? ' disabled' : ''}><img src="${esc(srcOf(w.thumb || w.image))}" alt=""><span>${esc(w.title)}</span>${needs3d(w) ? `<em>${needs3dText(needs3d(w))}</em>${needs3d(w) === 'none' ? `<a href="#/studio/make3d/${esc(w.id)}">${T('Make it 3D')}</a>` : ''}` : ''}</label>`).join('')}</div></details>` : ''}
       </fieldset>
       ${onview ? `<input type="hidden" name="centre" value="${+v.centre || 150}">` : `<label>${T('Hung at, centre (cm)')}<input name="centre" type="range" min="135" max="160" step="1" value="${+v.centre || 150}"><span class="m small" id="vxCentre">${T('{n} cm from the floor to the middle of each work', { n: +v.centre || 150 })}</span></label>`}
       <label>${onview ? T('In your words: what this exhibition is') : T('About the exhibition')}<textarea name="text" rows="4">${esc(v.text)}</textarea></label>
@@ -348,7 +348,7 @@ const SCULPT = /sculpt|object|ceramic|installation/i, CLAY = /ceramic|clay|porce
 const shapeWork = w => ({ id: w.id, kind: isFlat(w) ? 'work' : w.modelPath || SCULPT.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || '')) || (!w.category && !FLAT.test(w.medium || '') && CLAY.test(w.medium || '')) ? 'object' : w.kind, title: w.title, image: srcOf(w.image), width: w.width, height: w.height, pairs: w.width && w.height ? [[+w.height, +w.width]] : [],
   year: w.year, medium: w.medium, artist: { name: S.artist.name }, depth: w.depth,
   category: w.category || '', ...(videoOf(w) ? { video: videoOf(w) } : {}),
-  ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}) });
+  ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(needs3d(w) ? { need3d: needs3d(w), need3dText: needs3dText(needs3d(w)) } : {}) });
 // the hang editor: inside the walkable room the artist adds, removes and places the works and plinths
 async function hangIn(v, done, add) {
   const [{ openHangEditor }, { openSpace }, { wallTextImage, WALL_TEXT }] = await Promise.all([import('./space/hang-editor.js'), import('./space/space.js'), synth()]);
@@ -361,7 +361,7 @@ async function hangIn(v, done, add) {
     library: [...S.works.map(w => ({ ...shapeWork(w), thumb: srcOf(w.thumb || w.image) })), text], state: { ids: lab.off ? v.works : [...v.works, WALL_TEXT], placements: v.placements, plinths: v.plinths },
     src: u => u, shape: w => w, openSpace, add,
     onSave: s => { v.works = s.ids.filter(i => i !== WALL_TEXT); v.placements = s.placements; if (!s.ids.includes(WALL_TEXT)) v.placements[WALL_TEXT] = { off: true }; v.plinths = s.plinths; save(); },
-    onExit: done,
+    onExit: done, onNeed3d: id => { location.hash = '#/studio/make3d/' + id; },
   });
 }
 // (the artist walking their own exhibition as a visitor: one button there goes to the plan, to move works, walls and plinths)
@@ -520,7 +520,7 @@ function wireImport(app, go) {
       const more = extra && extra.on ? bringRest(extra) : [];
       if (objects) more.push(N(objects, '1 object', '{n} objects'));
       // a first exhibition in 3D, of what just came in (the works that have a size), to walk into and change
-      const hangable = added.filter(w => +w.width && +w.height).slice(0, 12);
+      const hangable = added.filter(w => +w.width && +w.height && !needs3d(w)).slice(0, 12);
       let tour = null;
       if (hangable.length >= 2) {
         tour = { id: crypto.randomUUID(), title: S.artist.name ? T('{name}: works', { name: S.artist.name }) : T('My works'), room: hangable.some(w => +w.width > 200 || +w.height > 200) ? 'long-hall' : 'white-cube',
@@ -633,6 +633,7 @@ function exhibitionPage(id) {
       <fieldset><legend>${T('Photos of the show (these appear on the exhibition page)')}</legend>
         <div class="st-photos">${ex.photos.map((p, i) => `<figure><img src="${esc(p.src)}" alt="${T('Installation photo {n}', { n: i + 1 })}"><button type="button" data-delphoto="${i}" aria-label="${T('Remove')}">×</button></figure>`).join('')}
           <label class="st-add"><input type="file" accept="image/*" multiple name="photos" hidden>${T('+ Add photos')}</label></div>
+        <p class="m small" data-full role="status" hidden></p>
         <p class="m small">${T('Wide views, each with 2–3 works and a corner of the room, so that every wall is in at least two photos. Natural light, no people in front of the works.')}</p></fieldset>
       <div class="btns"><button class="btn f" type="submit">${isNew ? T('Save the exhibition') : T('Save')}</button>${isNew ? '' : `<button class="btn g" type="button" id="delEx">${T('Delete')}</button>`}</div>
     </form>
@@ -644,12 +645,14 @@ function exhibitionPage(id) {
     <section class="st-card st-tour">
       <div class="sec-h"><h3>${T('Where it stands')}</h3><span class="st-flag ${tourFlag(ex)[0]}">${tourFlag(ex)[1]}</span></div>
       ${ex.tour === 'live' && ex.space && ex.space.slug ? `<p class="m">${T('This exhibition has a walkable tour.')}</p><div class="btns"><a class="btn f" href="#/exhibition/${esc(ex.space.slug)}/space">${T('Walk through the tour')}</a></div>`
-        : ex.tour === 'requested' || ex.tour === 'building' ? `<p class="m">${T('Asked for on {date}. Open Studio is building it: it shows here when it\'s ready, usually within a few days, or with what to add if the photos aren\'t enough.', { date: esc(new Date(ex.tourRequested || Date.now()).toLocaleDateString(loc, { day: 'numeric', month: 'long' })) })}</p>`
+        : ex.tour === 'requested' || ex.tour === 'building' ? `<p class="m">${T('Asked for on {date}. Open Studio is building it: it shows here when it\'s ready, within a day, or with what to add if the photos aren\'t enough.', { date: esc(new Date(ex.tourRequested || Date.now()).toLocaleDateString(loc, { day: 'numeric', month: 'long' })) })}</p>`
         : status ? `<p class="m">${esc(status.summary)}</p>${checks(status.items)}`
         : `<p class="m">${r.ready ? T('Everything a tour needs is here.') : T('You can ask for a tour now: it is always tried. These would make it surer:')}</p>${checks(r.items)}`}
+      <p class="st-status" data-full role="status" hidden></p>
       ${ex.tour === 'more' && ex.tourNote ? `<p class="st-status no">${esc(ex.tourNote)}</p>` : ''}
       <h3>${T('Photos and videos for the tour')}</h3>
-      <p class="m small">${T('Kept apart from the exhibition\'s own photos, and <b>never shown on your page</b>. Photos: wide, 2–3 works and a corner of the room in each. Video: phone sideways, walk slowly down the middle and back, filming every wall (up to 50 MB).')}</p>
+      ${ex.photos.length ? `<p class="m small">${T('The photos you added above are used for the tour too: no need to add them again.')}</p>` : ''}
+      <p class="m small">${T('Kept apart from the exhibition\'s own photos, and <b>never shown on your page</b>. Photos: wide, 2–3 works and a corner of the room in each. Video: phone sideways, walk slowly down the middle and back, filming every wall (up to 3 minutes).')}</p>
       <div class="st-files">${extra.map((f, i) => `<div class="st-file"><span>${f.kind === 'video' ? '▶' : '▣'} ${esc(f.name)}</span><button type="button" data-deltour="${i}" aria-label="${T('Remove {name}', { name: esc(f.name) })}">×</button></div>`).join('') || `<p class="m small">${T('Nothing yet.')}</p>`}</div>
       <div class="btns"><label class="btn g"><input type="file" accept="image/*,video/*" multiple id="tourFiles" hidden>${T('+ Add photos or a video')}</label></div>
       <p class="m small" id="tourMsg" role="status"></p>
@@ -657,12 +660,8 @@ function exhibitionPage(id) {
       <form class="st-form" id="roomForm">
         <div class="st-row"><label>${T('Ceiling height (m)')}<input name="ceiling" inputmode="decimal" placeholder="3.40" value="${esc(sp.ceiling || '')}"></label>
           <label>${T('Works hung at, centre (cm)')}<input name="centre" inputmode="decimal" placeholder="150" value="${esc(sp.centre || '')}"></label></div>
-        <div class="st-row"><label>${T('Canvas depth (cm)')}<input name="depth" inputmode="decimal" placeholder="3.5" value="${esc(sp.depth || '')}"></label>
-          <label>${T('Floor')}<select name="floor">${['', 'Polished stone', 'Concrete', 'Wood', 'Carpet', 'Other'].map(f => `<option value="${f}" ${sp.floor === f ? 'selected' : ''}>${f && T(f, null, 'room')}</option>`).join('')}</select></label></div>
-        <div class="st-row"><label>${T('Light')}<select name="light">${['', 'Spotlights', 'Daylight', 'Both'].map(f => `<option value="${f}" ${sp.light === f ? 'selected' : ''}>${f && T(f, null, 'room')}</option>`).join('')}</select></label>
-          <label>${T('Walls')}<select name="walls">${['', 'White', 'Coloured', 'Mixed'].map(f => `<option value="${f}" ${sp.walls === f ? 'selected' : ''}>${f && T(f, null, 'room')}</option>`).join('')}</select></label></div>
-        <label>${T('Room size, if measured (m)')}<input name="room" placeholder="12.4 × 6.1" value="${esc(sp.room || '')}"></label>
-        <p class="m small">${T('A laser measure gives the room\'s size in seconds; one measured height (the centre of one work above the floor) fixes the whole room\'s scale.')}</p>
+        <div class="st-row"><label>${T('Canvas depth (cm)')}<input name="depth" inputmode="decimal" placeholder="3.5" value="${esc(sp.depth || '')}"></label></div>
+        <p class="m small">${T('What you write here is used as it is, in place of what the photos suggest.')}</p>
         <div class="btns"><button class="btn g" type="submit">${T('Save the room')}</button></div></form></details>
       ${canAsk ? `<div class="btns st-ask"><button class="btn f" type="button" id="buildTour">${T('Ask for a tour')}</button></div>` : ''}
       ${!canAsk && (ex.tour || 'none') === 'none' && !ex.photos.length && !extra.length ? `<p class="m small">${T('Add installation photos (in step 1, or here for the tour only), and “Ask for a tour” appears here.')}</p>` : ''}
@@ -688,6 +687,23 @@ const asDataURL = (file, edge = 1600) => new Promise((res, rej) => {
   };
   i.onerror = rej; i.src = url;
 });
+
+// The page shows a small copy of each installation photo; the tour is built from the photo as it was taken. So the original goes to the
+// private tour material by itself, right after it is chosen, and the photo remembers where it is (`full`). "Ask for a tour" waits for them.
+let fulls = Promise.resolve(), fullLeft = 0, fullAll = 0;
+const fullSay = () => document.querySelectorAll('[data-full]').forEach(m => { m.hidden = !fullLeft; m.textContent = fullLeft ? `${T('Sending the full-size photos for the tour: {i} of {n}.', { i: fullAll - fullLeft + 1, n: fullAll })} ${T('Keep this page open.')}` : ''; });
+function keepFull(got) {
+  if (!S.cloud) return;
+  got = got.filter(([, f]) => f.size < 49 * 1048576);
+  if (!fullLeft) fullAll = 0; fullLeft += got.length; fullAll += got.length; fullSay();
+  fulls = fulls.then(async () => {
+    for (const [p, f] of got) {
+      try { if (!p.gone) { const r = await cloud.uploadTourFile('photos', f); if (p.gone) cloud.removeTourFile(r.path).catch(() => {}); else p.full = r.path; } } catch (e) { console.warn('full size', e); }
+      fullLeft--; fullSay();
+    }
+    await save();
+  }).catch(() => {});
+}
 
 // --- wiring -----------------------------------------------------------------------------------------------
 // On View's own wiring: every choice is kept as it is made (no Save button), and nothing redraws the page
@@ -883,20 +899,21 @@ function wire(app, go) {
       wireSteps(); vx.addEventListener('input', live);
     }
   }
+  fullSay();
   const xf = $('#exForm');
   if (xf) {
     const id = xf.dataset.id, ex = id ? S.exhibitions.find(x => x.id === id) : null;
     const photos = ex ? ex.photos.slice() : [];
     let video = ex ? ex.video : '';
     xf.querySelector('input[name=photos]').onchange = async e => {
-      for (const f of e.target.files) photos.push({ src: await asDataURL(f, 1400), name: f.name });
-      store(false); go(location.hash, true);
+      const got = []; for (const f of e.target.files) { const p = { src: await asDataURL(f, 1400), name: f.name }; photos.push(p); got.push([p, f]); }
+      store(false); go(location.hash, true); keepFull(got);
     };
-    xf.querySelectorAll('[data-delphoto]').forEach(b => b.onclick = () => { photos.splice(+b.dataset.delphoto, 1); store(false); go(location.hash, true); });
+    xf.querySelectorAll('[data-delphoto]').forEach(b => b.onclick = () => { const [p] = photos.splice(+b.dataset.delphoto, 1); if (p) { p.gone = true; if (p.full && S.cloud) cloud.removeTourFile(p.full).catch(() => {}); } store(false); go(location.hash, true); });
     function store(leave = true) {
       const f = new FormData(xf);
       const data = { title: f.get('title').trim() || T('Untitled exhibition'), venue: f.get('venue'), city: f.get('city'), dates: f.get('dates'), curator: f.get('curator'), text: f.get('text'),
-        works: f.getAll('works'), photos, video, year: (f.get('dates').match(/\d{4}/) || [String(new Date().getFullYear())])[0] };
+        works: f.getAll('works'), photos, video, year: (f.get('dates').match(/\d{4}/) || [String((ex && ex.year) || new Date().getFullYear())])[0] };      // (no year in its dates: the one it had stays)
       let target = ex;
       if (!target) { target = { id: uid(), tour: 'none', ...data }; S.exhibitions.unshift(target); xf.dataset.id = target.id; if (!leave) history.replaceState(null, '', `#/studio/exhibition/${target.id}`); }
       else Object.assign(target, data);
@@ -916,15 +933,17 @@ function wire(app, go) {
   const rf = $('#roomForm');
   if (rf) rf.onsubmit = e => {
     e.preventDefault(); const ex = thisEx(), f = new FormData(rf);
-    ex.space = { ...(ex.space || {}), ceiling: f.get('ceiling'), centre: f.get('centre'), depth: f.get('depth'), floor: f.get('floor'), light: f.get('light'), walls: f.get('walls'), room: f.get('room') };
+    ex.space = { ...(ex.space || {}), ceiling: f.get('ceiling'), centre: f.get('centre'), depth: f.get('depth') };
     save(); go(location.hash, true);
   };
   const tf = $('#tourFiles');
   if (tf) tf.onchange = async () => {
     const ex = thisEx(), msg = $('#tourMsg'); ex.tourFiles = ex.tourFiles || [];
-    for (const [i, file] of [...tf.files].entries()) {
-      msg.textContent = T('Uploading {i} of {n}: {name}…', { i: i + 1, n: tf.files.length, name: file.name });
-      try { ex.tourFiles.push(S.cloud ? await cloud.uploadTourFile(ex.id, file) : { path: '', name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo' }); }
+    for (let [i, file] of [...tf.files].entries()) {
+      const film = /^video\//.test(file.type), say = (words, p) => { msg.textContent = `${words}${p > 0 ? ` ${Math.round(p * 100)}%` : ''}`; };
+      const send = p => say(T('Uploading {i} of {n}: {name}…', { i: i + 1, n: tf.files.length, name: file.name }), p); send(0);
+      try { if (film && S.cloud) file = await (await import('./add-work.js')).walkthrough(file, p => say(`${T('Making it smaller on this phone…')} ${T('Keep this page open.')}`, p));
+        ex.tourFiles.push(S.cloud ? await cloud.uploadTourFile(ex.id, file, film ? send : undefined) : { path: '', name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo' }); }
       catch (e) { msg.textContent = e.message; return; }
     }
     await save(); go(location.hash, true);
@@ -935,7 +954,7 @@ function wire(app, go) {
     ex.tourFiles.splice(+b.dataset.deltour, 1); save(); go(location.hash, true);
   });
   const bt = $('#buildTour');
-  if (bt) bt.onclick = () => { const ex = thisEx(); if (ex) { ex.tour = 'requested'; ex.tourRequested = new Date().toISOString(); ex.tourNote = ''; save(); go(location.hash, true); } };
+  if (bt) bt.onclick = () => { const ex = thisEx(); if (ex) { ex.tour = 'requested'; ex.tourRequested = new Date().toISOString(); ex.tourNote = ''; const sent = (S.cloud ? fulls : Promise.resolve()).then(() => save()); go(location.hash, true); if (S.cloud) sent.then(() => cloud.startTour()).catch(() => {}); } };
 
 
 }
@@ -978,9 +997,9 @@ export async function studio(hash, app, go, M, tools) {
   const m = hash.replace(/^#\/studio\/?/, '');
   let html;
   // your page is your studio: the old Works, Profile and Preview screens are the page itself, in edit or view mode
-  const onPage = S && tools && (!m || m === 'works' || m === 'works/new' || m === 'works/video' || m === 'works/sculpture' || m === 'exhibitions/new' || m === 'profile' || m === 'preview' || m.startsWith('work/'));
+  const onPage = S && tools && (!m || m === 'works' || m === 'works/new' || m === 'works/video' || m === 'works/sculpture' || m === 'exhibitions/new' || m === 'profile' || m === 'preview' || m.startsWith('work/') || m.startsWith('make3d/'));
   if (onPage) {
-    const act = !m ? '' : m.startsWith('works/') ? `work-${m.slice(6)}` : m === 'exhibitions/new' ? 'ex-new' : m.startsWith('work/') ? `work:${m.slice(5)}` : m;
+    const act = !m ? '' : m.startsWith('works/') ? `work-${m.slice(6)}` : m === 'exhibitions/new' ? 'ex-new' : m.startsWith('work/') ? `work:${m.slice(5)}` : m.startsWith('make3d/') ? `make3d:${m.slice(7)}` : m;
     if (m === 'preview') { try { sessionStorage.setItem('os-studio-mode', 'view'); } catch {} }
     if (m) history.replaceState(null, '', '#/studio');
     const page = await import('./studio-page.js');

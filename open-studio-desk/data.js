@@ -116,7 +116,7 @@ const real = {
       c.from('works').select('*, artists(name, status)').is('reviewed_at', null).order('created_at', { ascending: false }).limit(300).then(ok),
       c.from('artists').select('id, name, exhibitions').then(ok)]);
     const ids = waiting.map(a => a.id);
-    const aw = ids.length ? ok(await c.from('works').select('artist_id, thumb, image').in('artist_id', ids).limit(400)) : [];
+    const aw = ids.length ? ok(await c.from('works').select('*').in('artist_id', ids).limit(400)) : [];
     const groups = [];
     for (const w of fresh) { if (!(w.artists && w.artists.status === 'approved')) continue;       // a page not yet approved is looked over with the artist
       let g = groups.find(x => x.id === w.artist_id); if (!g) groups.push(g = { id: w.artist_id, name: w.artists.name, works: [] }); g.works.push(w); }

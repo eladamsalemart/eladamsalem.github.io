@@ -4,7 +4,7 @@
 
 import { cvDoc, cvHas } from './cv.js';
 import { artHere, mapArt, artSnapshot } from './space/art.js';      // (the artists' pictures from the site itself, not from Supabase)
-import { videoOf, isFlat, playerHtml, videoMark, newestFirst, mountPlayers, clock, viewOf, sectionsOf, kindTitle } from './work-kinds.js';      // (a video work: its still, its player, the link to the whole of it)
+import { videoOf, isFlat, photosOf, playerHtml, videoMark, newestFirst, mountPlayers, clock, viewOf, sectionsOf, kindTitle } from './work-kinds.js';      // (a video work: its still, its player, the link to the whole of it)
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
@@ -62,7 +62,7 @@ function freshCommunity(d, force) {
   }).catch(e => console.warn('community', e));
 }
 const DB = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/', DB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
-const onSite = (c, here) => { const mine = (signedIn() || {}).id, o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
+const onSite = (c, here) => { const mine = (signedIn() || {}).id, o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.photos ? { photos: photosOf(w) } : {}), ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
   // (a visitor never downloads a video from Supabase: until the site has its own copy, within the half hour, the still stands for it. The artist sees their own at once)
   for (const w of o.works) if (w.video && w.artist_id !== mine && /\.supabase\.co\//.test(w.video.src)) { w.video.src = ''; w.video.waiting = true; } return o; };
 const ARTIST_COLS = 'id,slug,name,discipline,city,country,statement,bio,photo,hero,hero_pos,link,instagram,cv,exhibitions,works_view'.split(',');
@@ -196,8 +196,9 @@ function addCommunity(m, c, uniq, seen) {
       size: pairs.length ? `${pairs[0][0]} × ${pairs[0][1]} cm` : '', image: w.image, artist: a, community: true,
       width: +w.width || 0, height: +w.height || 0, depth: +w.depth || 0,
       ...(videoOf(w) ? { video: videoOf(w), kind: 'work' } : isFlat(w) ? { kind: 'work' } : {}),
-      ...(w.model_path && w.model_status === 'done' && !isFlat(w) ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}) });
+      ...(w.model_path && w.model_status === 'done' && !isFlat(w) ? { model: pubUrl(w.model_path), modelPoster: pubUrl(w.model_poster || ''), kind: 'object' } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}), ...(photosOf(w).length ? { photos: photosOf(w).map(p => p.image) } : {}) });
     if (w.thumb) m.thumbs[w.image] = w.thumb;
+    for (const p of photosOf(w)) m.thumbs[p.image] = p.thumb;
   }
   // their exhibitions' works, now that the works are known
   for (const e of m.exhibitions) if (e.community && e.workIds) e.works = e.workIds.map(id => m.works.find(w => w.id === id)).filter(Boolean);
@@ -1046,7 +1047,11 @@ function work(slug) {
   if (!w) return notFound();
   const ex = exOf(w);
   const seq = ex ? ex.works : M.works, idx = seq.indexOf(w), prev = seq[idx - 1], next = seq[idx + 1];
-  return `<div class="stage${w.video ? ' vid' : ''}">${w.video ? playerHtml(w) : ''}<button type="button" ${w.video ? 'hidden ' : ''}${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('Turn it in 3D')}</span></button>` : ''}</div>
+  const main = `<button type="button" ${w.video ? 'hidden ' : ''}${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>`, pill = `${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('Turn it in 3D')}</span></button>` : ''}`, more = !w.video && w.photos || [];
+  // (a sculpture's photos: the main one, or the model's picture, then the others, side by side, one at a time)
+  const stage = more.length ? `<div class="stage ws"><div class="ws-r" data-ws tabindex="0" role="group" aria-label="${T('Photos of {title}', { title: esc(w.title) })}">${main}${more.map((p, i) => `<button type="button" data-zoom="${esc(src(p))}" aria-label="${T('Zoom into photo {n}', { n: i + 2 })}">${im(p, '', '', '100vw')}</button>`).join('')}</div>
+    <div class="ws-n"><button type="button" data-wsb="-1" aria-label="${T('Previous photo')}">${arrow.back}</button><span data-wsn dir="ltr" aria-live="polite">1 / ${more.length + 1}</span><button type="button" data-wsb="1" aria-label="${T('Next photo')}">${arrow.next}</button></div>${pill}</div>` : `<div class="stage${w.video ? ' vid' : ''}">${w.video ? playerHtml(w) : ''}${main}${pill}</div>`;
+  return `${stage}
   <div class="wrap gut">
     <div class="work">
       <div class="label"><h1>${esc(w.title)}</h1><span>${esc(w.artist.name)}, ${esc(w.year)}</span><span>${esc(w.video ? [T('Video', null, 'kind'), w.video.seconds ? clock(w.video.seconds) : '', MED(w.medium)].filter(Boolean).join(' · ') : MED(w.medium))}</span>${w.size ? `<span class="s">${esc(cmText(w.size))}</span>` : ''}</div>
@@ -1767,6 +1772,10 @@ function openZoom(url) {
   document.addEventListener('keydown', onKey);
   document.body.append(z); z.querySelector('.x').focus();
 }
+// the photos of a sculpture: which one is in sight, and the way to the next
+const wsAt = r => Math.round(Math.abs(r.scrollLeft) / (r.clientWidth || 1));
+document.addEventListener('scroll', e => { const r = e.target; if (r.nodeType === 1 && r.matches('[data-ws]')) { const n = r.parentElement.querySelector('[data-wsn]'), t = `${wsAt(r) + 1} / ${r.children.length}`; if (n.textContent !== t) n.textContent = t; } }, true);
+document.addEventListener('click', e => { const b = e.target.closest('[data-wsb]'); if (!b) return; const r = b.closest('.ws').querySelector('[data-ws]'), to = r.children[(wsAt(r) + +b.dataset.wsb + r.children.length) % r.children.length]; r.scrollTo({ left: to.offsetLeft - (r.clientWidth - to.offsetWidth) / 2 - r.offsetLeft, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' }); });
 document.addEventListener('click', e => { const t = e.target.closest('[data-zoom]'); if (t) openZoom(t.dataset.zoom); });
 // a 3D work (a sculpture, a ceramic): a tap opens it to turn in the hand; the lazy viewer, three.js with it, is read only now
 document.addEventListener('click', e => {

@@ -13,6 +13,14 @@ export const KIND_ORDER = ['Painting', 'Drawing', 'Print', 'Photography', 'Sculp
 const BY_MEDIUM = [['Painting', /oil|acrylic|canvas|paint|gouache|tempera|watercolou?r|pastel|שמן|אקריליק|על בד|גואש|טמפרה|צבעי מים|פסטל/i], ['Sculpture', /ceramic|clay|bronze|sculpt|stone|marble|plaster|wood|steel|resin|קרמיקה|חימר|ברונזה|פיסול|אבן|שיש|גבס|פלדה/i],
   ['Photography', /photo|צילום/i], ['Drawing', /pencil|charcoal|\bink\b|drawing|graphite|marker|עיפרון|פחם|דיו|רישום|גרפיט/i], ['Print', /print|etching|lithograph|screen|woodcut|linocut|הדפס|תחריט|ליתוגרפ/i], ['Video', /\bvideo|וידאו/i], ['Installation', /install|מיצב/i]];
 export const kindOf = w => KIND_ORDER.includes(w.category) ? w.category : w.kind === 'object' ? 'Sculpture' : (BY_MEDIUM.find(([, re]) => re.test(w.medium || '')) || ['Other'])[0];
+// A sculpture stands in a virtual exhibition only as its 3D model (the owner, 28.12): '' when it may (and for every painting, video...),
+// 'making' while the model is being built, 'none' when there is none yet. Reads a work of the studio or a row of the database.
+export function needs3d(w) {
+  if (isFlat(w) || !(w.kind === 'object' || kindOf(w) === 'Sculpture')) return '';
+  const st = w.modelStatus || w.model_status || ''; if ((w.modelPath || w.model_path) && st === 'done') return '';
+  return st === 'queued' || st === 'running' ? 'making' : 'none';
+}
+export const needs3dText = s => s === 'making' ? T('Its 3D is being made') : T('Needs its 3D first');
 export const kindTitle = k => ({ Painting: T('Paintings'), Drawing: T('Drawings'), Print: T('Prints'), Photography: T('Photographs'), Sculpture: T('Sculptures'), Video: T('Video', null, 'kind'), Installation: T('Installations'), Other: T('Other', null, 'kind') })[k];
 // how the artist shows their works (artists.works_view): by year, or a section for each kind in their own order; anything else reads as by year
 export function viewOf(v) {
@@ -21,6 +29,11 @@ export function viewOf(v) {
 }
 // only the kinds that have works, in that order: [[kind, works], ...]
 export const sectionsOf = (works, v) => viewOf(v).order.map(x => [x, works.filter(w => kindOf(w) === x)]).filter(([, l]) => l.length);
+// A sculpture's other photos (works.photos), after its main one (works.image): paths in the artist's own folder, each with its small copy beside
+// it (<name>-s.jpg). In the studio they are { image, thumb } already. Anything else in there is left out.
+export const PHOTOS_MOST = 12;      // (the main one included)
+export const photosOf = w => (Array.isArray(w.photos) ? w.photos : []).map(p => typeof p === 'string' ? (/^[\w-]+\/[\w-]+\.jpe?g$/i.test(p) ? { image: pubUrl(p), thumb: pubUrl(p.replace(/(\.jpe?g)$/i, '-s$1')) } : null)
+  : p && typeof p.image === 'string' ? { image: p.image, thumb: p.thumb || p.image } : null).filter(Boolean).slice(0, PHOTOS_MOST - 1);
 // The newest first, for "Recent works": when the artist added it (works.created_at, `added` here), to the minute, so a work just added leads.
 // Works brought in from elsewhere (`source`: a website, Drive, Instagram) came in one pour whose order says nothing: they count as one day,
 // and stand by their year, then in the artist's own order; so do works added in the same minute.

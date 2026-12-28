@@ -4,15 +4,16 @@
 // Open Studio approves it. artist.js keeps the same shape of studio (S) for the demo, in the browser.
 import { client } from './auth.js';
 import { t as T } from './i18n/i18n.js';
-import { videoOf, isFlat } from './work-kinds.js';
+import { videoOf, isFlat, photosOf } from './work-kinds.js';
 import { slugFromName, numbered } from './i18n/translit.js';
+import { keepLens } from './space/lens.js';
 import { pubUrl } from './space/viewer3d.js';      // (English is the key; Hebrew from i18n/he.js: the messages an artist reads)
 
 const FN = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/import-media';
 const DISPATCH = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/functions/v1/sculpture-dispatch';
 // A queued 3D job: ask the server to start its build now (fire and forget: if it fails the build still starts by itself within minutes).
-function startBuild(c) {
-  try { c.auth.getSession().then(({ data }) => { const tk = data.session?.access_token; if (tk) return fetch(DISPATCH, { method: 'POST', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body: '{}', keepalive: true }); }).catch(() => {}); } catch { /* never breaks the upload */ }
+function startBuild(c, kind = 'sculpture') {
+  try { c.auth.getSession().then(({ data }) => { const tk = data.session?.access_token; if (tk) return fetch(DISPATCH, { method: 'POST', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }), keepalive: true }); }).catch(() => {}); } catch { /* never breaks the upload */ }
 }
 
 export async function session() {
@@ -21,14 +22,15 @@ export async function session() {
   return data.session ? { c, user: data.session.user, token: data.session.access_token } : null;
 }
 
-const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', modelOk: 'model_ok_at' in r ? r.model_ok_at || '' : null, video: r.video || null, placement: r.placement || null, frame: r.frame || null,
+const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', modelOk: 'model_ok_at' in r ? r.model_ok_at || '' : null, video: r.video || null, ...(r.photos && r.photos.length ? { photos: photosOf(r) } : {}), placement: r.placement || null, frame: r.frame || null,
   image: r.image, thumb: r.thumb || r.image, source: r.source || '', createdAt: r.created_at || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
 const rowToShow = r => ({ id: r.id, title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, text: r.text || '', status: r.status, note: r.note || '', slug: r.slug, onview: !!r.on_view, ord: r.art_ord ?? null,
   works: (r.works || []).map(w => w.id), plinths: r.plinths || [],
   placements: Object.fromEntries((r.works || []).filter(w => w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])) });
 
 // a past exhibition as the studio edits it (kept in artists.exhibitions)
-const exhibitionOf = e => ({ id: e.id || crypto.randomUUID(), title: e.title || '', venue: e.venue || '', city: e.city || '', year: e.year || '', dates: e.dates || '',
+// (everything it carries is kept: the tour's material, note and dates once fell out here, and the next save wrote the exhibition back without them, 27.12)
+const exhibitionOf = e => ({ ...e, id: e.id || crypto.randomUUID(), title: e.title || '', venue: e.venue || '', city: e.city || '', year: e.year || '', dates: e.dates || '',
   curator: e.curator || '', text: e.text || '', works: e.works || [], photos: (e.photos || []).map(p => typeof p === 'string' ? { src: p } : p), video: e.video || '',
   space: e.space || {}, tour: e.tour || 'none', cover: e.cover || '' });
 
@@ -131,6 +133,7 @@ async function push(S) {
       for (const ph of ex.photos || []) if (isLocal(ph.src)) ph.src = (await upload(await toBlob(ph.src))).image;
       if (isLocal(ex.cover)) ex.cover = (ex.photos[0] || {}).src || '';
     }
+    syncTours(S, was, await readTours(c, user));                                       // (the server may have moved a tour on since this page read it: never written back)
     const { error } = await c.from('artists').update({ exhibitions: S.exhibitions || [] }).eq('id', user.id);
     if (error) throw error;
   }
@@ -150,12 +153,14 @@ async function push(S) {
       } catch (e) { tell('failed'); throw e; }
       tell('done');
     }
+    for (const p of w.photos || []) if (isLocal(p.image)) { const up = await upload(await toBlob(p.image), isLocal(p.thumb) ? await toBlob(p.thumb) : undefined); p.image = up.image; p.thumb = up.thumb; }
     const row = { id: w.id, artist_id: user.id, title: w.title || 'Untitled', year: w.year || null, medium: w.medium || null, width: +w.width || null, height: +w.height || null,
       depth: +w.depth || null, image: w.image, thumb: w.thumb || null, source: w.source || null, position: i, kind: w.kind === 'object' ? 'object' : 'work', category: w.category || null };
     // (the model and its status are the pipeline's, or the model's own save below; only a placement the artist set goes with the row, so an account before the 3D columns still saves)
     if (w.placement) row.placement = w.placement;
     { const pw = was.works.find(x => x.id === w.id); if (w.frame || (pw && pw.frame)) row.frame = w.frame || null; }
     { const pw = was.works.find(x => x.id === w.id); if (w.video || (pw && pw.video)) row.video = w.video ? { ...w.video, poster: ownJpg(w.image, user.id) } : null; }      // (its still is the work's picture)
+    { const pw = was.works.find(x => x.id === w.id); if ((w.photos && w.photos.length) || (pw && pw.photos && pw.photos.length)) row.photos = await ownPhotos(w, user.id); }
     const { error } = await c.from('works').upsert(row);
     if (error) throw error;
   }
@@ -187,31 +192,71 @@ async function push(S) {
   if (goneV.length) { const { error } = await c.from('virtual_shows').delete().in('id', goneV); if (error) throw error; }
   // (a video that was replaced leaves the storage, now that the new one is written everywhere)
   for (const w of was.works) { const old = w.video && w.video.src, now = S.works.find(x => x.id === w.id); if (old && now && (now.video || {}).src !== old) dropFile(old).catch(() => {}); }
+  // (a photo taken out of a sculpture leaves the storage too, once nothing shows it)
+  { const now = new Set(S.works.flatMap(w => [w.image, ...(w.photos || []).map(p => p.image)]));
+    const out = was.works.filter(w => S.works.some(x => x.id === w.id)).flatMap(w => (w.photos || []).map(p => ownJpg(p.image, user.id))).filter(p => p && !now.has(pubUrl(p)));
+    if (out.length) c.storage.from('works').remove(out.flatMap(p => [p, p.replace(/(\.jpe?g)$/i, '-s$1')])).catch(() => {}); }
   last = JSON.stringify(S);
+}
+// the paths of a sculpture's other photos, all in the artist's own folder (the main one that was on another site and gave up its place is brought in first)
+async function ownPhotos(w, uid) {
+  const out = [];
+  for (const p of w.photos || []) { if (!ownJpg(p.image, uid)) { const up = await upload(await fetchImage(p.image)); p.image = up.image; p.thumb = up.thumb; } out.push(ownJpg(p.image, uid)); }
+  return out.slice(0, 11);
 }
 
 // the real status of each exhibition (the owner approves it while the artist's page is open), without touching anything else
+// Where an exhibition's tour stands is written by the server while it builds: unless the artist changed it here, the database's word wins.
+const TOUR = ['tour', 'tourNote', 'tourTried', 'tourBuilt', 'space'];
+const readTours = async (c, user) => ((await c.from('artists').select('exhibitions').eq('id', user.id).maybeSingle()).data || {}).exhibitions || [];
+function syncTours(S, was, there) {                // (in one step: a save may finish while the database is being read)
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  for (const ex of S.exhibitions || []) {
+    const now = there.find(e => e.id === ex.id), old = ((was || {}).exhibitions || []).find(e => e.id === ex.id);
+    if (!now || !old || !same(ex.tour, old.tour)) continue;                 // (asked for just now, here)
+    for (const k of TOUR) if (same(ex[k], old[k]) && !same(ex[k], now[k])) { if (now[k] === undefined) { delete ex[k]; delete old[k]; } else { ex[k] = now[k]; old[k] = JSON.parse(JSON.stringify(now[k])); } }
+  }
+}
 export async function syncStatus(S) {
   const s = await session(); if (!s) return;
   const { data } = await s.c.from('virtual_shows').select('id,status,note').eq('owner_id', s.user.id).eq('kind', 'artist');
+  const there = await readTours(s.c, s.user).catch(() => []);
   const by = new Map((data || []).map(r => [r.id, r])), was = last ? JSON.parse(last) : null;
   for (const v of S.virtual || []) {
     const r = by.get(v.id); if (!r) continue;
     v.status = r.status; v.note = r.note || '';
     const p = was && (was.virtual || []).find(x => x.id === v.id); if (p) { p.status = r.status; p.note = r.note || ''; }
   }
+  if (was) syncTours(S, was, there);
   if (was) last = JSON.stringify(was);
   await syncModels(S).catch(() => {});
 }
 
 // --- material for a walkable tour only (more photos, a walk-through video): kept private, never on the page -----------
-export async function uploadTourFile(exId, file) {
-  const { c, user } = await session();
+// An iPhone's own photo is HEIC, which the builder can't open and Safari can: any photo that isn't a JPEG, PNG or WebP goes as a JPEG, in its
+// own size (to 4032 px; the builder reads 2000). Its lens is kept (space/lens.js), nothing else of its EXIF.
+const READS = /^image\/(jpeg|png|webp)$/;
+export async function asPhoto(file) {
+  if (READS.test(file.type) || /^video\//.test(file.type) || (!file.type && !/\.(hei[cf]|avif|tiff?|gif|bmp)$/i.test(file.name))) return file;
+  const got = await shrink(file, 4032, 0.92).catch(() => null);
+  if (!got || !got.blob) throw new Error(T('{name} can’t be opened in this browser. Add it from the iPhone itself, or save it as JPEG.', { name: file.name }));
+  return new File([await keepLens(got.blob, file)], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+export async function uploadTourFile(exId, file, say = () => {}) {
+  file = await asPhoto(file);
+  const { c, user, token } = await session(), at = {};
   const ext = (file.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase(), path = `${user.id}/${exId}/${crypto.randomUUID()}${ext}`;
-  const { error } = await c.storage.from('tour-material').upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (error) throw new Error(/size|large|exceed/i.test(error.message) ? T('{name} is larger than 50 MB: shorten the video, or film at 1080p.', { name: file.name }) : error.message);
+  try {      // (a big file goes in pieces and picks up where the signal dropped, as a sculpture's does)
+    await stubborn(async () => {
+      const tk = (await c.auth.getSession()).data.session?.access_token || token;
+      if (file.size <= PIECE || at.plain) return putBytes(tk, path, file, file.type, say, 'tour-material');
+      try { return await putPieces(tk, path, file, file.type, say, 'tour-material', at); } catch (e) { if (!(e.status >= 400 && e.status < 500)) throw e; at.plain = true; return putBytes(tk, path, file, file.type, say, 'tour-material'); }
+    });
+  } catch (e) { throw new Error(/size|large|exceed/i.test(e.message) ? T('{name} is larger than 50 MB: shorten the video, or film at 1080p.', { name: file.name }) : failText(e)); }
   return { path, name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo', size: file.size };
 }
+// a tour was asked for (and saved): its build starts now, not at the next scheduled run
+export async function startTour() { startBuild((await session()).c, 'tour'); }
 export async function removeTourFile(path) {
   const { c } = await session();
   await c.storage.from('tour-material').remove([path]);
@@ -227,9 +272,10 @@ export async function setStatus(status) {
 
 // --- bringing work in -------------------------------------------------------------------------------------------------
 // a website or a shared Drive folder, read by Open Studio's server function (a browser may not read another site)
-export async function find(kind, url) {
+// (`want`: 'video' | 'scan' | 'model', the files for a video work, a scan or a ready 3D model, instead of pictures of works)
+export async function find(kind, url, want) {
   const { token } = await session();
-  const r = await fetch(FN, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, url }) });
+  const r = await fetch(FN, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, url, want }) });
   const d = await r.json().catch(() => ({ error: 'The import service didn’t answer.' }));
   if (!r.ok || d.error) throw new Error(T(d.error || 'That didn’t work.'));
   return d;
@@ -240,6 +286,16 @@ export async function fetchImage(url) {
   const r = await fetch(`${FN}?img=${encodeURIComponent(url)}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) throw new Error(T('The image couldn’t be fetched'));
   return r.blob();
+}
+// a video, a picture or a 3D file from elsewhere, through the same function: it arrives in pieces, and `onFrac` says how much
+export async function fetchFile(it, onFrac = () => {}) {
+  const { token } = await session(), dropped = () => { throw new Error(T('The connection dropped. Try again.')); };
+  const r = await fetch(`${FN}?file=${encodeURIComponent(it.url)}&as=${it.type}`, { headers: { Authorization: `Bearer ${token}` } }).catch(dropped);
+  if (!r.ok) throw new Error(T((await r.json().catch(() => ({}))).error || 'That file couldn’t be fetched.'));
+  const all = +r.headers.get('Content-Length') || 0, rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read().catch(dropped); if (done) break; parts.push(value); n += value.length; onFrac(all ? n / all : 0); }
+  if (all && n < all) dropped();
+  return new File(parts, it.name || 'file', { type: r.headers.get('Content-Type') || '', lastModified: 0 });
 }
 // Google Drive, chosen: Google's own picker (Google Cloud project open-studio-513508). The artist lets Open Studio see
 // only the files they pick (scope drive.file), picks images, and the browser downloads them with that permission;
@@ -253,13 +309,15 @@ export function prepareDrive() {
     .then(() => new Promise(ok => window.gapi.load('picker', ok))).catch(e => { driveReady = null; throw e; }));
 }
 // call from a tap; resolves with the picked images ([] when the artist closes the picker), each { title, blob, preview }
-export function fromDrive(onProgress = () => {}) {
+const DRIVE_WANT = { video: ['DOCS_VIDEOS', 'Choose a video'], scan: ['DOCS_IMAGES_AND_VIDEOS', 'Choose photos and a video of it'], model: ['DOCS', 'Choose a 3D file'] };
+export function fromDrive(onProgress = () => {}, want) {
   return new Promise((ok, no) => {
     if (!window.google?.accounts?.oauth2 || !window.google?.picker) { prepareDrive(); return no(new Error(T('Google Drive is still loading. Try again in a moment.'))); }
     const pick = token => {
-      const view = new google.picker.DocsView(google.picker.ViewId.DOCS_IMAGES).setIncludeFolders(true).setMode(google.picker.DocsViewMode.GRID);
-      new google.picker.PickerBuilder().addView(view).enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
-        .setOAuthToken(token).setDeveloperKey(GOOGLE.key).setAppId(GOOGLE.app).setTitle(T('Choose images of your work'))
+      const view = new google.picker.DocsView(google.picker.ViewId[want ? DRIVE_WANT[want][0] : 'DOCS_IMAGES']).setIncludeFolders(true).setMode(google.picker.DocsViewMode.GRID);
+      const maker = new google.picker.PickerBuilder().addView(view); if (!want || want === 'scan') maker.enableFeature(google.picker.Feature.MULTISELECT_ENABLED);
+      maker
+        .setOAuthToken(token).setDeveloperKey(GOOGLE.key).setAppId(GOOGLE.app).setTitle(T(want ? DRIVE_WANT[want][1] : 'Choose images of your work'))
         .setCallback(async d => {
           if (d.action === google.picker.Action.CANCEL) return ok([]);
           if (d.action !== google.picker.Action.PICKED) return;
@@ -270,7 +328,7 @@ export function fromDrive(onProgress = () => {}) {
               const r = await fetch(`https://www.googleapis.com/drive/v3/files/${doc.id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
               if (!r.ok) throw new Error(r.status);
               const blob = await r.blob();
-              items.push({ title: String(doc.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim(), blob, preview: URL.createObjectURL(blob), source: 'drive' });
+              items.push({ name: String(doc.name || ''), title: String(doc.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim(), blob, preview: URL.createObjectURL(blob), source: 'drive' });
             } catch (e) { console.warn('drive', doc.name, e); }
           }
           ok(items);
@@ -294,7 +352,8 @@ export async function instagram(action) {
   return d;
 }
 // Instagram: the artist's own export ("Download your information", JSON). Its posts list each image and caption.
-export async function fromInstagramZip(file) {
+// (`want`: its videos too, each marked `video`)
+export async function fromInstagramZip(file, want) {
   if (!window.JSZip) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/jszip/jszip.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
   const zip = await window.JSZip.loadAsync(file);
   const fix = s => { try { return decodeURIComponent(escape(s)); } catch { return s; } };        // (its text is double-encoded)
@@ -305,24 +364,29 @@ export async function fromInstagramZip(file) {
     for (const post of Array.isArray(data) ? data : data.ig_posts || []) {
       const caption = fix(post.title || (post.media && post.media[0] && post.media[0].title) || '');
       for (const m of post.media || []) {
-        if (!/\.(jpe?g|png|webp|heic)$/i.test(m.uri || '') || seen.has(m.uri)) continue;
+        const video = /\.(mp4|mov)$/i.test(m.uri || '');
+        if (!(video ? want : /\.(jpe?g|png|webp|heic)$/i.test(m.uri || '')) || seen.has(m.uri)) continue;
         seen.add(m.uri);
         const f = zip.file(m.uri) || zip.file(Object.keys(zip.files).find(k => k.endsWith(m.uri)) || '');
-        if (f) items.push({ title: caption.split('\n')[0].split(/\s+[—–-]\s+|,\s/)[0].slice(0, 80), caption, size: (caption.match(/\d+(?:\.\d+)?\s*[x×X]\s*\d+(?:\.\d+)?/) || [''])[0], year: m.creation_timestamp ? String(new Date(m.creation_timestamp * 1000).getFullYear()) : '', blob: f, source: 'instagram' });
+        if (f) items.push({ title: caption.split('\n')[0].split(/\s+[—–-]\s+|,\s/)[0].slice(0, 80), caption, size: (caption.match(/\d+(?:\.\d+)?\s*[x×X]\s*\d+(?:\.\d+)?/) || [''])[0], year: m.creation_timestamp ? String(new Date(m.creation_timestamp * 1000).getFullYear()) : '', blob: f, source: 'instagram', video, name: m.uri.split('/').pop() });
       }
     }
   }
   // an export without the posts list (or in its HTML form): every image in its posts folder
+  if (want) {      // (its films, reels included, may be listed elsewhere or nowhere: every one in the file; they are taken out of it only when chosen)
+    for (const n of Object.keys(zip.files).filter(k => /media\/(posts|reels)\/.+\.(mp4|mov)$/i.test(k) && !items.some(x => k.endsWith(x.name)))) items.push({ title: '', blob: zip.file(n), video: true, name: n.split('/').pop() });
+    if (!items.some(x => !x.video)) for (const n of Object.keys(zip.files).filter(k => /media\/posts\/.+\.(jpe?g|png|webp)$/i.test(k))) items.push({ title: '', blob: zip.file(n), video: false, name: n.split('/').pop() });
+    return items;
+  }
   if (!items.length) for (const n of Object.keys(zip.files).filter(k => /media\/posts\/.+\.(jpe?g|png|webp)$/i.test(k))) items.push({ title: '', caption: '', blob: zip.file(n), source: 'instagram' });
   for (const it of items) { const b = await it.blob.async('blob'); it.blob = b; it.preview = URL.createObjectURL(b); }
   return items;
 }
 
 // --- 3D models (studio/design/sculpture-3d/CONTRACT.md) ------------------------------------------------------------------
-// A sculpture's photos (20-60), a short video, or a ready 3D file go to the artist's own folder in the works bucket
+// A sculpture's photos (add-work.js, SCAN), a short video, or a ready 3D file go to the artist's own folder in the works bucket
 // (<uid>/scan/<job>/...) and a model_jobs row asks the server to make the model; the pipeline writes the GLB (<uid>/models/<work>/model.glb) and
 // the work's model_status. A GLB from a scanner app needs no server: it is kept as it is and the viewer scales it to the work's height.
-export const MODEL_RULES = { photos: [20, 60], seconds: 60, videoMB: 50, fileMB: 50 };
 const MODEL_EXT = { glb: 'model.glb', usdz: 'model.usdz', obj: 'model.obj' };
 const failText = e => e?.message === 'network' ? T('The connection dropped. Tap again: nothing is lost.') : /size|large|exceed|too big/i.test(e?.message || '') ? T('That file is too large to send. Try fewer or smaller files.') : T(e?.message || 'That didn’t work.');
 // every change to the studio has reached the database (a new work must exist before a job can point at it)
@@ -432,7 +496,7 @@ export async function makeModel(w, source, files, size, progress = () => {}, res
         if (vid(f)) { inputs.push(await put(path, f, f.type || 'video/mp4', f, i)); continue; }
         tell(i, 0, 'prep');
         if (sent[path] === fkey(f)) { inputs.push(path); tell(i, 1); continue; }
-        const { blob } = await shrink(f, 2000, 0.86); inputs.push(await put(path, blob, 'image/jpeg', f, i));
+        const { blob } = await shrink(f, 2000, 0.86); inputs.push(await put(path, await keepLens(blob, f), 'image/jpeg', f, i));
       }
     } else { const e = ext(files[0]), k = no(files[0]) > 1 ? `-${no(files[0])}` : ''; inputs.push(await put(`${dir}/${(MODEL_EXT[e] || `model.${e}`).replace('.', k + '.')}`, files[0], 'application/octet-stream', files[0], 0)); }
     progress(0.98, { i: n - 1, n, name: '', file: 1, step: 'queue' });
@@ -452,6 +516,23 @@ export async function retryModel(w, size) {
   if (e2) throw e2;
   startBuild(c);
   return { modelStatus: 'queued', modelNote: '' };
+}
+// a scan that didn't become a model: its photos, already here, are copied inside the storage to the work's own (only a small copy of each is made
+// anew); the first is the work's main photo already. The work no longer waits for a model.
+export async function photosOfScan(w) {
+  const { c, user } = await session();
+  const { data: j } = await c.from('model_jobs').select('*').eq('work_id', w.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  const from = j && !j.inputs_deleted_at ? (j.inputs || []).filter(p => /\.jpg$/.test(p)).slice(1, 12) : [], out = [];
+  for (const path of from) {
+    const { data: blob } = await c.storage.from('tour-material').download(path); if (!blob) continue;
+    const id = crypto.randomUUID(), to = `${user.id}/${id}.jpg`, W = c.storage.from('works'), url = p => W.getPublicUrl(p).data.publicUrl;
+    const { error } = await c.storage.from('tour-material').copy(path, to, { destinationBucket: 'works' });
+    if (error) { out.push(await upload(blob)); continue; }
+    const s = await shrink(blob, 640, 0.82), { error: e2 } = await W.upload(`${user.id}/${id}-s.jpg`, s.blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    out.push({ image: url(to), thumb: e2 ? url(to) : url(`${user.id}/${id}-s.jpg`) });
+  }
+  const { error } = await c.from('works').update({ model_status: null }).eq('id', w.id); if (error) throw error;
+  return out.map(({ image, thumb }) => ({ image, thumb }));
 }
 // the pipeline may mark a finished model rough in the job's note: a note that starts with "draft" or "rough", or JSON with quality "draft"/"rough".
 // No mark (or nothing written yet) means ready.
