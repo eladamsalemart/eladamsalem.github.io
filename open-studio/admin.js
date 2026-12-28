@@ -396,9 +396,10 @@ function wireAgent(app, c) {
 async function walkShow(c, id) {
   const { data: r, error } = await c.from('virtual_shows').select('*').eq('id', id).single(); if (error) throw error;
   const [synth, { openSpace }] = await Promise.all([import('./space/synth.js'), import('./space/space.js')]);
-  const works = (r.works || []).map(w => ({ id: w.id, kind: w.kind === 'object' ? 'object' : 'work', title: w.title, image: w.image, thumb: w.thumb, width: w.width, height: w.height, depth: w.depth, year: w.year, medium: w.medium, artist: { name: '' }, category: w.category || '', ...(w.model ? { model: w.model } : {}), ...(w.video ? { video: w.video } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}) }));
-  const placements = Object.fromEntries((r.works || []).filter(w => w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }]));
-  const made = await synth.buildRoom({ title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, works, placements, plinths: r.plinths || [] }, u => u);
+  const { data: who } = await c.from('artists').select('name').eq('id', r.owner_id).maybeSingle(), by = (who && who.name) || '';
+  const works = (r.works || []).map(w => ({ ...w, kind: w.kind === 'object' ? 'object' : 'work', artist: { name: by } }));      // (whole: its frame, its 3D model and where it stands, its film)
+  const { hangOf } = await import('./space/hang-rules.js');      // (with its wall text, where and how the artist set it)
+  const made = await synth.buildRoom({ title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, works, ...hangOf(r), text: r.text || '', by }, u => u);
   await openSpace({ spec: made.spec, works, src: u => u, onClose: () => made.revoke() });
 }
 

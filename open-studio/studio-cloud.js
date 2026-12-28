@@ -2,6 +2,7 @@
 // their works (works, images in the "works" storage bucket, in a folder of their own) and the exhibitions they design
 // (virtual_shows). Row-level security lets each artist write only their own; a page is shown to visitors once
 // Open Studio approves it. artist.js keeps the same shape of studio (S) for the demo, in the browser.
+import { hangOf, withText } from './space/hang-rules.js';
 import { client } from './auth.js';
 import { t as T } from './i18n/i18n.js';
 import { videoOf, isFlat, photosOf } from './work-kinds.js';
@@ -25,8 +26,7 @@ export async function session() {
 const rowToWork = r => ({ id: r.id, title: r.title, year: r.year || '', medium: r.medium || '', width: r.width ?? '', height: r.height ?? '', depth: r.depth ?? '', kind: r.kind || 'work', category: r.category || '', modelPath: r.model_path || '', modelPoster: r.model_poster || '', modelStatus: r.model_status || '', modelNote: '', modelOk: 'model_ok_at' in r ? r.model_ok_at || '' : null, video: r.video || null, ...(r.photos && r.photos.length ? { photos: photosOf(r) } : {}), placement: r.placement || null, frame: r.frame || null,
   image: r.image, thumb: r.thumb || r.image, source: r.source || '', createdAt: r.created_at || '', framed: 'no', check: { W: 2000, H: 2000, long: 2000, mean: 120, clipped: 0, sharp: 0.5, backdrop: false } });
 const rowToShow = r => ({ id: r.id, title: r.title, room: r.room, paint: r.paint || '', centre: r.centre, text: r.text || '', status: r.status, note: r.note || '', slug: r.slug, onview: !!r.on_view, ord: r.art_ord ?? null,
-  works: (r.works || []).map(w => w.id), plinths: r.plinths || [],
-  placements: Object.fromEntries((r.works || []).filter(w => w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])) });
+  works: (r.works || []).map(w => w.id), ...hangOf(r) });
 
 // a past exhibition as the studio edits it (kept in artists.exhibitions)
 // (everything it carries is kept: the tour's material, note and dates once fell out here, and the next save wrote the exhibition back without them, 27.12)
@@ -177,7 +177,7 @@ async function push(S) {
         ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}),
         ...((v.placements || {})[w.id] || {}) }));
     const row = { id: v.id, owner_id: user.id, kind: 'artist', title: v.title || 'Untitled', room: v.room, paint: v.paint || null,
-      centre: +v.centre || 150, text: v.text || null, works, plinths: v.plinths || [], slug: v.slug || null, on_view: !!v.onview, art_ord: v.ord ?? null };
+      centre: +v.centre || 150, text: v.text || null, works, plinths: withText(v), slug: v.slug || null, on_view: !!v.onview, art_ord: v.ord ?? null };
     // (the status goes only when the artist changed it: an old page must never write back "pending" over an approval)
     if (!prev || prev.status !== v.status) row.status = ['published', 'pending', 'changes'].includes(v.status) ? v.status : 'draft';
     const { error } = await c.from('virtual_shows').upsert(row);
@@ -185,7 +185,7 @@ async function push(S) {
     // (read back: what Home and Shows show is this row, so it must be what the artist made)
     const { data: back } = await c.from('virtual_shows').select('title,room,works,plinths').eq('id', v.id).maybeSingle();
     const hung = list => (list || []).map(w => `${w.id}@${w.wall || ''}:${+w.a || 0}:${+w.y || 0}`).sort().join('|');
-    if (!back || back.title !== (v.title || 'Untitled') || (back.room || '') !== (v.room || '') || (back.plinths || []).length !== (v.plinths || []).length || hung(back.works) !== hung(works))
+    if (!back || back.title !== (v.title || 'Untitled') || (back.room || '') !== (v.room || '') || (back.plinths || []).length !== row.plinths.length || hung(back.works) !== hung(works))
       throw new Error(T('the cloud copy of this exhibition is not the one on your screen'));
   }
   const goneV = (was.virtual || []).filter(v => !(S.virtual || []).some(x => x.id === v.id)).map(v => v.id);

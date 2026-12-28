@@ -325,14 +325,15 @@ function designer(id, onview = false) {
 async function fitNote(app, v) {
   const el = app.querySelector('#vxFit');
   if (!el || !v.works.length) return;
-  const { sizeOf, hang } = await synth();
-  const ws = v.works.map(workOf).filter(Boolean);
-  const sized = await Promise.all(ws.map(async w => ({ work: w, ...(await sizeOf(w, srcOf)) })));
+  const { sizeOf, hang, isObject } = await synth();
+  const ws = v.works.map(workOf).filter(Boolean).map(shapeWork).filter(w => videoOf(w) || !isObject(w)), pl = v.placements || {};      // (a sculpture stands on the floor: it takes no wall)
+  if (!ws.length) return;
+  const sized = await Promise.all(ws.map(async w => ({ work: w, ...(await sizeOf(w, u => u)), at: pl[w.id] || null })));
   if (!app.contains(el)) return;
   if (!ROOMS[v.room]) { el.textContent = T('Choose a space above, and the works are hung in it.'); return; }
-  const { left } = hang({ room: v.room, centre: v.centre }, sized);
+  const { left } = hang({ room: v.room, centre: v.centre, plinths: v.plinths }, sized);
   const guessed = sized.filter(x => x.guessed).length;
-  el.textContent = (left.length ? T('{a} of {n} works fit on the walls of the {room}: choose a larger room, or fewer works.', { a: ws.length - left.length, n: ws.length, room: roomName(v.room) }) : T('All {n} works fit on the walls, with room to breathe.', { n: ws.length }))
+  el.textContent = (left.length ? T('{a} of {n} works fit on the walls of the {room}: choose a larger room, or fewer works.', { a: ws.length - left.length, n: ws.length, room: roomName(v.room) }) + ' ' + T('No wall for: {names}.', { names: left.map(x => x.work.title).join(', ') }) : T('All {n} works fit on the walls, with room to breathe.', { n: ws.length }))
     + (guessed ? T(' {n} without a size: hung at about 90 cm; add their sizes in Works.', { n: guessed }) : '');
   el.classList.toggle('warn', !!left.length);
 }
@@ -348,7 +349,7 @@ const SCULPT = /sculpt|object|ceramic|installation/i, CLAY = /ceramic|clay|porce
 const shapeWork = w => ({ id: w.id, kind: isFlat(w) ? 'work' : w.modelPath || SCULPT.test(w.category || '') || (+w.depth > 0 && !FLAT.test(w.medium || '')) || (!w.category && !FLAT.test(w.medium || '') && CLAY.test(w.medium || '')) ? 'object' : w.kind, title: w.title, image: srcOf(w.image), width: w.width, height: w.height, pairs: w.width && w.height ? [[+w.height, +w.width]] : [],
   year: w.year, medium: w.medium, artist: { name: S.artist.name }, depth: w.depth,
   category: w.category || '', ...(videoOf(w) ? { video: videoOf(w) } : {}),
-  ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(needs3d(w) ? { need3d: needs3d(w), need3dText: needs3dText(needs3d(w)) } : {}) });
+  ...(w.modelPath && !isFlat(w) ? { model: pubUrl(w.modelPath), modelPoster: pubUrl(w.modelPoster || '') } : {}), ...(w.placement ? { placement: w.placement } : {}), ...(w.frame ? { frame: w.frame } : {}), ...(needs3d(w) ? { need3d: needs3d(w), need3dText: needs3dText(needs3d(w)) } : {}) });
 // the hang editor: inside the walkable room the artist adds, removes and places the works and plinths
 async function hangIn(v, done, add) {
   const [{ openHangEditor }, { openSpace }, { wallTextImage, WALL_TEXT }] = await Promise.all([import('./space/hang-editor.js'), import('./space/space.js'), synth()]);

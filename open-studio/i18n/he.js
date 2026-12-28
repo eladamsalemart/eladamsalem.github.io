@@ -815,4 +815,10 @@ export default {
   'Save link': 'שמירת הקישור', 'Link saved': 'הקישור נשמר', 'Only English letters, numbers and hyphens (not first or last).': 'רק אותיות באנגלית, ספרות ומקפים (לא בהתחלה או בסוף).',
   'Between 3 and 50 characters.': 'בין 3 ל־50 תווים.', 'That word is kept for the app. Try another.': 'המילה הזאת שמורה לאפליקציה. כדאי לבחור אחרת.',
   'This link is taken. Try another.': 'הקישור הזה תפוס. כדאי לבחור אחר.', "The link couldn't be changed. Try again.": 'לא הצלחנו לשנות את הקישור. אפשר לנסות שוב.', 'Your link is fixed now: it is already out.': 'הקישור כבר קבוע: הוא כבר בחוץ.',
+  // the rooms (28.12)
+  'In the exhibition, not on its walls': 'חלק מהתערוכה, בלי מקום על הקירות', 'No wall for: {names}.': 'אין קיר בשביל: {names}.',
+  'One more work has no place either.': 'גם לעוד עבודה אחת אין מקום.', '{n} more works have no place either.': 'גם לעוד {n} עבודות אין מקום.',
+  '“{t}” is taller than these walls. Check its size, or choose a room with higher walls.': '״{t}״ גבוהה מהקירות כאן. בודקים את המידות, או בוחרים חדר עם קירות גבוהים יותר.',
+  '“{t}” is wider than any wall here. Check its size, or choose a larger room.': '״{t}״ רחבה מכל קיר כאן. בודקים את המידות, או בוחרים חדר גדול יותר.',
+  'No free wall is left for “{t}”. Take a work off, stand a wall in the room, or choose a larger room.': 'לא נשאר קיר פנוי בשביל ״{t}״. מורידים עבודה, מעמידים קיר בחדר, או בוחרים חדר גדול יותר.',
 };

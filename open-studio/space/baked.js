@@ -53,16 +53,26 @@ export function fitSlots(slotsJson, doorWall, n) {
 
 // the spec app.js hands to openSpace for a virtual show, or null when the flag is off or no baked room takes the whole show (n works).
 // ?baked=<name> names the room; plain ?baked takes the show's own room, else the first template that has (or can make) a slot for every work.
-export async function bakedSpec(virtual, n = 0) {
+// What a bake can't carry: a show made in the app (its artist hung it, and saw it, in the drawn room), its own places, wall text, plinths or standing
+// walls, another paint than the bake's, a frame, an object. Such a show opens in the very room its artist saw (28.12: visitors got a bare baked room,
+// a 391 x 260 painting at 200 x 133). `virtual.id` is the show's row in the database: only the house's own two demo shows have none.
+const BAKED_PAINT = { 'white-cube': 'white', 'long-hall': 'bone' };
+export const bakeCarries = (v, works = [], name = v.room) => !v.id && !Object.keys(v.placements || {}).length && !(v.plinths || []).length && (!v.paint || v.paint === BAKED_PAINT[name])
+  && !works.some(w => w && (w.model || w.frame || w.placement));
+export async function bakedSpec(virtual, works = 0, src = u => u) {
+  const list = Array.isArray(works) ? works.filter(w => w && w.image) : null; let n = list ? list.length : works;
   n = Math.min(n, +(/[?&]bakedn=(\d+)/.exec(location.search) || [])[1] || n);      // (?bakedn=N: the first N works only, for a room check)
   // the artist's own room is never swapped for a bake (owner notes 74 and 80, 23.12: Nana's glass pavilion opened as a white cube, with none of
   // its walls or walking). Visitors get a bake only of the very room the show names; every other room is drawn (synth.js), as in the museum.
   const name1 = bakedName(virtual.room), asked = /[?&]baked=[^&#]/.test(location.search);      // (?baked=vault names one room)
   if (!name1 || !/^[\w-]+$/.test(name1) || !(asked || BAKED_DEFAULT.includes(name1))) return null;
+  if (!asked && list && !bakeCarries(virtual, list, name1)) return null;
   const names = [name1];
   for (const name of names) {
     const [sj, st] = await Promise.all([`${name}/slots.json`, `${name}/stops.json`].map(u => fetch(new URL(u, TEMPLATES)).then(r => r.ok ? r.json() : null).catch(() => null)));
-    if (!sj) continue; if (!fitSlots(sj, st && st.door && st.door.wall, n)) continue;
+    if (!sj) continue; const slots = fitSlots(sj, st && st.door && st.door.wall, n); if (!slots) continue;
+    // every work at its true size, or not here at all
+    if (!asked && list) { const { sizeOf } = await import('./synth.js'), z = await Promise.all(list.slice(0, n).map(w => sizeOf(w, src))); if (z.some((s, i) => { const m = slots[i].max || [slots[i].maxW, slots[i].maxH]; return s.w > m[0] * 100 + 1 || s.h > m[1] * 100 + 1; })) return null; }
     return { bakedTemplate: name, title: virtual.title || T('Virtual exhibition'), source: T('A virtual room, baked in real light'), room: {}, views: [], works: n };
   }
   return null;
@@ -233,16 +243,17 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     sh.position.set(0.012, -0.03, -0.006); sh.renderOrder = 1; g.add(sh);
     // this work's own light pool on the wall (the shells are baked with an even wash only, so a pool always follows its work): warm, soft, brightest above the work
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(pw * 2.5, 2.0), Math.max(ph * 2.2, 1.6) + 0.8), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    if (stops.pools !== 'baked') {                       // and the pool that falls on the floor below it
+    if (stops.pools !== 'baked' && !film) {                       // and the pool that falls on the floor below it
       const fp = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(pw * 1.5, 1.6), 2.4), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       fp.rotation.x = -Math.PI / 2; fp.rotation.z = Math.atan2(n.x, n.z); fp.position.set(c.x + n.x * 1.2, 0.035, c.z + n.z * 1.2); fp.renderOrder = 3; group.add(fp);
     }
     pool.position.set(0, ph * 0.22, -0.009); pool.renderOrder = 1; if (stops.pools !== 'baked') g.add(pool);       // (a shell still baked with its own pools, the vault until its re-bake: none drawn)
+    if (film) { sh.visible = false; pool.visible = false; const G = PJ.filmGlow({ THREE, U: film.U, poster: map, w: pw, h: ph, y: c.y, z: 0 }), ux = Math.cos(g.rotation.y), uz = -Math.sin(g.rotation.y), end = s => Math.min(ux * s > 0.5 ? R.x1 - c.x : ux * s < -0.5 ? c.x - R.x0 : 99, uz * s > 0.5 ? R.z1 - c.z : uz * s < -0.5 ? c.z - R.z0 : 99); G.set(c.y, end(-1), end(1), R.height ? R.height - c.y : 99, c.y - 0.1); g.add(G.wall, G.floor); }      // (light on the wall, not a canvas: no body, no frame, no shadow, only the glow it throws)
     const fw = 0.018, fd = 0.028, bars = [[0, ph / 2 + fw / 2, pw + 2 * fw, fw], [pw / 2 + fw / 2, 0, fw, ph], [0, -ph / 2 - fw / 2, pw + 2 * fw, fw], [-pw / 2 - fw / 2, 0, fw, ph]];
-    if (film) { const e = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.024), new THREE.MeshBasicMaterial({ color: 0xa9a9a6, toneMapped: false })); e.position.z = -0.0125; g.position.addScaledVector(n, 0.014); g.add(e); }      // (a film's thin bare panel, no frame)
+    if (film) g.position.copy(c).addScaledVector(n, 0.006);
     else if (slotsJson.frames !== 'baked') bars.forEach(([x, y, w2, h2], j) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, fd), new THREE.MeshBasicMaterial({ color: frameCols[j], toneMapped: false })); b.position.set(x, y, fd / 2 - 0.004); g.add(b); });
     const dist = Math.max(1.9, Math.min(3.1, Math.max(pw, ph) * 1.8));
-    pieces[i] = { i, w, slot, film, pic, mat, map, U, group: g, size: { w: s.w * k, h: s.h * k }, aspect: s.w / s.h, centre: c, normal: n, dist, guessed: !!s.guessed, tint: mat.color }; dirty = true;
+    pieces[i] = { i, w, slot, film, pic, mat, map, U, group: g, size: { w: s.w * k, h: s.h * k }, typed: s.typed || null, aspect: s.w / s.h, centre: c, normal: n, dist, guessed: !!s.guessed, tint: mat.color }; dirty = true;
   })).then(() => { stats.pieces = pieces.filter(Boolean).length; dirty = true; });
 
   // ---- where we stand and where we look
@@ -284,7 +295,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     return best ? new THREE.Vector3(best.x, 1.45, best.z) : new THREE.Vector3((R.x0 + R.x1) / 2, 1.4, (R.z0 + R.z1) / 2);
   }
   const caption = (a, b) => { t1.textContent = a || ''; t2.textContent = b || ''; cap.classList.toggle('on', !!a); };
-  const dims = p => `${Math.round(p.size.w)} × ${Math.round(p.size.h)} cm`;
+  const dims = p => `${(p.typed ? [p.typed[1], p.typed[0]] : [Math.round(p.size.h), Math.round(p.size.w)]).join(' × ')} ${T('cm')}`;      // (height × width, as typed: one order everywhere)
   const byline = w => [w.artist && (w.artist.name || w.artist), w.year].filter(Boolean).join(', ');
   const standOf = p => clampTarget(p.centre.clone().addScaledVector(p.normal, p.dist));
 
@@ -381,7 +392,7 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     if (zoomOpen || zbusy) return; const p = pieces[i]; zbusy = true; zi = i;
     const w = p.w, b = onWall(p), fr = frameRect(p.aspect);
     card.querySelector('h1').textContent = w.title || ''; card.querySelector('.by').textContent = byline(w);
-    Z.querySelector('.m1').textContent = [w.medium || w.materials, `${Math.round(p.size.w)} × ${Math.round(p.size.h)} cm`].filter(Boolean).join(' · ');
+    Z.querySelector('.m1').textContent = [w.medium || w.materials, dims(p)].filter(Boolean).join(' · ');
     Z.querySelector('.m2').textContent = w.dzi ? T('Deep zoom image') : T('Full-resolution image');
     hint.textContent = T('Pinch to look closer'); touched = false; revealed = false; ghostDone = false;
     gimg.src = src(w.image); ghost.hidden = false; ghost.style.width = b.w + 'px'; ghost.style.height = b.h + 'px'; ghost.style.transition = 'none'; ghost.style.transform = `translate(${b.x}px,${b.y}px) scale(1)`;
@@ -432,7 +443,9 @@ export async function openBaked({ spec, works, src, onClose, onOpenWork }) {
     dead = true; if (films) films.stop(); renderer.setAnimationLoop(null); removeEventListener('resize', resize); removeEventListener('keydown', onKey);
     if (zv) { try { zv.destroy(); } catch (e) { /* gone */ } }
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
-    renderer.dispose(); root.remove();
+    // (as in space.js: dispose() alone keeps the graphics context and every picture in it)
+    floorMirror.dispose(); renderer.domElement.addEventListener('webglcontextlost', e => e.stopImmediatePropagation(), { capture: true });
+    renderer.dispose(); renderer.forceContextLoss(); root.remove(); if (window.__baked === hooks) window.__baked = null;
   }
   const close = () => { stop(); onClose && onClose(); };
   $('.sv-x').onclick = close;

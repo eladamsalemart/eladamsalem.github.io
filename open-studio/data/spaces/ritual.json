@@ -1,7 +1,7 @@
 {
  "version": 2,
  "title": "Ritual",
- "generated": "2026-11-24",
+ "generated": "2026-12-28",
  "source": "Built from 6 installation photos",
  "room": {
   "x0": -8.821,
@@ -1211,6 +1211,16 @@
    "rule": "wall_diff",
    "value": 1.833,
    "passed": true
+  },
+  {
+   "rule": "openings_open",
+   "value": 0.0,
+   "passed": true
+  },
+  {
+   "rule": "ceiling_clean",
+   "value": 0.0,
+   "passed": true
   }
  ],
  "inspection": [
@@ -1218,6 +1228,11 @@
    "rule": "opens",
    "passed": true,
    "why": "נפתח בלי שגיאות וכל הקבצים נטענים"
+  },
+  {
+   "rule": "published_files",
+   "passed": true,
+   "why": "כל הקבצים של החלל יהיו גם באתר"
   },
   {
    "rule": "on_wall",
@@ -1292,12 +1307,17 @@
   {
    "rule": "phone",
    "passed": true,
-   "why": "בטלפון: כל העבודות בכל עצירה, 139 MB תמונות בזיכרון"
+   "why": "בטלפון: כל העבודות בכל עצירה, 151 MB תמונות בזיכרון"
   },
   {
    "rule": "photo_match",
    "passed": true,
-   "why": "צורת החדר תואמת לצילומים (כל צילום נבדק מול האחרים: 0.77)"
+   "why": "צורת החדר תואמת לצילומים (כל צילום נבדק מול האחרים: 0.78)"
+  },
+  {
+   "rule": "ceiling_tone",
+   "passed": true,
+   "why": "התקרה בצבע אחד, בלי משולשים כהים"
   },
   {
    "rule": "floor",

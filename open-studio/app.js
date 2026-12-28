@@ -5,6 +5,7 @@
 import { cvDoc, cvHas } from './cv.js';
 import { artHere, mapArt, artSnapshot } from './space/art.js';      // (the artists' pictures from the site itself, not from Supabase)
 import { videoOf, isFlat, photosOf, playerHtml, videoMark, newestFirst, mountPlayers, clock, viewOf, sectionsOf, kindTitle } from './work-kinds.js';      // (a video work: its still, its player, the link to the whole of it)
+import { hangOf } from './space/hang-rules.js';
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer is read only when one opens)
 import { t as T, isHe, loc, arrow, bdi, medium as MED, cmText } from './i18n/i18n.js';      // (T: English is the key; Hebrew comes from i18n/he.js, loaded only when Hebrew is on)
 
@@ -41,25 +42,31 @@ async function loadData() {
   return { settings, works, exhibitions, objects, cv, studio, spaces, thumbs, world, virtual, community };
 }
 // (the fresh answer, as a promise: the museum waits for it before it hangs its houses, see enterStreet)
-let communityFresh = null, communityAsk = 0;
+let communityFresh = null, communityAsk = 0, communityState = 'asking', D = null;      // (asking | kept: this phone's own copy | live: the database's answer | failed)
+// (what was asked for is known now: a page that was waiting for it is drawn, or says that it doesn't exist)
+const settle = s => { communityState = s; if (document.querySelector('[data-opening]')) render(); };
 const FRESH_MS = 600000, WAIT_MS = 120000, stored = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const LISTS = /^#?\/?$|^#\/(artists|shows|search|map)$|^#\/(artist|exhibition)\//;
 function freshCommunity(d, force) {
   // (asked for at most every ten minutes: until then the phone's last copy is the answer. After the artist saves, `force` asks at once)
   // (a video that waits for the site's own copy is asked about again sooner)
   const wait = d.community && (d.community.works || []).some(w => w.video && w.video.waiting) ? WAIT_MS : FRESH_MS;
-  if (!force && d.community && Date.now() - +(stored('os-community-at') || 0) < wait) return communityFresh = Promise.resolve();
-  const ask = ++communityAsk;
+  D = d;
+  if (!force && !document.querySelector('[data-opening]') && d.community && Date.now() - +(stored('os-community-at') || 0) < wait) { communityState = 'kept'; return communityFresh = Promise.resolve(); }
+  const ask = ++communityAsk; communityState = 'asking';
+  // (a phone with nothing yet: the site's own last copy comes at once, from beside the app; the database's answer follows and corrects it)
+  if (!d.community) Promise.all([artSnapshot(), artHere()]).then(([c, here]) => { if (ask !== communityAsk || d.community || communityState !== 'asking') return; d.community = onSite(c, here); M = buildModel(d); if (LISTS.test(location.hash || '#/') && !openSpaceView && !entering) render(); }).catch(() => {});
   // (a first visit while the database doesn't answer: the site's own last copy, not kept as fresh, so the next opening asks again)
   let live = true;
   return communityFresh = communityData().catch(async x => { if (d.community && d.community.artists && d.community.artists.length) throw x; live = false; return onSite(await artSnapshot(), await artHere()); }).then(c => {
     if (ask !== communityAsk) return;      // (a later question is on its way: this answer may be from before the artist's save)
     const was = JSON.stringify(d.community || { artists: [], works: [], shows: [] }), now = JSON.stringify(c);
     try { localStorage.setItem('os-community', now); if (live) localStorage.setItem('os-community-at', Date.now()); } catch {}
-    if (now === was) return;
-    d.community = c; M = buildModel(d);
+    if (now === was) return settle(live ? 'live' : 'failed');
+    d.community = c; M = buildModel(d); communityState = live ? 'live' : 'failed';
     // (the page being read isn't pulled from under the reader: only a list that can show the new ones is redrawn)
-    if (/^#?\/?$|^#\/(artists|shows|search|map)$|^#\/(artist|exhibition)\//.test(location.hash || '#/') && !openSpaceView) render();
-  }).catch(e => console.warn('community', e));
+    if (LISTS.test(location.hash || '#/') && !openSpaceView && !entering) render(); else settle(communityState);
+  }).catch(e => { console.warn('community', e); if (ask === communityAsk) settle('failed'); });
 }
 const DB = 'https://hlpzqeosdavfuzjgpwhy.supabase.co/rest/v1/', DB_KEY = 'sb_publishable_VKboaeE8UE3iwVKhyr4FSA_faDO17fu';
 const onSite = (c, here) => { const mine = (signedIn() || {}).id, o = mapArt({ ...c, works: c.works.map(w => ({ ...w, ...(w.photos ? { photos: photosOf(w) } : {}), ...(w.model_path ? { model_path: pubUrl(w.model_path), model_poster: pubUrl(w.model_poster || '') } : {}), ...(w.video ? { video: { ...w.video, src: pubUrl(w.video.src || ''), poster: pubUrl(w.video.poster || '') } } : {}) })) }, here);
@@ -214,7 +221,7 @@ const showOf = m => v => {
     room: v.room, paint: v.paint, centre: v.centre, onview: !!v.on_view, start: v.starts || made.slice(0, 10), end: v.ends || `${+made.slice(0, 4) + 1}${made.slice(4, 10)}`,
     text: v.text ? v.text.split(/\n\s*\n/) : [], works: keys,
     // where the artist hung each work (wall, a, y) and stood the plinths: the room hangs the rest itself
-    placements: Object.fromEntries((v.works || []).filter(w => w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])), plinths: v.plinths || [] };
+    ...hangOf(v) };
 };
 
 // a virtual exhibition is an online show whose room is drawn here (space/synth.js) around the works it hangs
@@ -952,7 +959,7 @@ const legalFoot = (kind, slug, label) => `<p class="lf"><button type="button" da
 function artistPage(slug) {
   let a = M.artists.find(x => x.slug === slug);
   if (a && a.alias) a = M.artist;
-  if (!a) return notFound();
+  if (!a) return missing('by', slug);
   const shows = showsOf(a), works = worksOf(a);
   const real = shows.filter(e => e.kind !== 'online'), virt = shows.filter(e => e.kind === 'online');       // (real: held in a place; virtual: exists only here)
   const live = real.find(e => status(e) !== 'past'), last = real[0] || shows[0];
@@ -1018,7 +1025,7 @@ const exhibitionOf = slug => M.exhibitions.find(x => x.slug === slug) || (M.spac
 
 function exhibition(slug) {
   const e = exhibitionOf(slug);
-  if (!e) return notFound();
+  if (!e) return missing('s', slug);
   if (e.space) window.shareLink('s', e.slug, `/exhibition/${e.slug}`);
   return `<div class="wrap gut">
     <div class="album">
@@ -1044,7 +1051,7 @@ function exhibition(slug) {
 
 function work(slug) {
   const w = M.works.find(x => x.slug === slug);
-  if (!w) return notFound();
+  if (!w) return missing('w', slug);
   const ex = exOf(w);
   const seq = ex ? ex.works : M.works, idx = seq.indexOf(w), prev = seq[idx - 1], next = seq[idx + 1];
   const main = `<button type="button" ${w.video ? 'hidden ' : ''}${w.model ? `data-view3d="${w.slug}" aria-label="${T('View {title} in 3D', { title: esc(w.title) })}"` : `data-zoom="${esc(src(w.image))}" aria-label="${T('Zoom into {title}', { title: esc(w.title) })}"`}>${im(w.image, w.title, 'loading="eager"', '100vw')}</button>`, pill = `${w.model ? `<button type="button" class="v3pill" data-view3d="${w.slug}">${CUBE}<span>${T('Turn it in 3D')}</span></button>` : ''}`, more = !w.video && w.photos || [];
@@ -1138,7 +1145,7 @@ function about() {
 
 function aboutOf(slug) {
   const a = M.artists.find(x => x.slug === slug);
-  if (!a) return notFound();
+  if (!a) return missing('by', slug);
   if (a === M.artist) return about();
   return `<div class="wrap gut"><div class="about">
     ${a.portrait ? `<div style="display:grid;gap:10px">${im(a.portrait, a.name)}<div class="k">${esc([a.name, a.city].filter(Boolean).join(' · '))}</div></div>` : ''}
@@ -1185,7 +1192,7 @@ function places() {
 
 function placePage(slug) {
   const c = M.cities.find(x => x.slug === slug);
-  if (!c) return notFound();
+  if (!c) return missing('p', slug);
   const shows = M.exhibitions.filter(e => e.city === c.name), artists = M.artists.filter(a => a.city === c.name);
   return `<div class="wrap gut">
     <div class="ex-head"><h1>${esc(c.name)}</h1><div class="k">${T('Place')} · ${esc(T(c.country, null, 'country'))}</div></div>
@@ -1344,6 +1351,20 @@ function openArtMap(el) {
 }
 
 const notFound = () => `<div class="wrap gut loading"><p>${T('This page doesn\'t exist. <a href="#/">Back to Home</a>')}</p></div>`;
+// A link to something this phone doesn't have yet (a first visit: the artists and their shows are still on their way). Until they are in, the page says
+// what is opening, by its own name and picture (cards.json, written with the share pages at every publish); "doesn't exist" only once that is known, and
+// "couldn't be loaded" when nobody answered. 28.12: a visitor on 4G read "This page doesn't exist" for seconds.
+let cards = null;
+const opening = (title, image) => `<div class="wrap gut opening" data-opening role="status">${image ? `<img src="${esc(image)}" alt="">` : '<i></i>'}<b dir="auto">${esc(title || '')}</b><span>${T('Opening…')}</span></div>`;
+function missing(dir, slug) {
+  if (communityState === 'live') return notFound();
+  if (communityState === 'failed') return `<div class="wrap gut loading" data-failed><p>${T('The content couldn\'t be loaded. Refresh to try again.')}</p></div>`;
+  if (communityState === 'kept' && D) freshCommunity(D, true);
+  (cards || (cards = fetch('cards.json').then(r => r.ok ? r.json() : {}).catch(() => ({})))).then(l => {
+    const c = (l[dir] || {})[decodeURIComponent(slug)], el = document.querySelector('[data-opening]'); if (!c || !el || el.querySelector('b').textContent) return;
+    el.querySelector('b').textContent = c[0]; if (c[1]) { const i = new Image(); i.alt = ''; i.onload = () => { const was = el.querySelector('i'); if (was) was.replaceWith(i); }; i.src = c[1]; } });
+  return opening();
+}
 
 // --- router ----------------------------------------------------------------
 const routes = [
@@ -1357,8 +1378,8 @@ const routes = [
   [/^#\/place\/([^/]+)$/, m => placePage(m[1]), 'map'],
   [/^#\/artist\/([^/]+)$/, m => artistPage(m[1]), 'artists'],
   [/^#\/artist\/([^/]+)\/about$/, m => aboutOf(m[1]), 'artists'],
-  [/^#\/artist\/([^/]+)\/works\/?$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? allWorks(null, a) : notFound(); }],
-  [/^#\/artist\/([^/]+)\/works\/([^/]+)$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? allWorks(decodeURIComponent(m[2]), a) : notFound(); }],
+  [/^#\/artist\/([^/]+)\/works\/?$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? allWorks(null, a) : missing('by', m[1]); }],
+  [/^#\/artist\/([^/]+)\/works\/([^/]+)$/, m => { const a = M.artists.find(x => x.slug === m[1]); return a ? allWorks(decodeURIComponent(m[2]), a) : missing('by', m[1]); }],
   [/^#\/works\/?$/, () => allWorks()],
   [/^#\/works\/([^/]+)$/, m => allWorks(decodeURIComponent(m[1]))],
   [/^#\/work\/([^/]+)$/, m => work(m[1])],
@@ -1464,9 +1485,9 @@ function render() {
     if (openSpaceView) { openSpaceView.close(); openSpaceView = null; }
     if (artMap) { artMap.remove(); artMap = null; }
     if (!app.firstElementChild) app.innerHTML = '<div class="wrap gut"></div>';      // (opened from a link: an empty page behind the tour, so leaving it has somewhere to go)
-    const v = document.createElement('div'); v.id = 'tour-veil'; v.setAttribute('aria-hidden', 'true');
-    v.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;font:15px/1.4 system-ui,sans-serif;letter-spacing:.02em;' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'background:#171613;color:#b9b3a6' : 'background:#EFE9DD;color:#6f6a5e');
-    v.textContent = T('Opening the room…'); document.body.appendChild(v);
+    const v = document.createElement('div'); v.id = 'tour-veil';
+    v.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--wall,#EFE9DD);color:var(--ink,#1B1A17)';
+    v.innerHTML = opening(se.virtual.title, src(se.images[0] || '')).replace(' data-opening', ''); document.body.appendChild(v);      // (the show's own name and picture, until its room stands)
     rememberHash(hash); enterSpace(sx[1]); return;
   }
   if (rv && rv[1] === 'me') { location.replace('#/studio'); return; }       // (an artist's own page is their studio)
@@ -1555,19 +1576,20 @@ function render() {
 }
 
 // the 3D room opens over the exhibition page; leaving it returns to the page
-let openSpaceView = null;
+let openSpaceView = null, entering = 0;      // (entering: a room is being made: news of the shows must not start it again)
 async function enterSpace(slug) {
   const e = exhibitionOf(slug), veil = () => { const v = document.getElementById('tour-veil'); if (v) v.remove(); };
   if (!e || !e.space) return veil();
-  try { await enterSpace2(slug, e); } finally { veil(); }
+  entering++; try { await enterSpace2(slug, e); } finally { entering--; veil(); }
 }
 async function enterSpace2(slug, e) {
+  const here = location.hash;
   const openSpace = window.__openSpace || (await import('./space/space.js')).openSpace;
   // a virtual room is drawn here, around the show's works, before it opens
   let spec = e.space, made = null;
   if (e.space.virtual) {
     await freshShow(e);
-    const bk = /[?&]synth(?:=|&|#|$)/.test(location.search) || (e.works || []).some(w => w && (w.model || (w.placement && w.placement.on === 'shelf'))) ? null : await (await import('./space/baked.js')).bakedSpec(e.space.virtual, (e.works || []).filter(w => w && w.image).length);      // a room with a bake opens baked (owner, 10.12); ?synth: the drawn room
+    const bk = await (await import('./space/baked.js')).bakedSpec({ ...e.space.virtual, id: e.virtual && e.virtual.id }, e.works || [], src);      // (a bake opens only for a show it carries whole, every work at its true size: what the artist hung and saw is what every visitor gets; ?synth: the drawn room)
     if (bk) spec = bk; else { made = await (await import('./space/synth.js')).buildRoom({ ...e.space.virtual, works: e.works }, src); spec = made.spec; }
   }
   openSpaceView = await openSpace({
@@ -1583,6 +1605,7 @@ async function enterSpace2(slug, e) {
     onOpenWork: w => { location.hash = `#/work/${w.slug}`; },
   });
   window.__spaceView = openSpaceView;
+  if (location.hash !== here) { openSpaceView.close(); openSpaceView = null; if (made) made.revoke(); }      // (the visitor went back while the room was being made)
 }
 
 // the museum street (space/synth.js buildStreet): one long walk indoors, a room off it for each virtual or online show, each with a
@@ -1591,11 +1614,10 @@ async function enterSpace2(slug, e) {
 async function freshShow(e) {
   const x = e.virtual; if (!x || !x.id) return;
   try {
-    const r = await fetch(`${DB}virtual_shows?id=eq.${x.id}&select=title,room,paint,centre,works,plinths`, { headers: { apikey: DB_KEY }, signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
+    const r = await fetch(`${DB}virtual_shows?id=eq.${x.id}&select=title,room,paint,centre,text,works,plinths`, { headers: { apikey: DB_KEY }, signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
     const [v] = r.ok ? await r.json() : []; if (!v) return;
     const works = (v.works || []).map(w => M.works.find(k => k.id === w.id)).filter(Boolean);
-    const sv = e.space.virtual; Object.assign(sv, { title: v.title, room: v.room, paint: v.paint, centre: v.centre, plinths: v.plinths || [],
-      placements: Object.fromEntries((v.works || []).filter(w => w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])) });
+    const sv = e.space.virtual; Object.assign(sv, { title: v.title, room: v.room, paint: v.paint, centre: v.centre, text: v.text || '', ...hangOf(v) });
     if (works.length) e.works = works;
   } catch (er) { console.warn('freshShow', er); }
 }

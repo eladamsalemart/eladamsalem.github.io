@@ -1,6 +1,7 @@
-// Video art on a wall (27.12, studio/design/add-work-kinds/CONTRACT.md; the owner: "like a painting, simply as a video on the wall"). A film is a flat work:
-// a thin bare panel hung, moved, lit and tapped as a painting is (synth.js, space.js, baked.js). This module only puts its moving picture on that
-// panel: the poster is the painting, and the film fades in over it in the same shader (FILM_HEAD, FILM_BODY). No draw is added.
+// Video art on a wall (27.12, studio/design/add-work-kinds/CONTRACT.md; the owner: "A video is not a canvas. It should be flat on the wall, as if projected
+// on the wall."). A film is hung, moved and tapped as a painting is, but it has no body: a picture in the plane of the wall, no edge, no frame, no shadow, and a
+// faint glow of its own light on the wall and the floor round it (filmGlow) (synth.js, space.js, baked.js). This module only puts its moving picture
+// there: the poster is the painting, and the film fades in over it in the same shader (FILM_HEAD, FILM_BODY). No draw is added.
 //
 // An iPhone decodes ONE film at a time here, by construction: there is one <video> element for the whole room, given to the nearest film
 // (within NEAR metres, from its front, in view, no wall between). It is blessed in the visitor's first touch (load() inside the gesture), so later
@@ -18,6 +19,33 @@ const NEAR = 8, LEAVE = 9.5, FPS = 30;
 // the shader's part: `c` is the poster's colour (linear), the film goes over it by filmMix
 export const FILM_HEAD = 'uniform sampler2D film; uniform float filmMix;\n';
 export const FILM_BODY = (c, uv) => `if (filmMix > 0.001) { vec3 fc = texture2D(film, ${uv}).rgb; fc = mix(fc / 12.92, pow((max(fc, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), step(0.04045, fc)); ${c} = mix(${c}, fc, filmMix); }\n`;
+
+// The light a film throws: one soft sheet on the wall round it, one on the floor before it, in the colours of the picture's own near edge (the poster's, then the
+// film's). Laid as light is on a bright wall: it never burns it out (new = old + glow x (1 - old)). Both are children of the film's own group (its picture's plane at
+// z), so the hang editor moves them with it; clip(l, r, up, down) are the metres of bare wall there are beside its middle: the glow ends where the wall does.
+const GLOW_WALL = 0.8, GLOW_FLOOR = 1.9;
+export function filmGlow({ THREE, U, poster, w, h, y, z = 0, floorY = 0.008 }) {
+  const uP = { value: poster }, uB = { value: new THREE.Vector4(-99, 99, 99, -99) }, hf = { value: new THREE.Vector2(w / 2, h / 2) };
+  const make = (floor, gw, gh) => {
+    const m = new THREE.ShaderMaterial({ uniforms: { ...U, uP, uB, hf }, side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D uP; uniform sampler2D film; uniform float filmMix; uniform vec4 uB; uniform vec2 hf; varying vec2 vP;
+        vec3 at(vec2 uv) { uv = clamp(uv, 0.04, 0.96); vec3 p = texture2D(uP, uv, 5.0).rgb; if (filmMix > 0.001) { vec3 f = texture2D(film, uv).rgb; p = mix(p, f * f, filmMix); } return p; }
+        void main() {
+          ${floor ? 'vec2 q = vec2(vP.x, -hf.y); float d = length(vec2(max(abs(vP.x) - hf.x, 0.0), vP.y)); float k = 0.22 * exp(-d / 0.6) * smoothstep(' + GLOW_FLOOR.toFixed(2) + ', 0.6, d);'
+            : 'vec2 q = clamp(vP, -hf, hf); float d = length(vP - q); float k = 0.42 * exp(-d / 0.24) * smoothstep(' + GLOW_WALL.toFixed(2) + ', 0.1, d) * smoothstep(uB.x, uB.x + 0.02, vP.x) * smoothstep(uB.y, uB.y - 0.02, vP.x) * smoothstep(uB.z, uB.z - 0.02, vP.y) * smoothstep(uB.w, uB.w + 0.02, vP.y);'}
+          if (k < 0.002) discard;
+          vec2 uv = q / (2.0 * hf) + 0.5, c = vec2(0.5); vec3 s = vec3(0.0);
+          for (int i = 0; i < 5; i++) { float t = float(i) * 0.09 + 0.04; vec2 a = mix(uv, c, t), n = vec2(-(c - uv).y, (c - uv).x) * 0.22; s += at(a + n) + at(a - n); }
+          gl_FragColor = linearToOutputTexel(vec4(s / 10.0, 1.0)); gl_FragColor = vec4(gl_FragColor.rgb * k, 1.0);
+        }` });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), m); mesh.userData.kind = 'glow'; mesh.renderOrder = 2; return mesh;
+  };
+  const wall = make(false, w + 2 * GLOW_WALL, h + 2 * GLOW_WALL), floor = make(true, w + 2 * 1.2, GLOW_FLOOR);
+  floor.geometry.translate(0, GLOW_FLOOR / 2, 0); wall.position.z = z - 0.002; floor.rotation.x = Math.PI / 2; floor.position.z = z;
+  const set = (y, l = 99, r = 99, up = 99, down = 99) => { floor.position.y = floorY - y; floor.visible = y - h / 2 < 1.6; uB.value.set(-l, r, up, -down); };
+  set(y); return { wall, floor, set };
+}
 
 export function films({ THREE, root, camera, src = u => u, mark, blocked = () => false, onChange = () => {}, reduce = false }) {
   const items = [], st = { armed: false, frames: 0, loads: 0, frees: 0, fails: 0, last: 0 };

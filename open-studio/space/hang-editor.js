@@ -56,20 +56,33 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       next.revoke(); next = await build();      // (what the drag changed: drawn again with it)
     }
     if (left) return next.revoke();
-    const was = view, keepPose = ctl && ctl.api ? ctl.api.pose() : null;
-    if (ctl && ctl.api) { outerSel = ctl.sel(); outerPop = ctl.pop(); }      // (what the artist chose or opened while the room was being drawn stays)
-    if (was) { ctl.off(); was.close(); made.revoke(); }
-    made = next; pose = keepPose;
-    ctl = controller();
-    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { left = true; ctl.off(); made.revoke(); onExit(); }, editor: ctl, exitLabel: T('Done') });
+    // The old room gives its memory back and leaves its last picture up; its plan and panels go on working on the same show until the new room
+    // stands under them. What was chosen, opened or moved meanwhile goes over with it.
+    let old = ctl, before = made, held = view ? view.freeze() : null, mine = null;      // (let: all three are let go at the end. The new room keeps this function's scope alive, and with it the room before, and the one before that: 11 MB more at every redraw, 28.12)
+    made = next; next = null; pose = old && old.api ? old.api.pose() : null;
+    const editor = { attach(a) { if (old && old.api) { outerSel = old.sel(); outerPop = old.pop(); outerPlan = old.plan(); } mine = ctl = controller(); mine.attach(a); if (held) mine.panels(false); }, pointer: (...x) => !!mine && mine.pointer(...x) };
+    view = await openSpace({ spec: made.spec, works: [], src: u => u, onClose: () => { left = true; if (mine) mine.off(); made.revoke(); document.querySelectorAll('.sv').forEach(q => q.remove()); onExit(); }, editor, exitLabel: T('Done') }).catch(e => { if (held) held(); if (left) return null; throw e; });
+    if (before) before.revoke();
+    if (left) { if (view) view.close(); if (held) held(); old = before = held = null; return; }      // (Done was tapped on the held picture: the room under it, half drawn, went with it above)
+    if (held) {      // (two frames: the new room's first picture is there under the old one; a drag still under way ends on the old plan; then plan, panels and picture change hands in one instant)
+      do { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } while (old.busy() && !left);
+      if (left) { view.close(); held(); old = before = held = null; return; }
+      const was = [old.sel(), old.pop(), old.plan()]; old.off(); ctl.panels(true); ctl.sync(...was); held();
+    }
+    old = before = held = null;
     window.__spaceView = view; window.__he = ctl;
+    const no = made.left.filter(w => w.id !== WALL_TEXT); if (no.length) ctl.note(whyNot(no));
   }
+
+  // a work the room can't hold, told by name with what to do about it
+  const whyNot = l => { const w = l[0], more = l.length > 1 ? ' ' + N(l.length - 1, 'One more work has no place either.', '{n} more works have no place either.') : '';
+    return T(w.why === 'tall' ? '“{t}” is taller than these walls. Check its size, or choose a room with higher walls.' : w.why === 'wide' ? '“{t}” is wider than any wall here. Check its size, or choose a larger room.' : 'No free wall is left for “{t}”. Take a work off, stand a wall in the room, or choose a larger room.', { t: w.title }) + more; };
 
   function controller() {
     let api = null, sel = outerSel, drag = null, tap = null, ui = null, pop = outerPop, noteT = 0, outline = null, guides = null, plan = false, pdrag = null;
     const builtStands = Object.fromEntries(st.plinths.filter(isStand).map(q => [q.id, { x: q.x, z: q.z, rot: q.rot, len: q.len }]));
     outerPop = '';
-    const sizes = {}; made.spec.works.forEach(h => { sizes[h.id] = [(h.shelf ? h.shelf.w : h.measured[0]) / 100, h.measured[1] / 100]; });
+    const sizes = {}, typed = {}; made.spec.works.forEach(h => { typed[h.id] = h.typed; }); made.spec.works.forEach(h => { sizes[h.id] = [(h.shelf ? h.shelf.w : h.measured[0]) / 100, h.measured[1] / 100]; });
     const blocks = made.spec.blocks || {};
     const H = made.spec.room.height, W = made.spec.room.x1, D = made.spec.room.z1;
     const wallOf = name => api.surfaces.find(s => s.kind === 'wall' && s.name === name);
@@ -289,7 +302,7 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       const t = st.placements[WALL_TEXT]; if (!t) return;
       const pre = clone(st); Object.assign(t, patch); push(pre); save(); refresh(); open();
     }
-    function note(t) { clearTimeout(noteT); pop = ''; ui.pop.hidden = false; ui.pop.innerHTML = `<p class="he-note" role="status">${esc(t)}</p>`; noteT = setTimeout(() => { if (!pop) ui.pop.hidden = true; }, 2600); }
+    function note(t, ms = 2600) { clearTimeout(noteT); pop = ''; ui.pop.hidden = false; ui.pop.innerHTML = `<p class="he-note" role="status">${esc(t)}</p>`; noteT = setTimeout(() => { if (!pop) ui.pop.hidden = true; }, ms); }
     async function addWork(id, quiet) {
       const w = byId(id); if (!w) return;
       const pre = clone(st); let turn = null, near = null;
@@ -736,13 +749,17 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       ui.sel.hidden = false; ui.nudge.hidden = !work;
       if (work) {
         const w = byId(sel.id), p = st.placements[sel.id], [sw, sh] = sizes[sel.id];
-        ui.sel.querySelector('.he-t').innerHTML = `<b>${esc(w ? w.title : '')}</b><span>${cm(sw)} × ${cm(sh)} ${T('cm')}</span><span>${T('{a} cm from the left · {h} cm high', { a: cm(p.a - sw / 2), h: cm(p.y) })}</span>`;
+        ui.sel.querySelector('.he-t').innerHTML = `<b>${esc(w ? w.title : '')}</b><span>${(typed[sel.id] ? [...typed[sel.id]].reverse() : [cm(sh), cm(sw)]).join(' × ')} ${T('cm')}</span><span>${T('{a} cm from the left · {h} cm high', { a: cm(p.a - sw / 2), h: cm(p.y) })}</span>`;
       } else {
         const q = stPlinth(sel.id), o = q && q.work ? byId(q.work) : null;
         if (sel.k === 'stand') { ui.sel.querySelector('.he-t').innerHTML = q ? `<b>${T('Standing wall')}</b><span>${T('{w} m wide · {r}°', { w: q.len.toFixed(2), r: Math.round(q.rot) })}</span><span>${T('Paintings hang on both sides')}</span>` : ''; return; }
         ui.sel.querySelector('.he-t').innerHTML = q ? `<b>${q.dims ? T('Plinth') : T('{size} plinth', { size: PNAME[q.size] })}</b><span>${plinthDims(q).join(' × ')} ${T('cm')}</span><span>${o ? esc(o.title) : T('Empty: add an object to it')}</span>` : '';
       }
     }
+    const follow = () => {
+      for (const id of st.ids) { const p = st.placements[id], wl = p && wallOf(p.wall), pc = pieceOf(id); if (wl && pc) api.movePiece(pc, wl, p.a, p.y); }
+      for (const q of st.plinths) if (!q.kind) { const b = plinthOf(q.id); if (b && (Math.abs(b.group.position.x - q.x) > 0.001 || Math.abs(b.group.position.z - q.z) > 0.001)) api.movePlinth(b, q.x, q.z); }
+    };
     function attach(a) {
       api = a;
       if (!st.ids.length && library.length && api.root.querySelector('.sv-hint')) api.root.querySelector('.sv-hint').innerHTML = T('Tap a work above to hang it<br>Then drag it where you want it');
@@ -794,12 +811,11 @@ export async function openHangEditor({ design, library, state, src, shape, openS
       if (!startAt) startAt = api.pose().at;      // (where a visitor's walk begins: marked on the plan)
       if (pose) api.setPose(pose.at, pose.to);
       // what was moved on the plan while this room was being drawn: its works and plinths go where the plan has them
-      for (const id of st.ids) { const p = st.placements[id], wl = p && wallOf(p.wall), pc = pieceOf(id); if (wl && pc) api.movePiece(pc, wl, p.a, p.y); }
-      for (const q of st.plinths) if (!q.kind) { const b = plinthOf(q.id); if (b && (Math.abs(b.group.position.x - q.x) > 0.001 || Math.abs(b.group.position.z - q.z) > 0.001)) api.movePlinth(b, q.x, q.z); }
+      follow();
       if (sel) mark();
       if (outerPlan) setPlan(true); else refresh();
     }
-    const ctlObj = { off: () => removeEventListener('resize', drawPlan), pointer, attach, get api() { return api; }, setSel(s) { sel = s; }, sel: () => sel, pop: () => pop, busy: () => !!(pdrag || drag || pinch) };
+    const ctlObj = { off: () => { removeEventListener('resize', drawPlan); if (ui) ui.hp.closest('.he').remove(); }, pointer, attach, note: t => note(t, 9000), get api() { return api; }, setSel(s) { sel = s; }, sel: () => sel, pop: () => pop, plan: () => plan, panels(on) { const he = ui.hp.closest('.he'); if (on) api.root.append(he); else he.remove(); }, sync(s, p, on) { sel = s; pop = p; if (plan !== on) setPlan(on); ui.fit.hidden = zoom.s < 1.02; follow(); mark(); refresh(); }, busy: () => !!(pdrag || drag || pinch) };
     return ctlObj;
   }
 
