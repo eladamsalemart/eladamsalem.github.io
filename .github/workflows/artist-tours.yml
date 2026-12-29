@@ -14,6 +14,13 @@ on:
       only:
         description: 'One exhibition id (to build again), or empty for every asked-for one'
         default: ''
+      ref:
+        description: 'The branch of the source to build with (another than studio only as a trial)'
+        default: 'studio'
+      dry:
+        description: 'A trial: build and inspect the one exhibition, write nothing to the artist, the source or the site; the log says how it went'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: eladamsalemart/open-studio   # the source lives in the private repo
-          ref: studio
+          ref: ${{ inputs.ref || 'studio' }}
           token: ${{ secrets.SOURCE_TOKEN }}
       - name: Anything asked for?
         id: ask
@@ -67,10 +74,12 @@ jobs:
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
-          if [ -n "${{ github.event.inputs.only }}" ]; then python -m studio.app.space.artist_tours --only "${{ github.event.inputs.only }}"
+          # (a trial, or any branch but studio, never writes)
+          if [ "${{ inputs.dry }}" = true ] || [ "${{ inputs.ref || 'studio' }}" != studio ]; then python -m studio.app.space.artist_tours --dry --only "${{ github.event.inputs.only }}"
+          elif [ -n "${{ github.event.inputs.only }}" ]; then python -m studio.app.space.artist_tours --only "${{ github.event.inputs.only }}"
           else python -m studio.app.space.artist_tours --max 2; fi
       - name: A short film of each new tour (Home and the way in show it)
-        if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
+        if: inputs.dry != true && (inputs.ref || 'studio') == 'studio' && (steps.ask.outputs.asked != '0' || github.event.inputs.only != '')
         run: |
           [ -f studio/app/space/.artist/ready.json ] || exit 0
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
@@ -79,7 +88,7 @@ jobs:
             node studio/app/space/preview.cjs "$slug" http://localhost:8765/studio/app/ || echo "no film for $slug"
           done
       - name: Keep the tours that passed in the source (and nothing of the ones that didn't)
-        if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
+        if: inputs.dry != true && (inputs.ref || 'studio') == 'studio' && (steps.ask.outputs.asked != '0' || github.event.inputs.only != '')
         run: |
           d=studio/app/data/spaces
           python3 - <<'EOF'
@@ -105,7 +114,7 @@ jobs:
       # The app itself is published at night only; a tour is an artist's content, so it goes to the site by itself, at once:
       # its own folder and its line in the list, nothing else. The next publish copies the same files from the source.
       - name: Put the tours that passed on the site now
-        if: steps.ask.outputs.asked != '0' || github.event.inputs.only != ''
+        if: inputs.dry != true && (inputs.ref || 'studio') == 'studio' && (steps.ask.outputs.asked != '0' || github.event.inputs.only != '')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -131,7 +140,7 @@ jobs:
           done
           exit 1
       - name: Tell the artist, once the site serves the tour
-        if: always() && (steps.ask.outputs.asked != '0' || github.event.inputs.only != '')
+        if: always() && inputs.dry != true && (inputs.ref || 'studio') == 'studio' && (steps.ask.outputs.asked != '0' || github.event.inputs.only != '')
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python -m studio.app.space.artist_tours --live
