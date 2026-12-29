@@ -148,6 +148,7 @@ const real = {
   async people() { const c = await client(); return ok(await c.from('profiles').select('first_name, last_name, role, country, provider, created_at').order('created_at', { ascending: false }).limit(500)); },
 
   async hidden() { const c = await client(); return (ok(await c.from('app_hidden').select('key')) || []).map(r => r.key); },      // what the owner hid in the control room: the app drops those from every list, the museum's rooms too
+  async setHidden(keys, on) { const c = await client(); ok(await (on ? c.from('app_hidden').upsert(keys.map(key => ({ key }))) : c.from('app_hidden').delete().in('key', keys))); },
   async shows() { const c = await client(); return ok(await c.from('virtual_shows').select('*').order('created_at', { ascending: false })); },
   async show(id) { const c = await client(); return ok(await c.from('virtual_shows').select('*').eq('id', id).maybeSingle()); },
   async saveShow(row, id) { const c = await client(); return ok(await (id ? c.from('virtual_shows').update(row).eq('id', id) : c.from('virtual_shows').insert(row)).select().single()); },
@@ -190,6 +191,7 @@ const real = {
 };
 
 // --- mock (?guest) ----------------------------------------------------------------------------------------------------
+const MOCKHID = new Set();
 let W = null;                                                       // the mock world, built once from the app's demo data
 const wait = (ms = 60) => new Promise(r => setTimeout(r, ms));
 async function world() {
@@ -278,7 +280,8 @@ const mock = {
   async undoReview(ids) { (await world()).artists.forEach(a => a.works.forEach(x => { if (ids.includes(x.id)) { x.reviewed_at = null; x.hidden = false; } })); },
   async artists() { await wait(); return (await world()).artists; },
   async people() { await wait(); return (await world()).profiles; },
-  async hidden() { return []; },
+  async hidden() { return [...MOCKHID]; },
+  async setHidden(keys, on) { for (const k of keys) on ? MOCKHID.add(k) : MOCKHID.delete(k); },
   async shows() { await wait(); return [...(await world()).shows]; },
   async show(id) { return (await world()).shows.find(s => s.id === id) || null; },
   async saveShow(row, id) {

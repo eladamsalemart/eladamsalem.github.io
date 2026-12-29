@@ -41,9 +41,17 @@ export const setTruth = t => { TRUTH = t; };
 let APPSH = null;                                                          // the exhibitions the app brings with it (read-only here), with their works: the Desk shows the street as visitors walk it
 const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-') || 'untitled';      // (as the app names a work)
 const getj = (u, d) => fetch(u).then(r => r.ok ? r.json() : d).catch(() => d);
-// the app's real exhibitions that have a 3D space of their own (data/spaces/<slug>.json), by the slug the app gives them
-const REAL = ['ritual', 'nature-of-man', 'bfa-graduate-exhibition'];
-export const realShows = () => getj(APP + 'data/spaces/index.json', {}).then(idx => Promise.all(REAL.map(async slug => { const j = await getj(APP + `data/spaces/${slug}.json`, null); return j ? { slug, title: j.title || slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), cover: idx[slug] ? abs(`data/spaces/${slug}/preview.jpg`) : '', n: (j.works || []).length || 0, kind: 'real', original: { tour: APP + `data/spaces/${slug}.json`, base: APP }, works: (j.works || []).filter(w => w.imageSmall || w.image).map(w => ({ id: slugify(w.work || 'work'), title: w.work || '', image: abs(w.imageSmall || w.image), thumb: abs(w.imageSmall || w.image), width: w.size ? w.size[1] : null, height: w.size ? w.size[0] : null, artist: { name: '' } })) } : null; }))).then(l => l.filter(Boolean));
+// every real exhibition that has a room to enter, read afresh on each opening: the tours the app holds (data/spaces/index.json), an artist's own
+// (a-<uid8>-<title>) under their name. The slot keeps the SPACE's slug (stable; the page's slug may carry a number): a link to the source, app.js slotShow finds the show by it
+export const realShows = (artists = []) => fetch(APP + 'data/spaces/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(idx => Promise.all(Object.keys(idx).filter(k => !k.startsWith('show-')).map(async slug => {
+  let a = null, ex = null;
+  for (const x of artists) { const e = (x.exhibitions || []).find(e => e.tour === 'live' && e.space && e.space.slug === slug); if (e) { a = x; ex = e; break; } }
+  if (slug.startsWith('a-') && !(a && a.status === 'approved')) return null;       // (the app shows only an approved artist's page, and only a tour that is live)
+  const j = await fetch(APP + `data/spaces/${slug}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!j) return null;
+  const by = a ? a.name : 'Elad Amsalem';
+  return { slug, id: ex && ex.id, title: (ex && ex.title) || idx[slug].title || j.title || slug, by, cover: abs(`data/spaces/${slug}/preview.jpg`), n: (j.works || []).length, kind: 'real', original: { tour: APP + `data/spaces/${slug}.json`, base: APP },
+    works: (j.works || []).filter(w => w.imageSmall || w.image).map(w => ({ id: slugify(w.work || 'work'), title: w.work || '', image: abs(w.imageSmall || w.image), thumb: abs(w.imageSmall || w.image), width: w.size ? w.size[1] : null, height: w.size ? w.size[0] : null, artist: { name: by } })) };
+}))).then(l => l.filter(Boolean));
 const vw = x => (x.works || []).filter(y => y && (y.thumb || y.image)).map(y => ({ ...y, id: y.id, title: y.title || '', image: abs(y.image || y.thumb), thumb: abs(y.thumb || y.image), artist: { name: y.artist || '' } }));
 export const virtShows = rows => (rows || []).filter(x => x.status === 'published').map(x => { const w = (x.works || []).find(y => y && (y.thumb || y.image)); return { slug: 'show-' + String(x.id).slice(0, 8), title: x.title || 'Untitled', cover: w ? abs(w.thumb || w.image) : '', n: (x.works || []).length, kind: 'virt', text: Array.isArray(x.text) ? x.text.join('\n\n') : (x.text || ''), by: (vw(x)[0] && vw(x)[0].artist.name) || '', works: vw(x), original: x.room ? { design: { title: x.title || 'Untitled', room: x.room, paint: x.paint, centre: x.centre, plinths: x.plinths || [], text: Array.isArray(x.text) ? x.text.join(' ') : (x.text || ''), placements: Object.fromEntries((x.works || []).filter(w => w && w.id && w.wall).map(w => [w.id, { wall: w.wall, a: w.a, y: w.y }])), works: vw(x) }, base: APP } : undefined }; });
 export const appShows = () => APPSH || (APPSH = Promise.all([getj(APP + 'data/virtual.json', {}), getj(APP + 'data/demo/world.json', {}), getj('/content/works.json', [])]).then(([v, w, site]) => {
@@ -78,9 +86,12 @@ export async function walkStreet(rooms, focus, viewerCss, synth, more = {}) {
 // === the home of the museum: the street, its eight rooms, the exhibitions ===================================================
 export async function home(ctx) {
   const { page, toast, fail, $: _$, keys } = ctx;
-  let [EX, rows, apps, real, virt, hid] = await Promise.all([api.exhibitions(), api.slots(), appShows(), realShows().catch(() => []), api.shows().then(virtShows).catch(() => []), api.hidden ? api.hidden().catch(() => []) : []]);
+  const people = api.artists().catch(() => []);
+  const named = async () => { const [l, a] = await Promise.all([api.shows(), people]), by = new Map(l.map(r => ['show-' + String(r.id).slice(0, 8), (a.find(x => x.id === r.owner_id) || {}).name])); return virtShows(l).map(v => ({ ...v, by: v.by || by.get(v.slug) || '' })); };
+  let [EX, rows, apps, real, virt, hid] = await Promise.all([api.exhibitions(), api.slots(), appShows(), people.then(realShows).catch(() => []), named().catch(() => []), api.hidden ? api.hidden().catch(() => []) : []]);
   const HIDDEN = new Set(hid);      // (app.js drops an exhibition hidden in the control room, key 'ex:<slug>', before any room is built)
   const extras = [...real, ...virt];
+  for (const a of real) if (a.id && HIDDEN.has('ex:' + a.id)) HIDDEN.add('ex:' + a.slug);
   if (guest) for (const r of rows) { const e = r.exhibition_id && EX.find(x => x.id === r.exhibition_id); if (e && r.content) r.content = snapshot(e); }      // (the demo's copies are made the way a publish makes them)
   const SL = new Map(rows.map(s => [s.slot, s]));
   let sel = +sessionStorage.getItem('mu-sel') || (rows[0] ? rows[0].slot : 1), pk = null;      // pk: the pavilion whose exhibition is open in the side panel of the curator wall

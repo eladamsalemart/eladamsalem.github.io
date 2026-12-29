@@ -242,21 +242,43 @@ const artMap = () => ARTMAP || (ARTMAP = Promise.all(['exhibitions', 'places'].m
 const PKIND = { museum: 'מוזיאונים', commercial: 'גלריות', public: 'מוסדות ציבוריים' };
 let XF = { src: 'all', kind: 'all', old: false, q: '' };                   // the filters stay while you move between sections
 async function exhibitionsView() {
-  const [rows, artists, am] = await Promise.all([api.shows(), api.artists(), artMap().catch(() => ({ shows: [], places: new Map() }))]);
+  const [rows, artists, am, hid] = await Promise.all([api.shows(), api.artists(), artMap().catch(() => ({ shows: [], places: new Map() })), api.hidden().catch(() => [])]);
+  const hidden = new Set(hid), tours = await (await import('./museum.js')).realShows(artists).catch(() => []);
   const names = new Map(artists.map(a => [a.id, a.name]));
   const today = new Date().toISOString().slice(0, 10);
   const own = rows.filter(r => r.kind === 'curated' && r.status === 'published');
-  const byArtist = rows.filter(r => r.kind === 'artist' && r.status === 'published');
+  const byArtist = rows.filter(r => r.kind === 'artist' && r.status === 'published'), nArtist = rows.filter(r => r.kind === 'artist').length + artists.reduce((n, a) => n + (a.exhibitions || []).length, 0);
   const places = am.shows.filter(s => s.place && am.places.has(s.place) && (XF.old || !s.end || s.end >= today));
   const nPlaces = new Set(places.map(s => s.place)).size;
-  const seg = [['all', 'הכל'], ['app', `של האפליקציה · ${own.length}`], ['artists', `של האמנים · ${byArtist.length}`], ['places', `גלריות ומוסדות · ${places.length}`]];
+  const seg = [['all', 'הכל'], ['app', `של האפליקציה · ${own.length}`], ['artists', `של האמנים · ${nArtist}`], ['places', `גלריות ומוסדות · ${places.length}`]];
   const dates = s => [s.start, s.end].filter(Boolean).map(d => new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'short' })).join(' – ');
   const cover = r => { const w = (r.works || [])[0]; return w ? abs(w.thumb || w.image) : ''; };
   const appBlock = () => `<section class="sec" data-s="app"><h2>של האפליקציה <span class="muted small">תערוכות שאוצרות כאן, כתבות מהמוזיאון</span></h2>${own.length ? `<div class="issue">${own.map(r => `<a class="art" href="#/museum/${esc(r.id)}"><div class="cov" style="background-image:url('${esc(cover(r))}')"></div><div class="bd"><h3 dir="auto">${esc(r.title)}</h3><span class="meta">${(r.works || []).length} עבודות</span></div></a>`).join('')}</div>` : '<p class="muted">עוד אין תערוכה מפורסמת של האפליקציה. כתבות נוצרות במוזיאון.</p>'}</section>`;
-  const artistBlock = () => {
-    const g = new Map(); for (const r of byArtist) { const k = names.get(r.owner_id) || '—'; (g.get(k) || g.set(k, []).get(k)).push(r); }
-    return `<section class="sec" data-s="artists"><h2>של האמנים <span class="muted small">תערוכות וירטואליות של אמנים מאושרים</span></h2>${g.size ? [...g].sort((a, b) => a[0].localeCompare(b[0], 'he')).map(([n, l]) => `<div class="grp"><h3>${esc(n)} <span class="muted small">${l.length}</span></h3>${l.map(r => `<div class="run"><span><b dir="auto">${esc(r.title)}</b> <span class="muted small">${(r.works || []).length} עבודות</span></span><span class="acts"><a class="btn q" target="_blank" rel="noopener" href="${APP}#/preview/${esc(r.owner_id)}">צפה ↗</a><button class="btn q" data-un="${esc(r.id)}">הורד מהאפליקציה</button></span></div>`).join('')}</div>`).join('') : '<p class="muted">עוד אין תערוכות מאושרות של אמנים.</p>'}</section>`;
-  };
+  // every artist's exhibitions, real and virtual apart, each with its state; a new one is marked until he has seen it (kept in this browser)
+  const V = { draft: ['', 'נשמרה, לא נשלחה'], pending: ['warn', 'ממתינה לאישור'], changes: ['warn', 'הוחזרה לתיקונים'], published: ['ok', 'חיה באפליקציה'] };
+  const R = { none: ['', 'נשמרה, בלי סיור'], requested: ['warn', 'הסיור מחכה לבנייה'], building: ['warn', 'הסיור נבנה עכשיו'], live: ['ok', 'הסיור חי'], more: ['warn', 'הסיור נעצר'] };
+  const why = note => /photo|video|wall|material/i.test(note || '') ? 'חסר חומר: כל קיר בשתי תמונות לפחות, או סרטון הליכה' : 'הסיור לא עבר את הבדיקה';
+  const day = d => d && !isNaN(new Date(d)) ? new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-') || 'untitled';
+  const byName = new Map(), group = n => byName.get(n) || byName.set(n, { real: [], virt: [] }).get(n);
+  for (const x of artists) for (const e of x.exhibitions || []) {
+    const t = e.tour || 'none', sp = e.space && e.space.slug, keys = ['ex:' + e.id, ...(t === 'live' && sp ? ['ex:' + sp] : []), 'ex:' + slug(`${e.title}-${x.slug || ''}`)];
+    group(x.name).real.push({ id: 'r:' + (e.id || e.title), title: e.title, st: R[t] || ['', t], why: t === 'more' ? why(e.tourNote) : t === 'live' && x.status !== 'approved' ? 'עמוד האמן עוד לא אושר, לכן לא רואים אותה' : '', note: t === 'more' ? e.tourNote : '',
+      date: day(e.tourBuilt || e.tourRequested) || e.dates || e.year || '', url: APP + (t === 'live' && sp ? `#/exhibition/${sp}/space` : `#/preview/${x.id}`), keys, sp: t === 'live' ? sp : '' });
+  }
+  for (const h of tours) {                                                   // (a tour the app holds that no account lists as live: the site's own)
+    const g = group(h.by); if (g.real.some(r => r.sp === h.slug)) continue; g.real = g.real.filter(r => r.title !== h.title);
+    g.real.push({ id: 'r:' + h.slug, title: h.title, st: R.live, why: '', date: '', url: APP + `#/exhibition/${h.slug}/space`, keys: ['ex:' + h.slug], sp: h.slug });
+  }
+  for (const r of rows.filter(r => r.kind === 'artist')) { const s = 'show-' + String(r.id).slice(0, 8);
+    group(names.get(r.owner_id) || '—').virt.push({ id: 'v:' + r.id, title: r.title, st: V[r.status] || ['', r.status], why: r.status === 'changes' ? 'ביקשנו תיקונים' : '', note: r.status === 'changes' ? r.note : '', date: day(r.sent_at || r.updated_at || r.created_at),
+      url: APP + (r.status === 'published' ? `#/exhibition/${s}/space` : `#/preview/${r.owner_id}`), keys: ['ex:' + s], un: r.status === 'published' ? r.id : '' }); }
+  const all = [...byName.values()].flatMap(g => [...g.real, ...g.virt]);
+  let seen = []; try { seen = JSON.parse(localStorage.getItem('desk-seen-shows')) || []; } catch {}
+  const fresh = new Set(all.filter(x => !seen.includes(x.id)).map(x => x.id));
+  const see = () => { try { localStorage.setItem('desk-seen-shows', JSON.stringify([...new Set([...seen, ...fresh])])); } catch {} };
+  const line = x => { const hid = x.keys.some(q => hidden.has(q)); return `<div class="run" data-show="${esc(x.id)}"><span><b dir="auto">${esc(x.title || 'Untitled')}</b>${fresh.has(x.id) ? ' <span class="pill warn" data-new>חדשה</span>' : ''} <span class="pill ${x.st[0]}">${esc(x.st[1])}</span>${hid ? ' <span class="pill">מוסתרת</span>' : ''} <span class="muted small">${esc(x.date)}</span>${x.why ? `<span class="muted small" style="display:block">${esc(x.why)}${x.note ? ` · <bdi dir="ltr">${esc(x.note)}</bdi>` : ''}</span>` : ''}</span><span class="acts"><a class="btn q" target="_blank" rel="noopener" href="${esc(x.url)}">פתח ↗</a><button class="btn q" data-hide="${esc(x.id)}">${hid ? 'החזר' : 'הסתר'}</button>${x.un ? `<button class="btn q" data-un="${esc(x.un)}">הורד מהאפליקציה</button>` : ''}</span></div>`; };
+  const artistBlock = () => `<section class="sec" data-s="artists"><h2>של האמנים <span class="muted small">כל תערוכה של כל אמן</span></h2>${byName.size ? [...byName].sort((a, b) => a[0].localeCompare(b[0], 'he')).map(([n, g]) => `<div class="grp" data-artist="${esc(n)}"><h3 dir="auto">${esc(n)}</h3>${[['real', 'אמיתיות', g.real], ['virt', 'וירטואליות', g.virt]].map(([k, t, l]) => `<div data-kind="${k}"><h4 class="muted small" style="margin:10px 0 0">${t} · ${l.length}</h4>${l.length ? l.map(line).join('') : '<p class="muted small">אין</p>'}</div>`).join('')}</div>`).join('') : '<p class="muted">עוד אין תערוכות של אמנים.</p>'}</section>`;
   const placeBlock = () => {
     const l = places.filter(s => (XF.kind === 'all' || am.places.get(s.place).kind === XF.kind) && (!XF.q || ((am.places.get(s.place).name_he || '') + am.places.get(s.place).name + s.title + (s.artists || []).join(' ')).toLowerCase().includes(XF.q)));
     const g = new Map(); for (const s of l) (g.get(s.place) || g.set(s.place, []).get(s.place)).push(s);
@@ -266,12 +288,14 @@ async function exhibitionsView() {
   const draw = () => {
     const box = $('#xbody');
     box.innerHTML = (XF.src === 'all' || XF.src === 'app' ? appBlock() : '') + (XF.src === 'all' || XF.src === 'artists' ? artistBlock() : '') + (XF.src === 'all' || XF.src === 'places' ? placeBlock() : '');
+    if (box.querySelector('[data-show]')) see();
+    $$('[data-hide]', box).forEach(b => b.onclick = async () => { const x = all.find(q => q.id === b.dataset.hide), on = !x.keys.some(q => hidden.has(q)); try { await api.setHidden(on ? [x.keys[0]] : x.keys, on); if (on) hidden.add(x.keys[0]); else x.keys.forEach(q => hidden.delete(q)); draw(); } catch (e) { fail(e); } });
     const xq = $('#xq'); if (xq) { xq.oninput = e => { XF.q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; draw(); const n = $('#xq'); n.focus(); n.setSelectionRange(pos, pos); }; }
     $$('[data-k]', box).forEach(b => b.onclick = () => { XF.kind = b.dataset.k; draw(); });
     const xo = $('#xo'); if (xo) xo.onclick = () => { XF.old = !XF.old; exhibitionsView(); };
     $$('[data-un]', box).forEach(b => b.onclick = async () => { try { await api.setShowStatus(b.dataset.un, 'draft'); toast('הורדה מהאפליקציה', async () => { await api.setShowStatus(b.dataset.un, 'published'); exhibitionsView(); }); exhibitionsView(); } catch (x) { fail(x); } });
   };
-  page('exhibitions', 'תערוכות', `רק מה שמאושר ופועל · ${own.length + byArtist.length} באפליקציה, ${places.length} בגלריות ובמוסדות (${nPlaces} מקומות)`, `<div class="chips" id="xseg" role="group" aria-label="סינון לפי מקור">${seg.map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${XF.src === k}">${t}</button>`).join('')}</div><div id="xbody"></div>`);
+  page('exhibitions', 'תערוכות', `${nArtist} תערוכות של אמנים · ${own.length + byArtist.length} וירטואליות באפליקציה, ${places.length} בגלריות ובמוסדות (${nPlaces} מקומות)`, `<div class="chips" id="xseg" role="group" aria-label="סינון לפי מקור">${seg.map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${XF.src === k}">${t}</button>`).join('')}</div><div id="xbody"></div>`);
   $('#xseg').onclick = e => { const b = e.target.closest('[data-src]'); if (!b) return; XF.src = b.dataset.src; $$('#xseg button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
   draw();
 }

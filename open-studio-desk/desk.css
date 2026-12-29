@@ -163,3 +163,7 @@ main{padding:30px 44px 80px;min-width:0;max-width:1500px}
 .stl-b:focus-visible,.stl-c:focus-within{outline:3px solid #1c67e3;outline-offset:2px}
 .stl-c{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;cursor:pointer}.stl-c input{width:32px;height:32px;border:0;padding:0;background:none;cursor:pointer}
 @media(max-width:900px){.stl-r{grid-template-columns:44px 1fr}.stl-pick,.stl-s{grid-column:1/-1}}
+/* an artist's exhibitions (Exhibitions): the words take the row, the actions stay together at its end */
+.run[data-show]{padding:6px 0}.run[data-show]>span:first-child{flex:1;min-width:0}.run[data-show] .acts{display:flex;flex:none;gap:4px;margin:0;padding:0}
+.run[data-show] .pill{display:inline-block;font-size:12px;line-height:1.7;padding:0 9px;margin-inline-start:6px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
+.run[data-show] .pill.ok{border-color:#3f7d4e;color:#2f6a3e}.run[data-show] .pill.warn{border-color:#b26a1d;color:#8a4f10}.run[data-show] .pill[data-new]{background:var(--ink);border-color:var(--ink);color:#fff}

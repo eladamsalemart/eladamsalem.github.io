@@ -168,7 +168,7 @@ function buildModel(d) {
   // exhibitions the owner hid in the control room (nothing is deleted there: they can come back); the control room lists all of them
   m.allExhibitions = m.exhibitions.slice();
   m.hidden = new Set(((d.community && d.community.hidden) || []).map(r => r.key));
-  m.exhibitions = m.exhibitions.filter(e => !m.hidden.has('ex:' + e.slug));
+  m.exhibitions = m.exhibitions.filter(e => !m.hidden.has('ex:' + e.slug) && !m.hidden.has('ex:' + e.id));
   // the inspection opens a space by its own name: an artist's tour (built from what they gave in the app) has no
   // exhibition of the site's to hang on, so it gets a bare one here, only while being inspected
   const insp = new URLSearchParams(location.search).get('inspect');
@@ -773,7 +773,13 @@ function museumRooms(slots) {
   }).filter(Boolean);
 }
 // a Desk room may name any exhibition the app knows (a real one with a photographed or drawn space, an artist's virtual show), not only the street's eight: it hangs its works and its arch walks into its own space
-const slotShow = (slug, shows) => shows.find(x => x.slug === slug) || M.exhibitions.find(x => x.slug === slug && (x.works || []).length && (x.space || x.virtual));
+// (also by its space's slug, which the Desk keeps for a real show; a tour whose exhibition lists no works hangs the tour's own)
+const slotShow = (slug, shows) => {
+  const e = shows.find(x => x.slug === slug) || [exhibitionOf(slug)].find(x => x && (x.space || x.virtual));
+  if (!e || (e.works || []).length) return e;
+  const works = ((e.space && e.space.works) || []).filter(w => w.imageSmall || w.image).map(w => ({ slug: slugify(w.work || 'work'), title: w.work || '', image: w.imageSmall || w.image, pairs: w.size ? [w.size] : [], artist: e.artist }));
+  return works.length ? { ...e, works } : undefined;
+};
 // the artists of a show, as the wall text and its reader show them (name, round photo, page); the reader's Follow is the Home list's own (following/setFollow)
 const artistsOf = e => ((e && (e.artists || [e.artist])) || []).map(a => typeof a === 'string' ? M.artists.find(x => x.slug === a) : a).filter(a => a && a.name)   // shows from the database name their artists by slug (Nana had none).map(a => ({ slug: a.slug, name: a.name, photo: a.portrait ? (M.thumbs[a.portrait] || src(a.portrait)) : '' }));
 const originalOf = e => e.space.virtual ? { design: { ...e.space.virtual, works: e.works } } : { spec: e.space };
