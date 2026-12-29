@@ -14,6 +14,9 @@
 :root[lang=he] [class*="-k"]{letter-spacing:0;text-transform:none}
 :root[lang=he] .ov .k{color:inherit;opacity:.92;font-weight:400}
 :root[lang=he] p.lh.mos-tag{font-size:19px}
+/* Home (28.12): the pencil line over the round windows was 13 px of Hebrew hand, hardly seen; and the wash behind an artist's face sat at the left, a blur beside the name */
+:root[lang=he] .hs-mos .mos-tag{font-size:21px !important;margin-top:0 !important}
+:root[dir=rtl] .hs .ppl li::before{left:auto;right:-12px}
 /* the hand is ink, not blue */
 :root[lang=he] .hs .hint,:root[lang=he] .hand,:root[lang=he] .lh,:root[lang=he] .hs .hand,:root[lang=he] .hs .pick .hand,:root[lang=he] .mos-tag,:root[lang=he] .mos-title{color:#1B1A17 !important}
 /* under 22px Bellefair turns thin: small serif lines take Heebo Medium */

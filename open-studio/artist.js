@@ -2,7 +2,7 @@ import { cvMerge } from './cv.js';
 import { slugFromName } from './i18n/translit.js';
 import { t as T, loc, arrow, medium as MED } from './i18n/i18n.js';      // (English is the key; Hebrew from i18n/he.js)
 import { videoOf, isFlat, needs3d, needs3dText } from './work-kinds.js';
-import { css as kindsCss, kindsHtml } from './add-work.js';
+import { css as kindsCss, kindsHtml, sentSheet, sentWhen, upNow, tourSent } from './add-work.js';
 import { pubUrl } from './space/viewer3d.js';      // (a 3D work's file address; the viewer itself is read only when one opens)
 const N = (n, one, many, v) => T(n === 1 ? one : many, { n, ...v });      // (a count: one English phrase for 1, one for more)
 // Open Studio for Artists: the artist's side of the app. Sign in, a profile (photo, statement, bio), works
@@ -114,6 +114,43 @@ function tourFlag(ex) {
   const r = readiness(ex, S.works);
   return r.ready ? ['ok', T('Ready to build')] : ['no', T('{n} to go', { n: r.blocking })];
 }
+// where an exhibition stands now, in a line: its tour (the same words at the top of its form and on its row in the list)
+const when = iso => { const d = new Date(iso), at = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? at : `${d.toLocaleDateString(loc, { day: 'numeric', month: 'short' })}, ${at}`; };
+function tourNow(ex) {
+  if (ex.tour === 'live') return ['ok', T('Tour: ready, walk in')];
+  if (ex.tour === 'requested' || ex.tour === 'building') return ['ok', ex.tourRequested ? T('Tour: being built since {time} · within a day', { time: when(ex.tourRequested) }) : T('Tour: being built · within a day')];
+  if (ex.tour === 'more') return ['no', ex.tourNote ? T('Tour needs: {what}', { what: ex.tourNote }) : T('Tour: needs more material')];
+  return null;
+}
+// what this visit knows about each exhibition's saving and asking: a redraw, or coming back, keeps saying it
+let exPaint = () => {};      // (writes the lines of the exhibition form that is up)
+const exSay = {};        // id -> { save: 'saving' | 'ok' | 'bad', at, why, ask: 'sending' | 'unsent' | 'nostart' }
+function exNow(ex) {
+  const s = exSay[ex.id] || {}, t = s.ask === 'sending' ? ['', T('Tour: sending your request…')] : tourNow(ex) || ['', T('Tour: not asked for yet')];
+  const saved = s.save === 'saving' ? ['', T('Saving…')] : s.save === 'bad' ? ['no', T('Not saved: {why}.', { why: s.why })] : ['ok', s.at ? T('Saved · {time}', { time: when(s.at) }) : T('Saved')];
+  const walk = ex.tour === 'live' && ex.space && ex.space.slug;
+  return `<span class="${saved[0]}">${esc(saved[1])}</span>${walk ? `<a class="${t[0]}" href="#/exhibition/${esc(ex.space.slug)}/space">${esc(t[1])}</a>` : `<span class="${t[0]}">${esc(t[1])}</span>`}`;
+}
+// next to the Save button, where it was tapped
+function exSaid(ex) {
+  const s = (ex && exSay[ex.id]) || {};
+  return s.save === 'saving' ? T('Saving…') : s.save === 'ok' ? `✓ ${T('Saved')}${S.cloud ? `. ${upNow(S.status === 'approved')}` : ''}` : s.save === 'bad' ? `${esc(T('Not saved: {why}.', { why: s.why }))} <button type="button" class="ov-link" data-resave>${T('Try again')}</button>` : '';
+}
+// where the button to ask for a tour stands: the button, then what became of the asking
+function exAsk(ex) {
+  const s = exSay[ex.id] || {}, extra = ex.tourFiles || [], some = ex.photos.length || extra.length || ex.video;
+  const asked = ex.tour === 'requested' || ex.tour === 'building';
+  const btn = t => `<div class="btns st-ask"><button class="btn f" type="button" id="buildTour">${t}</button></div>`;
+  const full = '<p class="st-status" data-full role="status" hidden></p>';
+  if (s.ask === 'sending') return `<p class="st-status" role="status">${T('Sending your request…')} ${T('Keep this page open.')}</p>${full}`;
+  if (s.ask === 'nostart') return `<p class="st-status no" role="alert">${T('Your request is saved, but the build couldn’t be started now.')}</p><div class="btns st-ask"><button class="btn f" type="button" data-restart>${T('Try again')}</button></div>`;
+  if (asked) return `<p class="st-status ok" role="status">${tourSent(S.status === 'approved')}</p>${full}`;
+  const bad = s.ask === 'unsent' ? `<p class="st-status no" role="alert">${esc(T('Your request wasn’t sent: {why}.', { why: s.why }))}</p>` : '';
+  if (ex.real || ex.tour === 'live') return full;
+  if (ex.tour === 'more') return full + bad + btn(T('Try again with what’s here now'));
+  if (some) return full + bad + btn(bad ? T('Try again') : T('Ask for a tour'));
+  return `${full}<p class="m small">${T('Add installation photos (in step 1, or here for the tour only), and “Ask for a tour” appears here.')}</p>`;
+}
 const checks = v => `<ul class="st-checks">${v.map(([l, t]) => `<li class="${l}"><span aria-hidden="true">${l === 'ok' ? '✓' : l === 'warn' ? '!' : '✕'}</span>${esc(t)}</li>`).join('')}</ul>`;
 
 // --- what a walkable tour still needs, in plain words -------------------------------------------------------
@@ -176,8 +213,8 @@ function exhibitions() {
       <div class="btns"><a class="btn f" href="${on || !vs.length ? '#/studio/onview' : '#/studio/virtual/new'}">${on ? T('Open your virtual exhibition') : vs.length ? T('Design another') : T('Make a virtual exhibition')}</a></div></section>
     <section class="st-card ex-kind" aria-labelledby="exR"><p class="ex-tag real">${T('Real')}</p><h2 id="exR">${T('An exhibition that happened')}</h2>
       <p class="m small">${T('A show you had in a gallery, a studio or any real place. Add its photos or a walk-through video. When there is enough material, Open Studio builds a 3D walk of the real room from it.')}</p>
-      ${S.exhibitions.length ? `<div class="list">${S.exhibitions.map(ex => `<a class="row" href="#/studio/exhibition/${ex.id}"><img src="${esc(ex.cover || (ex.photos[0] || {}).src || '')}" alt=""><div class="t"><div><b>${esc(ex.title)}</b></div><div class="m">${esc([ex.venue, ex.year].filter(Boolean).join(' · '))}</div></div>
-        <span class="st-flag ${tourFlag(ex)[0]}">${tourFlag(ex)[1]}</span></a>`).join('')}</div>` : ''}
+      ${S.exhibitions.length ? `<div class="list">${S.exhibitions.map(ex => `<a class="row" href="#/studio/exhibition/${ex.id}"><img src="${esc(ex.cover || (ex.photos[0] || {}).src || '')}" alt=""><div class="t"><div><b>${esc(ex.title)}</b></div><div class="m">${esc([ex.venue, ex.year].filter(Boolean).join(' · '))}</div>${tourNow(ex) ? `<div class="m ex-rs ${tourNow(ex)[0]}">${esc(tourNow(ex)[1])}</div>` : ''}</div>
+        ${tourNow(ex) ? '' : `<span class="st-flag ${tourFlag(ex)[0]}">${tourFlag(ex)[1]}</span>`}</a>`).join('')}</div>` : ''}
       <div class="btns"><a class="btn ${S.exhibitions.length ? 'g' : 'f'}" href="#/studio/exhibitions/new">${T('Add a real exhibition')}</a></div></section>
   </div>`;
 }
@@ -185,7 +222,7 @@ function exhibitions() {
 // --- a virtual exhibition: a room that exists only here, designed around the works ------------------------
 // The artist chooses one of Open Studio's rooms, the walls' colour, the works and their walking order, and the
 // height they hang at; the room is drawn around them (space/synth.js) and opens in the same viewer as a real tour.
-let SYN = null, addOpen = false, restoreY = null;                    // (the works to add stay open while the artist adds several)
+let SYN = null, addOpen = false;                    // (the works to add stay open while the artist adds several)
 const synth = () => SYN || (SYN = import('./space/synth.js'));
 let ROOMS = {}, PAINTS = {}, ACTIVE = [];
 const roomName = r => (ROOMS[r] || {}).name || T('A virtual room');
@@ -619,24 +656,25 @@ function exhibitionPage(id) {
   if (!ex) return `<div class="wrap gut st">${head(T('Not found'), '#/studio')}</div>`;
   const r = readiness(ex, S.works), sp = ex.space || {};
   const status = ex.real ? ex.real : null;
-  const extra = ex.tourFiles || [], hasVideo = ex.video || extra.some(f => f.kind === 'video');
-  // (always worth a try: with any photo or a video the tour is attempted, and the checks say what would make it better)
-  const canAsk = !status && ex.tour !== 'live' && ex.tour !== 'requested' && ex.tour !== 'building' && (ex.photos.length || extra.length || hasVideo);
+  const extra = ex.tourFiles || [];
   return `<div class="wrap gut st">${head(isNew ? T('Add an exhibition') : ex.title, '#/studio')}
+    ${isNew ? '' : `<div class="ex-now" id="exNow" role="status">${exNow(ex)}</div>`}
     <div class="st-step"><span class="n">1</span><div><h2>${T('The exhibition')}</h2><p class="m small">${T('What visitors see on your page: the details, a few words, the photos of the show and the works that were in it.')}</p></div></div>
     <form class="st-form" id="exForm" data-id="${esc(ex.id)}">
       <label>${T('Title')}<input name="title" required value="${esc(ex.title)}"></label>
-      <div class="st-row"><label>${T('Venue')}<input name="venue" value="${esc(ex.venue)}"></label><label>${T('City')}<input name="city" value="${esc(ex.city)}"></label></div>
-      <div class="st-row"><label>${T('Dates')}<input name="dates" placeholder="${T('12 Mar – 30 Apr 2026')}" value="${esc(ex.dates)}"></label><label>${T('Curator')}<input name="curator" value="${esc(ex.curator)}"></label></div>
+      <label>${T('Gallery, museum or art space')}<input name="venue" placeholder="${T('Nulobaz Gallery')}" value="${esc(ex.venue)}"></label>
+      <label>${T('City')}<input name="city" value="${esc(ex.city)}"></label>
+      <label>${T('Dates')}<input name="dates" placeholder="${T('12 Mar – 30 Apr 2026')}" value="${esc(ex.dates)}"></label>
+      <label>${T('Curator')}<input name="curator" value="${esc(ex.curator)}"></label>
       <label>${T('About the exhibition')}<textarea name="text" rows="5">${esc(ex.text)}</textarea></label>
       <fieldset><legend>${T('Works in the show')}</legend>
         <div class="st-pick">${S.works.map(w => `<label><input type="checkbox" name="works" value="${w.id}" ${ex.works.includes(w.id) ? 'checked' : ''}><img src="${esc(w.thumb || w.image)}" alt=""><span>${esc(w.title)}</span></label>`).join('')}</div></fieldset>
       <fieldset><legend>${T('Photos of the show (these appear on the exhibition page)')}</legend>
         <div class="st-photos">${ex.photos.map((p, i) => `<figure><img src="${esc(p.src)}" alt="${T('Installation photo {n}', { n: i + 1 })}"><button type="button" data-delphoto="${i}" aria-label="${T('Remove')}">×</button></figure>`).join('')}
           <label class="st-add"><input type="file" accept="image/*" multiple name="photos" hidden>${T('+ Add photos')}</label></div>
-        <p class="m small" data-full role="status" hidden></p>
         <p class="m small">${T('Wide views, each with 2–3 works and a corner of the room, so that every wall is in at least two photos. Natural light, no people in front of the works.')}</p></fieldset>
       <div class="btns"><button class="btn f" type="submit">${isNew ? T('Save the exhibition') : T('Save')}</button>${isNew ? '' : `<button class="btn g" type="button" id="delEx">${T('Delete')}</button>`}</div>
+      <p class="ex-said" id="exSaid" role="status">${exSaid(ex)}</p>
     </form>
     ${isNew ? `<p class="m st-after">${T('After you save, “A walk-through tour” opens here, at the bottom: you can ask for a 3D tour of this show.')}</p>` : `<div class="st-step"><span class="n">2</span><div><h2>${T('A walk-through tour')} <span class="m">${T('(optional)')}</span></h2>
       <p class="m">${T('Visitors walk through your show in 3D, every work at its real size and place. Open Studio builds it for you, and checks it view by view before it goes up. To make a good tour:')}</p>
@@ -646,10 +684,9 @@ function exhibitionPage(id) {
     <section class="st-card st-tour">
       <div class="sec-h"><h3>${T('Where it stands')}</h3><span class="st-flag ${tourFlag(ex)[0]}">${tourFlag(ex)[1]}</span></div>
       ${ex.tour === 'live' && ex.space && ex.space.slug ? `<p class="m">${T('This exhibition has a walkable tour.')}</p><div class="btns"><a class="btn f" href="#/exhibition/${esc(ex.space.slug)}/space">${T('Walk through the tour')}</a></div>`
-        : ex.tour === 'requested' || ex.tour === 'building' ? `<p class="m">${T('Asked for on {date}. Open Studio is building it: it shows here when it\'s ready, within a day, or with what to add if the photos aren\'t enough.', { date: esc(new Date(ex.tourRequested || Date.now()).toLocaleDateString(loc, { day: 'numeric', month: 'long' })) })}</p>`
+        : ex.tour === 'requested' || ex.tour === 'building' ? `<p class="m">${T('It shows here when it\'s ready, or with what to add if the photos aren\'t enough.')}</p>`
         : status ? `<p class="m">${esc(status.summary)}</p>${checks(status.items)}`
         : `<p class="m">${r.ready ? T('Everything a tour needs is here.') : T('You can ask for a tour now: it is always tried. These would make it surer:')}</p>${checks(r.items)}`}
-      <p class="st-status" data-full role="status" hidden></p>
       ${ex.tour === 'more' && ex.tourNote ? `<p class="st-status no">${esc(ex.tourNote)}</p>` : ''}
       <h3>${T('Photos and videos for the tour')}</h3>
       ${ex.photos.length ? `<p class="m small">${T('The photos you added above are used for the tour too: no need to add them again.')}</p>` : ''}
@@ -664,9 +701,7 @@ function exhibitionPage(id) {
         <div class="st-row"><label>${T('Canvas depth (cm)')}<input name="depth" inputmode="decimal" placeholder="3.5" value="${esc(sp.depth || '')}"></label></div>
         <p class="m small">${T('What you write here is used as it is, in place of what the photos suggest.')}</p>
         <div class="btns"><button class="btn g" type="submit">${T('Save the room')}</button></div></form></details>
-      ${canAsk ? `<div class="btns st-ask"><button class="btn f" type="button" id="buildTour">${T('Ask for a tour')}</button></div>` : ''}
-      ${!canAsk && (ex.tour || 'none') === 'none' && !ex.photos.length && !extra.length ? `<p class="m small">${T('Add installation photos (in step 1, or here for the tour only), and “Ask for a tour” appears here.')}</p>` : ''}
-      ${ex.tour === 'more' ? `<div class="btns st-ask"><button class="btn f" type="button" id="buildTour">${T('Try again with what’s here now')}</button></div>` : ''}
+      <div id="exAsk">${exAsk(ex)}</div>
       ${ex.tour === 'live' && ex.real ? share(ex) : ''}
     </section>`}
   </div>`;
@@ -706,6 +741,95 @@ function keepFull(got) {
   }).catch(() => {});
 }
 
+// --- an exhibition that happened: every action stays where the artist is, and says what became of it ---------
+function wireExhibition(app, go, xf) {
+  const $ = s => app.querySelector(s), isNew = !xf.dataset.id;
+  let ex = isNew ? null : S.exhibitions.find(x => x.id === xf.dataset.id);
+  // the form that is up now for this exhibition (it may have been drawn again while something was on its way; or he left)
+  const form = () => { const f = document.getElementById('exForm'); return f && ex && f.dataset.id === ex.id ? f : null; };
+  // what stands in the fields goes into the exhibition first: a redraw never loses what was typed
+  function keep() {
+    const now = ex ? form() : xf; if (!now) return ex;
+    const f = new FormData(now), data = { title: f.get('title').trim() || T('Untitled exhibition'), venue: f.get('venue'), city: f.get('city'), dates: f.get('dates'), curator: f.get('curator'), text: f.get('text'),
+      works: f.getAll('works'), year: (f.get('dates').match(/\d{4}/) || [String((ex && ex.year) || new Date().getFullYear())])[0] };      // (no year in its dates: the one it had stays)
+    if (ex) Object.assign(ex, data);
+    else { ex = { id: uid(), tour: 'none', photos: [], video: '', ...data }; S.exhibitions.unshift(ex); xf.dataset.id = ex.id; history.replaceState(null, '', `#/studio/exhibition/${ex.id}`); }
+    const rf = document.getElementById('roomForm');
+    if (rf) { const r = new FormData(rf), room = { ceiling: r.get('ceiling'), centre: r.get('centre'), depth: r.get('depth') }; if (Object.values(room).some(Boolean) || Object.keys(ex.space || {}).length) ex.space = { ...(ex.space || {}), ...room }; }
+    return ex;
+  }
+  const redraw = () => { if (!form()) return; app.firstElementChild.dataset.at = location.hash; go(location.hash, true); };      // (the same screen, the same place)
+  // the lines that say where things stand, written in place: what is under the thumb does not move
+  function paint() {
+    if (!ex || !form()) return;
+    const a = [...app.querySelectorAll('#exForm [type=submit], #exAsk')].find(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }), top = a && a.getBoundingClientRect().top;
+    const put = (sel, html) => { const e = $(sel); if (e && e.innerHTML !== html) e.innerHTML = html; };
+    put('#exNow', exNow(ex)); put('#exSaid', exSaid(ex)); put('#exAsk', exAsk(ex)); fullSay();
+    if (a) scrollBy(0, a.getBoundingClientRect().top - top);
+  }
+  exPaint = paint;
+  async function saveNow() {
+    const id = ex.id, s = exSay[id] || (exSay[id] = {}); s.save = 'saving'; exPaint();
+    const ok = (await save()) !== false;
+    Object.assign(s, { save: ok ? 'ok' : 'bad', at: ok ? Date.now() : s.at, why: ok ? '' : (cloud && cloud.saveError) || T('no connection') });
+    exPaint(); return ok;
+  }
+
+  async function ask() {
+    keep();
+    const s = exSay[ex.id] || (exSay[ex.id] = {}); if (s.ask === 'sending') return;
+    const e = ex, before = { tour: e.tour, tourRequested: e.tourRequested, tourNote: e.tourNote };
+    s.ask = 'sending'; paint();
+    if (S.cloud) await fulls;                                   // (the full-size photos first: the count is under the thumb)
+    Object.assign(e, { tour: 'requested', tourRequested: new Date().toISOString(), tourNote: '' });
+    const ok = await saveNow();
+    if (!ok) { Object.assign(e, before); s.ask = 'unsent'; return exPaint(); }
+    s.ask = '';
+    if (!S.cloud) return exPaint();
+    await start();
+  }
+  async function start() {
+    const s = exSay[ex.id];
+    try { await cloud.startTour(); s.ask = ''; sentSheet('tour', { approved: S.status === 'approved' }); }
+    catch (err) { console.warn('start tour', err); s.ask = 'nostart'; }
+    exPaint();
+  }
+
+  xf.querySelector('input[name=photos]').onchange = async e => {
+    const got = []; for (const f of e.target.files) got.push([{ src: await asDataURL(f, 1400), name: f.name }, f]);
+    keep(); ex.photos = [...ex.photos, ...got.map(([p]) => p)]; redraw(); saveNow(); keepFull(got);
+  };
+  xf.querySelectorAll('[data-delphoto]').forEach(b => b.onclick = () => { keep(); const [p] = ex.photos.splice(+b.dataset.delphoto, 1); if (p) { p.gone = true; if (p.full && S.cloud) cloud.removeTourFile(p.full).catch(() => {}); } redraw(); saveNow(); });
+  xf.onsubmit = e => { e.preventDefault(); const first = isNew; keep(); if (first) redraw(); saveNow(); };
+  $('#exSaid').onclick = e => { if (e.target.closest('[data-resave]')) { keep(); saveNow(); } };
+  const del = $('#delEx');
+  if (del) del.onclick = () => { const id = ex.id, was = S.exhibitions.slice(); S.exhibitions = S.exhibitions.filter(x => x.id !== id); save(); go('#/studio'); undoToast(T('Exhibition deleted'), () => { S.exhibitions = was; save(); go('#/studio/exhibition/' + id); }); };
+  const box = $('#exAsk');
+  if (box) box.onclick = e => { if (e.target.closest('#buildTour')) ask(); else if (e.target.closest('[data-restart]')) start(); };
+  const rf = $('#roomForm');
+  if (rf) rf.onsubmit = e => { e.preventDefault(); keep(); saveNow(); const b = rf.querySelector('[type=submit]'); b.textContent = T('Saved'); setTimeout(() => { b.textContent = T('Save the room'); }, 1800); };
+  const tf = $('#tourFiles');
+  if (tf) tf.onchange = async () => {
+    const msg = $('#tourMsg'), e = ex; e.tourFiles = e.tourFiles || [];
+    let failed = '';
+    for (let [i, file] of [...tf.files].entries()) {
+      const film = /^video\//.test(file.type), say = (words, p) => { const m = document.getElementById('tourMsg') || msg; m.textContent = `${words}${p > 0 ? ` ${Math.round(p * 100)}%` : ''}`; };
+      const send = p => say(T('Uploading {i} of {n}: {name}…', { i: i + 1, n: tf.files.length, name: file.name }), p); send(0);
+      try { if (film && S.cloud) file = await (await import('./add-work.js')).walkthrough(file, p => say(`${T('Making it smaller on this phone…')} ${T('Keep this page open.')}`, p));
+        e.tourFiles.push(S.cloud ? await cloud.uploadTourFile(e.id, file, film ? send : undefined) : { path: '', name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo' }); }
+      catch (err) { failed = err.message; break; }
+    }
+    keep(); redraw(); saveNow();
+    if (failed) { const m = document.getElementById('tourMsg'); if (m) m.textContent = failed; }
+  };
+  app.querySelectorAll('[data-deltour]').forEach(b => b.onclick = async () => {
+    const e = ex, f = (e.tourFiles || [])[+b.dataset.deltour]; if (!f) return;
+    b.disabled = true;
+    if (S.cloud && f.path) await cloud.removeTourFile(f.path).catch(() => {});
+    e.tourFiles = e.tourFiles.filter(x => x !== f); keep(); redraw(); saveNow();
+  });
+}
+
 // --- wiring -----------------------------------------------------------------------------------------------
 // On View's own wiring: every choice is kept as it is made (no Save button), and nothing redraws the page
 // Deleting never asks "are you sure?": it happens, and for a few seconds one tap brings it back (NN/g, Apple: undo over confirmation).
@@ -721,6 +845,13 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', e => {
   if (t.matches('textarea, input[type=text], input:not([type]), input[type=search], [contenteditable=""], [contenteditable=true]') && !t.getAttribute('dir')) t.setAttribute('dir', 'auto');
 });
 let ovGone = null;                                                   // (the exhibition just deleted, for Undo)
+// send an exhibition for review, or take it back; "sent" is said only once the server has it
+function review(v, redraw) {
+  const was = v.status, out = was === 'published' || was === 'pending';
+  v.status = out ? 'draft' : ADMIN ? 'published' : 'pending';
+  const saving = save(); redraw();
+  if (!out && S.cloud && v.status === 'pending') sentWhen(saving, 'show', () => { v.status = was; redraw(); });
+}
 function wireOnView(app, go, vx) {
   const $ = s => app.querySelector(s), blank = { works: [], status: '' };
   let v = vx.dataset.id ? S.virtual.find(x => x.id === vx.dataset.id) : null, timer = 0, sayT = 0, coverN = 0, working = false;
@@ -757,7 +888,8 @@ function wireOnView(app, go, vx) {
   function publish() {
     const k = keep(true), t = vx.elements.title;
     if (k.status !== 'published' && !k.title) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); t.setAttribute('aria-invalid', 'true'); return say(T('Give it a title first')); }
-    const out = k.status === 'published' || k.status === 'pending'; k.status = out ? 'draft' : ADMIN ? 'published' : 'pending'; save(); if (!out) say(ADMIN ? T('Published') : T('Sent to Open Studio')); go('#/studio/onview', true);
+    review(k, () => go('#/studio/onview', true));
+    if (!S.cloud && k.status === 'pending') say(T('Sent to Open Studio'));
   }
   const pubLink = $('#ovState #vxPub'); if (pubLink) pubLink.onclick = publish;
   askAdmin().then(() => { if (!ADMIN) return; acts(); const st = $('#ovStatus'); if (st) st.outerHTML = ovStatus(now()); });
@@ -818,7 +950,7 @@ function wire(app, go) {
   // a new artist's page
   app.querySelectorAll('[data-review]').forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { const d = await cloud.setStatus(b.dataset.review); S.status = d.status; S.note = d.note || ''; go(location.hash, true); }
+    try { const d = await cloud.setStatus(b.dataset.review); S.status = d.status; S.note = d.note || ''; go(location.hash, true); if (S.status === 'pending') sentSheet('page'); }
     catch (e) { b.disabled = false; alert(e.message); }
   });
   const su = $('#setup');
@@ -835,7 +967,7 @@ function wire(app, go) {
   };
   wireImport(app, go);
   const pub = $('#vxPub');
-  if (pub) pub.onclick = () => { const v = S.virtual.find(x => x.id === $('#vxForm').dataset.id); if (!v) return; v.status = v.status === 'published' || v.status === 'pending' ? 'draft' : 'pending'; save(); go(v.onview ? '#/studio/onview' : `#/studio/virtual/${v.id}`, true); };
+  if (pub) pub.onclick = () => { const v = S.virtual.find(x => x.id === $('#vxForm').dataset.id); if (v) review(v, () => go(v.onview ? '#/studio/onview' : `#/studio/virtual/${v.id}`, true)); };
 
   const vx = $('#vxForm');
   if (vx && vx.dataset.onview) wireOnView(app, go, vx);
@@ -855,8 +987,8 @@ function wire(app, go) {
       else Object.assign(v, data);
       save(); return v;
     };
-    // (a change redraws the screen where the artist is, not at its top)
-    const redo = () => { if (restoreY == null) restoreY = scrollY; const k = keep(); go(onview ? '#/studio/onview' : `#/studio/virtual/${k.id}`, true); };
+    // (a redraw of the same screen stays where the artist is: studio())
+    const redo = () => { const k = keep(); go(onview ? '#/studio/onview' : `#/studio/virtual/${k.id}`, true); };
     vx.querySelectorAll('input[name=kind]').forEach(i => i.onchange = () => redo());
     vx.querySelectorAll('[data-preview]').forEach(b => b.onclick = async () => {
       const slug = b.dataset.preview, t = b.innerHTML; b.disabled = true; b.querySelector('b').textContent = T('Opening…');
@@ -871,7 +1003,7 @@ function wire(app, go) {
       c.oninput = () => { $('#vxCentre').textContent = T('{n} cm from the floor to the middle of each work', { n: c.value }); };
       c.onchange = () => { keep(); fitNote(app, v); };
     }
-    vx.querySelectorAll('[data-add]').forEach(b => b.onchange = () => { addOpen = true; restoreY = scrollY; keep().works.push(b.dataset.add); redo(); });
+    vx.querySelectorAll('[data-add]').forEach(b => b.onchange = () => { addOpen = true; keep().works.push(b.dataset.add); redo(); });
     const ad = vx.querySelector('.vx-add'); if (ad) ad.ontoggle = () => { addOpen = ad.open; };
     vx.querySelectorAll('[data-up],[data-down],[data-out]').forEach(b => b.onclick = () => {
       const w = keep().works, i = +(b.dataset.up ?? b.dataset.down ?? b.dataset.out);
@@ -902,62 +1034,12 @@ function wire(app, go) {
   }
   fullSay();
   const xf = $('#exForm');
-  if (xf) {
-    const id = xf.dataset.id, ex = id ? S.exhibitions.find(x => x.id === id) : null;
-    const photos = ex ? ex.photos.slice() : [];
-    let video = ex ? ex.video : '';
-    xf.querySelector('input[name=photos]').onchange = async e => {
-      const got = []; for (const f of e.target.files) { const p = { src: await asDataURL(f, 1400), name: f.name }; photos.push(p); got.push([p, f]); }
-      store(false); go(location.hash, true); keepFull(got);
-    };
-    xf.querySelectorAll('[data-delphoto]').forEach(b => b.onclick = () => { const [p] = photos.splice(+b.dataset.delphoto, 1); if (p) { p.gone = true; if (p.full && S.cloud) cloud.removeTourFile(p.full).catch(() => {}); } store(false); go(location.hash, true); });
-    function store(leave = true) {
-      const f = new FormData(xf);
-      const data = { title: f.get('title').trim() || T('Untitled exhibition'), venue: f.get('venue'), city: f.get('city'), dates: f.get('dates'), curator: f.get('curator'), text: f.get('text'),
-        works: f.getAll('works'), photos, video, year: (f.get('dates').match(/\d{4}/) || [String((ex && ex.year) || new Date().getFullYear())])[0] };      // (no year in its dates: the one it had stays)
-      let target = ex;
-      if (!target) { target = { id: uid(), tour: 'none', ...data }; S.exhibitions.unshift(target); xf.dataset.id = target.id; if (!leave) history.replaceState(null, '', `#/studio/exhibition/${target.id}`); }
-      else Object.assign(target, data);
-      save();
-      if (leave) go(`#/studio/exhibition/${target.id}`);
-    }
-    xf.onsubmit = e => { e.preventDefault(); store(true); };
-    const del = $('#delEx');
-    if (del) del.onclick = () => { const was = S.exhibitions.slice(); S.exhibitions = S.exhibitions.filter(x => x.id !== id); save(); go('#/studio'); undoToast(T('Exhibition deleted'), () => { S.exhibitions = was; save(); go('#/studio/exhibition/' + id); }); };
-  }
+  if (xf) wireExhibition(app, go, xf);
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     const input = b.previousElementSibling;
     try { await navigator.clipboard.writeText(input.value); } catch { input.select(); document.execCommand('copy'); }
     const t = b.textContent; b.textContent = T('Copied'); setTimeout(() => { b.textContent = t; }, 1600);
   });
-  const thisEx = () => S.exhibitions.find(x => location.hash.endsWith('/' + x.id));
-  const rf = $('#roomForm');
-  if (rf) rf.onsubmit = e => {
-    e.preventDefault(); const ex = thisEx(), f = new FormData(rf);
-    ex.space = { ...(ex.space || {}), ceiling: f.get('ceiling'), centre: f.get('centre'), depth: f.get('depth') };
-    save(); go(location.hash, true);
-  };
-  const tf = $('#tourFiles');
-  if (tf) tf.onchange = async () => {
-    const ex = thisEx(), msg = $('#tourMsg'); ex.tourFiles = ex.tourFiles || [];
-    for (let [i, file] of [...tf.files].entries()) {
-      const film = /^video\//.test(file.type), say = (words, p) => { msg.textContent = `${words}${p > 0 ? ` ${Math.round(p * 100)}%` : ''}`; };
-      const send = p => say(T('Uploading {i} of {n}: {name}…', { i: i + 1, n: tf.files.length, name: file.name }), p); send(0);
-      try { if (film && S.cloud) file = await (await import('./add-work.js')).walkthrough(file, p => say(`${T('Making it smaller on this phone…')} ${T('Keep this page open.')}`, p));
-        ex.tourFiles.push(S.cloud ? await cloud.uploadTourFile(ex.id, file, film ? send : undefined) : { path: '', name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo' }); }
-      catch (e) { msg.textContent = e.message; return; }
-    }
-    await save(); go(location.hash, true);
-  };
-  app.querySelectorAll('[data-deltour]').forEach(b => b.onclick = async () => {
-    const ex = thisEx(), f = ex.tourFiles[+b.dataset.deltour]; if (!f) return;
-    if (S.cloud && f.path) await cloud.removeTourFile(f.path).catch(() => {});
-    ex.tourFiles.splice(+b.dataset.deltour, 1); save(); go(location.hash, true);
-  });
-  const bt = $('#buildTour');
-  if (bt) bt.onclick = () => { const ex = thisEx(); if (ex) { ex.tour = 'requested'; ex.tourRequested = new Date().toISOString(); ex.tourNote = ''; const sent = (S.cloud ? fulls : Promise.resolve()).then(() => save()); go(location.hash, true); if (S.cloud) sent.then(() => cloud.startTour()).catch(() => {}); } };
-
-
 }
 
 // the artist's side answers every #/studio route
@@ -994,7 +1076,8 @@ export async function studio(hash, app, go, M, tools) {
     try { S = await cloud.load(); if (S) S.uid = u.id; } catch (e) { console.error(e); S = null; }
     if (!S) { app.innerHTML = setup(u); wire(app, go); return; }
   } else if (!(u && u.role === 'artist')) load();
-  if (S && S.cloud && !previewing()) { try { cloud = cloud || await import('./studio-cloud.js'); await cloud.syncStatus(S); } catch (e) { console.warn('status', e); } }
+  const same = () => app.firstElementChild && app.firstElementChild.dataset.at === location.hash;      // (this screen drawn again)
+  if (S && S.cloud && !previewing() && !same()) { try { cloud = cloud || await import('./studio-cloud.js'); await cloud.syncStatus(S); } catch (e) { console.warn('status', e); } }
   const m = hash.replace(/^#\/studio\/?/, '');
   let html;
   // your page is your studio: the old Works, Profile and Preview screens are the page itself, in edit or view mode
@@ -1021,14 +1104,17 @@ export async function studio(hash, app, go, M, tools) {
   }
   else if (m === 'import') html = importer();
   else { go('#/studio'); return; }
+  const again = same(), y = scrollY, open = again ? [...app.querySelectorAll('details')].map(d => d.open) : [];
   app.innerHTML = html;
+  app.firstElementChild.dataset.at = location.hash;
+  if (again) app.querySelectorAll('details').forEach((d, i) => { if (open[i] != null) d.open = open[i]; });
   wire(app, go);
+  if (again) scrollTo({ top: y, behavior: 'instant' });
   app.querySelectorAll('[data-vpub]').forEach(b => b.onclick = () => {          // (the Exhibitions tab: a virtual exhibition on the page or not)
     const v = (S.virtual || []).find(x => x.id === b.dataset.vpub); if (!v) return;
     const out = v.status === 'published' || v.status === 'pending';
     if (!out && !v.title) return go(`#/studio/virtual/${v.id}`);
-    v.status = out ? 'draft' : ADMIN ? 'published' : 'pending'; save(); go('#/studio/exhibitions', true);
+    review(v, () => go('#/studio/exhibitions', true));
   });
   if (m === 'exhibitions' || m === 'import') import('./studio-page.js').then(pg => pg.coach({ app, S, screen: m, go, cloud: async () => cloud || (cloud = await import('./studio-cloud.js')) })).catch(() => {});   // (the guide's note at the next step's control)
-  if (restoreY != null) { const y = restoreY; restoreY = null; requestAnimationFrame(() => scrollTo({ top: y, behavior: 'instant' })); }
 }

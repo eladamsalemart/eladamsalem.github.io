@@ -207,7 +207,7 @@ function setupStepsRaw(S) {
     { k: 'works', star: 1, w: 20, t: T('Bring your works in'), go: T('Add works'), done: nW >= 3, sub: nW && nW < 3 ? T('{n} of 3', { n: nW }) : '',
       why: T('The page is made of them. At least 3.'), how: T('Photograph each work straight on, the whole work in the frame, at least 2000 px wide. Add its width and height in cm, so it can hang in a room. Bring them from your phone, your website, Google Drive or Instagram’s download file.') },
     { k: 'real', star: 2, w: 15, t: T('A real exhibition'), go: T('Add a real show'), done: real > 0,
-      why: T('A show in a real place is what people come for.'), how: T('Its title, the venue, the dates, and photos of the works as they hung (twelve or more from around the room) or a short walk-through video. With enough photos Open Studio can build a 3D walk of the room.') },
+      why: T('A show in a real place is what people come for.'), how: T('Its title, the gallery, museum or art space, the dates, and photos of the works as they hung (twelve or more from around the room) or a short walk-through video. With enough photos Open Studio can build a 3D walk of the room.') },
     { k: 'virtual', star: 2, w: 20, t: T('Your virtual exhibition'), go: T('Make one'), done: virt > 0,
       why: T('Your own open studio, in a room made for it.'), how: T('Pick a room, then hang 6 to 20 works in it and walk through it yourself. It goes on your page once Open Studio approves it.') },
     { k: 'review', star: 3, w: 15, t: T('Send for review'), go: T('Send for review'), done: st === 'pending' || st === 'approved',
@@ -427,7 +427,7 @@ export function mount(c) {
     document.querySelectorAll('.ed-toast').forEach(x => x.remove()); document.body.append(e); setTimeout(() => e.remove(), 4800);
   };
   for (const w of S.works) if (w.createdAt === undefined) w.createdAt = S.cloud ? new Date().toISOString() : '';
-  const commit = () => { for (const w of S.works) if (w.createdAt === undefined) w.createdAt = new Date().toISOString(); chip(T('Saving…')); Promise.resolve(save()).then(() => chip(), () => chip()); };
+  const commit = () => { for (const w of S.works) if (w.createdAt === undefined) w.createdAt = new Date().toISOString(); chip(T('Saving…')); const p = Promise.resolve(save()); p.then(() => chip(), () => chip()); return p; };
   // a model on its way is looked at again while the page is open (the server moves it on)
   clearInterval(window.__m3poll);
   if (S.cloud) window.__m3poll = setInterval(async () => {
@@ -480,7 +480,8 @@ export function mount(c) {
       const v = (S.virtual || []).find(x => x.id === b.dataset.vxs); if (!v) return;
       const was = v.status, out = was === 'published' || was === 'pending';
       if (!out && !v.title) { go(`#/studio/virtual/${v.id}`); return; }
-      v.status = out ? 'draft' : adm ? 'published' : 'pending'; commit(); vxFill(box);
+      v.status = out ? 'draft' : adm ? 'published' : 'pending'; const saving = commit(); vxFill(box);
+      if (S.cloud && v.status === 'pending') return AW.sentWhen(saving, 'show', () => { v.status = was; vxFill(box); });
       toast(out ? T('{title} is off your page', { title: v.title || T('The exhibition') }) : adm ? T('{title} is on your page', { title: v.title || T('The exhibition') }) : T('Sent to Open Studio'), () => { v.status = was; commit(); vxFill(box); });
     });
   }
@@ -560,6 +561,7 @@ export function mount(c) {
     }, '', null, () => { close(); kindSheet(); }); };
   // a page of its own inside Edit: every work by year (edit, reorder), or the About page (the story and the CV)
   function drawSub() {
+    const y = scrollY;      // (drawn again after a change, it stays where it was; openSub and the mode tabs set their own place)
     app.innerHTML = bar() + `<div class="wrap gut ed-subp"><button type="button" class="ed-subback" data-ed="sub-back">${arrow.back} ${T('Your page')}</button>
       ${sub === 'works' ? '<section class="sec" id="works"></section>' : `<section class="sec"><div class="sec-h"><h2>${T('About')}</h2><span class="more">${T('your About page')}</span></div>
       <p class="m">${T('Your full artist statement, as long as you like. The short paragraph on your page stays as it is.')}</p>
@@ -575,7 +577,7 @@ export function mount(c) {
       bio.setAttribute('role', 'textbox'); bio.setAttribute('aria-multiline', 'true'); bio.setAttribute('aria-label', T('Your full artist statement, for the About page'));
       bio.onblur = () => { const v = bio.innerText.trim(); if (v !== (S.artist.bio || '')) { S.artist.bio = v; commit(); } };
     }
-    app.onclick = onTap; app.onkeydown = keys; scrollTo(0, 0); coachNow();
+    app.onclick = onTap; app.onkeydown = keys; scrollTo(0, y); coachNow();
   }
   let left = 0;                                             // (where the page was when All works or About opened: back stands there)
   const openSub = k => { if (k && !sub) left = scrollY; sub = k; draw(); scrollTo({ top: k ? 0 : left, behavior: 'instant' }); };
@@ -610,7 +612,7 @@ export function mount(c) {
       b.disabled = true;
       try {
         if (S.cloud) { const d = await (await c.cloud()).setStatus(b.dataset.st); S.status = d.status; S.note = d.note || ''; } else S.status = b.dataset.st;
-        draw(); toast(b.dataset.st === 'pending' ? T('Sent. We’ll write here if anything should change.') : T('Back in your drafts.'));
+        draw(); if (S.cloud && b.dataset.st === 'pending') AW.sentSheet('page'); else toast(b.dataset.st === 'pending' ? T('Sent. We’ll write here if anything should change.') : T('Back in your drafts.'));
       } catch (e) { b.disabled = false; toast(e.message); }
     });
   }
@@ -1035,7 +1037,7 @@ export function mount(c) {
   async function retry3d(w) {
     try {
       const cl = S.cloud ? await c.cloud() : null; if (!cl) return toast(T('Sign in as an artist to make 3D models from photos or video.'));
-      Object.assign(w, await cl.retryModel(w, sizeOfWork(w))); commit(); drawWorks(); toast(T('Sent again. We’ll make it now.'));
+      Object.assign(w, await cl.retryModel(w, sizeOfWork(w))); commit(); drawWorks(); AW.sentSheet('model');
     } catch (e) { toast(e.message || T('That didn’t work.')); }
   }
   // the 3D part of the edit sheet: what to do next, by where the model stands

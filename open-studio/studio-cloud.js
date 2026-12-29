@@ -113,15 +113,21 @@ const toBlob = async u => (await fetch(u)).blob();
 
 // --- saving: what changed since the last save goes to the database --------------------------------------------------
 let saving = Promise.resolve();
-export function save(S) { window.dispatchEvent(new CustomEvent('studio-saving')); saving = saving.then(() => push(S)).then(() => { window.dispatchEvent(new CustomEvent('studio-saved', { detail: Date.now() })); }).catch(e => { console.error(e); window.dispatchEvent(new CustomEvent('studio-save-failed', { detail: e.message })); }); return saving; }
+// (resolves true when the database has it, false when it doesn't; `saveError` says why)
+export let saveError = '';
+export function save(S) { window.dispatchEvent(new CustomEvent('studio-saving')); saving = saving.then(() => push(S)).then(() => { saveError = ''; window.dispatchEvent(new CustomEvent('studio-saved', { detail: Date.now() })); return true; }).catch(e => { console.error(e); saveError = e.message; window.dispatchEvent(new CustomEvent('studio-save-failed', { detail: e.message })); return false; }); return saving; }
 async function push(S) {
   const { c, user } = await session();
   const was = last ? JSON.parse(last) : { artist: {}, works: [], virtual: [] };
   const a = S.artist;
+  // what `last` remembers is what was really written, not S as it stands at the end: a change made while a save was on its way
+  // (a third work added as the second was being written) was marked as saved and never sent
+  const copy = o => JSON.parse(JSON.stringify(o)), sent = { artist: was.artist, exhibitions: was.exhibitions, works: [], virtual: [] };
   if (JSON.stringify(a) !== JSON.stringify(was.artist)) {
     if (isLocal(a.hero)) { const u = await upload(await toBlob(a.hero)); a.hero = u.image; if (!a.photo || isLocal(a.photo)) a.photo = u.thumb; }
     if (isLocal(a.photo)) a.photo = (await upload(await toBlob(a.photo))).thumb;
     const put = more => c.from('artists').update({ name: a.name, discipline: a.discipline || null, city: a.city || null, statement: a.statement || null, bio: a.bio || null, photo: a.photo || null, hero: a.hero || null, hero_pos: a.heroPos || null, link: a.link || null, instagram: a.instagram || null, cv: a.cv || [], ...more }).eq('id', user.id);
+    sent.artist = copy(a);
     let { error } = await put(a.worksView ? { works_view: a.worksView } : {});
     if (error && a.worksView && /works_view/.test(error.message)) ({ error } = await put({}));      // (a database before that column: everything else is saved)
     if (error) throw error;
@@ -134,14 +140,15 @@ async function push(S) {
       if (isLocal(ex.cover)) ex.cover = (ex.photos[0] || {}).src || '';
     }
     syncTours(S, was, await readTours(c, user));                                       // (the server may have moved a tour on since this page read it: never written back)
-    const { error } = await c.from('artists').update({ exhibitions: S.exhibitions || [] }).eq('id', user.id);
+    sent.exhibitions = copy(S.exhibitions || []);
+    const { error } = await c.from('artists').update({ exhibitions: sent.exhibitions }).eq('id', user.id);
     if (error) throw error;
   }
   // works: new and changed ones written (images uploaded first), removed ones deleted, the order kept
   const old = new Map(was.works.map(w => [w.id, JSON.stringify(w)])), touched = new Set();      // (touched: works written now; the shows that hang them are written again, so a show never keeps an old copy of a work)
   for (const [i, w] of S.works.entries()) {
     if (!/^[0-9a-f-]{36}$/.test(w.id)) w.id = crypto.randomUUID();
-    if (old.get(w.id) === JSON.stringify(w) && i === was.works.findIndex(x => x.id === w.id)) continue;
+    if (old.get(w.id) === JSON.stringify(w) && i === was.works.findIndex(x => x.id === w.id)) { sent.works.push(JSON.parse(old.get(w.id))); continue; }
     touched.add(w.id);
     if (isLocal(w.image) || isLocal(w.thumb)) {
       const tell = state => window.dispatchEvent(new CustomEvent('studio-upload', { detail: { id: w.id, state } }));
@@ -161,6 +168,7 @@ async function push(S) {
     { const pw = was.works.find(x => x.id === w.id); if (w.frame || (pw && pw.frame)) row.frame = w.frame || null; }
     { const pw = was.works.find(x => x.id === w.id); if (w.video || (pw && pw.video)) row.video = w.video ? { ...w.video, poster: ownJpg(w.image, user.id) } : null; }      // (its still is the work's picture)
     { const pw = was.works.find(x => x.id === w.id); if ((w.photos && w.photos.length) || (pw && pw.photos && pw.photos.length)) row.photos = await ownPhotos(w, user.id); }
+    sent.works.push(copy(w));
     const { error } = await c.from('works').upsert(row);
     if (error) throw error;
   }
@@ -170,7 +178,8 @@ async function push(S) {
   for (const v of S.virtual || []) {
     if (!/^[0-9a-f-]{36}$/.test(v.id)) v.id = crypto.randomUUID();
     const prev = (was.virtual || []).find(x => x.id === v.id);
-    if (prev && JSON.stringify(prev) === JSON.stringify(v) && !(v.works || []).some(id => touched.has(id))) continue;
+    if (prev && JSON.stringify(prev) === JSON.stringify(v) && !(v.works || []).some(id => touched.has(id))) { sent.virtual.push(prev); continue; }
+    sent.virtual.push(copy(v));
     const works = v.works.map(id => S.works.find(w => w.id === id)).filter(Boolean)
       .map(w => ({ id: w.id, title: w.title, image: w.image, thumb: w.thumb, width: +w.width || null, height: +w.height || null, depth: +w.depth || null, year: w.year, medium: w.medium, category: w.category || '', kind: !isFlat(w) && (w.kind === 'object' || w.modelPath) ? 'object' : 'work',
         ...(videoOf(w) ? { video: videoOf(w) } : {}),
@@ -196,7 +205,7 @@ async function push(S) {
   { const now = new Set(S.works.flatMap(w => [w.image, ...(w.photos || []).map(p => p.image)]));
     const out = was.works.filter(w => S.works.some(x => x.id === w.id)).flatMap(w => (w.photos || []).map(p => ownJpg(p.image, user.id))).filter(p => p && !now.has(pubUrl(p)));
     if (out.length) c.storage.from('works').remove(out.flatMap(p => [p, p.replace(/(\.jpe?g)$/i, '-s$1')])).catch(() => {}); }
-  last = JSON.stringify(S);
+  last = JSON.stringify({ ...S, ...sent });
 }
 // the paths of a sculpture's other photos, all in the artist's own folder (the main one that was on another site and gave up its place is brought in first)
 async function ownPhotos(w, uid) {
@@ -256,7 +265,12 @@ export async function uploadTourFile(exId, file, say = () => {}) {
   return { path, name: file.name, kind: /^video\//.test(file.type) ? 'video' : 'photo', size: file.size };
 }
 // a tour was asked for (and saved): its build starts now, not at the next scheduled run
-export async function startTour() { startBuild((await session()).c, 'tour'); }
+// (throws when it couldn't be started; 429 is "already started a moment ago")
+export async function startTour() {
+  const { token } = await session();
+  const r = await fetch(DISPATCH, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'tour' }), keepalive: true });
+  if (!r.ok && r.status !== 429) throw new Error(`start ${r.status}`);
+}
 export async function removeTourFile(path) {
   const { c } = await session();
   await c.storage.from('tour-material').remove([path]);

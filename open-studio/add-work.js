@@ -7,6 +7,30 @@ import * as V from './space/viewer3d.js';                 // (small: three.js is
 import { safeLink, clock, videoMark, PHOTOS_MOST } from './work-kinds.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// --- "it reached us" (owner, 28.12: whoever sends something is told it was taken): one sheet for all of it, shown only once the server has it
+// (the exhibition itself is up as soon as it is saved; only the 3D tour takes time)
+export const upNow = approved => approved ? T('Your exhibition is on your page.') : T('Your exhibition will be seen once your page is approved.');
+export const tourSent = approved => `${upNow(approved)} ${T('The virtual tour is now being built and checked, and will be added to it within a day. You can close the app.')}`;
+const SENT = {
+  tour: o => tourSent(o.approved),
+  show: () => T('Your exhibition was sent for review. The answer will appear here; you can close the app.'),
+  page: () => T('Your page was sent for review. We’ll write here if anything should change; you can close the app.'),
+  model: () => T('Your sculpture was sent. It’s now being built in 3D, usually within an hour; you can close the app.'),
+};
+export function sentSheet(what, o = {}) {
+  document.querySelectorAll('.sent-back').forEach(x => x.remove());
+  if (!document.getElementById('sentCss')) { const s = document.createElement('style'); s.id = 'sentCss';
+    s.textContent = '.sent-back{position:fixed;inset:0;z-index:160;background:rgba(20,18,14,.5);display:flex;align-items:flex-end;justify-content:center}.sent{width:100%;max-width:430px;box-sizing:border-box;background:var(--paper,#fbfaf6);color:var(--ink,#1b1a17);border-radius:18px 18px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}.sent b{font-family:var(--serif,serif);font-size:22px}.sent p{margin:0;font-size:17px;line-height:1.5}.sent .btn{min-height:48px;width:100%;justify-content:center;box-sizing:border-box}.sent .sent-b{display:grid;gap:10px}';
+    document.head.append(s); }
+  const el = document.createElement('div'); el.className = 'sent-back';
+  el.innerHTML = `<div class="sent" role="alertdialog" aria-modal="true" aria-labelledby="sentT" aria-describedby="sentP"><b id="sentT">${what === 'no' ? T('Not sent') : T('Sent', null, 'sheet')}</b><p id="sentP">${what === 'no' ? T('It wasn’t sent. Check the connection and try again.') : SENT[what](o)}</p><div class="sent-b">${what === 'tour' ? `<a class="btn g" href="#/studio/preview">${T('See it on my page')}</a>` : ''}<button type="button" class="btn f">${T('OK', null, 'sheet')}</button></div></div>`;
+  document.body.append(el);
+  el.querySelectorAll('a').forEach(a => a.addEventListener('click', () => el.remove()));
+  const ok = el.querySelector('button'); ok.onclick = () => el.remove(); ok.focus({ preventScroll: true });
+}
+// after a save that sends something: told once the server has it; if it didn't arrive, taken back (`undo`) and said
+export const sentWhen = (saving, what, undo) => Promise.resolve(saving).then(ok => { if (ok === false) { if (undo) undo(); sentSheet('no'); } else sentSheet(what); });
 const MB = 1048576;
 export const VIDEO = { seconds: 180, long: 1080, aim: 20 * MB, max: 50 * MB };
 // a walk through an exhibition, for its 3D tour: the server reads its frames, so it stays 1080p and as close to the storage's 50 MB a file as is safe; no sound
@@ -310,7 +334,8 @@ async function sendScan(ctx, w, st, size, box) {
   }
   unsent.delete(w.id); Object.assign(w, res, { height: size.h || w.height, width: size.w || w.width, depth: size.d || w.depth });
   ctx.commit(); ctx.drawWorks(); ctx.refreshCard();
-  ctx.toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. It is usually ready within an hour. You can leave this page.'));
+  if (ctx.S.cloud && res.modelStatus !== 'done') sentSheet('model');
+  else ctx.toast(res.modelStatus === 'done' ? T('Your 3D model is ready.') : T('Sent. It is usually ready within an hour. You can leave this page.'));
 }
 const sizeRow = w => `<fieldset><legend>${T('Real size, in centimetres')}</legend><div class="st-row three">${cmField('height', T('Height'), w.height)}${cmField('width', T('Width'), w.width, 1)}${cmField('depth', T('Depth'), w.depth, 1)}</div></fieldset>`;
 

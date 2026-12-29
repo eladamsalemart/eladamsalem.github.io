@@ -191,7 +191,7 @@ function addCommunity(m, c, uniq, seen) {
     for (const [ord, e] of (a.exhibitions || []).entries()) {
       const lines = String(e.text || '').split(/\n+/).map(t => t.trim()).filter(Boolean);
       m.exhibitions.push({ id: e.id, slug: uniq(slugify(`${e.title}-${slug}`)), title: e.title, year: e.year || '', venue: e.venue || '', dates: e.dates || '', text: lines,
-        images: (e.photos || []).map(p => p.src || p).filter(Boolean), city: e.city || '', country: '', confirmed: true, artist: x, artists: [x], works: [], maybe: [],
+        images: (e.photos || []).map(p => p.src || p).filter(Boolean), city: e.city || '', country: '', confirmed: true, artist: x, artists: [x], works: [], maybe: [], building: e.tour === 'requested' || e.tour === 'building',
         space: (e.tour === 'live' && e.space && m.spaces[e.space.slug]) || null, workIds: e.works || [], kind: 'gallery', ...span(e.dates || '', e.year), events: [], community: true, ord });      // (ord: the place the artist gave it on their page)
     }
   }
@@ -1036,6 +1036,7 @@ function exhibition(slug) {
       <div class="m">${esc([e.dates, e.virtual ? e.venue : e.kind === 'online' ? T('An online exhibition') : e.venue].filter(Boolean).join(' · '))}${e.curator ? ` · ${T('Curated by {name}', { name: esc(e.curator) })}` : ''}</div>
       ${status(e) !== 'past' && (e.address || e.hours) ? `<div class="visit">${e.address ? `<a href="#/map/${e.slug}"><b>${esc(e.venue)}</b><span>${esc(e.address)}</span></a>` : ''}${e.hours ? `<span>${esc(e.hours)}</span>` : ''}</div>` : ''}
       ${e.events.filter(v => +v.at > Date.now() - 3 * 3600000).map(v => `<div class="event"><b>${esc(dayName(v.at))}</b><span>${lh(`${T(v.what)} · ${hm(v.at)}`)} · ${esc(v.at.toLocaleDateString(loc, { day: 'numeric', month: 'short' }))}</span></div>`).join('')}
+      ${e.building && !e.space ? `<p class="m">${T('The 3D walk is being built')}</p>` : ''}
       ${e.space ? `<div class="btns"><a class="btn f" href="#/exhibition/${e.slug}/space">${T('Enter the space')}</a><button type="button" class="btn g" data-share-show="${e.slug}">${T('Share')}</button></div><p class="m">${e.virtual ? (e.virtual.kind === 'curated' ? T('{source}: a room that exists only here, hung by the curator, every work at its real size.', { source: esc(srcText(e.space.source)) }) : T('{source}: a room that exists only here, hung by the artist, every work at its real size.', { source: esc(srcText(e.space.source)) })) : T('{source}: a walkable 3D space in the room\'s own light, with every work at its measured size and place.', { source: esc(srcText(e.space.source)) })}</p>` : ''}
     </div>
     ${e.works.length ? `<section class="sec"><div class="sec-h"><h2>${T('Works')}</h2><span class="more">${T('{n} works', { n: e.works.length })}</span></div>
@@ -1541,7 +1542,7 @@ function render() {
     if (openSpaceView) { openSpaceView.close(); openSpaceView = null; }
     document.querySelector('.bar').hidden = true; document.querySelector('.tabs').hidden = true; document.body.classList.remove('has-tabs');
     const go = (h, same) => { if (same || h === location.hash) render(); else location.hash = h; };
-    (window.__studio || import('./artist.js').then(m => m.studio)).then(f => { window.__studio = Promise.resolve(f); f(hash, app, go, M, STUDIO_TOOLS); window.scrollTo(0, 0); });
+    (window.__studio || import('./artist.js').then(m => m.studio)).then(f => { window.__studio = Promise.resolve(f); const again = app.firstElementChild && app.firstElementChild.dataset.at === hash; f(hash, app, go, M, STUDIO_TOOLS); if (!again) window.scrollTo(0, 0); });      // (the same screen drawn again never jumps to the top)
     return;
   }
   let html = notFound(), tab = null;

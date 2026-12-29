@@ -1367,6 +1367,11 @@ body[data-look="night"]{--lh-ink:#D8D3FF}
 .st-vx input[type=range]{width:100%;accent-color:var(--ink)}
 .st-status{padding:12px 14px;border-radius:12px;background:var(--card);margin:0 0 18px;font-size:15px}
 .st-status.ok{background:color-mix(in srgb,#2f7d4f 14%,transparent)}.st-status.no{background:color-mix(in srgb,var(--dot) 12%,transparent)}
+/* where an exhibition stands, under its title; what Save answered, under the button */
+.ex-now{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0 0 16px;font-size:14px}
+.ex-now>*{padding:6px 12px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}.ex-now>a{min-height:32px;text-decoration:underline}
+.ex-now>.ok,.ex-rs.ok{color:#14532D}.ex-now>.ok{background:color-mix(in srgb,#2f7d4f 14%,transparent)}.ex-now>.no,.ex-rs.no{color:#7A2E0E}.ex-now>.no{background:color-mix(in srgb,var(--dot) 12%,transparent)}
+.ex-said{margin:0;min-height:22px;font-weight:600}.row .ex-rs{white-space:normal}
 .im-ways{display:grid;gap:12px}
 .im-way h2{font-size:22px!important}
 .im-way input:not([type=file]){width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--wall);color:var(--ink);font:inherit}
