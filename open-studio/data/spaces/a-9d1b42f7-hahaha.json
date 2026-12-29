@@ -1,0 +1,1410 @@
+{
+ "version": 2,
+ "title": "Hahaha",
+ "generated": "2026-12-29",
+ "source": "Built from 10 installation photos",
+ "room": {
+  "x0": -4.448,
+  "x1": 4.532,
+  "z0": -0.027,
+  "z1": 6.976,
+  "height": 3.395
+ },
+ "surfaces": [
+  {
+   "name": "wall-x0",
+   "kind": "wall",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-x0.jpg",
+   "origin": [
+    -4.448,
+    3.395,
+    6.9764
+   ],
+   "u": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "v": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "size": [
+    7.0039,
+    3.395
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seen": 0.861,
+   "openings": []
+  },
+  {
+   "name": "wall-x1",
+   "kind": "wall",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-x1.jpg",
+   "origin": [
+    4.5324,
+    3.395,
+    -0.0274
+   ],
+   "u": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "v": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "size": [
+    7.0039,
+    3.395
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "seen": 0.915,
+   "openings": [],
+   "windows": [
+    {
+     "from": 3.43,
+     "to": 5.855,
+     "sill": 0.8,
+     "head": 2.77
+    }
+   ]
+  },
+  {
+   "name": "wall-z0",
+   "kind": "wall",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-z0.jpg",
+   "origin": [
+    -4.448,
+    3.395,
+    -0.0274
+   ],
+   "u": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "v": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "size": [
+    8.9804,
+    3.395
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seen": 0.708,
+   "openings": []
+  },
+  {
+   "name": "wall-z1",
+   "kind": "wall",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-z1.jpg",
+   "origin": [
+    4.5324,
+    3.395,
+    6.9764
+   ],
+   "u": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "v": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "size": [
+    8.9804,
+    3.395
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seen": 0.713,
+   "openings": [
+    {
+     "from": 5.325,
+     "to": 6.53,
+     "height": 2.21,
+     "arch": false,
+     "depth": 0.35,
+     "view": "data/spaces/a-9d1b42f7-hahaha/wall-z1-o0-view.jpg"
+    }
+   ]
+  },
+  {
+   "name": "wall-z1-o0-a",
+   "kind": "reveal",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-z1-o0-a.jpg",
+   "origin": [
+    -0.7926,
+    2.21,
+    6.9764
+   ],
+   "u": [
+    -0.0,
+    -0.0,
+    1.0
+   ],
+   "v": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "size": [
+    0.35,
+    2.21
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "seen": 1.0,
+   "openings": []
+  },
+  {
+   "name": "wall-z1-o0-b",
+   "kind": "reveal",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-z1-o0-b.jpg",
+   "origin": [
+    -1.9976,
+    2.21,
+    7.3264
+   ],
+   "u": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "v": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "size": [
+    0.35,
+    2.21
+   ],
+   "normal": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "seen": 1.0,
+   "openings": []
+  },
+  {
+   "name": "wall-z1-o0-top",
+   "kind": "reveal",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/wall-z1-o0-top.jpg",
+   "origin": [
+    -0.7926,
+    2.21,
+    6.9764
+   ],
+   "u": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "v": [
+    -0.0,
+    -0.0,
+    1.0
+   ],
+   "size": [
+    1.205,
+    0.35
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "seen": 1.0,
+   "openings": []
+  },
+  {
+   "name": "floor",
+   "kind": "floor",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/floor-detail.jpg",
+   "origin": [
+    -4.448,
+    0.0,
+    -0.0274
+   ],
+   "u": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "v": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "size": [
+    8.9804,
+    7.0039
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "seen": 0.887,
+   "openings": [],
+   "light": "data/spaces/a-9d1b42f7-hahaha/floor-light.jpg",
+   "lightScale": 4,
+   "tile": 1.0,
+   "color": [
+    173,
+    172,
+    168
+   ]
+  },
+  {
+   "name": "ceiling",
+   "kind": "ceiling",
+   "texture": "data/spaces/a-9d1b42f7-hahaha/ceiling.jpg",
+   "origin": [
+    -4.448,
+    3.395,
+    6.9764
+   ],
+   "u": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "v": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    8.9804,
+    7.0039
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "seen": 0.993,
+   "openings": []
+  }
+ ],
+ "works": [
+  {
+   "work": "2 people",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/2-people.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/2-people-small.webp",
+   "size": [
+    100.0,
+    100.0
+   ],
+   "measured": [
+    99.9,
+    99.9
+   ],
+   "centre": [
+    -3.1989,
+    1.4993,
+    6.9374
+   ],
+   "axes": [
+    [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/2-people.png",
+   "lightScale": 5
+  },
+  {
+   "work": "Cave",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/cave.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/cave-small.webp",
+   "size": [
+    140.0,
+    110.0
+   ],
+   "measured": [
+    139.9,
+    109.9
+   ],
+   "centre": [
+    0.8006,
+    1.4978,
+    6.9374
+   ],
+   "axes": [
+    [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/cave.png",
+   "lightScale": 5
+  },
+  {
+   "work": "Celebration",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/celebration.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/celebration-small.webp",
+   "size": [
+    100.0,
+    140.0
+   ],
+   "measured": [
+    100.0,
+    139.9
+   ],
+   "centre": [
+    -4.409,
+    1.5008,
+    4.9254
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/celebration.png",
+   "lightScale": 5
+  },
+  {
+   "work": "Gathering",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/gathering.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/gathering-small.webp",
+   "size": [
+    140.0,
+    170.0
+   ],
+   "measured": [
+    139.4,
+    169.3
+   ],
+   "centre": [
+    -0.0194,
+    1.5011,
+    0.0116
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/gathering.png",
+   "lightScale": 5
+  },
+  {
+   "work": "Harmony",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/harmony.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/harmony-small.webp",
+   "size": [
+    115.0,
+    190.0
+   ],
+   "measured": [
+    115.0,
+    190.0
+   ],
+   "centre": [
+    -2.8995,
+    1.5038,
+    0.0116
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/harmony.png",
+   "lightScale": 5,
+   "sides": {
+    "right": [
+     196,
+     192,
+     185
+    ]
+   }
+  },
+  {
+   "work": "In nature",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/in-nature.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/in-nature-small.webp",
+   "size": [
+    100.0,
+    130.0
+   ],
+   "measured": [
+    99.9,
+    129.9
+   ],
+   "centre": [
+    4.4934,
+    1.4996,
+    1.429
+   ],
+   "axes": [
+    [
+     0.0,
+     -0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     -1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/in-nature.png",
+   "lightScale": 5
+  },
+  {
+   "work": "Inside garden",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/inside-garden.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/inside-garden-small.webp",
+   "size": [
+    120.0,
+    170.0
+   ],
+   "measured": [
+    119.8,
+    169.7
+   ],
+   "centre": [
+    3.0958,
+    1.4973,
+    6.9374
+   ],
+   "axes": [
+    [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/inside-garden.png",
+   "lightScale": 5
+  },
+  {
+   "work": "Nature of man",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/nature-of-man.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/nature-of-man-small.webp",
+   "size": [
+    110.0,
+    130.0
+   ],
+   "measured": [
+    109.9,
+    129.9
+   ],
+   "centre": [
+    2.8862,
+    1.5,
+    0.0116
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/nature-of-man.png",
+   "lightScale": 5,
+   "sides": {
+    "left": [
+     196,
+     192,
+     183
+    ]
+   }
+  },
+  {
+   "work": "Together",
+   "image": "data/spaces/a-9d1b42f7-hahaha/works/together.jpg",
+   "imageSmall": "data/spaces/a-9d1b42f7-hahaha/works/together-small.webp",
+   "size": [
+    70.0,
+    90.0
+   ],
+   "measured": [
+    69.9,
+    89.9
+   ],
+   "centre": [
+    -4.409,
+    1.5029,
+    2.1281
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   ],
+   "depth": 0.035,
+   "light": "data/spaces/a-9d1b42f7-hahaha/light/together.png",
+   "lightScale": 5
+  }
+ ],
+ "views": [
+  {
+   "pos": [
+    2.446,
+    1.521,
+    5.939
+   ],
+   "look": [
+    -0.729,
+    1.484,
+    3.507
+   ],
+   "up": [
+    -0.0083,
+    1.0,
+    -0.0046
+   ],
+   "fov": 56.96,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/0.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/0.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/0-works.png",
+    "f": 0.9217,
+    "centre": [
+     0.49928,
+     0.49721
+    ],
+    "gain": [
+     1.0001,
+     0.9982,
+     0.998
+    ],
+    "eye": [
+     2.4458,
+     1.5213,
+     5.9393
+    ],
+    "axes": [
+     [
+      0.608132,
+      0.001422,
+      -0.793835
+     ],
+     [
+      0.008299,
+      -0.999955,
+      0.004566
+     ],
+     [
+      -0.793793,
+      -0.009365,
+      -0.608116
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    2.648,
+    1.512,
+    4.386
+   ],
+   "look": [
+    -1.275,
+    1.486,
+    3.608
+   ],
+   "up": [
+    -0.0084,
+    0.9999,
+    0.0097
+   ],
+   "fov": 56.78,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/1.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/1.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/1-works.png",
+    "f": 0.92505,
+    "centre": [
+     0.49973,
+     0.49921
+    ],
+    "gain": [
+     0.9986,
+     0.9999,
+     0.9998
+    ],
+    "eye": [
+     2.6482,
+     1.5118,
+     4.386
+    ],
+    "axes": [
+     [
+      0.19447,
+      0.011155,
+      -0.980845
+     ],
+     [
+      0.008438,
+      -0.999917,
+      -0.009699
+     ],
+     [
+      -0.980872,
+      -0.00639,
+      -0.194548
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    3.557,
+    1.529,
+    0.87
+   ],
+   "look": [
+    0.729,
+    1.486,
+    3.698
+   ],
+   "up": [
+    0.0021,
+    0.9998,
+    0.0175
+   ],
+   "fov": 56.71,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/2.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/2.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/2-works.png",
+    "f": 0.92645,
+    "centre": [
+     0.49972,
+     0.49912
+    ],
+    "gain": [
+     0.9982,
+     0.9968,
+     0.997
+    ],
+    "eye": [
+     3.5574,
+     1.5295,
+     0.8698
+    ],
+    "axes": [
+     [
+      -0.70719,
+      0.013893,
+      -0.706887
+     ],
+     [
+      -0.002132,
+      -0.999844,
+      -0.017518
+     ],
+     [
+      -0.707021,
+      -0.010881,
+      0.707109
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    1.051,
+    1.583,
+    0.78
+   ],
+   "look": [
+    0.536,
+    1.509,
+    4.746
+   ],
+   "up": [
+    -0.0153,
+    0.9997,
+    0.0167
+   ],
+   "fov": 56.8,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/3.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/3.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/3-works.png",
+    "f": 0.92465,
+    "centre": [
+     0.50015,
+     0.49974
+    ],
+    "gain": [
+     0.999,
+     1.0003,
+     1.0011
+    ],
+    "eye": [
+     1.0505,
+     1.5832,
+     0.7796
+    ],
+    "axes": [
+     [
+      -0.991578,
+      -0.013046,
+      -0.128849
+     ],
+     [
+      0.015321,
+      -0.999743,
+      -0.016682
+     ],
+     [
+      -0.128598,
+      -0.018516,
+      0.991524
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    -1.834,
+    1.598,
+    0.767
+   ],
+   "look": [
+    0.985,
+    1.504,
+    3.603
+   ],
+   "up": [
+    0.0225,
+    0.9997,
+    0.0109
+   ],
+   "fov": 56.77,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/4.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/4.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/4-works.png",
+    "f": 0.92531,
+    "centre": [
+     0.50002,
+     0.49962
+    ],
+    "gain": [
+     1.0042,
+     1.003,
+     1.0038
+    ],
+    "eye": [
+     -1.8341,
+     1.5979,
+     0.767
+    ],
+    "axes": [
+     [
+      -0.709169,
+      0.008316,
+      0.70499
+     ],
+     [
+      -0.022525,
+      -0.999687,
+      -0.010867
+     ],
+     [
+      0.704679,
+      -0.023586,
+      0.709134
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    3.644,
+    1.509,
+    6.051
+   ],
+   "look": [
+    0.72,
+    1.467,
+    3.322
+   ],
+   "up": [
+    -0.0128,
+    0.9999,
+    -0.0017
+   ],
+   "fov": 56.88,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/5.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/5.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/5-works.png",
+    "f": 0.92314,
+    "centre": [
+     0.49916,
+     0.50006
+    ],
+    "gain": [
+     0.9989,
+     0.9982,
+     0.9977
+    ],
+    "eye": [
+     3.6437,
+     1.5092,
+     6.051
+    ],
+    "axes": [
+     [
+      0.682318,
+      0.007525,
+      -0.731017
+     ],
+     [
+      0.012819,
+      -0.999916,
+      0.001672
+     ],
+     [
+      -0.730943,
+      -0.010511,
+      -0.682357
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    -1.559,
+    1.564,
+    5.85
+   ],
+   "look": [
+    0.257,
+    1.455,
+    2.288
+   ],
+   "up": [
+    0.0012,
+    0.9995,
+    -0.0301
+   ],
+   "fov": 56.91,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/6.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/6.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/6-works.png",
+    "f": 0.9227,
+    "centre": [
+     0.49973,
+     0.49995
+    ],
+    "gain": [
+     0.9969,
+     0.9977,
+     0.9976
+    ],
+    "eye": [
+     -1.5593,
+     1.5641,
+     5.8503
+    ],
+    "axes": [
+     [
+      0.890999,
+      0.012591,
+      0.453831
+     ],
+     [
+      -0.001219,
+      -0.999545,
+      0.030125
+     ],
+     [
+      0.454004,
+      -0.027395,
+      -0.890578
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    -3.677,
+    1.518,
+    5.864
+   ],
+   "look": [
+    -0.575,
+    1.482,
+    3.339
+   ],
+   "up": [
+    0.013,
+    0.9999,
+    0.0017
+   ],
+   "fov": 56.71,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/7.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/7.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/7-works.png",
+    "f": 0.92647,
+    "centre": [
+     0.49972,
+     0.49972
+    ],
+    "gain": [
+     0.9997,
+     0.9997,
+     0.9998
+    ],
+    "eye": [
+     -3.6774,
+     1.5177,
+     5.8637
+    ],
+    "axes": [
+     [
+      0.631196,
+      -0.009548,
+      0.775565
+     ],
+     [
+      -0.01301,
+      -0.999914,
+      -0.001722
+     ],
+     [
+      0.775514,
+      -0.009003,
+      -0.631266
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    -2.864,
+    1.611,
+    2.957
+   ],
+   "look": [
+    1.018,
+    1.506,
+    1.998
+   ],
+   "up": [
+    0.024,
+    0.9996,
+    -0.0124
+   ],
+   "fov": 56.8,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/8.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/8.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/8-works.png",
+    "f": 0.92467,
+    "centre": [
+     0.50017,
+     0.49961
+    ],
+    "gain": [
+     1.0012,
+     1.0019,
+     1.0011
+    ],
+    "eye": [
+     -2.8644,
+     1.6108,
+     2.957
+    ],
+    "axes": [
+     [
+      0.239973,
+      0.006313,
+      0.970759
+     ],
+     [
+      -0.023969,
+      -0.999635,
+      0.012426
+     ],
+     [
+      0.970484,
+      -0.02625,
+      -0.239734
+     ]
+    ]
+   }
+  },
+  {
+   "pos": [
+    -2.848,
+    1.607,
+    1.166
+   ],
+   "look": [
+    0.86,
+    1.535,
+    2.663
+   ],
+   "up": [
+    0.0191,
+    0.9998,
+    0.0009
+   ],
+   "fov": 56.81,
+   "aspect": 1.3333,
+   "photo": "data/spaces/a-9d1b42f7-hahaha/photos/9.jpg",
+   "project": {
+    "image": "data/spaces/a-9d1b42f7-hahaha/photos/9.jpg",
+    "works": "data/spaces/a-9d1b42f7-hahaha/photos/9-works.png",
+    "f": 0.9245,
+    "centre": [
+     0.49746,
+     0.4998
+    ],
+    "gain": [
+     1.0034,
+     1.0044,
+     1.0042
+    ],
+    "eye": [
+     -2.8482,
+     1.607,
+     1.1658
+    ],
+    "axes": [
+     [
+      -0.374191,
+      0.006297,
+      0.92733
+     ],
+     [
+      -0.019119,
+      -0.999817,
+      -0.000925
+     ],
+     [
+      0.927154,
+      -0.018076,
+      0.374243
+     ]
+    ]
+   }
+  }
+ ],
+ "floorReflect": [
+  0.02,
+  0.05
+ ],
+ "floorGloss": 0.912,
+ "plaster": "data/spaces/a-9d1b42f7-hahaha/plaster.jpg",
+ "quality": "published",
+ "checks": [
+  {
+   "rule": "works_placed",
+   "value": 1.0,
+   "passed": true
+  },
+  {
+   "rule": "image_edge_px",
+   "value": 0.0,
+   "passed": true
+  },
+  {
+   "rule": "size_vs_image",
+   "value": 0.0,
+   "passed": true
+  },
+  {
+   "rule": "size_vs_photos",
+   "value": 0.0,
+   "passed": true
+  },
+  {
+   "rule": "walls_measured",
+   "value": 4.0,
+   "passed": true
+  },
+  {
+   "rule": "rms_px",
+   "value": 0.674,
+   "passed": true
+  },
+  {
+   "rule": "walls_seen",
+   "value": 0.814,
+   "passed": true
+  },
+  {
+   "rule": "work_match",
+   "value": 0.945,
+   "passed": true
+  },
+  {
+   "rule": "ring_diff",
+   "value": 0.667,
+   "passed": true
+  },
+  {
+   "rule": "wall_diff",
+   "value": 0.333,
+   "passed": true
+  },
+  {
+   "rule": "openings_open",
+   "value": 0.0,
+   "passed": true
+  },
+  {
+   "rule": "ceiling_clean",
+   "value": 0.001,
+   "passed": true
+  }
+ ],
+ "inspection": [
+  {
+   "rule": "opens",
+   "passed": true,
+   "why": "נפתח בלי שגיאות וכל הקבצים נטענים"
+  },
+  {
+   "rule": "published_files",
+   "passed": true,
+   "why": "כל הקבצים של החלל יהיו גם באתר"
+  },
+  {
+   "rule": "window_true",
+   "passed": true,
+   "why": "כל חלון נראה כמו בצילומים"
+  },
+  {
+   "rule": "on_wall",
+   "passed": true,
+   "why": "כל עבודה תלויה על קיר (לא בתוכו ולא באוויר)"
+  },
+  {
+   "rule": "in_room",
+   "passed": true,
+   "why": "כל העבודות בין הרצפה לתקרה"
+  },
+  {
+   "rule": "no_overlap",
+   "passed": true,
+   "why": "אין עבודות זו על זו"
+  },
+  {
+   "rule": "holes",
+   "passed": true,
+   "why": "אין חורים בחלל מאף נקודת מבט"
+  },
+  {
+   "rule": "work_whole",
+   "passed": true,
+   "why": "כל עבודה מוצגת שלמה"
+  },
+  {
+   "rule": "work_sharp",
+   "passed": true,
+   "why": "כל עבודה חדה כמו התמונה שלה"
+  },
+  {
+   "rule": "work_near",
+   "passed": true,
+   "why": "גם מקרוב העבודות שומרות על הפרטים"
+  },
+  {
+   "rule": "work_colour",
+   "passed": true,
+   "why": "כל עבודה בצבעים שלה, בלי גוון זר"
+  },
+  {
+   "rule": "ghost",
+   "passed": true,
+   "why": "הקירות נקיים: אין שאריות של עבודות או כתמים"
+  },
+  {
+   "rule": "blotch",
+   "passed": true,
+   "why": "אין כתמים כהים על הקירות"
+  },
+  {
+   "rule": "smear",
+   "passed": true,
+   "why": "אין מריחות בקירות"
+  },
+  {
+   "rule": "seams",
+   "passed": true,
+   "why": "אין תפרים על הקירות (מעבר חד בין צילום לצילום)"
+  },
+  {
+   "rule": "floor_seams",
+   "passed": true,
+   "why": "הרצפה רציפה, בלי חיתוכים"
+  },
+  {
+   "rule": "works_in_view",
+   "passed": true,
+   "why": "כל עבודה נראית מכל מקום שאמורים לראות אותה ממנו"
+  },
+  {
+   "rule": "phone",
+   "passed": true,
+   "why": "בטלפון: כל העבודות בכל עצירה, 150 MB תמונות בזיכרון"
+  },
+  {
+   "rule": "photo_match",
+   "passed": true,
+   "why": "צורת החדר תואמת לצילומים (כל צילום נבדק מול האחרים: 0.82)"
+  },
+  {
+   "rule": "floor",
+   "passed": true,
+   "why": "מרקם הרצפה אחיד, בלי פסים"
+  }
+ ]
+}
