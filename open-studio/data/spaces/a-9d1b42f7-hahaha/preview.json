@@ -1,0 +1,16 @@
+{
+ "frames": 900,
+ "flicker": 1.959,
+ "motion": 1.835,
+ "psnr_db": 39.0,
+ "width": 1080,
+ "height": 1440,
+ "fps": 30,
+ "seconds": 30,
+ "peak_deg_per_s": 3.46,
+ "kb": {
+  "preview.mp4": 3218,
+  "preview.hevc.mp4": 2161,
+  "preview.webm": 1893
+ }
+}
