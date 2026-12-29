@@ -120,7 +120,9 @@ jobs:
         run: |
           [ -f studio/app/space/.artist/ready.json ] || exit 0
           git clone -q --depth 1 --filter=blob:none --sparse "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/site"
-          (cd "$RUNNER_TEMP/site" && git sparse-checkout set --no-cone /open-studio/data/spaces/index.json $(python3 -c "import json; print(' '.join('/open-studio/data/spaces/' + r['slug'] + '*' for r in json.load(open('$PWD/studio/app/space/.artist/ready.json'))))"))
+          WORK="$PWD"   # taken BEFORE the cd below: inside the parentheses $PWD is the clone (29.12: the first real tour failed here)
+          SLUGS=$(python3 -c "import json; print(' '.join('/open-studio/data/spaces/' + r['slug'] + '*' for r in json.load(open('$WORK/studio/app/space/.artist/ready.json'))))")
+          (cd "$RUNNER_TEMP/site" && git sparse-checkout set --no-cone /open-studio/data/spaces/index.json $SLUGS)
           cat > "$RUNNER_TEMP/put.py" <<'EOF'
           import json, pathlib, shutil, sys
           src, dst = pathlib.Path('studio/app/data/spaces'), pathlib.Path(sys.argv[1]) / 'open-studio/data/spaces'
