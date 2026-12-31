@@ -1,17 +1,16 @@
 {
- "updated": "2026-12-30",
+ "updated": "2026-12-31",
  "sources": {
   "erev-rav": {
-   "read": "2026-12-30",
-   "found": 0,
+   "read": "2026-12-31",
+   "found": 10,
    "kept": 4,
    "with_deadline": 4,
    "residencies": 1,
-   "error": "URLError: <urlopen error timed out>",
-   "kept_from_previous_read": true
+   "error": null
   },
   "igud": {
-   "read": "2026-12-30",
+   "read": "2026-12-31",
    "found": 20,
    "kept": 0,
    "with_deadline": 0,
@@ -19,7 +18,7 @@
    "error": null
   },
   "artport": {
-   "read": "2026-12-30",
+   "read": "2026-12-31",
    "found": 1,
    "kept": 0,
    "with_deadline": 0,
@@ -27,18 +26,18 @@
    "error": null
   },
   "resartis": {
-   "read": "2026-12-30",
-   "found": 300,
-   "kept": 300,
-   "with_deadline": 300,
-   "residencies": 300,
+   "read": "2026-12-31",
+   "found": 0,
+   "kept": 0,
+   "with_deadline": 0,
+   "residencies": 0,
    "error": null
   },
   "mail": {
-   "read": "2026-12-30",
-   "found": 196,
-   "kept": 3,
-   "with_deadline": 3,
+   "read": "2026-12-31",
+   "found": 198,
+   "kept": 19,
+   "with_deadline": 19,
    "residencies": 0,
    "error": null
   }
