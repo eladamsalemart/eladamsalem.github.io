@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31",
+ "updated": "2027-01-01",
  "sources": [
   {
    "source": "haifa-museum",
@@ -57,8 +57,9 @@
    "place": "nahum-gutman-museum-of-art",
    "url": "https://www.gutmanmuseum.co.il/exhibitions/",
    "read": "browser",
+   "via": "wordpress",
    "status": "ok",
-   "shows": 3,
+   "shows": 4,
    "events": 0
   },
   {
@@ -202,7 +203,7 @@
    "url": "https://barburgallery.org/",
    "auto": true,
    "status": "ok",
-   "shows": 3,
+   "shows": 2,
    "events": 0
   },
   {
@@ -210,8 +211,8 @@
    "place": "bauhaus-center-tel-aviv",
    "url": "http://www.bauhaus-center.com/",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -309,7 +310,7 @@
    "place": "chelouche-gallery",
    "url": "https://chelouchegallery.com/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: Error",
    "shows": 0,
    "events": 0
   },
@@ -318,7 +319,7 @@
    "place": "chelouche-gallery-2",
    "url": "https://chelouchegallery.com/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: Error",
    "shows": 0,
    "events": 0
   },
@@ -534,7 +535,7 @@
    "place": "municipal-art-gallery-rishon-lezion",
    "url": "https://bl-gallery.co.il/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: Error",
    "shows": 0,
    "events": 0
   },
@@ -571,7 +572,7 @@
    "url": "https://www.mots.org.il/",
    "auto": true,
    "status": "ok",
-   "shows": 2,
+   "shows": 3,
    "events": 0
   },
   {
@@ -633,7 +634,7 @@
    "place": "rishon-lezion-municipal-art-gallery",
    "url": "https://bl-gallery.co.il/",
    "auto": true,
-   "status": "nothing found",
+   "status": "unreachable: Error",
    "shows": 0,
    "events": 0
   },
@@ -678,8 +679,8 @@
    "place": "the-edmond-de-rothschild-center",
    "url": "http://edrcenter.com/",
    "auto": true,
-   "status": "ok",
-   "shows": 1,
+   "status": "nothing found",
+   "shows": 0,
    "events": 0
   },
   {
@@ -768,12 +769,12 @@
    "place": "(many)",
    "url": "mailto:ooopenstudio@gmail.com",
    "status": "ok",
-   "messages": 198,
+   "messages": 200,
    "matched": 12,
-   "unmatched": 17,
+   "unmatched": 18,
    "open_call_mail": 12,
    "unmatched_senders": {
-    "prtfl.co.il": 8,
+    "prtfl.co.il": 9,
     "5675537.brevosend.com": 3,
     "eladamsalem.com": 2,
     "resartis.org": 1,
@@ -794,7 +795,7 @@
    "source": "model",
    "model": "qwen2.5:7b",
    "calls": 30,
-   "seconds": 1216,
+   "seconds": 1703,
    "status": "ok"
   },
   {

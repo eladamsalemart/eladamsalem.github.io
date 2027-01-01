@@ -1,11 +1,6 @@
-# Art places, 2026-12-01
+# Art places, 2027-01-01
 
-135 places: museum 54, public 40, artist-run 1, academy 2, commercial 37, centre 1; curated 80, with a building 108
-
-## New
-- The Herodian Quarter
-- Zumu Kiryat Gat - זומו קרית גת
-- גלריה כיס
+135 places: museum 54, public 40, artist-run 1, academy 2, commercial 37, centre 1; curated 80, with a building 110
 
 ## Notes
 - not found on the map: HaMekarer (Jerusalem)
@@ -45,16 +40,15 @@
 - not found on the map: Light Boxes Gallery (Jaffa)
 - not found on the map: Mazal Dagim Gallery (Jaffa)
 - not found on the map: HaBayit BeHerzl (Tel Aviv)
-- dropped (not found two months running): Artist's House
 
 ## Left out of OpenStreetMap candidates
-- museum (untyped), not art: 127
-- name says not art: 58
-- arts centre without art in its name: 34
+- museum (untyped), not art: 128
+- name says not art: 60
+- arts centre without art in its name: 36
 - studio or art shop (shown only if curated): 27
 - public only on OpenStreetMap, not curated (galleries there include framers and decor shops): 26
+- centre only on OpenStreetMap, not curated (galleries there include framers and decor shops): 18
 - museum (history), not art: 18
-- centre only on OpenStreetMap, not curated (galleries there include framers and decor shops): 16
 - museum (open_air), not art: 8
 - a shop: 1
 - museum (ethnography), not art: 1
